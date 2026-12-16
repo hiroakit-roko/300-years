@@ -187,6 +187,7 @@ const chime = () => { bell(392, 0, 0.05, 1.6); bell(392, 0.9, 0.04, 1.6); };
 const honk = () => { for (const at of [0, 0.22]) { tone(392, { at, d: 0.14, vol: 0.035, type: 'square', lp: 1800, rev: 0.3 }); tone(494, { at, d: 0.14, vol: 0.03, type: 'square', lp: 1800, rev: 0.3 }); } };
 const bikebell = () => { for (const at of [0, 0.14]) { tone(2350, { at, d: 0.35, vol: 0.03, rev: 0.4 }); tone(3140, { at, d: 0.2, vol: 0.015, rev: 0.4 }); } };
 const blip = () => { [880, 1320, 1760].forEach((f, i) => tone(f, { at: i * 0.07, d: 0.09, vol: 0.03, type: 'triangle', rev: 0.35 })); };
+const LIFE_SOUNDS = { bark, hammer, rooster, chime, honk, bikebell, blip };
 function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, near = 0 } = {}) {
   if (!ok()) return;
   if (!amb) {
@@ -204,7 +205,7 @@ function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, ne
       });
       return master;
     };
-    amb = { wind: mk(380, 0.4, 'lowpass'), city: mk(170, 0.8, 'lowpass'), crowd: babble(), next: 0, life: 0 };
+    amb = { wind: mk(380, 0.4, 'lowpass'), city: mk(170, 0.8, 'lowpass'), crowd: babble(), next: 0, life: 0, heard: {} };
   }
   const t = ctx.currentTime, urban = Math.max(0, (era - 3) / 4);
   amb.wind.gain.setTargetAtTime(active ? (season === 3 ? 0.11 : 0.07) * (1 - urban * 0.6) : 0, t, 0.8);
@@ -215,8 +216,8 @@ function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, ne
   if (active && near > 0.45 && pop >= 8 && night < 0.3 && t > amb.life) {
     amb.life = t + 5 + Math.random() * 9;
     const r = Math.random();
-    if (era >= 5) { if (r < 0.3) honk(); else if (r < 0.55) bikebell(); else if (r < 0.75 && era >= 6) blip(); else if (r < 0.9) bark(); else hammer(); }
-    else if (r < 0.4) hammer(); else if (r < 0.7) bark(); else if (era >= 2) chime(); else rooster();
+    const pick = era >= 5 ? (r < 0.3 ? 'honk' : r < 0.55 ? 'bikebell' : r < 0.75 && era >= 6 ? 'blip' : r < 0.9 ? 'bark' : 'hammer') : r < 0.4 ? 'hammer' : r < 0.7 ? 'bark' : era >= 2 ? 'chime' : 'rooster';
+    LIFE_SOUNDS[pick](); amb.heard[pick] = (amb.heard[pick] || 0) + 1;
   }
   if (!active || t < amb.next) return;
   amb.next = t + 0.8 + Math.random() * 3.5;
@@ -232,5 +233,5 @@ export const sfx = Object.fromEntries(Object.entries(S).map(([k, f]) => [k, guar
 sfx.ambient = setAmbient;
 // 自然の音を単独で鳴らす（確認用）
 sfx.nature = { chirp, cricket, cicada, gust, suzu, bark, hammer, rooster, chime, honk, bikebell, blip };
-sfx.ambState = () => (amb ? { crowd: amb.crowd.gain.value, wind: amb.wind.gain.value } : null);
+sfx.ambState = () => (amb ? { crowd: amb.crowd.gain.value, wind: amb.wind.gain.value, heard: { ...amb.heard } } : null);
 sfx.setOn = (v) => { on = v; if (out) out.gain.setTargetAtTime(v ? 0.85 : 0, ctx.currentTime, 0.05); };
