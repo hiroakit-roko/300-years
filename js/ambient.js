@@ -181,7 +181,6 @@ export class Ambient {
       this.acc = 0;
       const want = this.#census(s), have = {};
       for (const a of this.list) have[a.slot] = (have[a.slot] || 0) + 1;
-      if (!this.list.some((a) => a.hero) && this.cen.blds.length) this.#spawn(s, 'person', true);
       for (const slot in want) {
         let n = Math.min(3, want[slot] - (have[slot] || 0));
         while (n-- > 0) this.#spawn(s, slot);

@@ -1,0 +1,500 @@
+// Dimensions in thousandths of a tile. The loading yards face +Z.
+import * as THREE from 'three';
+
+const builders = {
+  storehouse, warehouse, depot, vault, gate,
+  road_dirt: dirt, road_stone: stone, road_asphalt: asphalt,
+};
+export const EXTRA = Object.fromEntries(Object.keys(builders).map(id => [id, true]));
+
+const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8});
+const glow = new THREE.MeshStandardMaterial({
+  vertexColors:true, roughness:.8, emissive:0x008aff, emissiveIntensity:1.25,
+});
+const cache = new Map();
+const {sin, cos, PI} = Math, signs = [-1,1];
+const dark = 0x272634, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
+const oak = 0x613823, bark = 0x865031, wood = 0xb4733d, pine = 0xe2a760;
+const cream = 0xffe3a8, gold = 0xffb41e, navy = 0x193454, blue = 0x216ade;
+const white = 0xf5f7f6, cyan = 0x30caff, orange = 0xff7427;
+
+function ring(x,y,z,r,n) {
+  return Array.from({length:n}, (_,i) => {
+    const a = (i+.5)*2*PI/n;
+    return [x+r*sin(a),y,z+r*cos(a)];
+  });
+}
+
+function rect(x,y,z,w,d) {
+  return [[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2]];
+}
+
+function disk(x,y,z,r,n) {
+  return Array.from({length:n}, (_,i) => {
+    const a = (i+.5)*2*PI/n;
+    return [x+r*cos(a),y+r*sin(a),z];
+  });
+}
+
+// Flat faces share a single buffer for each rigid part and material.
+class Part {
+  positions = [];
+  colors = [];
+  color = new THREE.Color();
+
+  face(color, points) {
+    const rgb = this.color.setHex(color).toArray();
+    for (let i=2; i<points.length; i++) {
+      this.positions.push(...points[0], ...points[i-1], ...points[i]);
+      this.colors.push(...rgb, ...rgb, ...rgb);
+    }
+  }
+
+  // Rings wind counterclockwise as seen from the last section.
+  loft(color, rings, cap=color, base=color) {
+    if (base != null) this.face(base, rings[0].slice().reverse());
+    for (let i=1; i<rings.length; i++) {
+      const a = rings[i-1], b = rings[i];
+      for (let j=0; j<a.length; j++) {
+        const k = (j+1)%a.length;
+        this.face(Array.isArray(color) ? color[i-1] : color, [a[j],a[k],b[k],b[j]]);
+      }
+    }
+    if (cap != null) this.face(cap, rings.at(-1));
+  }
+
+  box(color,x,y,z,w,h,d) {
+    this.loft(color, [rect(x,y-h/2,z,w,d),rect(x,y+h/2,z,w,d)]);
+  }
+
+  // Extrude a convex XY profile along Z.
+  prism(color,z,d,points,cap=color) {
+    this.loft(color, signs.map(s => points.map(([x,y]) => [x,y,z+s*d/2])),cap);
+  }
+
+  // Painted detail or trim on a front face.
+  strip(color,x,y,z,w,h,angle=0) {
+    this.face(color, [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v]) =>
+      [x+(u*w*cos(angle)-v*h*sin(angle))/2,y+(u*w*sin(angle)+v*h*cos(angle))/2,z]));
+  }
+
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    g.scale(.001,.001,.001);
+    g.computeVertexNormals();
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+export function createExtra(id) {
+  const key = Object.hasOwn(builders,id) ? id : '?';
+  if (!cache.has(key)) {
+    const body = new Part();
+    let parts = [];
+    if (key === '?') body.box(wood,0,40,0,80,80,80);
+    else parts = builders[key](body) || [];
+    cache.set(key,[{part:body},...parts].map(({part,material=matte,pose}) =>
+      ({geometry:part.geometry(),material,pose})));
+  }
+
+  const group = new THREE.Group();
+  for (const {geometry,material,pose} of cache.get(key)) {
+    const mesh = new THREE.Mesh(geometry,material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+    if (pose) {
+      group.userData.animate = t => pose(mesh,t);
+      group.userData.animate(0);
+    }
+  }
+  return group;
+}
+
+function storehouse(p) {
+  // A raised granary with broad rat guards above the posts.
+  for (const x of [-277,173]) for (const z of [-270,10]) {
+    p.box(oak,x,49,z,42,98,42);
+    p.box(wood,x,81,z,78,15,78);
+  }
+  p.box(bark,-52,107,-130,566,30,384);
+  p.box(0xd59952,-52,182,-130,510,120,334);
+  for (const x of [-297,-126,22,193]) p.box(oak,x,181,38,22,122,16);
+  p.strip(0x392523,-52,180,39,126,116);
+  for (const x of [-212,108]) {
+    p.strip(wood,x,175,39,157,15,.5);
+    p.strip(wood,x,175,40,157,15,-.5);
+  }
+  for (let i=0; i<4; i++) p.box(wood,-52,106-30*i,83+36*i,120,22,40);
+  for (const x of [-111,7]) {
+    p.loft(oak,[rect(x,0,205,14,28),rect(x,125,59,14,28)]);
+  }
+
+  // Overlapping courses of bundled straw.
+  for (let i=0; i<3; i++) {
+    const y = 226+47*i, w = 640-102*i, d = 460-144*i;
+    p.loft([0xb5732c,[0xe3a33a,0xf4bc4e,0xffcf69][i]],[
+      rect(-52,y,-130,w,d),rect(-52,y+17,-130,w-6,d-6),
+      rect(-52,y+63,-130,w-130,d-158),
+    ],0xeeb14b,oak);
+  }
+  p.box(bark,-52,384,-130,344,26,42);
+  for (const x of [-165,61]) p.box(cream,x,385,-130,17,30,46);
+
+  // Bark and exposed end grain on a lashed stack of logs.
+  for (let row=0; row<3; row++) for (let i=0; i<3-row; i++) {
+    const x = 335+(i-1+row/2)*68, y = 38+row*58;
+    const end = 122-((i+row)%2)*19;
+    p.loft(i%2 ? oak : bark,[disk(x,y,-280,38,6),disk(x,y,end,38,6)]);
+    p.face(pine,disk(x,y,end+1,30,6));
+  }
+  for (const z of [-203,54]) {
+    p.prism(0xe1b170,z,19,[[236,10],[434,10],[434,53],[354,186],[316,186],[236,53]]);
+  }
+
+  // Open-mouthed clay jars with a painted shoulder.
+  for (const [x,z,h,c] of [[129,210,161,0xb7502e],[277,248,129,0xe17f46],[162,356,99,0xd15c36]]) {
+    const sections = [[0,32],[.47,48],[.62,46],[.82,23],[1,27],[1,16]];
+    p.loft([c,cream,c,c,pine],sections.map(([y,r]) => ring(x,y*h,z,r*h/100,6)),oak,null);
+  }
+
+  // Meat drying on a free-standing rack.
+  for (const x of [-404,-176]) {
+    p.box(oak,x,102,239,18,204,20);
+    p.box(bark,x,10,239,29,20,131);
+  }
+  p.box(wood,-290,190,239,280,17,22);
+  for (const [x,y] of [[-365,72],[-292,43],[-220,81]]) {
+    p.box(cream,x,165,239,13,58,14);
+    p.loft(0xc7372d,[rect(x-7,y,239,29,24),rect(x,y+35,239,53,34),rect(x,149,239,23,22)]);
+    p.strip(0xff9d79,x,y+34,257,32,7,.3);
+  }
+}
+
+function crate(p,x,y,z,w) {
+  const half = w/2, front = z+half;
+  p.box(wood,x,y+half,z,w,w,w);
+  for (const s of signs) {
+    p.strip(oak,x+s*.43*w,y+half,front+1,w*.14,w);
+    p.strip(pine,x,y+half+s*.43*w,front+2,w,.14*w);
+    p.face(pine,rect(x+s*.36*w,y+w+1,z,w*.13,w));
+  }
+  p.strip(pine,x,y+half,front+2,w*1.1,w*.12,PI/4);
+}
+
+function wheel(p,x,y,z,r,side,tire,hub) {
+  p.loft(tire,[disk(x,y,z-10,r,8),disk(x,y,z+10,r,8)]);
+  const plate = disk(x,y,z+side*11,r*.46,8);
+  p.face(hub,side>0 ? plate : plate.reverse());
+}
+
+function warehouse(p) {
+  p.box(0xc6b6a1,0,154,-158,736,308,448);
+  p.box(0x887c73,0,25,-158,766,50,464);
+  p.prism(0xe9d6ae,-158,449,[[-364,303],[364,303],[0,474]]);
+  for (const s of signs) {
+    // Terracotta roof with stepped tile courses and dark timber fascia.
+    for (let i=0; i<4; i++) {
+      const a = i*102, b = a+102, y = 494-i*48;
+      const roof = [[a,y-23],[b,y-71],[b,y-48],[a,y]].map(([x,h]) => [s*x,h]);
+      p.prism(i%2 ? 0xb8472b : 0xcb5a32,-158,514,s<0 ? roof.reverse() : roof,oak);
+    }
+    p.box(oak,s*345,176,68,32,260,28);
+    for (let i=0; i<4; i++) {
+      p.box(i%2 ? 0x998b80 : 0xa99d90,s*350,80+i*60,-158,53,56,460);
+    }
+    p.strip(bark,s*260,172,69,188,23,-s*1.03);
+    p.strip(oak,s*99,365,69,201,19,s*.49);
+    p.box(oak,s*158,138,79,26,276,40);
+  }
+  p.box(0xa93821,0,487,-158,40,26,522);
+  p.box(oak,0,300,73,740,32,38);
+  p.strip(oak,0,391,69,25,159);
+  p.box(oak,0,262,82,354,33,53);
+  p.box(dark,0,123,79,296,246,30);
+  for (const s of signs) {
+    const x = s*73;
+    p.box(bark,x,121,94,140,242,12);
+    for (let i=-1; i<=1; i++) p.strip(wood,x+35*i,121,102,5,242);
+    for (const y of [27,216]) p.strip(0xd2924d,x,y,103,137,21);
+    p.strip(pine,x,121,103,209,16,-s*.99);
+    p.box(iron,s*21,121,107,19,40,9);
+    p.strip(gold,s*21,124,113,11,12);
+  }
+
+  for (const [x,y,z] of [[-362,0,171],[-216,0,171],[-288,138,171],[-340,0,319]]) {
+    crate(p,x,y,z,138);
+  }
+  for (const [x,z] of [[-186,324],[-53,351]]) {
+    const profile = [[0,54],[21,60],[34,63],[75,68],[112,63],[125,60],[145,54]];
+    p.loft([bark,iron,wood,wood,iron,bark],profile.map(([y,r]) => ring(x,y,z,r,7)),pine,null);
+    p.face(bark,rect(x,146,z,8,96));
+  }
+
+  // Handcart loaded with another shipping crate.
+  for (const z of [206,316]) p.box(oak,194,76,z,444,17,17);
+  p.box(bark,302,91,261,237,26,165);
+  crate(p,321,104,261,116);
+  for (const s of signs) {
+    p.box(wood,302,129,261+s*77,238,67,13);
+    p.box(pine,302,162,261+s*77,243,11,16);
+    wheel(p,288,69,261+s*101,69/cos(PI/8),s,oak,wood);
+  }
+}
+
+function container(p,x,y,z,c,shade) {
+  p.box(c,x,y+68,z,345,136,162);
+  for (let i=-4; i<=4; i++) {
+    p.strip(shade,x+34*i,y+68,z+82,12,112);
+    p.face(shade,rect(x+34*i,y+137,z,12,145));
+  }
+  for (const s of signs) {
+    p.strip(shade,x+163*s,y+68,z+82,13,136);
+    p.strip(cream,x+145*s,y+113,z+83,17,16);
+    const end = x+s*174;
+    for (const dz of [-54,0,54]) {
+      const line = [[end,y+8,z+dz+4],[end,y+8,z+dz-4],[end,y+128,z+dz-4],[end,y+128,z+dz+4]];
+      p.face(shade,s>0 ? line : line.reverse());
+    }
+  }
+  p.strip(white,x-91,y+94,z+83,77,31);
+}
+
+function depot(p) {
+  p.box(0x8295a8,0,195,-216,816,390,402);
+  p.box(iron,0,37,-216,837,74,417);
+  p.box(0x365778,0,363,-216,843,53,429);
+  // Folded sheet roof. The same ridges run down both slopes.
+  for (let i=0; i<11; i++) {
+    const x = -440+80*i;
+    for (const s of signs) {
+      const points = [[0,0],[55,0],[63,14],[72,14],[80,0]];
+      for (let j=1; j<points.length; j++) {
+        const [a,h] = points[j-1], [b,k] = points[j];
+        const quad = [[x+a,390+h,-216+s*232],[x+b,390+k,-216+s*232],
+          [x+b,486+k,-216],[x+a,486+h,-216]];
+        p.face([0,0x9db3c3,0x657e95,silver,steel][j],s>0 ? quad : quad.reverse());
+      }
+    }
+  }
+  for (const s of signs) {
+    const x = s*439;
+    const gable = [[x,385,16],[x,385,-448],[x,486,-216]];
+    p.face(steel,s>0 ? gable : gable.reverse());
+    p.box(iron,0,382,-216+s*229,880,21,13);
+    const door = s*195;
+    p.box(navy,door,149,-5,324,298,34);
+    const height = s>0 ? 122 : 272;
+    p.box(silver,door,284-height/2,14,286,height,10);
+    for (let y=269; y>284-height; y-=34) p.strip(steel,door,y,21,286,5);
+    for (const side of signs) {
+      const post = door+side*154;
+      p.box(gold,post,65,24,22,130,26);
+      for (let i=0; i<3; i++) p.strip(dark,post,23+i*38,38,23,17,.47);
+    }
+    p.strip(gold,door,318,-12,99,19);
+  }
+  container(p,-244,0,134,0xe9582c,0xa33826);
+  container(p,-244,0,309,0x2379c9,0x195497);
+  container(p,-244,138,139,0x24ab99,0x147975);
+
+  const lift = new Part();
+  lift.box(iron,0,54,0,180,47,119);
+  lift.box(gold,18,90,0,161,48,124);
+  lift.box(gold,69,122,0,57,41,118);
+  lift.prism(0x407593,0,105,[[-58,113],[49,113],[49,189],[-41,189]]);
+  lift.strip(iron,-45,150,54,9,76,-.22);
+  lift.strip(iron,43,150,54,9,76);
+  lift.box(gold,0,195,0,130,17,130);
+  for (const s of signs) {
+    lift.box(dark,-92,129,s*47,15,223,15);
+    lift.box(iron,-143,29,s*36,115,10,13);
+    for (const x of [-57,59]) wheel(lift,x,34,65*s,34/cos(PI/8),s,dark,silver);
+  }
+  lift.box(gold,-92,219,0,20,20,115);
+  lift.box(orange,35,211,0,19,16,19);
+  lift.box(wood,-149,41,0,93,14,97);
+  lift.box(pine,-149,87,0,85,78,91);
+  lift.strip(oak,-149,87,47,14,78);
+  return [{part:lift,pose(mesh,t) {
+    mesh.position.set(.238+.102*sin(t*1.65),0,.25);
+  }}];
+}
+
+function vault(p) {
+  const leds = new Part();
+  // Chamfered shell with a recessed light strip wrapping the upper floor.
+  function shell(part,c,w,d,bottom,top,cap=null,base=null) {
+    const a = w/2, b = d/2, k = 57;
+    part.loft(c,[bottom,top].map(y =>
+      [[-a+k,b],[a-k,b],[a,b-k],[a,-b+k],[a-k,-b],[-a+k,-b],[-a,-b+k],[-a,b-k]]
+        .map(([x,z]) => [x,y,z-148])),cap,base);
+  }
+  shell(p,navy,787,551,0,65);
+  shell(p,white,800,562,65,329,white,white);
+  shell(p,navy,774,541,329,395);
+  shell(leds,cyan,780,547,347,378,cyan,cyan);
+  shell(p,white,810,570,395,477,white,white);
+  shell(p,silver,761,521,477,488,silver);
+  for (const s of signs) {
+    p.box(0xe6eef8,s*306,181,121,109,325,71);
+    p.box(blue,s*306,276,159,38,77,10);
+    leds.strip(cyan,s*306,276,166,13,57);
+    p.box(steel,s*401,185,-147,10,215,291);
+    for (let i=-1; i<=1; i++) p.box(white,s*407,185,-147+i*95,14,225,68);
+  }
+  // Landing circle and alignment marks.
+  p.loft(blue,[ring(0,489,-148,167,16),ring(0,489,-148,143,16)],null,null);
+  for (const s of signs) p.face(white,rect(57*s,490,-148,31,183));
+  p.face(white,rect(0,490,-148,86,31));
+
+  p.box(navy,0,156,134,433,312,29);
+  p.box(iron,0,164,149,329,222,6);
+  for (let y=194; y<=264; y+=24) p.strip(steel,0,y,154,320,8);
+  leds.strip(cyan,0,293,151,342,12);
+  p.box(navy,0,29,290,227,58,300);
+  for (let i=0; i<10; i++) p.face(silver,rect(0,59,162+i*28,205,17));
+  for (const s of signs) leds.box(cyan,111*s,58,291,8,7,298);
+
+  function cargo(x,y,z,c) {
+    p.box(c,x,y+49,z,128,98,121);
+    p.box(navy,x,y+87,z,134,18,127);
+    p.strip(white,x,y+49,z+62,67,23);
+    for (const s of signs) p.face(navy,rect(x+s*39,y+99,z,13,121));
+  }
+  cargo(0,60,221,orange);
+  cargo(0,60,364,blue);
+  for (const s of signs) {
+    cargo(227*s,0,230,blue);
+    cargo(369*s,0,230,white);
+    cargo(296*s,100,230,orange);
+    cargo(296*s,0,364,s>0 ? blue : white);
+  }
+
+  const drone = new Part();
+  drone.box(orange,0,-39,0,60,43,58);
+  drone.box(navy,0,-14,0,75,11,65);
+  drone.box(0x708daf,0,3,0,87,27,73);
+  drone.box(blue,0,5,37,55,14,8);
+  for (const s of signs) {
+    drone.box(navy,0,7,38*s,155,11,15);
+    for (const x of [-73,73]) {
+      drone.loft(iron,[ring(x,10,38*s,32,6),ring(x,22,38*s,32,6)],cyan);
+      drone.face(navy,rect(x,23,38*s,52,9));
+    }
+  }
+  return [{part:leds,material:glow},{part:drone,pose(mesh,t) {
+    const a = t*1.16;
+    mesh.position.set(.25*sin(a),.568+.009*sin(a*3),.235*cos(a)-.089);
+    mesh.rotation.y = a+PI/2;
+  }}];
+}
+
+function gate(p) {
+  // Each spandrel stops at the intrados, leaving a real tunnel along Z.
+  function arc(i,r) {
+    const a = (i/12-.5)*PI;
+    return [r*sin(a),145+r*cos(a)];
+  }
+  for (let i=0; i<12; i++) {
+    const a = arc(i,154), b = arc(i+1,154), c = arc(i+1,192), d = arc(i,192);
+    const color = i%2 ? 0xd6cbb5 : 0xbcae98;
+    for (const s of signs) {
+      const wall = [a,b,[b[0],356],[a[0],356]].map(v => [...v,166*s]);
+      const trim = [a,b,c,d].map(v => [...v,205*s]);
+      p.face(0x888888,s>0 ? wall : wall.reverse());
+      p.face(color,s>0 ? trim : trim.reverse());
+    }
+    p.face(color,[[...a,-205],[...b,-205],[...b,205],[...a,205]]);
+    p.face(color,[[...c,-205],[...d,-205],[...d,205],[...c,205]]);
+  }
+  p.box(0xafa795,0,363,0,326,21,382);
+  for (const s of signs) {
+    p.prism(0xe6d9bc,202*s,15,[[-19,299],[19,299],[27,347],[-27,347]]);
+    for (const x of [-108,0,108]) p.box(0xbab4a8,x,394,156*s,57,41,58);
+
+    const x = 297*s;
+    p.box(0x777578,x,182,0,286,364,385);
+    for (let i=0; i<6; i++) {
+      const y = 29+i*58;
+      const edge = x+144*s;
+      const outer = [[edge,y-27,s*191],[edge,y-27,-s*191],
+        [edge,y+27,-s*191],[edge,y+27,s*191]];
+      p.face(i%2 ? 0x9e9b95 : 0xaaa79f,outer);
+      for (const side of signs) {
+        const w = 143+side*(i%2 ? 39 : -39);
+        const mid = x+side*(143-w/2);
+        const c = side*s>0 ? 0xada9a0 : 0x979596;
+        p.strip(c,mid,y,194,w-4,54);
+        p.face(c,[[mid-w/2+2,y-27,-194],[mid-w/2+2,y+27,-194],
+          [mid+w/2-2,y+27,-194],[mid+w/2-2,y-27,-194]]);
+      }
+    }
+    p.box(0x777777,x,350,0,302,26,405);
+    p.box(0xc6c1b7,x,374,0,306,23,412);
+    for (const side of signs) {
+      for (const dx of [-113,0,113]) p.box(0xb1aea6,x+dx,414,167*side,72,58,72);
+      p.box(0xb1aea6,x+113*side,414,0,72,58,95);
+      p.box(0x35363e,x,251,196*side,23,91,6);
+      p.box(0xcac5ba,x,203,196*side,60,12,14);
+      p.box(0xccc4b3,172*s,72,189*side,42,144,28);
+      p.box(0xb5a792,172*s,146,189*side,49,19,36);
+    }
+  }
+
+  // A forked pennant, folded so it is also visible from overhead.
+  p.box(oak,0,462,0,12,176,12);
+  p.box(gold,0,542,0,19,16,19);
+  for (const points of [
+    [[0,459,0],[86,448,27],[86,524,27],[0,535,0]],
+    [[86,448,27],[193,459,-6],[148,493,8]],
+    [[86,448,27],[148,493,8],[86,524,27]],
+    [[86,524,27],[148,493,8],[193,535,-6]],
+  ]) {
+    p.face(blue,points);
+    p.face(0x1553b7,points.slice().reverse());
+  }
+  p.face(cream,[[21,495,8],[48,466,17],[75,488,25],[48,518,17]]);
+}
+
+function road(p,c,top=c) {
+  // All four edges meet at y=17, with no raised border.
+  p.loft(c,[rect(0,7,0,1000,1000),rect(0,17,0,1000,1000)],top);
+}
+
+function dirt(p) {
+  road(p,0xb1895d);
+  for (const [x,z,r] of [[-429,-316,27],[-387,-287,14],[139,-448,22],[168,-419,13],
+    [447,59,31],[405,87,18],[-59,441,19],[-395,377,24],[416,315,16],[-449,61,16]]) {
+    p.loft(0x958475,[ring(x,17,z,r,5),ring(x+3,17+r*.53,z,r*.6,5)],0xc5b19a,null);
+  }
+}
+
+function stone(p) {
+  const mortar = 0x696867;
+  road(p,mortar,null);
+  const colors = [0xaaa69b,0x989694,0xb3afa6,0xa4a19e,0xa19f99];
+  // Tile the top plane with stones and joints, including half joints at the edges.
+  for (let row=0; row<8; row++) {
+    const z = -437.5+125*row;
+    for (const s of signs) p.face(mortar,rect(0,17,z+s*59.75,1000,5.5));
+    for (let i=0; i<5+row%2; i++) {
+      const start = -500+200*i-100*(row%2);
+      const a = Math.max(-500,start)+5, b = Math.min(500,start+200)-5;
+      const c = colors[(row*3+i*2+row*i)%colors.length];
+      const points = [[a,17,z+48],[a+10,17,z+57],[b-10,17,z+57],[b,17,z+48],
+        [b,17,z-48],[b-10,17,z-57],[a+10,17,z-57],[a,17,z-48]];
+      p.face(c,points);
+      for (const x of [a-2.5,b+2.5]) p.face(mortar,rect(x,17,z,5,114));
+      const corners = rect((a+b)/2,17,z,b-a,114);
+      corners.forEach((v,k) => p.face(mortar,[v,points[2*k+1],points[2*k]]));
+    }
+  }
+}
+
+function asphalt(p) {
+  road(p,0x474b53);
+}

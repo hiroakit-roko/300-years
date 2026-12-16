@@ -286,3 +286,29 @@ span.big { font-size: 40px; min-width: 0; min-height: 0; background: none; borde
 /* 眺めるモード：操作部を隠す */
 body.cine #hud > *:not(#top):not(#ctl):not(#toasts), body.cine #top > *:not(#eraChip), body.cine #ctl > *:not(#btnCine), body.cine #coach, body.cine #ring, body.cine #tip { opacity: 0; pointer-events: none; transition: opacity 0.4s; }
 body.cine #btnCine { background: var(--gold); color: #10141c; }
+
+/* ---- 侵攻・兵・説明 ---- */
+#raid { position: fixed; top: 134px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-radius: 14px; background: #2a1518ee; border: 1px solid #ff5a5a; font-size: 13px; color: var(--fg, #e8ecf3); }
+#raid .ic { font-size: 20px; }
+#raid .left { color: var(--dim); font-variant-numeric: tabular-nums; }
+#raid.live { animation: pulse 0.8s infinite; background: #5a1a1eee; }
+#army { position: fixed; left: 10px; top: 50%; display: flex; flex-direction: column; gap: 6px; }
+.ub { position: relative; width: 46px; height: 46px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); font-size: 22px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.ub small { font-size: 10px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.ub i { position: absolute; left: 0; bottom: 0; height: 3px; background: #ffd166; }
+.ub.on { border-color: #7dd3ff; box-shadow: 0 0 0 2px #7dd3ff66; }
+.ub.down { filter: grayscale(1); opacity: 0.6; }
+#unit { position: fixed; left: 64px; top: 50%; width: 210px; background: var(--bg2); border: 1px solid #7dd3ff88; border-radius: 14px; padding: 10px 12px; backdrop-filter: blur(10px); box-shadow: 0 8px 24px #0008; }
+#unit .hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.tipline { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--dim); white-space: normal; }
+#card .tipline { max-width: 230px; }
+#hint { position: fixed; z-index: 40; max-width: 250px; padding: 8px 11px; border-radius: 12px; background: #10141cf5; border: 1px solid var(--line); font-size: 12px; line-height: 1.55; pointer-events: none; box-shadow: 0 8px 24px #000a; }
+#hint b { font-size: 13px; }
+#hint small { margin-left: 8px; color: var(--dim); }
+#hint p { margin: 4px 0 0; color: #c9d1dd; }
+#hint p.ng { color: var(--ng); }
+.chip.full b { color: #ffb14a; }
+.chip.full { border-color: #ffb14a88; }
+[data-tip] { cursor: help; }
+button[data-tip] { cursor: pointer; }
+body.cine #raid, body.cine #army, body.cine #unit, body.cine #hint { opacity: 0; pointer-events: none; }

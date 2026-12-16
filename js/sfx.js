@@ -107,6 +107,17 @@ const S = {
     for (let i = 0; i < 6; i++) noise({ at: at + 0.55 + Math.random() * 0.5, d: 0.04, vol: 0.05, f: 6000 + Math.random() * 3000, q: 3, rev: 0.5 });
   },
   launch() { noise({ d: 6, vol: 0.5, f: 150, type: 'lowpass', slide: 900, a: 1.2, rev: 0.5 }); tone(40, { d: 6, vol: 0.4, a: 1, slide: 70 }); noise({ at: 1, d: 5, vol: 0.12, f: 5000, type: 'highpass', a: 1, rev: 0.6 }); },
+  /** 戦いの音：弾の種類ごと */
+  shot(kind) {
+    if (kind === 'melee') { knock(0, 300 + Math.random() * 200, 0.12); noise({ d: 0.04, vol: 0.06, f: 3000 }); }
+    else if (kind === 'arrow' || kind === 'bolt') { noise({ d: 0.12, vol: 0.09, f: 2500, q: 3, slide: 900, rev: 0.2 }); tone(kind === 'bolt' ? 180 : 320, { d: 0.06, vol: 0.06, type: 'triangle' }); }
+    else if (kind === 'ball' || kind === 'rocket') { noise({ d: 0.35, vol: 0.3, f: 700, type: 'lowpass', slide: 90, rev: 0.4 }); tone(80, { d: 0.25, vol: 0.25, slide: 40 }); }
+    else if (kind === 'laser') { tone(1800, { d: 0.18, vol: 0.08, type: 'sawtooth', slide: 300, lp: 5000, rev: 0.4 }); }
+    else { noise({ d: 0.05, vol: 0.16, f: 1800, q: 0.8, rev: 0.25 }); tone(140, { d: 0.05, vol: 0.1, slide: 70 }); }
+  },
+  fall(foe) { tone(foe ? 200 : 330, { d: 0.22, vol: 0.1, type: 'sawtooth', lp: 900, slide: foe ? 70 : 160, rev: 0.2 }); },
+  /** 敵襲の角笛 */
+  horn() { brass(147, 0, 0.9, 0.14); brass(147 * 1.5, 0.05, 0.9, 0.06); brass(131, 1.0, 1.3, 0.14); tone(55, { d: 2.2, vol: 0.18, a: 0.2 }); },
   story() { bell(392, 0, 0.07, 1.6); bell(587, 0.12, 0.06, 1.6); },
   quest() { S.coin(); bell(1319, 0.2, 0.07, 0.8); },
 };

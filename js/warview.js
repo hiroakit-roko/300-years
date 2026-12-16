@@ -1,0 +1,205 @@
+// 侵攻と防衛の表示：主人公・兵・敵・弾・体力バー・選択の輪（モデルは war.js）
+import * as THREE from 'three';
+import { createWar } from './war.js';
+import { createScene } from './scenes.js';
+import { createActor } from './life.js';
+import { BUILDINGS as B, UNITS, FOES } from './data.js';
+import { unitMaxHp, bldMaxHp, raidInfo } from './battle.js';
+
+const SC = 1.5;   // 兵の見やすさ
+const BIG = { tank: 1.15, mech: 1.1, ram: 1.15, armored: 1.15, warmech: 1.1, horseman: 1.3 };
+let white = null;
+const tex = () => (white ||= new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)) && ((white.needsUpdate = true), white);
+
+class Bar {
+  constructor(parent, color) {
+    this.bg = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(), color: '#10141c', depthTest: false, transparent: true, opacity: 0.8 }));
+    this.fg = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(), color, depthTest: false }));
+    for (const sp of [this.bg, this.fg]) { sp.renderOrder = 6; parent.add(sp); }
+    this.bg.renderOrder = 5;
+    this.bg.visible = this.fg.visible = false;
+  }
+  set(x, y, z, k, show, w = 0.34) {
+    show = !!show;
+    this.bg.visible = this.fg.visible = show;
+    if (!show) return;
+    this.bg.scale.set(w + 0.02, 0.055, 1); this.fg.scale.set(Math.max(0.001, w * Math.max(0, Math.min(1, k))), 0.035, 1);
+    this.bg.position.set(x, y, z); this.fg.position.set(x, y, z);
+  }
+  dispose(parent) { parent.remove(this.bg, this.fg); }
+}
+
+export class WarView {
+  constructor(scene, view) {
+    this.view = view;
+    this.g = new THREE.Group();
+    scene.add(this.g);
+    this.ents = new Map();      // uid -> { obj, bar, type, foe }
+    this.shots = []; this.pool = {};
+    this.props = [];            // { obj, until }
+    this.bbars = new Map();     // タイル番号 -> Bar
+    this.rings = [];
+    this.ringGeo = new THREE.RingGeometry(0.16, 0.21, 24).rotateX(-Math.PI / 2);
+    this.ringMat = new THREE.MeshBasicMaterial({ color: '#7dd3ff', transparent: true, opacity: 0.95, depthTest: false });
+    this.fire = new Map();      // 塔のタイル番号 -> 発砲の残り時間
+    this.t = 0; this.acc = 0;
+    this.warn = null; this.banner = null;
+  }
+  reset() {
+    for (const e of this.ents.values()) { this.g.remove(e.obj); e.bar.dispose(this.g); }
+    this.ents.clear();
+    for (const sh of this.shots) this.g.remove(sh.obj);
+    this.shots.length = 0;
+    for (const p of this.props) this.g.remove(p.obj);
+    this.props.length = 0;
+    for (const b of this.bbars.values()) b.dispose(this.g);
+    this.bbars.clear();
+    if (this.warn) { this.g.remove(this.warn); this.warn = null; }
+  }
+  #make(o, foe) {
+    let obj;
+    if (o.type === 'hero') {
+      obj = new THREE.Group();
+      const walk = createActor('scientist'), pose = createScene('hero');
+      walk.scale.setScalar(1.15); pose.scale.setScalar(1.05);
+      const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), new THREE.MeshBasicMaterial({ color: '#ffd166' }));
+      mark.position.y = 0.3;
+      obj.add(walk, pose, mark);
+      obj.userData = { walk, pose, mark };
+    } else obj = createWar(o.type);
+    const sc = SC * (BIG[o.type] ? BIG[o.type] / 1.3 : 1);
+    obj.scale.setScalar(sc);
+    this.g.add(obj);
+    return { obj, type: o.type, foe, sc, bar: new Bar(this.g, foe ? '#ff5a5a' : o.type === 'hero' ? '#ffd166' : '#6fd08c'), rot: o.a || 0 };
+  }
+  #syncList(list, foe, s, ox, oz, dt, sel, seen) {
+    for (const o of list) {
+      let e = this.ents.get(o.uid);
+      if (e && e.type !== o.type) { this.g.remove(e.obj); e.bar.dispose(this.g); e = null; }
+      if (!e) { e = this.#make(o, foe); this.ents.set(o.uid, e); }
+      seen.add(o.uid);
+      const obj = e.obj, x = o.x + ox, z = o.y + oz;
+      let df = (o.a ?? e.rot) - e.rot;
+      while (df > Math.PI) df -= 2 * Math.PI;
+      while (df < -Math.PI) df += 2 * Math.PI;
+      e.rot += df * Math.min(1, dt * 10);
+      obj.position.set(x, 0, z);
+      obj.rotation.y = e.rot;
+      const act = o.down ? 'idle' : o.act || 'idle';
+      if (o.type === 'hero') {
+        const u = obj.userData, moving = act === 'walk';
+        u.walk.visible = moving; u.pose.visible = !moving;
+        (moving ? u.walk : u.pose).userData.animate(this.t, true);
+        u.mark.position.y = 0.3 + Math.sin(this.t * 3) * 0.02; u.mark.rotation.y = this.t * 2;
+        obj.rotation.x = o.down ? -Math.PI / 2 : 0;
+        obj.position.y = o.down ? 0.04 : 0;
+      } else obj.userData.animate?.(this.t + (o.uid % 7) * 0.13, act);
+      const max = foe ? o.max : unitMaxHp(s, o), k = o.hp / max;
+      const top = (foe ? (FOES[o.type].fly ? 0.5 : 0.3) : 0.32) * e.sc / SC * 1.5 + (BIG[o.type] ? 0.25 : 0);
+      e.bar.set(x, top, z, k, !o.down && (k < 0.999 || (sel && sel.includes(o.uid))));
+    }
+  }
+  /** 画面上の地点（タイル座標）に近い味方を返す */
+  pickUnit(s, x, y, r = 0.42) {
+    let best = null, bd = r;
+    for (const u of s.units || []) { const d = Math.hypot(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; } }
+    return best;
+  }
+  /** 移動先の旗を少しの間立てる */
+  flag(x, y, ox, oz) {
+    if (!this.banner) { this.banner = createWar('banner'); this.banner.scale.setScalar(1.3); this.g.add(this.banner); }
+    this.banner.visible = true; this.banner.position.set(x + ox, 0, y + oz); this.bannerUntil = this.t + 1.6;
+  }
+  #shot(e, ox, oz) {
+    const v = this.view;
+    if (e.tower != null) {
+      const m = v.models.get(e.tower);
+      if (m) { m.g.userData.aim?.(Math.atan2(e.tx - e.x, e.ty - e.y) - m.g.rotation.y); this.fire.set(e.tower, 0.25); }
+    }
+    if (e.kind === 'melee') { v.burst(e.tx - 0.5, e.ty - 0.5, 1, e.bld ? '#cbb89a' : '#ffffff'); return; }
+    const obj = (this.pool[e.kind] ||= []).pop() || createWar(e.kind);
+    const a = new THREE.Vector3(e.x + ox, e.h, e.y + oz), b = new THREE.Vector3(e.tx + ox, e.fly ? 0.45 : 0.14, e.ty + oz);
+    const d = a.distanceTo(b), laser = e.kind === 'laser';
+    obj.visible = true; obj.scale.set(1.6, 1.6, laser ? d / 0.5 : 1.6);
+    obj.position.copy(laser ? a.clone().lerp(b, 0.5) : a);
+    obj.lookAt(b);
+    this.g.add(obj);
+    this.shots.push({ obj, a, b, t: 0, life: laser ? 0.12 : d / (e.kind === 'arrow' || e.kind === 'bolt' ? 7 : e.kind === 'ball' || e.kind === 'rocket' ? 6 : 14), kind: e.kind, laser, arc: e.kind === 'ball' || e.kind === 'arrow' ? d * 0.12 : 0, foe: e.foe });
+  }
+  /** battle.js の出来事を画面に反映する */
+  event(e, s, ox, oz) {
+    const v = this.view;
+    if (e.t === 'shot') this.#shot(e, ox, oz);
+    else if (e.t === 'die') v.burst(e.x - 0.5, e.y - 0.5, 6, e.foe ? '#5a2020' : '#9fc4ff');
+    else if (e.t === 'raze') {
+      v.burst(e.x, e.y, 22, '#6d6258');
+      const obj = createWar('rubble');
+      obj.position.set(e.x + 0.5 + ox, 0, e.y + 0.5 + oz); obj.rotation.y = Math.random() * 6.28;
+      this.g.add(obj); this.props.push({ obj, until: this.t + 45, tile: e.y * s.w + e.x });
+    } else if (e.t === 'loot') v.burst(e.x, e.y, 4, '#ffd166');
+    else if (e.t === 'down') v.burst(e.x - 0.5, e.y - 0.5, 10, '#ffffff');
+  }
+  update(dt, sp, s, ox, oz, sel) {
+    if (!s || !s.units) return;
+    this.t += dt;
+    const seen = new Set();
+    this.#syncList(s.units, false, s, ox, oz, dt, sel, seen);
+    this.#syncList(s.foes, true, s, ox, oz, dt, null, seen);
+    for (const [uid, e] of this.ents) if (!seen.has(uid)) { this.g.remove(e.obj); e.bar.dispose(this.g); this.ents.delete(uid); }
+    // 選択の輪
+    const n = sel ? sel.length : 0;
+    while (this.rings.length < n) { const r = new THREE.Mesh(this.ringGeo, this.ringMat); r.renderOrder = 4; this.g.add(r); this.rings.push(r); }
+    this.rings.forEach((r, k) => {
+      const u = k < n && s.units.find((q) => q.uid === sel[k]);
+      r.visible = !!u;
+      if (u) { r.position.set(u.x + ox, 0.03, u.y + oz); r.scale.setScalar(1 + Math.sin(this.t * 5) * 0.06); }
+    });
+    if (this.banner && this.banner.visible) { this.banner.userData.animate?.(this.t); if (this.t > this.bannerUntil) this.banner.visible = false; }
+    // 弾
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const sh = this.shots[i];
+      sh.t += dt * Math.max(1, Math.min(sp, 3));
+      const k = sh.t / sh.life;
+      if (k >= 1) {
+        sh.obj.visible = false; this.g.remove(sh.obj); this.pool[sh.kind].push(sh.obj); this.shots.splice(i, 1);
+        if (sh.kind === 'ball' || sh.kind === 'rocket') this.view.burst(sh.b.x - ox - 0.5, sh.b.z - oz - 0.5, 7, '#ffb066');
+        continue;
+      }
+      if (!sh.laser) {
+        sh.obj.position.lerpVectors(sh.a, sh.b, k);
+        sh.obj.position.y += Math.sin(k * Math.PI) * sh.arc;
+      }
+    }
+    // 塔の反動・発光
+    for (const [i, left] of this.fire) {
+      const m = this.view.models.get(i);
+      if (m) m.g.userData.animate?.(this.t, left > 0);
+      if (left <= 0) this.fire.delete(i); else this.fire.set(i, left - dt);
+    }
+    // 瓦礫・予告の旗・建物の体力
+    for (let i = this.props.length - 1; i >= 0; i--) {
+      const p = this.props[i];
+      if (this.t > p.until || s.b[p.tile]) { this.g.remove(p.obj); this.props.splice(i, 1); }
+    }
+    const ri = raidInfo(s);
+    if (ri) {
+      if (!this.warn) { this.warn = createWar('warn'); this.warn.scale.setScalar(1.6); this.g.add(this.warn); this.camp = createWar('camp'); this.warn.add(this.camp); this.camp.scale.setScalar(0.62); this.camp.position.set(0.35, 0, 0.35); }
+      this.warn.visible = true; this.warn.position.set(ri.x + 0.5 + ox, 0, ri.y + 0.5 + oz);
+      this.warn.userData.animate?.(this.t); this.camp.userData.animate?.(this.t);
+    } else if (this.warn) this.warn.visible = false;
+    this.acc += dt;
+    if (this.acc > 0.2) {
+      this.acc = 0;
+      const live = new Set();
+      for (let i = 0; i < s.b.length; i++) {
+        const b = s.b[i];
+        if (!b || b.hp == null) continue;
+        live.add(i);
+        let bar = this.bbars.get(i);
+        if (!bar) { bar = new Bar(this.g, '#ffb14a'); this.bbars.set(i, bar); }
+        bar.set((i % s.w) + 0.5 + ox, 0.95, ((i / s.w) | 0) + 0.5 + oz, b.hp / bldMaxHp(B[b.id]), true, 0.6);
+      }
+      for (const [i, bar] of this.bbars) if (!live.has(i)) { bar.dispose(this.g); this.bbars.delete(i); }
+    }
+  }
+}

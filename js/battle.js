@@ -1,0 +1,329 @@
+// 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
+import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, RAID, DIFFS, RES_KEYS } from './data.js';
+import { recalc, log, terrR, canAfford } from './sim.js';
+
+const rnd = Math.random;
+const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+/** 描画・音のための出来事（main が毎フレーム取り出す）: {t:'shot'|'hit'|'die'|'raze'|'warn'|'start'|'end'|'loot'|'down', ...} */
+export const events = [];
+
+const heroHp = (era) => Math.round(UNITS.hero.hp * Math.pow(era + 1, 1.7));
+const heroDmg = (era) => UNITS.hero.dmg * Math.pow(era + 1, 1.9);
+export const unitMaxHp = (s, u) => (u.type === 'hero' ? heroHp(s.era) : UNITS[u.type].hp);
+export const bldMaxHp = (def) => def.hp || 60 * (def.era + 1) * (def.era + 1);
+const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.WATER && s.terrain[y * s.w + x] !== T.MOUNTAIN;
+const onRoad = (s, x, y) => { const b = s.b[Math.floor(y) * s.w + Math.floor(x)]; return b && B[b.id].road; };
+
+/** 新規開始・古いセーブの読み込み時に、戦いの状態を用意する */
+export function init(s) {
+  s.uid ||= 1;
+  s.units ||= [];
+  s.foes ||= [];
+  s.raid ||= { n: 0, at: RAID.first };
+  if (!s.units.some((u) => u.type === 'hero')) s.units.push({ uid: s.uid++, type: 'hero', x: s.cx + 0.5, y: s.cy + 1.45, hp: heroHp(s.era) });
+  recalc(s);
+}
+
+// ---------- 兵 ----------
+export const army = (s) => s.units.filter((u) => u.type !== 'hero');
+export function trainInfo(s) {
+  const type = UNIT_OF_ERA[s.era], def = UNITS[type], n = army(s).length;
+  return { type, def, n, cap: s.st.ucap, ok: n < s.st.ucap && canAfford(s, def.cost), full: n >= s.st.ucap };
+}
+/** (x,y) の建物（兵舎・城・集落）のそばに兵を1体出す */
+export function train(s, x, y) {
+  const t = trainInfo(s);
+  if (!t.ok) return false;
+  for (const k in t.def.cost) s.res[k] -= t.def.cost[k];
+  const a = rnd() * 6.28;
+  s.units.push({ uid: s.uid++, type: t.type, x: x + 0.5 + Math.cos(a) * 0.75, y: y + 0.5 + Math.sin(a) * 0.75, hp: t.def.hp });
+  recalc(s);
+  return true;
+}
+/** 時代が進んだら兵の装備を新しくし、全員を回復する */
+export function onEra(s) {
+  for (const u of s.units) {
+    if (u.type !== 'hero') u.type = UNIT_OF_ERA[s.era];
+    u.hp = unitMaxHp(s, u);
+  }
+}
+/** 経路（タイル中心の列）。水と山は通れない。届かなければ一番近いところまで */
+function findPath(s, x0, y0, x1, y1) {
+  const sx = Math.floor(x0), sy = Math.floor(y0), gx = Math.floor(x1), gy = Math.floor(y1);
+  if (!passable(s, sx, sy)) return [];
+  const prev = new Int32Array(s.w * s.h).fill(-1), q = [sy * s.w + sx];
+  prev[q[0]] = q[0];
+  let best = q[0], bd = Math.hypot(sx - gx, sy - gy);
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % s.w, y = (i / s.w) | 0;
+    const d = Math.hypot(x - gx, y - gy);
+    if (d < bd) { bd = d; best = i; }
+    if (x === gx && y === gy) break;
+    for (const [dx, dy] of D4) {
+      const nx = x + dx, ny = y + dy, j = ny * s.w + nx;
+      if (passable(s, nx, ny) && prev[j] < 0) { prev[j] = i; q.push(j); }
+    }
+  }
+  const out = [];
+  for (let i = best; prev[i] !== i; i = prev[i]) out.push([(i % s.w) + 0.5, ((i / s.w) | 0) + 0.5]);
+  out.reverse();
+  // 目的地のタイルに届いたときは、押した地点そのものを終点にする
+  if (best === gy * s.w + gx) { if (out.length) out[out.length - 1] = [x1, y1]; else out.push([x1, y1]); }
+  return out;
+}
+/** 選んだ兵に移動を命じる（複数なら少しずつ散らして並べる） */
+export function order(s, uids, x, y) {
+  const list = s.units.filter((u) => uids.includes(u.uid) && !u.down);
+  list.forEach((u, k) => {
+    const ring = Math.ceil(Math.sqrt(k + 1)) - 1, a = k * 2.4;
+    const tx = x + Math.cos(a) * ring * 0.32, ty = y + Math.sin(a) * ring * 0.32;
+    u.path = findPath(s, u.x, u.y, passable(s, Math.floor(tx), Math.floor(ty)) ? tx : x, passable(s, Math.floor(tx), Math.floor(ty)) ? ty : y);
+    u.hold = false;
+  });
+  return list.length;
+}
+
+// ---------- 敵の進路（集落までの距離の場） ----------
+const FIELD = new WeakMap();
+const tileCost = (s, i) => {
+  const b = s.b[i];
+  if (!b) return 1;
+  const d = B[b.id];
+  return d.road ? 0.6 : d.fixed ? 1 : d.wall ? 6 + bldMaxHp(d) / 40 : d.tw ? 9 : 4;
+};
+function field(s) {
+  let f = FIELD.get(s);
+  if (f && f.tick === s.tick) return f.d;
+  const d = new Float32Array(s.w * s.h).fill(1e9), q = [s.cy * s.w + s.cx];
+  d[q[0]] = 0;
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % s.w, y = (i / s.w) | 0;
+    for (const [dx, dy] of D4) {
+      const nx = x + dx, ny = y + dy, j = ny * s.w + nx;
+      if (!passable(s, nx, ny)) continue;
+      const nd = d[i] + tileCost(s, j);
+      if (nd < d[j] - 1e-6) { d[j] = nd; q.push(j); }
+    }
+  }
+  FIELD.set(s, { tick: s.tick, d });
+  return d;
+}
+
+// ---------- 侵攻 ----------
+const wealth = (s) => { let a = 0, n = 0; for (const r of RES_KEYS) if (r !== 'know') { a += Math.min(1, s.res[r] / Math.max(1, s.st.store)); n++; } return a / n; };
+function plan(s) {
+  const era = s.era, r = s.raid, d = field(s), R = terrR(s) + 2.5;
+  // 領土の少し外で、集落まで歩いて来られる場所を探す
+  let spot = null;
+  for (let k = 0; k < 60 && !spot; k++) {
+    const a = rnd() * 6.283, x = Math.round(s.cx + Math.cos(a) * R), y = Math.round(s.cy + Math.sin(a) * R);
+    if (passable(s, x, y) && !s.b[y * s.w + x] && d[y * s.w + x] < 1e8) spot = { x, y };
+  }
+  if (!spot) { r.at = s.tick + 60; return; }
+  const w = wealth(s), diff = [0.7, 1, 1.4][s.diff] ?? 1;
+  const n = Math.max(2, Math.min(36, Math.round((2.5 + r.n * 1.1 + era * 1.4) * diff * (1 + w * 0.6))));
+  const kinds = FOES_OF_ERA[era], list = [];
+  for (let k = 0; k < n; k++) {
+    let id = kinds[Math.floor(rnd() * kinds.length)];
+    if (id === 'ram' && (list.filter((q) => q === 'ram').length >= 1 + Math.floor(n / 8) || k < 2)) id = kinds[0];
+    list.push(id);
+  }
+  r.plan = { x: spot.x, y: spot.y, list, total: n, rich: w > 0.6 };
+  events.push({ t: 'warn', x: spot.x, y: spot.y });
+  log(s, '⚔️', `敵が近づいている（${n}）`, 'bad');
+}
+function spawn(s) {
+  const r = s.raid, p = r.plan, id = p.list.pop(), def = FOES[id], k = 1 + r.n * 0.05;
+  s.foes.push({ uid: s.uid++, type: id, x: p.x + 0.5 + (rnd() - 0.5) * 0.8, y: p.y + 0.5 + (rnd() - 0.5) * 0.8, hp: def.hp * k, max: def.hp * k, cd: rnd(), lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 });
+}
+function endRaid(s) {
+  const r = s.raid, win = !r.fled;
+  const gold = Math.round(8 * Math.pow(s.era + 1, 2.2) * (r.killed || 0) * 0.5);
+  if (r.killed) s.res.gold += gold;
+  log(s, win ? '🛡️' : '💢', win ? `侵攻を退けた 💰+${gold}` : `略奪された（${r.fled}）`, win ? 'good' : 'bad');
+  events.push({ t: 'end', win });
+  s.raidsWon = (s.raidsWon || 0) + (win ? 1 : 0);
+  s.raid = { n: r.n + 1, at: s.tick + RAID.every[0] + Math.floor(rnd() * (RAID.every[1] - RAID.every[0])) };
+}
+export function raidInfo(s) {
+  const r = s.raid;
+  if (!r) return null;
+  if (r.live) return { live: true, left: s.foes.length + r.plan.list.length, total: r.plan.total, x: r.plan.x, y: r.plan.y };
+  if (r.plan) return { live: false, in: Math.max(0, r.at - s.tick), total: r.plan.total, kinds: [...new Set(r.plan.list)], rich: r.plan.rich, x: r.plan.x, y: r.plan.y };
+  return null;
+}
+
+// ---------- 戦い ----------
+function hurtUnit(s, u, dmg) {
+  u.hp -= dmg;
+  if (u.hp > 0) return;
+  if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '主人公が倒れた', 'bad'); }
+  else { u.dead = true; events.push({ t: 'die', x: u.x, y: u.y, foe: false }); }
+}
+function hurtFoe(s, f, dmg) {
+  if (f.dead) return;
+  f.hp -= dmg;
+  if (f.hp <= 0) { f.dead = true; s.raid.killed = (s.raid.killed || 0) + 1; events.push({ t: 'die', x: f.x, y: f.y, foe: true }); }
+}
+function hurtBld(s, i, dmg) {
+  const b = s.b[i];
+  if (!b) return;
+  const def = B[b.id];
+  b.hp = (b.hp ?? bldMaxHp(def)) - dmg;
+  b.hit = s.tick;
+  if (b.hp > 0) return;
+  s.b[i] = null;
+  events.push({ t: 'raze', x: i % s.w, y: (i / s.w) | 0, id: b.id });
+  log(s, '🔥', `${def.name} が壊された`, 'bad');
+  recalc(s);
+  FIELD.delete(s);
+}
+/** 集落に取りついた敵が資源と人をさらっていく */
+function loot(s, f) {
+  for (const r of RES_KEYS) if (r !== 'know') s.res[r] -= Math.min(s.res[r], Math.max(1, s.res[r] * 0.02));
+  f.loot++;
+  if (f.loot % 3 === 0 && s.pop > 3) s.pop--;
+  events.push({ t: 'loot', x: s.cx, y: s.cy });
+  if (f.loot >= 6) { f.dead = true; f.fled = true; s.raid.fled = (s.raid.fled || 0) + 1; }
+}
+const nearest = (list, x, y, r, skip) => {
+  let best = null, bd = r;
+  for (const o of list) {
+    if (o.dead || o.down || (skip && skip(o))) continue;
+    const d = Math.hypot(o.x - x, o.y - y);
+    if (d < bd) { bd = d; best = o; }
+  }
+  return best;
+};
+function walk(s, o, tx, ty, sp, dt) {
+  const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy);
+  if (d < 1e-4) return true;
+  const st = sp * (onRoad(s, o.x, o.y) ? 1.6 : 1) * dt;
+  o.a = Math.atan2(dx, dy);
+  if (d <= st) { o.x = tx; o.y = ty; return true; }
+  const nx = o.x + (dx / d) * st, ny = o.y + (dy / d) * st;
+  if (!o.fly && !passable(s, Math.floor(nx), Math.floor(ny))) return true;
+  o.x = nx; o.y = ny;
+  return false;
+}
+
+const TOWERS = new WeakMap();
+function towers(s) {
+  let t = TOWERS.get(s);
+  if (t && t.tick === s.tick) return t.list;
+  const list = [];
+  for (let i = 0; i < s.b.length; i++) if (s.b[i] && B[s.b[i].id].tw) list.push(i);
+  const cd = t ? t.cd : new Map();
+  TOWERS.set(s, { tick: s.tick, list, cd });
+  return list;
+}
+
+/** dt 秒ぶん戦いを進める（ゲーム内の秒。1 tick = 1 秒） */
+export function step(s, dt) {
+  if (!s.units) init(s);
+  const r = s.raid, hero = s.units.find((u) => u.type === 'hero');
+  // 侵攻の予告 → 開始 → 終了
+  if (!r.live && !r.plan && s.tick >= r.at - RAID.warn) plan(s);
+  if (!r.live && r.plan && s.tick >= r.at) { r.live = true; r.gap = 0; r.killed = 0; r.fled = 0; events.push({ t: 'start' }); }
+  if (r.live && r.plan.list.length) { r.gap -= dt; if (r.gap <= 0) { spawn(s); r.gap = 0.45 + rnd() * 0.5; } }
+  if (r.live && !r.plan.list.length && !s.foes.length) endRaid(s);
+
+  const weak = s.unpaid ? 0.5 : 1;
+  const lead = (x, y) => (hero && !hero.down && Math.hypot(hero.x - x, hero.y - y) <= 2.2 ? 1.3 : 1);
+  const calm = !s.foes.length;
+
+  // 主人公と兵
+  for (const u of s.units) {
+    const def = UNITS[u.type], max = unitMaxHp(s, u);
+    if (u.down) { u.down -= dt; if (u.down <= 0) { u.down = 0; u.hp = max * 0.5; u.x = s.cx + 0.5; u.y = s.cy + 1.45; events.push({ t: 'up', x: u.x, y: u.y }); } continue; }
+    if (calm && u.hp < max) u.hp = Math.min(max, u.hp + max * 0.03 * dt);
+    u.cd = Math.max(0, (u.cd || 0) - dt);
+    u.act = 'idle';
+    if (u.path && u.path.length) {
+      u.act = 'walk';
+      if (walk(s, u, u.path[0][0], u.path[0][1], def.sp, dt)) u.path.shift();
+      continue;
+    }
+    const f = nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8));
+    if (!f) continue;
+    const d = Math.hypot(f.x - u.x, f.y - u.y);
+    u.a = Math.atan2(f.x - u.x, f.y - u.y);
+    if (d > def.r) { u.act = 'walk'; walk(s, u, f.x, f.y, def.sp, dt); continue; }
+    u.act = 'attack';
+    if (u.cd <= 0) {
+      u.cd = def.cd;
+      const dmg = (u.type === 'hero' ? heroDmg(s.era) : def.dmg * lead(u.x, u.y)) * weak;
+      hurtFoe(s, f, dmg);
+      events.push({ t: 'shot', kind: def.shot || 'melee', x: u.x, y: u.y, tx: f.x, ty: f.y, h: 0.12 });
+    }
+  }
+
+  // 敵
+  const fd = s.foes.length ? field(s) : null;
+  for (const f of s.foes) {
+    if (f.dead) continue;
+    const def = FOES[f.type];
+    f.fly = def.fly;
+    f.cd = Math.max(0, f.cd - dt);
+    f.act = 'walk';
+    // 近くの兵を優先して襲う
+    const u = nearest(s.units, f.x, f.y, Math.max(1.5, def.r));
+    if (u) {
+      const d = Math.hypot(u.x - f.x, u.y - f.y);
+      f.a = Math.atan2(u.x - f.x, u.y - f.y);
+      if (d > def.r) { walk(s, f, u.x, u.y, def.sp, dt); continue; }
+      f.act = 'attack';
+      if (f.cd <= 0) { f.cd = def.cd; hurtUnit(s, u, def.dmg); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: u.x, ty: u.y, h: def.fly ? 0.3 : 0.12, foe: true }); }
+      continue;
+    }
+    const cx = Math.floor(f.x), cy = Math.floor(f.y);
+    let tx = s.cx, ty = s.cy;
+    if (!def.fly) {
+      // 距離の場を下る
+      let bi = -1, bv = fd[cy * s.w + cx] ?? 1e9;
+      for (const [dx, dy] of D4) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
+        const v = fd[ny * s.w + nx];
+        if (v < bv) { bv = v; bi = ny * s.w + nx; }
+      }
+      if (bi >= 0) { tx = bi % s.w; ty = (bi / s.w) | 0; }
+    }
+    const ti = ty * s.w + tx, tb = s.b[ti], atCenter = tx === s.cx && ty === s.cy;
+    const px = tx + 0.5 + (atCenter || (tb && !B[tb.id].road) ? 0 : f.lx), py = ty + 0.5 + (atCenter || (tb && !B[tb.id].road) ? 0 : f.ly);
+    const block = tb && !B[tb.id].road && (!def.fly || atCenter);
+    if (block && Math.hypot(px - f.x, py - f.y) <= Math.max(0.95, def.r)) {
+      f.act = 'attack';
+      f.a = Math.atan2(px - f.x, py - f.y);
+      if (f.cd <= 0) {
+        f.cd = def.cd;
+        if (atCenter) loot(s, f); else hurtBld(s, ti, def.bd);
+        events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true });
+      }
+    } else walk(s, f, px, py, def.sp, dt);
+  }
+
+  // 塔
+  if (s.foes.length) {
+    const tw = towers(s), cds = TOWERS.get(s).cd;
+    for (const i of tw) {
+      const b = s.b[i];
+      if (!b) continue;
+      const def = B[b.id], x = (i % s.w) + 0.5, y = ((i / s.w) | 0) + 0.5;
+      const cd = (cds.get(i) || 0) - dt;
+      if (cd > 0) { cds.set(i, cd); continue; }
+      const f = nearest(s.foes, x, y, def.tw.r);
+      if (!f) { cds.set(i, 0); continue; }
+      const k = weak * lead(x, y) * (def.power < 0 ? Math.max(0.3, s.st.pr) : 1);
+      cds.set(i, def.tw.cd / (lead(x, y) > 1 ? 1.15 : 1));
+      if (def.tw.splash) { for (const o of s.foes) if (Math.hypot(o.x - f.x, o.y - f.y) <= def.tw.splash) hurtFoe(s, o, def.tw.dmg * k * (o === f ? 1 : 0.6)); }
+      else hurtFoe(s, f, def.tw.dmg * k);
+      events.push({ t: 'shot', kind: def.tw.shot, x, y, tx: f.x, ty: f.y, h: 0.6, tower: i, fly: f.fly });
+    }
+  } else if (s.tick % 5 === 0) {
+    // 平時は建物が少しずつ直る
+    for (const b of s.b) if (b && b.hp != null) { const m = bldMaxHp(B[b.id]); b.hp += m * 0.01 * dt * 5; if (b.hp >= m) delete b.hp; }
+  }
+  if (s.foes.some((f) => f.dead)) s.foes = s.foes.filter((f) => !f.dead);
+  if (s.units.some((u) => u.dead)) { s.units = s.units.filter((u) => !u.dead); recalc(s); }
+}

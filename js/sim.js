@@ -1,7 +1,7 @@
 // シミュレーション本体（DOM非依存）
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, RARITY,
-  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY,
+  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, UNITS, UNIT_CAP,
 } from './data.js';
 
 const rnd = Math.random;
@@ -251,6 +251,35 @@ export function auraPreview(s, id, x, y) {
   }
   return out;
 }
+// ---------- 道：集落から道でつながっているか ----------
+const ROADS = new WeakMap();
+/** 集落から道づたいに届くタイル（道そのもの）の集合を作り直す */
+function roadMap(s) {
+  const ok = new Uint8Array(s.w * s.h), q = [s.cy * s.w + s.cx];
+  ok[q[0]] = 1;
+  while (q.length) {
+    const i = q.pop(), x = i % s.w, y = (i / s.w) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
+      const j = ny * s.w + nx;
+      if (!ok[j] && s.b[j] && B[s.b[j].id].road) { ok[j] = 1; q.push(j); }
+    }
+  }
+  ROADS.set(s, ok);
+  return ok;
+}
+/** (x,y) が集落か、つながった道に接しているか */
+export function roadLinked(s, x, y) {
+  const ok = ROADS.get(s) || roadMap(s);
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const nx = x + dx, ny = y + dy;
+    if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && ok[ny * s.w + nx]) return true;
+  }
+  return false;
+}
+const usesRoad = (def) => !def.road && !def.wall && !def.tw && !def.fixed && (def.prod || def.housing || def.store);
+export const heroOf = (s) => (s.units || []).find((u) => u.type === 'hero' && !u.down);
 export function siteInfo(s, def, x, y) {
   let need = 0, bonus = 0, ore = 0;
   eachAdj(s, x, y, (i) => {
@@ -267,7 +296,12 @@ export function siteInfo(s, def, x, y) {
   if (ore) m += Math.min(1, ore * 0.5);
   if ((def.id === 'farm' || def.id === 'gatherer') && s.feat[y * s.w + x] === FEAT.FERTILE) m += 0.5;
   m = isHome(def) ? auraMult(s, def, x, y) : Math.max(0.2, m + auraMult(s, def, x, y) - 1);
-  return { ok: def.need == null || need > 0, m };
+  const rd = usesRoad(def) && roadLinked(s, x, y);
+  if (rd) m *= 1.15;
+  const h = heroOf(s);
+  const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
+  if (led) m *= 1.25;
+  return { ok: def.need == null || need > 0, m, rd, led };
 }
 
 // ---------- 集計 ----------
@@ -284,12 +318,13 @@ export function recalc(s) {
     addFx(fx, B[b.id].fx);
   }
   s.fx = fx;
+  roadMap(s);
   let housing = 0, jobs = 0, powerS = 0, powerD = 0;
   for (let i = 0; i < s.b.length; i++) {
     const b = s.b[i];
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
-    b.ok = si.ok; b.m = si.m;
+    b.ok = si.ok; b.m = si.m; b.rd = si.rd; b.led = si.led;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
     if (def.power < 0) powerD -= def.power;
@@ -335,7 +370,17 @@ export function recalc(s) {
   if (s.pop > housing) happy -= 15;
   for (const m of s.mods) if (m.k === 'happy') happy += m.add;
   happy = Math.round(clamp(happy, 0, 100));
-  s.st = { housing, jobs, powerS: Math.round(powerS), powerD, wr, wrc, need, pr, amenity, defense, poll, happy, hospitals, counts };
+  let store = STORE_BASE[s.era], ucap = 0;
+  const keep = {};
+  for (const b of s.b) {
+    if (!b) continue;
+    const def = B[b.id];
+    if (def.store) store += Math.round(def.store * b.m);
+    if (UNIT_CAP[b.id]) ucap += UNIT_CAP[b.id];
+    for (const r in def.keep || {}) keep[r] = (keep[r] || 0) + def.keep[r];
+  }
+  for (const u of s.units || []) for (const r in UNITS[u.type].keep || {}) keep[r] = (keep[r] || 0) + UNITS[u.type].keep[r];
+  s.st = { store, ucap, keep, housing, jobs, powerS: Math.round(powerS), powerD, wr, wrc, need, pr, amenity, defense, poll, happy, hospitals, counts };
   return s.st;
 }
 const multOf = (fx, def) => (fx.mult[def.id] || 1) * (fx.mult['cat:' + def.cat] || 1);
@@ -814,6 +859,9 @@ export function tick(s) {
       for (const r in def.prod) s.res[r] += def.prod[r] * m * (fx.res[r] || 1) * modOf(s, r);
     }
   }
+  // 維持費（塔・倉庫・兵）。金が払えないと塔と兵の力が半減する
+  s.unpaid = false;
+  for (const r in st.keep) { s.res[r] -= st.keep[r]; if (s.res[r] < 0 && r === 'gold') s.unpaid = true; }
   // 食料消費
   s.res.food -= s.pop * 0.15;
   s.starving = s.res.food < 0;
@@ -821,7 +869,14 @@ export function tick(s) {
     s.res.food = 0;
     if (rnd() < 0.35) s.pop -= Math.max(1, Math.ceil(s.pop * 0.01));
   }
-  for (const r of RES_KEYS) { if (s.res[r] < 0) s.res[r] = 0; s.rate[r] = s.res[r] - before[r]; }
+  s.full = {};
+  for (const r of RES_KEYS) {
+    if (s.res[r] < 0) s.res[r] = 0;
+    (s.gross ||= {})[r] = s.res[r] - before[r];   // 上限で捨てる前の増減
+    // 倉庫の上限を超えた分は捨てられる（知識は除く）
+    if (r !== 'know' && s.res[r] > st.store) { s.res[r] = Math.max(st.store, Math.min(s.res[r], before[r])); s.full[r] = true; }
+    s.rate[r] = s.res[r] - before[r];
+  }
   // 人口
   if (!s.starving) {
     if (st.happy < 25) { if (rnd() < 0.3) s.pop -= Math.max(1, Math.ceil(s.pop * 0.01)); }
@@ -858,6 +913,7 @@ export function score(s) {
     { icon: ERAS[s.era].icon, v: s.era * 200 },
     { icon: '🏆', v: wonders * 150 },
     { icon: '⚔️', v: s.crisesWon * 120 },
+    { icon: '🛡️', v: (s.raidsWon || 0) * 60 },
     { icon: '📜', v: (s.questsDone || 0) * 40 },
   ];
   if (s.over === 'win') parts.push({ icon: '🚀', v: 2000 }, { icon: '⏳', v: yearsLeft(s) * 20 });

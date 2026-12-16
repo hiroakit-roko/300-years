@@ -1,11 +1,11 @@
 // ゲームデータ定義
 export const RES = {
-  food: { name: '食料', icon: '🍖' },
-  wood: { name: '木材', icon: '🪵' },
-  stone: { name: '石材', icon: '🪨' },
-  metal: { name: '金属', icon: '⚙️' },
-  gold: { name: '金', icon: '💰' },
-  know: { name: '知識', icon: '💡' },
+  food: { name: '食料', icon: '🍖', tip: '人口1人につき毎秒0.15減る。尽きると人が減る。採集場・農場・漁場で増やす。' },
+  wood: { name: '木材', icon: '🪵', tip: '建設の基本素材。森の隣の伐採所で増やす。' },
+  stone: { name: '石材', icon: '🪨', tip: '丈夫な建物や塔に使う。山の隣の石切り場で増やす。' },
+  metal: { name: '金属', icon: '⚙️', tip: '武具や機械に使う。山の隣の鉱山で増やす。' },
+  gold: { name: '金', icon: '💰', tip: '高度な建物、兵と塔の維持費に使う。市場・鍛冶場・税で増やす。' },
+  know: { name: '知識', icon: '💡', tip: '研究（🔬）に使う。焚き火・書記院・大学で増やす。上限なし。' },
 };
 export const RES_KEYS = Object.keys(RES);
 
@@ -74,6 +74,50 @@ export const STORY = {
   ],
   lose: '集落は消えた。帰る道は、もうない。',
 };
+// 資源の基本上限（時代ごと）。倉庫で増える。知識は上限なし
+export const STORE_BASE = [150, 500, 1000, 2000, 5000, 12000, 30000, 60000];
+// 兵（時代で自動的に装備が変わる）。cost は1体の訓練費、keep は毎秒の維持費
+export const UNITS = {
+  hero: { name: '主人公', icon: '🧑‍🔬', hp: 60, dmg: 3, r: 0.6, cd: 0.8, sp: 1.3, tip: '近くの建物の産出+25%、近くの兵と塔の攻撃+30%。倒れても集落で起き上がる。' },
+  warrior: { name: '戦士', icon: '🪓', hp: 40, dmg: 5, r: 0.5, cd: 0.8, sp: 1.2, cost: { food: 30 }, keep: { food: 0.15 } },
+  spearman: { name: '槍兵', icon: '🛡️', hp: 90, dmg: 11, r: 0.6, cd: 0.8, sp: 1.2, cost: { food: 50, metal: 10 }, keep: { food: 0.2 } },
+  knight: { name: '騎士', icon: '⚔️', hp: 260, dmg: 28, r: 0.6, cd: 0.8, sp: 1.3, cost: { food: 80, metal: 40, gold: 30 }, keep: { food: 0.3, gold: 0.1 } },
+  musketeer: { name: '銃兵', icon: '🔫', hp: 300, dmg: 60, r: 2.2, cd: 1.6, sp: 1.2, shot: 'bullet', cost: { food: 100, metal: 60, gold: 80 }, keep: { food: 0.3, gold: 0.3 } },
+  rifleman: { name: '小銃兵', icon: '🪖', hp: 700, dmg: 90, r: 2.6, cd: 0.6, sp: 1.4, shot: 'bullet', cost: { food: 150, metal: 150, gold: 250 }, keep: { food: 0.4, gold: 0.8 } },
+  tank: { name: '戦車', icon: '🚜', hp: 3000, dmg: 500, r: 3, cd: 1.8, sp: 1.8, shot: 'ball', cost: { metal: 800, gold: 1200 }, keep: { gold: 3 } },
+  mech: { name: '機動兵', icon: '🤖', hp: 9000, dmg: 900, r: 3.2, cd: 0.9, sp: 2, shot: 'laser', cost: { metal: 2500, gold: 4000 }, keep: { gold: 8 } },
+};
+export const UNIT_OF_ERA = ['warrior', 'spearman', 'knight', 'musketeer', 'musketeer', 'rifleman', 'tank', 'mech'];
+// 兵舎などが養える兵の数
+export const UNIT_CAP = { center: 2, barracks: 3, castle: 5 };
+// 敵。bd: 建物への威力 / fly: 壁を無視して飛ぶ
+export const FOES = {
+  wolf: { name: '狼', icon: '🐺', hp: 22, dmg: 4, bd: 3, r: 0.5, cd: 0.8, sp: 1.3 },
+  raider: { name: '蛮族', icon: '👹', hp: 38, dmg: 6, bd: 8, r: 0.5, cd: 0.9, sp: 0.9 },
+  raider_spear: { name: '襲撃兵', icon: '🗡️', hp: 100, dmg: 13, bd: 16, r: 0.6, cd: 0.9, sp: 0.9 },
+  horseman: { name: '騎馬賊', icon: '🏇', hp: 240, dmg: 30, bd: 30, r: 0.6, cd: 0.8, sp: 1.7 },
+  ram: { name: '破城槌', icon: '🪵', hp: 900, dmg: 5, bd: 220, r: 0.7, cd: 1.6, sp: 0.6 },
+  brigand: { name: '山賊', icon: '🏴‍☠️', hp: 450, dmg: 55, bd: 90, r: 2, cd: 1.4, sp: 1, shot: 'bullet' },
+  rebel: { name: '武装兵', icon: '🚀', hp: 900, dmg: 110, bd: 300, r: 2.4, cd: 1.5, sp: 1.1, shot: 'rocket' },
+  armored: { name: '装甲車', icon: '🚙', hp: 4200, dmg: 260, bd: 500, r: 2.6, cd: 0.6, sp: 1.6, shot: 'bullet' },
+  drone: { name: 'ドローン', icon: '🛸', hp: 2600, dmg: 300, bd: 700, r: 2.2, cd: 0.7, sp: 2, shot: 'bullet', fly: true },
+  warmech: { name: '機動兵器', icon: '👾', hp: 16000, dmg: 900, bd: 2500, r: 3, cd: 1.1, sp: 1.1, shot: 'laser' },
+};
+export const FOES_OF_ERA = [['wolf', 'raider'], ['raider', 'raider_spear'], ['raider_spear', 'horseman', 'ram'], ['horseman', 'brigand', 'ram'], ['brigand', 'brigand', 'ram'], ['rebel', 'armored'], ['armored', 'drone'], ['drone', 'warmech']];
+// 侵攻の間隔（秒）と、最初の侵攻まで
+export const RAID = { first: 170, every: [150, 210], warn: 45 };
+// 数値の説明（カーソルを合わせると出る）
+export const TIPS = {
+  pop: '人口 / 住める人数。住居を増やすと人が増える。',
+  work: '働いている人 / 必要な人手。足りないと建物の産出が落ちる。',
+  idle: '手の空いている人。働く建物を増やせる。',
+  happy: '幸福。高いと産出と人口の伸びが上がる。文化施設で上げ、煙や住宅不足で下がる。',
+  defense: '守りの固さ。大侵攻などの災厄に耐える力。兵舎・城・塔で上がる。',
+  power: '電力の供給 / 需要。足りないと電気を使う建物が止まる。',
+  poll: '汚染。多いと幸福が下がる。公園で減らせる。',
+  army: '兵の数 / 養える数。兵舎や城を建てると増やせる。',
+  life: '主人公の残り寿命。0になる前に時空船を飛ばす。',
+};
 export const SHIP = { name: '時空船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 20000, metal: 5000, know: 30000 }, time: 45, techs: ['rocketry', 'lifesupport'] };
 
 export const WORK_ORDER = ['food', 'infra', 'material', 'economy', 'culture', 'wonder', 'house'];
@@ -84,6 +128,7 @@ export const CATS = {
   culture: { name: '文化', icon: '🎭' },
   economy: { name: '経済', icon: '💰' },
   infra: { name: '防衛・電力', icon: '🛡️' },
+  logi: { name: '道・倉庫', icon: '🛣️' },
   wonder: { name: '遺産', icon: '🏆' },
 };
 
@@ -132,6 +177,22 @@ export const BUILDINGS = {
   solar: { name: '太陽光発電', icon: '☀️', cat: 'infra', era: 6, tech: 'renewable', cost: { metal: 600, gold: 1500 }, workers: 3, power: 40 },
   fusion: { name: '核融合炉', icon: '⚛️', cat: 'infra', era: 7, tech: 'fusion', cost: { metal: 3000, gold: 12000 }, workers: 30, power: 300 },
   spacecenter: { name: '宇宙センター', icon: '🛰️', cat: 'infra', era: 7, tech: 'rocketry', cost: { stone: 2000, metal: 2500, gold: 10000 }, workers: 80, power: -60, prod: { know: 100 }, unique: true },
+
+  // 防御塔・壁（敵の侵攻を止める。tw: 射程・威力・間隔・弾 / hp: 耐久 / keep: 毎秒の維持費）
+  watchtower: { name: '見張り台', icon: '🏹', cat: 'infra', era: 0, tech: 'hunting', cost: { wood: 30 }, defense: 3, hp: 120, tw: { r: 2.6, dmg: 6, cd: 1.1, shot: 'arrow' }, up: 'stonetower', tip: '近づく敵を弓で撃つ。' },
+  stonetower: { name: '石の塔', icon: '🗼', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 150, metal: 30 }, defense: 10, hp: 500, keep: { gold: 0.1 }, tw: { r: 3.2, dmg: 22, cd: 1.3, shot: 'bolt' }, up: 'cannontower', tip: '射程の長い弩で撃つ。' },
+  cannontower: { name: '砲台', icon: '💣', cat: 'infra', era: 3, tech: 'navigation', cost: { stone: 250, metal: 120, gold: 150 }, defense: 20, hp: 1100, keep: { gold: 0.3 }, tw: { r: 3.6, dmg: 70, cd: 2.2, shot: 'ball', splash: 0.9 }, up: 'turret', tip: '着弾の周りも巻き込む。' },
+  turret: { name: '機銃塔', icon: '🔫', cat: 'infra', era: 5, tech: 'massprod', cost: { metal: 500, gold: 600 }, defense: 40, hp: 2600, keep: { gold: 1 }, power: -3, tw: { r: 4, dmg: 45, cd: 0.25, shot: 'bullet' }, up: 'lasertower', tip: '連射で群れを止める。電力が要る。' },
+  lasertower: { name: 'レーザー塔', icon: '🔆', cat: 'infra', era: 7, tech: 'fusion', cost: { metal: 2000, gold: 5000 }, defense: 100, hp: 7000, keep: { gold: 4 }, power: -15, tw: { r: 5, dmg: 420, cd: 0.8, shot: 'laser' }, tip: '長射程・高威力。電力が要る。' },
+  palisade: { name: '柵', icon: '🪵', cat: 'infra', era: 0, tech: 'tools', cost: { wood: 6 }, hp: 90, wall: true, up: 'stonewall', tip: '敵の足を止める。敵はすき間や道を選んで進む。' },
+  stonewall: { name: '城壁', icon: '🧱', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 25 }, hp: 700, wall: true, defense: 1, tip: '壊されにくい壁。すき間に塔を置いて敵を集める。' },
+
+  // 道・倉庫
+  road: { name: '道', icon: '🛣️', cat: 'logi', era: 0, cost: { wood: 2 }, road: true, hp: 9999, tip: '集落から道でつながった建物は産出・収容+15%。兵は道の上を速く進む（敵も）。' },
+  storehouse: { name: '貯蔵庫', icon: '📦', cat: 'logi', era: 0, cost: { wood: 25 }, store: 250, up: 'warehouse', tip: '資源の上限を増やす。上限を超えた分は捨てられる。' },
+  warehouse: { name: '倉庫', icon: '🏚️', cat: 'logi', era: 2, tech: 'guilds', cost: { wood: 120, stone: 80 }, store: 1500, keep: { gold: 0.1 }, up: 'depot', tip: '資源の上限を増やす。' },
+  depot: { name: '物流倉庫', icon: '🏗️', cat: 'logi', era: 4, tech: 'steam', cost: { stone: 300, metal: 200 }, store: 8000, keep: { gold: 0.5 }, up: 'vault', tip: '資源の上限を増やす。' },
+  vault: { name: '自動倉庫', icon: '🗄️', cat: 'logi', era: 6, tech: 'computer', cost: { metal: 800, gold: 2000 }, store: 40000, keep: { gold: 2 }, power: -5, tip: '資源の上限を増やす。' },
 
   // 遺産（各1つ・全体効果）
   stonehenge: { name: '巨石の環', icon: '🗿', cat: 'wonder', era: 0, tech: 'fire', cost: { stone: 60, wood: 60 }, unique: true, happy: 10, fx: { res: { know: 1.15 } } },

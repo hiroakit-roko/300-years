@@ -6,6 +6,9 @@ import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './mo
 import { terrR, inTerr } from './sim.js';
 import { Ambient } from './ambient.js';
 import { Stage } from './stage.js';
+import { WarView } from './warview.js';
+import { createWar } from './war.js';
+import { createExtra } from './extra.js';
 
 const SEG = 4;
 const WATER_Y = -0.1;
@@ -16,6 +19,8 @@ const h2 = (x, y) => {
 };
 const lerp = (a, b, t) => a + (b - a) * t;
 const C = (hex) => new THREE.Color(hex);
+
+const modelKey = (id, era) => (B[id].road ? (era < 2 ? 'road_dirt' : era < 4 ? 'road_stone' : 'road_asphalt') : id);
 
 export class View {
   constructor(canvas) {
@@ -105,7 +110,7 @@ export class View {
     this.world.clear();
     for (const m of this.models.values()) this.bgroup.remove(m.g);
     this.models.clear();
-    this.ambient.reset(); this.stage.reset();
+    this.ambient.reset(); this.stage.reset(); this.war.reset();
     this.terrU.value.set(s.cx + 0.5 + this.ox, s.cy + 0.5 + this.oz, terrR(s));
     this.#buildTerrain(s);
     this.#buildWater(s);
@@ -293,28 +298,35 @@ export class View {
       this.#buildTerrain(s);
       this.#buildDecor(s);
     }
+    let walls = false;
     const r = terrR(s);
     if (this.terrTarget !== r) { this.terrTarget = r; if (instant) this.terrU.value.z = r; }
     for (let i = 0; i < s.b.length; i++) {
-      const b = s.b[i], m = this.models.get(i);
-      if (m && (!b || b.id !== m.id)) {
+      const b = s.b[i], m = this.models.get(i), key = b ? modelKey(b.id, s.era) : null;
+      if (m && (!b || key !== m.key)) {
         this.bgroup.remove(m.g);
         this.models.delete(i);
         if (!b) this.#puff(m.g.position, 10, '#b9a88a');
+        walls = walls || !!(B[m.id].wall || B[m.id].tw);
       }
-      if (b && (!m || b.id !== m.id)) {
-        const g = createBuildingModel(b.id);
+      if (b && (!m || key !== m.key)) {
+        const def0 = B[b.id];
+        let g = def0.road ? createExtra(key) : def0.store ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
+        if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
+        walls = walls || !!(def0.wall || def0.tw);
         const x = i % s.w, y = (i / s.w) | 0;
         g.position.set(x + 0.5 + this.ox, 0, y + 0.5 + this.oz);
         const def = B[b.id];
-        if (!def.need && def.cat !== 'wonder') g.rotation.y = Math.floor(h2(x, y) * 4) * Math.PI / 2;
+        if (def.road || def.wall || def.tw) g.rotation.y = 0;
+        else if (!def.need && def.cat !== 'wonder') g.rotation.y = Math.floor(h2(x, y) * 4) * Math.PI / 2;
         else if (def.need != null) g.rotation.y = this.#faceTerrain(s, x, y, def.need);
         this.bgroup.add(g);
-        const rec = { id: b.id, g, icon: null, born: instant ? -9 : this.time };
+        const rec = { id: b.id, key, g, icon: null, born: instant || def.road ? -9 : this.time, anim: !!(def.store && g.userData.animate) };
         this.models.set(i, rec);
-        if (!instant) { g.scale.setScalar(0.01); this.#puff(g.position, 8, '#d8c7a0'); }
+        if (!instant && !def.road) { g.scale.setScalar(0.01); this.#puff(g.position, 8, '#d8c7a0'); }
       }
     }
+    if (walls || instant) this.#linkWalls(s);
     this.#glow(s);
     // 稼働していない建物にアイコン
     for (const [i, m] of this.models) {
@@ -399,6 +411,7 @@ export class View {
     // 住民・動物・乗り物
     this.ambient = new Ambient(this.scene, matchMedia('(pointer: coarse)').matches);
     this.stage = new Stage(this.scene, matchMedia('(pointer: coarse)').matches);
+    this.war = new WarView(this.scene, this);
     // 夜の灯り
     const gg = new THREE.BufferGeometry();
     gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(600 * 3), 3));
@@ -513,6 +526,24 @@ export class View {
     }
     this.onFirework && this.onFirework();
   }
+  /** 壁を隣の壁・塔とつなげて見せる */
+  #linkWalls(s) {
+    const solid = (x, y) => { const b = x >= 0 && y >= 0 && x < s.w && y < s.h && s.b[y * s.w + x]; return !!b && !!(B[b.id].wall || B[b.id].tw); };
+    for (const [i, m] of this.models) {
+      if (!B[m.id].wall) continue;
+      const x = i % s.w, y = (i / s.w) | 0;
+      m.g.userData.link?.(solid(x, y - 1), solid(x + 1, y), solid(x, y + 1), solid(x - 1, y));
+    }
+  }
+  /** 画面上の点が指す地面の位置（タイル座標、小数） */
+  pickPoint(cx, cy) {
+    const r = this.canvas.getBoundingClientRect();
+    this.ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.camera);
+    const o = this.ray.ray.origin, d = this.ray.ray.direction;
+    if (d.y >= -1e-4) return null;
+    const k = (0.08 - o.y) / d.y;
+    return { x: o.x + d.x * k - this.ox, y: o.z + d.z * k - this.oz };
+  }
   /** 夜の灯り：建物ごとに光の粒を置く（時代で色が変わる） */
   #glow(s) {
     const n = Math.min(this.models.size, 600), pos = this.glow.geometry.attributes.position, col = this.glow.geometry.attributes.color, c = new THREE.Color();
@@ -520,6 +551,7 @@ export class View {
     for (const [i, m] of this.models) {
       if (k >= 600) break;
       const def = B[m.id], x = i % s.w, y = (i / s.w) | 0;
+      if (def.road || def.wall) continue;
       pos.setXYZ(k, x + 0.5 + this.ox + (h2(x, y) - 0.5) * 0.3, 0.16 + Math.min(0.5, def.era * 0.07), y + 0.5 + this.oz + (h2(y, x) - 0.5) * 0.3);
       c.set(def.era <= 3 ? '#ff9a3c' : def.era <= 5 ? '#ffd58a' : '#9fd8ff');
       col.setXYZ(k, c.r, c.g, c.b);
@@ -766,6 +798,8 @@ export class View {
     }
     this.ambient.update(dt, sp, this.s, this.ox, this.oz);
     this.stage.update(dt, sp, this.s, this.ox, this.oz, this.night);
+    this.war.update(dt, sp, this.s, this.ox, this.oz, this.selUnits);
+    for (const m of this.models.values()) if (m.anim) m.g.userData.animate(t);
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i];
       p.userData.age += dt;
@@ -801,6 +835,11 @@ export class View {
   }
 
   /** WASD/矢印キーでの移動 */
+  /** カメラをタイル座標 (x,y) へ寄せる */
+  focus(x, y) {
+    const d = new THREE.Vector3(x + this.ox, 0, y + this.oz).sub(this.controls.target);
+    this.controls.target.add(d); this.camera.position.add(d);
+  }
   pan(dx, dz) {
     const f = new THREE.Vector3();
     this.camera.getWorldDirection(f);
