@@ -342,3 +342,6 @@ body.cine #btnHeat { display: none; }
 .when i { font-style: normal; font-size: 0.9em; }
 .when .up { color: #7ee08a; }
 .when .dn { color: #ff8a7a; }
+
+/* タイトル画面の自己最速 */
+#meta .tl.rec { flex-basis: 100%; margin: 6px 0 0; }

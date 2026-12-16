@@ -455,7 +455,7 @@ function showMenu() {
 // ---------- タイトル ----------
 function renderTitle() {
   music.title();
-  setHTML($('#meta'), `<span class="chip">⭐<b>${meta.lp}</b></span><span class="chip">🏆<b>${fmt(meta.best)}</b></span><span class="chip">🚀<b>${meta.wins}</b></span>${meta.runs ? `<span class="chip">${ERAS[meta.eraBest || 0].icon}<b>${ERAS[meta.eraBest || 0].name}</b></span>` : ''}${meta.fast ? `<span class="chip">⏱<b>${meta.fast}年</b></span>` : ''}`);
+  setHTML($('#meta'), `<span class="chip">⭐<b>${meta.lp}</b></span><span class="chip">🏆<b>${fmt(meta.best)}</b></span><span class="chip">🚀<b>${meta.wins}</b></span>${meta.runs ? `<span class="chip">${ERAS[meta.eraBest || 0].icon}<b>${ERAS[meta.eraBest || 0].name}</b></span>` : ''}${meta.fast ? `<span class="chip">⏱<b>${meta.fast}年</b></span>` : ''}${(meta.eraAt || []).some((y, i) => i > 0 && y != null) ? `<div class="tl rec">${meta.eraAt.map((y, i) => (i > 0 && y != null ? `<span><i>${ERAS[i].icon}</i>${y}年</span>` : '')).join('')}</div>` : ''}`);
   setHTML($('#leaders'), Object.values(LEADERS).map((l) => {
     const own = meta.unlocked.includes(l.id);
     const chips = [...S.fxChips(l.fx), ...Object.keys(l.start).map((k) => `${RES[k].icon}+${l.start[k]}`), ...(l.perk ? ['🎁'] : [])];
@@ -601,6 +601,7 @@ function eraFlash() {
   // 到達した年と、自己最速との差
   const ey = s.eraAt?.[s.era], eb = meta.eraAt?.[s.era];
   const when = ey == null ? '' : `<em class="when">⏳ ${ey}年${eb == null ? '' : ey < eb ? ` <i class="up">▲${eb - ey}</i>` : ey > eb ? ` <i class="dn">▼${ey - eb}</i>` : ''}</em>`;
+  if (ey != null && eb != null && ey < eb) setTimeout(() => { sfx.quest?.(); view.burst?.(s.cx, s.cy, 30, '#ffd166'); }, 1500);   // 自己最速を更新
   f.innerHTML = `<img src="img/era-${s.era}.jpg" alt=""><div><span>${e.icon}</span><b>${e.name}</b>${when}</div>${STORY.era[s.era] ? `<p>${STORY.era[s.era]}</p>` : ''}`;
   if (s.era < ERAS.length - 1) new Image().src = `img/era-${s.era + 1}.jpg`;
   f.hidden = false;
