@@ -28,8 +28,10 @@ export const ERAS = [
   { name: '宇宙', icon: '🚀', year: 2030, rate: 0.1, color: '#8f73ff', need: { pop: 1100, techs: 3, cost: { gold: 25000, metal: 5000 } } },
 ];
 
-export const SHIP = { name: '移民船', icon: '🚀', cost: { gold: 40000, metal: 8000, know: 20000 }, techs: ['rocketry', 'lifesupport'] };
+// 3工程で建造。stage: 各工程のコスト / time: 1工程の所要ティック
+export const SHIP = { name: '移民船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 20000, metal: 5000, know: 30000 }, time: 45, techs: ['rocketry', 'lifesupport'] };
 
+export const WORK_ORDER = ['food', 'infra', 'material', 'economy', 'culture', 'wonder', 'house'];
 export const CATS = {
   house: { name: '住居', icon: '🏠' },
   food: { name: '食料', icon: '🍖' },
@@ -56,35 +58,35 @@ export const BUILDINGS = {
   fisher: { name: '漁場', icon: '🎣', cat: 'food', era: 0, tech: 'hunting', cost: { wood: 20 }, workers: 2, prod: { food: 1.8 }, need: T.WATER },
   farm: { name: '農場', icon: '🌾', cat: 'food', era: 1, tech: 'farming', cost: { wood: 30 }, workers: 3, prod: { food: 3.0 }, adj: { t: T.WATER, per: 0.15, max: 0.45 } },
   mill: { name: '風車', icon: '🥖', cat: 'food', era: 2, tech: 'rotation', cost: { wood: 80, stone: 60 }, workers: 2, prod: { food: 1.5 }, adj: { b: 'farm', per: 0.5, max: 3 } },
-  port: { name: '港', icon: '⚓', cat: 'food', era: 3, tech: 'navigation', cost: { wood: 250, gold: 100 }, workers: 4, prod: { food: 5, gold: 3 }, need: T.WATER },
+  port: { name: '港', icon: '⚓', cat: 'food', era: 3, tech: 'navigation', cost: { wood: 250, gold: 100 }, workers: 6, prod: { food: 5, gold: 3 }, need: T.WATER },
 
   woodcutter: { name: '伐採所', icon: '🪓', cat: 'material', era: 0, tech: 'tools', cost: { wood: 10 }, workers: 2, prod: { wood: 0.8 }, need: T.FOREST, adj: { t: T.FOREST, per: 0.15, max: 0.9 } },
   quarry: { name: '石切り場', icon: '⛏️', cat: 'material', era: 0, tech: 'tools', cost: { wood: 25 }, workers: 3, prod: { stone: 0.8 }, need: T.MOUNTAIN },
   mine: { name: '鉱山', icon: '⚒️', cat: 'material', era: 1, tech: 'bronze', cost: { wood: 60, stone: 20 }, workers: 4, prod: { metal: 0.6, stone: 0.4 }, need: T.MOUNTAIN },
-  steelworks: { name: '製鉄所', icon: '🔩', cat: 'material', era: 4, tech: 'steam', cost: { stone: 300, gold: 300, metal: 100 }, workers: 8, prod: { metal: 5 }, pollution: 6 },
+  steelworks: { name: '製鉄所', icon: '🔩', cat: 'material', era: 4, tech: 'steam', cost: { stone: 300, gold: 300, metal: 100 }, workers: 16, prod: { metal: 5 }, pollution: 6, adj: { b: 'mine', per: 0.3, max: 0.6 } },
 
-  campfire: { name: '焚き火', icon: '🔥', cat: 'culture', era: 0, tech: 'fire', cost: { wood: 15 }, happy: 8, defense: 1, prod: { know: 0.3 } },
+  campfire: { name: '焚き火', icon: '🔥', cat: 'culture', era: 0, tech: 'fire', cost: { wood: 15 }, happy: 8, defense: 1, prod: { know: 0.3 }, max: 5 },
   temple: { name: '神殿', icon: '🏛️', cat: 'culture', era: 1, tech: 'building', cost: { stone: 60, wood: 30 }, workers: 1, happy: 20, prod: { know: 0.2 } },
   scribe: { name: '書記院', icon: '📜', cat: 'culture', era: 1, tech: 'writing', cost: { wood: 50, stone: 30 }, workers: 2, prod: { know: 1.0 } },
-  university: { name: '大学', icon: '🎓', cat: 'culture', era: 3, tech: 'printing', cost: { stone: 200, gold: 150 }, workers: 5, prod: { know: 5 }, cons: { gold: 0.5 } },
-  theater: { name: '劇場', icon: '🎭', cat: 'culture', era: 3, tech: 'arts', cost: { wood: 150, stone: 150, gold: 100 }, workers: 2, happy: 45, cons: { gold: 0.3 } },
-  hospital: { name: '病院', icon: '🏥', cat: 'culture', era: 5, tech: 'medicine', cost: { stone: 400, metal: 200, gold: 600 }, workers: 6, power: -5, happy: 60 },
+  university: { name: '大学', icon: '🎓', cat: 'culture', era: 3, tech: 'printing', cost: { stone: 200, gold: 150 }, workers: 8, prod: { know: 5 }, cons: { gold: 0.5 }, adj: { b: 'scribe', per: 0.2, max: 0.6 } },
+  theater: { name: '劇場', icon: '🎭', cat: 'culture', era: 3, tech: 'arts', cost: { wood: 150, stone: 150, gold: 100 }, workers: 4, happy: 45, cons: { gold: 0.3 } },
+  hospital: { name: '病院', icon: '🏥', cat: 'culture', era: 5, tech: 'medicine', cost: { stone: 400, metal: 200, gold: 600 }, workers: 12, power: -5, happy: 60 },
   park: { name: '公園', icon: '🌳', cat: 'culture', era: 5, tech: 'urban', cost: { wood: 200, gold: 200 }, happy: 25, pollution: -6 },
-  lab: { name: '研究所', icon: '🔬', cat: 'culture', era: 5, tech: 'science', cost: { stone: 400, metal: 300, gold: 800 }, workers: 8, power: -8, prod: { know: 25 }, cons: { gold: 2 } },
-  datacenter: { name: 'データセンター', icon: '🖥️', cat: 'culture', era: 6, tech: 'computer', cost: { metal: 800, gold: 2500 }, workers: 6, power: -20, prod: { know: 80, gold: 10 } },
+  lab: { name: '研究所', icon: '🔬', cat: 'culture', era: 5, tech: 'science', cost: { stone: 400, metal: 300, gold: 800 }, workers: 16, power: -8, prod: { know: 25 }, cons: { gold: 2 }, adj: { b: 'university', per: 0.3, max: 0.6 } },
+  datacenter: { name: 'データセンター', icon: '🖥️', cat: 'culture', era: 6, tech: 'computer', cost: { metal: 800, gold: 2500 }, workers: 20, power: -20, prod: { know: 80, gold: 10 }, adj: { b: 'lab', per: 0.25, max: 0.5 } },
 
   market: { name: '市場', icon: '🏪', cat: 'economy', era: 1, tech: 'currency', cost: { wood: 60, stone: 40 }, workers: 2, prod: { gold: 0.8 }, adj: { cat: 'house', per: 0.1, max: 0.8 } },
   smithy: { name: '鍛冶場', icon: '🔨', cat: 'economy', era: 2, tech: 'iron', cost: { stone: 80, wood: 60 }, workers: 3, prod: { gold: 1.8 }, cons: { metal: 0.3 } },
-  bank: { name: '銀行', icon: '🏦', cat: 'economy', era: 3, tech: 'banking', cost: { stone: 200, gold: 200 }, workers: 3, prod: { gold: 4 } },
-  factory: { name: '工場', icon: '🏭', cat: 'economy', era: 4, tech: 'steam', cost: { stone: 300, metal: 200, gold: 300 }, workers: 10, prod: { gold: 10 }, pollution: 8 },
-  telegraph: { name: '電信局', icon: '☎️', cat: 'economy', era: 4, tech: 'electricity', cost: { stone: 200, metal: 200, gold: 300 }, workers: 3, power: -5, prod: { gold: 5, know: 3 } },
+  bank: { name: '銀行', icon: '🏦', cat: 'economy', era: 3, tech: 'banking', cost: { stone: 200, gold: 200 }, workers: 6, prod: { gold: 4 }, adj: { b: 'market', per: 0.2, max: 0.6 } },
+  factory: { name: '工場', icon: '🏭', cat: 'economy', era: 4, tech: 'steam', cost: { stone: 300, metal: 200, gold: 300 }, workers: 20, prod: { gold: 10 }, pollution: 8, adj: { b: 'steelworks', per: 0.25, max: 0.5 } },
+  telegraph: { name: '電信局', icon: '☎️', cat: 'economy', era: 4, tech: 'electricity', cost: { stone: 200, metal: 200, gold: 300 }, workers: 6, power: -5, prod: { gold: 5, know: 3 } },
 
   barracks: { name: '兵舎', icon: '🛡️', cat: 'infra', era: 1, tech: 'bronze', cost: { wood: 60, stone: 40 }, workers: 2, defense: 12, cons: { food: 0.3 } },
-  castle: { name: '城', icon: '🏰', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 300, metal: 60 }, workers: 4, defense: 40, happy: 15 },
-  coalplant: { name: '火力発電所', icon: '🔌', cat: 'infra', era: 4, tech: 'electricity', cost: { stone: 300, metal: 300, gold: 400 }, workers: 4, power: 50, pollution: 12, cons: { gold: 1 } },
-  solar: { name: '太陽光発電', icon: '☀️', cat: 'infra', era: 6, tech: 'renewable', cost: { metal: 600, gold: 1500 }, workers: 1, power: 40 },
-  fusion: { name: '核融合炉', icon: '⚛️', cat: 'infra', era: 7, tech: 'fusion', cost: { metal: 3000, gold: 12000 }, workers: 10, power: 300 },
-  spacecenter: { name: '宇宙センター', icon: '🛰️', cat: 'infra', era: 7, tech: 'rocketry', cost: { stone: 2000, metal: 2500, gold: 10000 }, workers: 30, power: -60, prod: { know: 100 }, unique: true },
+  castle: { name: '城', icon: '🏰', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 300, metal: 60 }, workers: 6, defense: 40, happy: 15 },
+  coalplant: { name: '火力発電所', icon: '🔌', cat: 'infra', era: 4, tech: 'electricity', cost: { stone: 300, metal: 300, gold: 400 }, workers: 10, power: 50, pollution: 12, cons: { gold: 1 } },
+  solar: { name: '太陽光発電', icon: '☀️', cat: 'infra', era: 6, tech: 'renewable', cost: { metal: 600, gold: 1500 }, workers: 3, power: 40 },
+  fusion: { name: '核融合炉', icon: '⚛️', cat: 'infra', era: 7, tech: 'fusion', cost: { metal: 3000, gold: 12000 }, workers: 30, power: 300 },
+  spacecenter: { name: '宇宙センター', icon: '🛰️', cat: 'infra', era: 7, tech: 'rocketry', cost: { stone: 2000, metal: 2500, gold: 10000 }, workers: 80, power: -60, prod: { know: 100 }, unique: true },
 
   // 遺産（各1つ・全体効果）
   stonehenge: { name: '巨石の環', icon: '🗿', cat: 'wonder', era: 0, tech: 'fire', cost: { stone: 60, wood: 60 }, unique: true, happy: 10, fx: { res: { know: 1.15 } } },
@@ -128,20 +130,20 @@ export const TECHS = {
   market_eco: { name: '自由市場', icon: '📈', era: 4, row: 5, cost: 1300, excl: 'welfare', fx: { res: { gold: 1.3 }, poll: 1.2 } },
   welfare: { name: '福祉', icon: '🤝', era: 4, row: 6, cost: 1300, excl: 'market_eco', fx: { happy: 12, growth: 1.3 } },
 
-  urban: { name: '都市計画', icon: '🏙️', era: 5, row: 0, cost: 3000, req: ['sanitation'] },
-  massprod: { name: '大量生産', icon: '🏭', era: 5, row: 1, cost: 3500, req: ['steam'], fx: { mult: { factory: 1.5, steelworks: 1.5, quarry: 1.5, mine: 1.5 } } },
-  science: { name: '科学', icon: '🔬', era: 5, row: 2, cost: 3000, req: ['electricity'], fx: { mult: { university: 1.5 } } },
-  medicine: { name: '医学', icon: '💊', era: 5, row: 3, cost: 3200, req: ['sanitation'] },
+  urban: { name: '都市計画', icon: '🏙️', era: 5, row: 0, cost: 4000, req: ['sanitation'] },
+  massprod: { name: '大量生産', icon: '🏭', era: 5, row: 1, cost: 5000, req: ['steam'], fx: { mult: { factory: 1.5, steelworks: 1.5, quarry: 1.5, mine: 1.5 } } },
+  science: { name: '科学', icon: '🔬', era: 5, row: 2, cost: 4500, req: ['electricity'], fx: { mult: { university: 1.5 } } },
+  medicine: { name: '医学', icon: '💊', era: 5, row: 3, cost: 4500, req: ['sanitation'] },
 
-  computer: { name: '計算機', icon: '🖥️', era: 6, row: 2, cost: 7000, req: ['science'], fx: { mult: { factory: 1.5, steelworks: 1.5 } } },
-  internet: { name: 'ネット', icon: '🌐', era: 6, row: 3, cost: 8000, req: ['computer'], fx: { res: { know: 1.5, gold: 1.25 } } },
-  renewable: { name: '再エネ', icon: '☀️', era: 6, row: 1, cost: 7500, req: ['electricity'] },
-  green: { name: '環境主義', icon: '🌱', era: 6, row: 5, cost: 6000, excl: 'technocracy', fx: { poll: 0.4, mult: { solar: 1.5 }, happy: 5 } },
-  technocracy: { name: '技術主義', icon: '🤖', era: 6, row: 6, cost: 6000, excl: 'green', fx: { res: { know: 1.3 }, mult: { 'cat:material': 1.3 } } },
+  computer: { name: '計算機', icon: '🖥️', era: 6, row: 2, cost: 14000, req: ['science'], fx: { mult: { factory: 1.5, steelworks: 1.5 } } },
+  internet: { name: 'ネット', icon: '🌐', era: 6, row: 3, cost: 18000, req: ['computer'], fx: { res: { know: 1.5, gold: 1.25 } } },
+  renewable: { name: '再エネ', icon: '☀️', era: 6, row: 1, cost: 14000, req: ['electricity'] },
+  green: { name: '環境主義', icon: '🌱', era: 6, row: 5, cost: 10000, excl: 'technocracy', fx: { poll: 0.4, mult: { solar: 1.5 }, happy: 5 } },
+  technocracy: { name: '技術主義', icon: '🤖', era: 6, row: 6, cost: 10000, excl: 'green', fx: { res: { know: 1.3 }, mult: { 'cat:material': 1.3 } } },
 
-  rocketry: { name: 'ロケット', icon: '🚀', era: 7, row: 2, cost: 15000, req: ['computer'] },
-  fusion: { name: '核融合', icon: '⚛️', era: 7, row: 1, cost: 18000, req: ['renewable'] },
-  lifesupport: { name: '生命維持', icon: '🫧', era: 7, row: 3, cost: 16000, req: ['medicine'] },
+  rocketry: { name: 'ロケット', icon: '🚀', era: 7, row: 2, cost: 40000, req: ['computer'] },
+  fusion: { name: '核融合', icon: '⚛️', era: 7, row: 1, cost: 45000, req: ['renewable'] },
+  lifesupport: { name: '生命維持', icon: '🫧', era: 7, row: 3, cost: 40000, req: ['medicine'] },
 };
 
 // 特性（時代が進むたびに3択）  r: 0=並 1=希少 2=伝説 3=呪い
@@ -181,12 +183,20 @@ export const PERKS = {
   forbidden: { name: '禁断の知', icon: '👁️', r: 3, fx: { res: { know: 1.6 }, growth: 0.6 } },
   hoard: { name: '強欲', icon: '🐉', r: 3, fx: { res: { gold: 1.3, metal: 1.3 }, cost: 1.15 } },
   spartan: { name: '質実剛健', icon: '🏋️', r: 3, fx: { all: 1.15, happy: -8 } },
+  // 文明の型（古代到達時に3択）
+  maritime: { name: '海洋文明', icon: '⚓', r: 4, fx: { mult: { fisher: 2.2, port: 2, farm: 0.75 } } },
+  industrial: { name: '工業文明', icon: '⚙️', r: 4, fx: { mult: { 'cat:material': 1.6, smithy: 1.6, factory: 1.6 }, poll: 1.5 } },
+  scholarly: { name: '学術文明', icon: '📚', r: 4, fx: { tech: 0.7, cost: 1.15 } },
+  agrarian: { name: '農耕文明', icon: '🌾', r: 4, fx: { mult: { farm: 1.5, mill: 1.5 }, growth: 1.4, res: { know: 0.85 } } },
+  martial: { name: '軍事文明', icon: '⚔️', r: 4, fx: { defense: 2.5, guard: 0.5, res: { gold: 1.15 }, happy: -5 } },
+  mercantile: { name: '商業文明', icon: '🪙', r: 4, fx: { res: { gold: 1.5 }, mult: { 'cat:material': 0.85 } } },
 };
 export const RARITY = [
   { name: '並', color: '#b8c0cc', w: 56 },
   { name: '希少', color: '#5aa9ff', w: 26 },
   { name: '伝説', color: '#ffb84a', w: 8 },
   { name: '呪い', color: '#e05a6d', w: 10 },
+  { name: '文明', color: '#ffd166', w: 0 },
 ];
 
 // 指導者（遺産ポイントで解放）

@@ -1,7 +1,7 @@
 // シミュレーション本体（DOM非依存）
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, RARITY,
-  LEADERS, DIFFS, CRISES, STAT_ICON,
+  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER,
 } from './data.js';
 
 const rnd = Math.random;
@@ -75,6 +75,25 @@ function genMap(seed) {
     }
   };
   ensure(T.FOREST, -3, -2); ensure(T.WATER, 3, 2); ensure(T.MOUNTAIN, -3, 3);
+  // 森・山・水の隣に建てられる草地が必ずあるようにする
+  const reach = (type) => {
+    for (let i = 0; i < n; i++) {
+      const x = i % w, y = (i / w) | 0;
+      if (terrain[i] !== T.GRASS || Math.hypot(x - cx, y - cy) > 5) continue;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && ny >= 0 && nx < w && ny < h && terrain[ny * w + nx] === type) return true;
+      }
+    }
+    return false;
+  };
+  const force = (type, px, py, gx, gy) => {
+    if (reach(type)) return;
+    const a = (cy + py) * w + cx + px, b = (cy + gy) * w + cx + gx;
+    terrain[a] = type; hgt[a] = type === T.WATER ? -0.1 : type === T.MOUNTAIN ? 1.1 : 0.5;
+    terrain[b] = T.GRASS; hgt[b] = 0.5;
+  };
+  force(T.MOUNTAIN, -3, 2, -2, 2); force(T.FOREST, -3, -2, -2, -2); force(T.WATER, 3, 2, 2, 2);
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const i = (cy + dy) * w + cx + dx;
     if (terrain[i] !== T.GRASS) { terrain[i] = T.GRASS; hgt[i] = clamp(hgt[i], 0.2, 0.8); }
@@ -151,7 +170,7 @@ export function newGame(opt = {}) {
     rate: { food: 0, wood: 0, stone: 0, metal: 0, gold: 0, know: 0 },
     pop: 5, growth: 0, era: 0, techs: {}, perks: [], year: ERAS[0].year, tick: 0,
     mods: [], nextEvent: 70, crises: [{ i: 0, at: CRISES[0].delay }], crisesWon: 0, crisesLost: 0,
-    pend: [], log: [], seq: 0, over: null, peak: 5, ruins: 0,
+    pend: [], log: [], seq: 0, over: null, peak: 5, ruins: 0, quest: null, questAt: 25, questsDone: 0,
   };
   for (const k in LEADERS[leader].start) s.res[k] += LEADERS[leader].start[k];
   s.b[s.cy * s.w + s.cx] = { id: 'center' };
@@ -221,18 +240,32 @@ export function recalc(s) {
     jobs += def.workers || 0;
     if (def.power < 0) powerD -= def.power;
   }
+  // 労働配分: 分野ごとに 0=停止 1=通常 2=残業（人員2倍・産出1.5倍）。食料から順に人を割り当てる
+  s.work ||= {};
+  const need = {}, wrc = {}, out = {};
+  jobs = 0;
+  for (const b of s.b) if (b && B[b.id].workers) need[B[b.id].cat] = (need[B[b.id].cat] || 0) + B[b.id].workers;
+  let free = s.pop;
+  for (const c of WORK_ORDER) {
+    const mode = s.work[c] ?? 1, j = (need[c] || 0) * mode;
+    wrc[c] = j ? Math.min(1, free / j) : 1;
+    out[c] = mode === 2 ? 1.5 : mode;
+    free -= Math.min(free, j);
+    jobs += j;
+  }
   const wr = jobs ? Math.min(1, s.pop / jobs) : 1;
+  const wOf = (def) => (def.workers ? wrc[def.cat] * out[def.cat] : 1);
   for (const b of s.b) {
     if (!b) continue;
     const def = B[b.id];
-    if (def.power > 0) powerS += def.power * wr * fx.power * multOf(fx, def) * (b.cr ?? 1);
+    if (def.power > 0) powerS += def.power * wOf(def) * fx.power * multOf(fx, def) * (b.cr ?? 1);
   }
   const pr = powerD ? Math.min(1, powerS / powerD) : 1;
   let amenity = 0, defense = 0, poll = 0, hospitals = 0;
   for (const b of s.b) {
     if (!b) continue;
     const def = B[b.id];
-    b.e0 = (b.ok ? 1 : 0) * (def.workers ? wr : 1) * (def.power < 0 ? pr : 1);
+    b.e0 = (b.ok ? 1 : 0) * wOf(def) * (def.power < 0 ? pr : 1);
     b.eff = b.e0 * (def.cons ? b.cr ?? 1 : 1);
     amenity += (def.happy || 0) * b.eff * (def.id === 'temple' ? fx.mult.temple || 1 : 1);
     defense += (def.defense || 0) * b.eff;
@@ -243,12 +276,12 @@ export function recalc(s) {
   defense = Math.floor(defense * fx.defense + fx.defAdd);
   poll = Math.max(0, Math.round((poll * fx.poll + fx.pollAdd) * 10) / 10);
   const pop = Math.max(1, s.pop);
-  let happy = 30 + 50 * Math.min(1.2, amenity / (pop * 0.5)) - Math.min(40, (poll / pop) * 40) + fx.happy;
+  let happy = 30 + 50 * Math.min(1.2, amenity / (pop * 0.75)) - Math.min(40, (poll / pop) * 40) + fx.happy;
   if (s.starving) happy -= 30;
   if (s.pop > housing) happy -= 15;
   for (const m of s.mods) if (m.k === 'happy') happy += m.add;
   happy = Math.round(clamp(happy, 0, 100));
-  s.st = { housing, jobs, powerS: Math.round(powerS), powerD, wr, pr, amenity, defense, poll, happy, hospitals, counts };
+  s.st = { housing, jobs, powerS: Math.round(powerS), powerD, wr, wrc, need, pr, amenity, defense, poll, happy, hospitals, counts };
   return s.st;
 }
 const multOf = (fx, def) => (fx.mult[def.id] || 1) * (fx.mult['cat:' + def.cat] || 1);
@@ -259,6 +292,13 @@ function modOf(s, r) {
 }
 export function addMod(s, mod, dur) {
   s.mods.push({ ...mod, until: s.tick + dur });
+}
+
+/** 分野の労働モードを切り替える 0=停止 1=通常 2=残業 */
+export function setWork(s, cat, mode) {
+  s.work ||= {};
+  s.work[cat] = mode;
+  recalc(s);
 }
 
 /** 建物1つの現在の産出（表示用） */
@@ -295,7 +335,7 @@ export function canPlace(s, id, x, y) {
   const i = y * s.w + x, t = s.terrain[i];
   if (!inTerr(s, x, y)) return { ok: false, why: 'terr' };
   if (s.b[i] || t === T.WATER || t === T.MOUNTAIN || s.feat[i] === FEAT.RUINS) return { ok: false, why: 'tile' };
-  if (def.unique && s.st.counts[id]) return { ok: false, why: 'unique' };
+  if ((def.unique && s.st.counts[id]) || (def.max && (s.st.counts[id] || 0) >= def.max)) return { ok: false, why: 'unique' };
   const si = siteInfo(s, def, x, y);
   if (!si.ok) return { ok: false, why: 'need', m: si.m };
   if (!canAfford(s, costOf(s, id))) return { ok: false, why: 'cost', m: si.m };
@@ -402,30 +442,48 @@ export function advance(s) {
   s.year = Math.max(s.year, ERAS[s.era].year);
   log(s, ERAS[s.era].icon, ERAS[s.era].name, 'era');
   if (CRISES[s.era]) s.crises.push({ i: s.era, at: s.tick + CRISES[s.era].delay });
+  if (s.era === 1) {
+    const civ = Object.keys(PERKS).filter((id) => PERKS[id].r === 4).sort(() => rnd() - 0.5).slice(0, 3);
+    s.pend.push({ type: 'perk', opts: civ });
+  }
   s.pend.push({ type: 'perk', opts: rollPerks(s) });
   recalc(s);
   return true;
 }
 export function launchInfo(s) {
   if (s.era < ERAS.length - 1) return null;
-  const checks = [{ icon: B.spacecenter.icon, have: s.st.counts.spacecenter ? 1 : 0, need: 1 }];
+  const sh = s.ship, stage = sh ? sh.stage + (sh.building ? 0 : 1) : 0;
+  const sc = s.b.find((b) => b && b.id === 'spacecenter');
+  const checks = [{ icon: B.spacecenter.icon, have: sc && sc.eff >= 0.5 ? 1 : 0, need: 1 }];
   for (const t of SHIP.techs) checks.push({ icon: TECHS[t].icon, have: s.techs[t] ? 1 : 0, need: 1 });
-  for (const k in SHIP.cost) checks.push({ icon: RES[k].icon, have: Math.floor(s.res[k]), need: SHIP.cost[k] });
+  for (const k in SHIP.stage) checks.push({ icon: RES[k].icon, have: Math.floor(s.res[k]), need: SHIP.stage[k] });
   for (const c of checks) c.ok = c.have >= c.need;
-  return { checks, ok: checks.every((c) => c.ok) };
+  return { checks, stage, building: !!(sh && sh.building), prog: sh ? sh.prog : 0, ok: !(sh && sh.building) && stage < SHIP.stages.length && checks.every((c) => c.ok) };
 }
+/** 移民船の次の工程を開始する */
 export function launch(s) {
   const l = launchInfo(s);
   if (!l || !l.ok || s.over) return false;
-  pay(s, SHIP.cost);
-  s.over = 'win';
-  log(s, '🚀', SHIP.name, 'era');
+  pay(s, SHIP.stage);
+  s.ship = { stage: l.stage, prog: 0, building: true };
+  log(s, SHIP.stages[l.stage], `${l.stage + 1}/${SHIP.stages.length}`, 'era');
   return true;
+}
+export const shipFrac = (s) => (s.ship ? (s.ship.stage + s.ship.prog) / SHIP.stages.length : 0);
+function tickShip(s) {
+  const sh = s.ship;
+  if (!sh || !sh.building) return;
+  const sc = s.b.find((b) => b && b.id === 'spacecenter');
+  sh.prog = Math.min(1, sh.prog + (sc ? Math.min(1, sc.eff) : 0) / SHIP.time);
+  if (sh.prog >= 1) {
+    sh.building = false;
+    if (sh.stage >= SHIP.stages.length - 1) { s.over = 'win'; log(s, '🚀', SHIP.name, 'era'); }
+  }
 }
 
 // ---------- 特性 ----------
 function rollPerks(s, n = 3) {
-  const pool = Object.keys(PERKS).filter((id) => !s.perks.includes(id));
+  const pool = Object.keys(PERKS).filter((id) => !s.perks.includes(id) && PERKS[id].r !== 4);
   const out = [];
   while (out.length < n && pool.length) {
     let tot = 0;
@@ -480,6 +538,7 @@ function resolveCrisis(s) {
     s.crisesWon++;
     const a = 30 * (s.era + 1) * (s.era + 1);
     s.res.know += a; res.loss.push(`💡+${a}`);
+    if (res.i >= 2) res.loss.push('🎁');
     log(s, def.icon, def.name + ' ✔', 'good');
   } else {
     s.crisesLost++;
@@ -492,6 +551,7 @@ function resolveCrisis(s) {
     log(s, def.icon, def.name + ' ✖', 'bad');
   }
   s.pend.push(res);
+  if (res.ok && res.i >= 2) s.pend.push({ type: 'perk', opts: rollPerks(s) });
 }
 
 // ---------- イベント ----------
@@ -620,6 +680,56 @@ export function choose(s, idx) {
   return true;
 }
 
+// ---------- 依頼 ----------
+const QUEST_RES = ['food', 'wood', 'stone', 'gold', 'metal'];
+function hasSite(s, id) {
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const c = canPlace(s, id, x, y); if (c.ok || c.why === 'cost') return true; }
+  return false;
+}
+function newQuest(s) {
+  const st = s.st, kinds = ['build', 'build', 'pop', 'stock'];
+  if (st.happy < 85) kinds.push('happy');
+  if (s.era >= 1 && s.era <= 3) kinds.push('defense');
+  const type = pick(kinds), q = { type };
+  if (type === 'build') {
+    const ids = Object.keys(B).filter((id) => unlocked(s, id) && !B[id].unique && !B[id].max && B[id].cat !== 'house' && B[id].era >= s.era - 1 && hasSite(s, id));
+    if (!ids.length) return null;
+    q.id = pick(ids);
+    q.need = (st.counts[q.id] || 0) + 1 + (rnd() < 0.4 ? 1 : 0);
+  } else if (type === 'pop') q.need = Math.ceil(s.pop * 1.25) + 3;
+  else if (type === 'stock') {
+    q.id = pick(QUEST_RES.filter((r) => s.rate[r] > 0.05));
+    if (!q.id) return null;
+    q.need = Math.ceil((s.res[q.id] + s.rate[q.id] * 60 + 20) / 10) * 10;
+  } else if (type === 'happy') q.need = Math.min(95, st.happy + 8);
+  else q.need = st.defense + 6 * (s.era + 1);
+  const amt = Math.round(25 * Math.pow(s.era + 1, 2.6) / 5) * 5, pool = ['food', 'wood', 'stone', 'know'];
+  if (s.era >= 1) pool.push('gold');
+  if (s.era >= 2) pool.push('metal');
+  const r1 = pick(pool.filter((r) => r !== q.id));
+  q.reward = { [r1]: r1 === 'know' ? Math.round(amt * 0.6) : amt };
+  q.until = s.tick + 240;
+  return q;
+}
+export function questInfo(s) {
+  const q = s.quest;
+  if (!q) return null;
+  const have = q.type === 'build' ? s.st.counts[q.id] || 0 : q.type === 'pop' ? s.pop : q.type === 'stock' ? Math.floor(s.res[q.id]) : q.type === 'happy' ? s.st.happy : s.st.defense;
+  const icon = q.type === 'build' ? B[q.id].icon : q.type === 'pop' ? '👥' : q.type === 'stock' ? RES[q.id].icon : q.type === 'happy' ? '😊' : '🛡️';
+  return { icon, have, need: q.need, reward: Object.keys(q.reward).map((k) => `${RES[k].icon}+${q.reward[k]}`), tool: q.type === 'build' ? q.id : null };
+}
+function tickQuest(s) {
+  if (!s.quest) { if (s.tick >= (s.questAt || 0)) s.quest = newQuest(s); return; }
+  const qi = questInfo(s);
+  if (qi.have < qi.need) {
+    s.quest.until ??= s.tick + 60;
+    if (s.tick > s.quest.until) { s.quest = null; s.questAt = s.tick + 5; } return; }
+  for (const k in s.quest.reward) s.res[k] += s.quest.reward[k];
+  s.questsDone = (s.questsDone || 0) + 1;
+  log(s, '📜', `${qi.icon} ✔ ${qi.reward.join(' ')}`, 'good');
+  s.quest = null; s.questAt = s.tick + 12;
+}
+
 // ---------- 1ティック ----------
 export function tick(s) {
   if (s.over || s.pend.length) return;
@@ -635,7 +745,7 @@ export function tick(s) {
     const m = b.e0 * b.m * multOf(fx, def) * fx.all * hm;
     for (const r in def.prod) s.res[r] += def.prod[r] * m * (fx.res[r] || 1) * modOf(s, r);
   }
-  if (fx.tax) s.res.gold += s.pop * 0.008 * Math.max(1, s.era) * (fx.res.gold || 1);
+  if (fx.tax) s.res.gold += s.pop * 0.004 * Math.max(1, s.era) * (fx.res.gold || 1);
   const ratio = {};
   for (const r in demand) ratio[r] = demand[r] > 0 ? Math.min(1, Math.max(0, s.res[r]) / demand[r]) : 1;
   for (const b of cons) {
@@ -673,7 +783,9 @@ export function tick(s) {
   s.mods = s.mods.filter((m) => m.until > s.tick);
   // 災厄・イベント
   if (s.crises[0] && s.tick >= s.crises[0].at) resolveCrisis(s);
-  else if (s.tick >= s.nextEvent) { fireEvent(s); s.nextEvent = s.tick + 70 + Math.floor(rnd() * 60); }
+  else if (s.tick >= s.nextEvent) { fireEvent(s); s.nextEvent = s.tick + 100 + Math.floor(rnd() * 80); }
+  tickQuest(s);
+  tickShip(s);
   s.year += ERAS[s.era].rate;
   s.tick++;
   if (s.pop <= 2) { s.pop = Math.max(0, s.pop); s.over = 'lose'; log(s, '💀', '', 'bad'); }
@@ -688,6 +800,7 @@ export function score(s) {
     { icon: ERAS[s.era].icon, v: s.era * 200 },
     { icon: '🏆', v: wonders * 150 },
     { icon: '⚔️', v: s.crisesWon * 120 },
+    { icon: '📜', v: (s.questsDone || 0) * 40 },
   ];
   if (s.over === 'win') parts.push({ icon: '🚀', v: 2000 + Math.max(0, 4000 - s.tick) });
   const sum = parts.reduce((a, p) => a + p.v, 0);

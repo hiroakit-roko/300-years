@@ -216,3 +216,34 @@ span.big { font-size: 40px; min-width: 0; min-height: 0; background: none; borde
   .b { width: 68px; }
   #cats { width: 80px; }
 }
+
+/* ---- 依頼・演出 ---- */
+.chip.idle { border-color: #7db7ff; }
+#quest { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: 7px 10px; border-radius: 14px; background: var(--bg2); border: 1px solid #7db7ff88; font-size: 12px; font-variant-numeric: tabular-nums; }
+#quest .qi { position: absolute; }
+#quest { position: relative; padding-left: 30px; }
+#quest .qi { left: 8px; top: 8px; font-size: 15px; }
+#quest .qt { font-weight: 650; font-size: 13px; }
+#quest .qr { color: var(--ok); }
+#quest[data-tool]:not([data-tool=""]):hover { border-color: #7db7ff; }
+#tip.shake { animation: shake 0.3s; }
+@keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+#flash { position: fixed; left: 50%; top: 34%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; z-index: 40; animation: flash 2.3s ease-out forwards; text-shadow: 0 4px 30px #000; }
+#flash span { font-size: 110px; line-height: 1; }
+#flash b { font-size: 40px; letter-spacing: 0.15em; color: var(--gold); }
+@keyframes flash { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } 25% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -60%) scale(1); } }
+
+/* ---- 労働配分・移民船 ---- */
+.r4 { border-color: #ffd166 !important; }
+.perkcard.r4 { background: linear-gradient(160deg, #ffd16633, transparent); box-shadow: 0 0 16px #ffd16644; }
+#work { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, 26px); gap: 3px; align-content: center; padding: 5px; border-radius: 13px; background: var(--bg2); border: 1.5px solid var(--line); }
+#work button { height: 26px; border-radius: 8px; background: rgba(255, 255, 255, 0.07); font-size: 12px; }
+#work button.on { background: var(--era); }
+#work small { grid-column: 1 / -1; text-align: center; font-size: 10px; color: var(--dim); font-variant-numeric: tabular-nums; }
+#work small.lack { color: var(--ng); }
+#cats button i { position: absolute; right: -3px; top: -4px; font-size: 10px; font-style: normal; }
+.pips { display: flex; gap: 4px; }
+.pips i { font-style: normal; font-size: 15px; filter: grayscale(1) opacity(0.45); }
+.pips i.done { filter: none; }
+.pips i.now { filter: none; animation: glow 1s infinite; border-radius: 6px; }
+.big.next .eff { width: 100%; margin: 2px 0 0; }

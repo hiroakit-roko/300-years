@@ -88,6 +88,7 @@ function renderTop() {
   const st = s.st, face = st.happy >= 65 ? '😊' : st.happy >= 40 ? '😐' : '😠';
   h = `<span class="chip${s.pop >= st.housing ? ' warn' : ''}" title="人口">👥<b>${fmt(s.pop)}</b><small>/${fmt(st.housing)}</small></span>`;
   if (st.jobs) h += `<span class="chip${st.wr < 0.99 ? ' warn' : ''}" title="労働">👷<b>${fmt(Math.min(s.pop, st.jobs))}</b><small>/${fmt(st.jobs)}</small></span>`;
+  if (s.pop > st.jobs + 1 && st.jobs) h += `<span class="chip idle" title="手空き">💤<b>${fmt(s.pop - st.jobs)}</b></span>`;
   h += `<span class="chip${st.happy < 40 ? ' warn' : ''}" title="幸福">${face}<b>${st.happy}</b></span>`;
   h += `<span class="chip" title="防衛">🛡️<b>${st.defense}</b></span>`;
   if (st.powerS || st.powerD) h += `<span class="chip${st.pr < 0.99 ? ' warn' : ''}" title="電力">⚡<b>${st.powerS}</b><small>/${st.powerD}</small></span>`;
@@ -113,16 +114,22 @@ function renderSide() {
   const a = S.advanceInfo(s) || S.launchInfo(s), btn = $('#btnEra');
   const icon = s.era < ERAS.length - 1 ? ERAS[s.era + 1].icon : SHIP.icon;
   btn.classList.toggle('ready', a.ok);
-  setHTML(btn, `<span>${icon}</span><div class="checks">${a.checks.map((c) => `<em class="${c.ok ? 'ok' : ''}">${c.icon} ${c.need === 1 && c.have <= 1 ? (c.ok ? '✔' : '✖') : `${fmt(c.have)}/${fmt(c.need)}`}</em>`).join('')}</div>`);
+  const ship = a.stage == null ? '' : `<div class="pips">${SHIP.stages.map((ic, i) => `<i class="${i < a.stage || (i === a.stage && a.prog >= 1) ? 'done' : i === a.stage && a.building ? 'now' : ''}">${ic}</i>`).join('')}</div>${a.building ? `<div class="eff"><i style="width:${Math.round(a.prog * 100)}%"></i></div>` : ''}`;
+  setHTML(btn, `<span>${icon}</span>${ship}<div class="checks"${a.building || a.stage >= SHIP.stages.length ? ' hidden' : ''}>${a.checks.map((c) => `<em class="${c.ok ? 'ok' : ''}">${c.icon} ${c.need === 1 && c.have <= 1 ? (c.ok ? '✔' : '✖') : `${fmt(c.have)}/${fmt(c.need)}`}</em>`).join('')}</div>`);
+  const q = S.questInfo(s), qe = $('#quest');
+  qe.hidden = !q;
+  if (q) { qe.dataset.tool = q.tool || ''; setHTML(qe, `<span class="qi">📜</span><span class="qt">${q.icon} ${fmt(Math.min(q.have, q.need))}/${fmt(q.need)}</span><span class="qr">${q.reward.join(' ')}</span>`); }
   setHTML($('#perks'), s.perks.map((id) => `<span class="perk r${PERKS[id].r}" data-perk="${id}">${PERKS[id].icon}</span>`).join(''));
 }
 
 function renderBar() {
   const cats = Object.keys(CATS).filter((c) => Object.values(B).some((d) => d.cat === c && S.unlocked(s, d.id)));
   if (!cats.includes(cat)) cat = cats[0];
-  setHTML($('#cats'), cats.map((c) => `<button data-cat="${c}" class="${c === cat ? 'on' : ''}" title="${CATS[c].name}">${CATS[c].icon}</button>`).join(''));
+  setHTML($('#cats'), cats.map((c) => { const m = s.work?.[c] ?? 1; return `<button data-cat="${c}" class="${c === cat ? 'on' : ''}" title="${CATS[c].name}">${CATS[c].icon}${m !== 1 ? `<i>${m ? '⏩' : '⏸'}</i>` : ''}</button>`; }).join(''));
   const list = Object.values(B).filter((d) => d.cat === cat && S.unlocked(s, d.id));
-  setHTML($('#builds'), list.map((d) => {
+  const mode = s.work?.[cat] ?? 1, need = s.st.need[cat] || 0;
+  const work = need ? `<div id="work" title="労働">${[['0', '⏸'], ['1', '▶'], ['2', '⏩']].map(([m, ic]) => `<button data-work="${m}" class="${+m === mode ? 'on' : ''}">${ic}</button>`).join('')}<small class="${s.st.wrc[cat] < 0.99 ? 'lack' : ''}">👷${fmt(Math.round(need * mode * Math.min(1, s.st.wrc[cat])))}/${fmt(need * mode)}</small></div>` : '';
+  setHTML($('#builds'), work + list.map((d) => {
     const cost = S.costOf(s, d.id), built = d.unique && s.st.counts[d.id];
     return `<button class="b${tool === d.id ? ' on' : ''}${built ? ' built' : !S.canAfford(s, cost) ? ' na' : ''}" data-b="${d.id}"><span class="ic">${d.icon}</span><span class="nm">${d.name}</span><span class="cost">${built ? '✔' : costHTML(cost)}</span></button>`;
   }).join(''));
@@ -224,7 +231,9 @@ function openTech() {
 }
 
 // ---------- モーダル ----------
+let holdModal = 0;
 function showPending() {
+  if (performance.now() < holdModal) return;
   const v = S.pendingView(s);
   $('#modal').hidden = !v;
   if (!v) return;
@@ -297,7 +306,7 @@ function startGame(state) {
   S.recalc(s);
   lastSeq = s.seq; tool = null; sel = null; acc = 0; speed = 1; ending = false;
   view.setState(s);
-  view.setGhost(null); view.showSites([]); view.setHover(null);
+  view.setGhost(null); view.showSites([]); view.setHover(null); view.setShip(S.shipFrac(s));
   $('#title').hidden = true; $('#hud').hidden = false;
   setSpeed(1);
   renderAll();
@@ -326,7 +335,7 @@ function refreshSites() {
   } else if (B[tool] && (B[tool].need != null || B[tool].adj || tool === 'farm')) {
     for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
       const c = S.canPlace(s, tool, x, y);
-      if (c.ok || c.why === 'cost') list.push({ x, y, m: c.m });
+      if ((c.ok || c.why === 'cost') && (B[tool].need != null || c.m > 1.001)) list.push({ x, y, m: c.m });
     }
   }
   view.showSites(list);
@@ -345,6 +354,7 @@ function onTile(x, y) {
   if (B[tool]) {
     const c = S.place(s, tool, x, y);
     after(c.ok);
+    if (!c.ok) flashTip(whyText(c, tool), x, y);
     if (c.ok && B[tool].unique) setTool(tool);
     return;
   }
@@ -356,6 +366,22 @@ function onTile(x, y) {
   renderInfo();
 }
 
+const whyText = (c, id) => ({ terr: '🚩', tile: '🚫', unique: '✔', lock: '🔒', need: `📍${TERRAIN_ICON[B[id].need]}`, cost: Object.keys(S.costOf(s, id)).filter((k) => s.res[k] < S.costOf(s, id)[k]).map((k) => `${RES[k].icon}✖`).join(' ') }[c.why]);
+let tipTimer = 0;
+function flashTip(txt, x, y) {
+  const tip = $('#tip'), p = view.project(x, y, 0.5);
+  tip.className = 'bad shake'; tip.hidden = false; tip.textContent = txt;
+  tip.style.left = p.x + 14 + 'px'; tip.style.top = p.y - 10 + 'px';
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => { tip.hidden = true; }, 1100);
+}
+function eraFlash() {
+  const f = $('#flash'), e = ERAS[s.era];
+  f.innerHTML = `<span>${e.icon}</span><b>${e.name}</b>`;
+  f.hidden = false;
+  f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
+  setTimeout(() => { f.hidden = true; }, 2300);
+}
 function onHover(x, y, px, py) {
   const tip = $('#tip');
   if (x == null) { view.setHover(null); tip.hidden = true; return; }
@@ -365,7 +391,7 @@ function onHover(x, y, px, py) {
     const c = S.canPlace(s, tool, x, y), d = B[tool];
     view.setHover(x, y, c.ok ? 'ok' : 'bad');
     if (c.ok) txt = c.m > 1.001 ? `×${c.m.toFixed(2)}` : '';
-    else txt = { terr: '🚩', tile: '🚫', unique: '✔', lock: '🔒', need: `📍${TERRAIN_ICON[d.need]}`, cost: Object.keys(S.costOf(s, tool)).filter((k) => s.res[k] < S.costOf(s, tool)[k]).map((k) => RES[k].icon).join('') }[c.why];
+    else txt = whyText(c, tool);
     tip.className = c.ok ? 'ok' : 'bad';
   } else if (tool === 'plant') {
     view.setHover(x, y, S.canPlant(s, x, y) ? 'ok' : 'bad');
@@ -424,9 +450,11 @@ document.addEventListener('click', (e) => {
   if (!s) return;
   if (d.sp) { sfx.click(); return setSpeed(+d.sp); }
   if (d.cat) { cat = d.cat; sfx.click(); return renderBar(); }
+  if (d.work) { S.setWork(s, cat, +d.work); sfx.click(); view.sync(s); renderAll(); return save(); }
   if (d.b) { sfx.click(); return setTool(d.b); }
   if (d.tool) { sfx.click(); return setTool(d.tool); }
   if (t.id === 'btnTech') { sfx.click(); return openTech(); }
+  if (t.id === 'quest') { if (d.tool && tool !== d.tool) { cat = B[d.tool].cat; sfx.click(); setTool(d.tool); } return; }
   if ('close' in d) { t.closest('.overlay').hidden = true; return; }
   if (d.tech) {
     if (S.research(s, d.tech)) { sfx.tech(); view.sync(s); renderAll(); toasts(); save(); }
@@ -435,11 +463,8 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'btnEra') {
     if (s.era < ERAS.length - 1) {
-      if (S.advance(s)) { sfx.era(); after(true); } else sfx.bad();
-    } else if (S.launch(s)) {
-      sfx.era(); ending = true; setTool(null); renderAll();
-      view.launchRocket(() => showEnd());
-    } else sfx.bad();
+      if (S.advance(s)) { sfx.era(); eraFlash(); holdModal = performance.now() + 1900; setTimeout(() => s && showPending(), 1950); after(true); } else sfx.bad();
+    } else if (S.launch(s)) { sfx.era(); after(true); } else sfx.bad();
     return;
   }
   if (d.opt) { if (S.choose(s, +d.opt)) { sfx.click(); view.sync(s); renderAll(); toasts(); showPending(); save(); } else sfx.bad(); return; }
@@ -485,6 +510,15 @@ addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 addEventListener('beforeunload', save);
 
+function popIcons(n) {
+  const cand = [];
+  for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && b.eff > 0.5 && B[b.id].prod) cand.push(i); }
+  for (let k = 0; k < Math.min(3, n + 1, cand.length); k++) {
+    const i = cand[Math.floor(Math.random() * cand.length)], pr = Object.keys(B[s.b[i].id].prod);
+    view.popIcon(i, RES[pr[Math.floor(Math.random() * pr.length)]].icon);
+  }
+}
+
 // ---------- ループ ----------
 let last = performance.now();
 function frame(now) {
@@ -501,10 +535,13 @@ function frame(now) {
       }
       if (n) {
         view.sync(s);
+        view.setShip(S.shipFrac(s));
         renderAll(); toasts(); showPending();
+        popIcons(n);
         if (tool && s.tick % 3 === 0) refreshSites();
         if (s.tick % 10 < n) save();
         if (s.over === 'lose') showEnd();
+        if (s.over === 'win' && !ending) { ending = true; if (tool) setTool(tool); sfx.era(); view.launchRocket(() => showEnd()); }
       }
     }
     const px = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);

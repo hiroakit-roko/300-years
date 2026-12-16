@@ -103,6 +103,7 @@ export class View {
     this.world.clear();
     for (const m of this.models.values()) this.bgroup.remove(m.g);
     this.models.clear();
+    this.walk.length = 0;
     this.terrU.value.set(s.cx + 0.5 + this.ox, s.cy + 0.5 + this.oz, terrR(s));
     this.#buildTerrain(s);
     this.#buildWater(s);
@@ -316,7 +317,7 @@ export class View {
     for (const [i, m] of this.models) {
       const b = s.b[i], def = B[m.id];
       let why = null;
-      if (b.eff !== undefined && b.eff < 0.5) why = !b.ok ? TERRAIN_ICON[def.need] : def.power < 0 && s.st.pr < 0.5 ? '⚡' : def.workers && s.st.wr < 0.5 ? '👷' : def.cons ? '💰' : null;
+      if (b.eff !== undefined && b.eff < 0.5) why = !b.ok ? TERRAIN_ICON[def.need] : def.workers && (s.work?.[def.cat] ?? 1) === 0 ? '⏸' : def.power < 0 && s.st.pr < 0.5 ? '⚡' : def.workers && s.st.wrc[def.cat] < 0.5 ? '👷' : def.cons ? '💰' : null;
       if (why !== m.why) {
         m.why = why;
         if (m.icon) { m.g.remove(m.icon); m.icon = null; }
@@ -328,7 +329,7 @@ export class View {
           m.g.add(m.icon);
         }
       }
-      m.active = !b.eff || b.eff >= 0.5;
+      m.active = (b.eff ?? 1) >= 0.5;
     }
     for (const g of this.ruinObjs) g.userData.beam.visible = inTerr(s, g.userData.x, g.userData.y);
   }
@@ -382,6 +383,72 @@ export class View {
       this.clouds.add(cl);
     }
     this.scene.add(this.clouds);
+    // 住民
+    const wg = new THREE.CapsuleGeometry(0.028, 0.05, 2, 6).translate(0, 0.055, 0);
+    this.walkers = new THREE.InstancedMesh(wg, new THREE.MeshStandardMaterial({ roughness: 0.8 }), 90);
+    this.walkers.count = 0;
+    this.walkers.castShadow = true;
+    this.walkers.frustumCulled = false;
+    const wc = new THREE.Color();
+    for (let i = 0; i < 90; i++) this.walkers.setColorAt(i, wc.setHSL(h2(i, 7), 0.45, 0.5 + h2(i, 9) * 0.25));
+    this.scene.add(this.walkers);
+    this.walk = [];
+    this.pops = [];
+    this.popPool = [];
+    this.popTex = {};
+  }
+
+  /** 建物の上に資源アイコンを浮かべる */
+  popIcon(tileIndex, emoji) {
+    const m = this.models.get(tileIndex);
+    if (!m || this.pops.length > 40) return;
+    if (!this.popTex[emoji]) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d');
+      g.font = '46px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(emoji, 32, 36);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      this.popTex[emoji] = t;
+    }
+    let p = this.popPool.pop();
+    if (!p) { p = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); p.renderOrder = 6; this.scene.add(p); }
+    p.material.map = this.popTex[emoji];
+    p.material.needsUpdate = true;
+    p.visible = true;
+    p.position.set(m.g.position.x, 0.7, m.g.position.z);
+    p.userData.age = 0;
+    this.pops.push(p);
+  }
+
+  #walkers(dt, sp) {
+    const s = this.s, keys = [...this.models.keys()];
+    const want = s && keys.length > 1 ? Math.max(2, Math.min(90, Math.floor(s.pop / 3))) : 0;
+    while (this.walk.length < want) {
+      const k = keys[Math.floor(Math.random() * keys.length)];
+      this.walk.push({ x: (k % s.w) + 0.5 + this.ox, z: ((k / s.w) | 0) + 0.5 + this.oz, tx: 0, tz: 0, wait: 0, v: 0.35 + Math.random() * 0.3, go: false });
+    }
+    this.walk.length = Math.min(this.walk.length, want);
+    const m4 = new THREE.Matrix4();
+    this.walk.forEach((w, i) => {
+      if (!w.go) {
+        w.wait -= dt * sp;
+        if (w.wait <= 0) {
+          const k = keys[Math.floor(Math.random() * keys.length)];
+          const tx = (k % s.w) + 0.5 + this.ox + (Math.random() - 0.5) * 0.8, tz = ((k / s.w) | 0) + 0.5 + this.oz + (Math.random() < 0.5 ? -0.5 : 0.5);
+          if (Math.hypot(tx - w.x, tz - w.z) < 9) { w.tx = tx; w.tz = tz; w.go = true; }
+        }
+      } else {
+        const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz), step = w.v * dt * sp;
+        if (d <= step) { w.x = w.tx; w.z = w.tz; w.go = false; w.wait = 1 + Math.random() * 4; }
+        else { w.x += (dx / d) * step; w.z += (dz / d) * step; }
+      }
+      m4.makeTranslation(w.x, w.go ? Math.abs(Math.sin(this.time * 9 + i)) * 0.012 : 0, w.z);
+      this.walkers.setMatrixAt(i, m4);
+    });
+    this.walkers.count = this.walk.length;
+    this.walkers.instanceMatrix.needsUpdate = true;
   }
 
   setGhost(id) {
@@ -466,14 +533,22 @@ export class View {
     for (let i = 0; i < n; i++) this.#emit(v.set(pos.x + (Math.random() - 0.5) * 0.7, 0.1 + Math.random() * 0.2, pos.z + (Math.random() - 0.5) * 0.7), color, 0.35, 0.25, 0.9, 0.12);
   }
 
-  launchRocket(done) {
+  /** 発射台で組み上がっていく移民船（frac: 0〜1） */
+  setShip(frac) {
     let at = null;
-    for (const [i, m] of this.models) if (m.id === 'spacecenter') at = m.g.position;
-    const g = createRocket();
-    g.position.copy(at || this.controls.target);
-    g.position.x += 0.12;
-    this.scene.add(g);
-    this.rocket = { g, t: 0, done };
+    for (const m of this.models.values()) if (m.id === 'spacecenter') at = m.g;
+    if (!frac || !at) { if (this.shipObj && !this.rocket) { this.scene.remove(this.shipObj); this.shipObj = null; } return; }
+    if (!this.shipObj) { this.shipObj = createRocket(); this.scene.add(this.shipObj); }
+    const pad = at.userData.pad || new THREE.Vector3();
+    this.shipObj.position.copy(pad).applyAxisAngle(THREE.Object3D.DEFAULT_UP, at.rotation.y).add(at.position);
+    this.shipObj.scale.set(1, Math.max(0.06, frac), 1);
+  }
+  launchRocket(done) {
+    this.setShip(1);
+    const g = this.shipObj || createRocket();
+    if (!this.shipObj) { g.position.copy(this.controls.target); this.scene.add(g); }
+    this.shipObj = null;
+    this.rocket = { g, t: 0, done, y0: g.position.y };
   }
 
   // ---------- 毎フレーム ----------
@@ -487,21 +562,21 @@ export class View {
     // 昼夜
     this.day = (this.day + (dt * Math.max(speed, 0.25)) / 300) % 1;
     const d = this.day;
-    const night = d > 0.72 ? Math.min(1, (d - 0.72) / 0.06) * (d > 0.94 ? Math.max(0, 1 - (d - 0.94) / 0.06) : 1) : 0;
-    const ang = (d / 0.72) * Math.PI;
+    const night = d > 0.8 ? Math.min(1, (d - 0.8) / 0.05) * (d > 0.95 ? Math.max(0, 1 - (d - 0.95) / 0.05) : 1) : 0;
+    const ang = (Math.min(d, 0.8) / 0.8) * Math.PI;
     const elev = night > 0 ? 0.5 : Math.max(0.18, Math.sin(ang) * 0.95);
-    const az = night > 0 ? 2.2 : lerp(-1.1, 1.1, d / 0.72);
+    const az = night > 0 ? 2.2 : lerp(-1.1, 1.1, d / 0.8);
     const low = night > 0 ? 0 : 1 - Math.min(1, Math.sin(ang) * 1.8);
     this.sun.position.set(tg.x + Math.sin(az) * 30, elev * 38 + 6, tg.z + Math.cos(az) * 24 + 8);
     this.sun.target.position.copy(tg);
-    this.sun.color.set('#fff3dc').lerp(C('#ffb070'), low * 0.8).lerp(C('#9db8ff'), night);
-    this.sun.intensity = lerp(2.7, 0.5, night) * (1 - low * 0.35);
-    this.hemi.intensity = lerp(0.95, 0.32, night);
-    const sky = C('#9fc9ea').lerp(C('#f2b48a'), low * 0.7).lerp(C('#141c34'), night);
+    this.sun.color.set('#fff3dc').lerp(C('#ffb070'), low * 0.8).lerp(C('#b4c8ff'), night);
+    this.sun.intensity = lerp(2.7, 1.35, night) * (1 - low * 0.3);
+    this.hemi.intensity = lerp(0.95, 0.75, night);
+    const sky = C('#9fc9ea').lerp(C('#f2b48a'), low * 0.7).lerp(C('#2a3a66'), night);
     this.scene.background.copy(sky);
     this.scene.fog.color.copy(sky);
-    WINDOW_MAT.emissiveIntensity = lerp(0.12, 2.2, night);
-    this.renderer.toneMappingExposure = lerp(1.05, 0.9, night);
+    WINDOW_MAT.emissiveIntensity = lerp(0.12, 2.6, night);
+    this.renderer.toneMappingExposure = lerp(1.05, 1.0, night);
 
     // 領土の拡大アニメ
     if (this.terrTarget != null) this.terrU.value.z += (this.terrTarget - this.terrU.value.z) * Math.min(1, dt * 2);
@@ -544,6 +619,16 @@ export class View {
       p.scale.setScalar(u.size * (0.6 + k * 1.8));
       p.material.opacity = (1 - k) * 0.55;
     }
+    this.#walkers(dt, Math.min(sp, 3));
+    for (let i = this.pops.length - 1; i >= 0; i--) {
+      const p = this.pops[i];
+      p.userData.age += dt;
+      const k = p.userData.age / 1.3;
+      if (k >= 1) { p.visible = false; this.pops.splice(i, 1); this.popPool.push(p); continue; }
+      p.position.y = 0.7 + k * 0.7;
+      p.scale.setScalar(0.3 * Math.min(1, k * 6));
+      p.material.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+    }
     for (const g of this.ruinObjs || []) g.userData.beam.material.opacity = 0.22 + Math.sin(t * 2.5) * 0.12;
     if (this.sites.count) this.sites.material.opacity = 0.34 + Math.sin(t * 4) * 0.1;
 
@@ -551,7 +636,7 @@ export class View {
       const r = this.rocket;
       r.t += dt;
       const y = r.t < 1 ? 0 : Math.pow(r.t - 1, 2.2) * 0.9;
-      r.g.position.y = y;
+      r.g.position.y = (r.y0 || 0) + y;
       if (r.t > 0.4) for (let k = 0; k < 3; k++) this.#emit(new THREE.Vector3(r.g.position.x, Math.max(0.1, y - 0.1), r.g.position.z), r.t < 1.2 ? '#fff1c9' : '#f0f0f0', 0.5, -0.3, 2.2, 0.2);
       tg.lerp(new THREE.Vector3(r.g.position.x, 0, r.g.position.z), dt * 2);
       this.camera.lookAt(r.g.position.x, y * 0.6, r.g.position.z);
