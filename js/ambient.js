@@ -74,9 +74,10 @@ export class Ambient {
     let made = 0;
     order.forEach((id, k) => {
       const n = this.list.length;
-      this.#spawn(s, 'land');
+      this.#spawn(s, 'person');   // 原始時代は乗り物がいないので、住民の枠を借りる
       const a = this.list[n];
       if (!a) return;
+      a.slot = 'land';
       this.g.remove(a.obj);
       a.obj = createParade(id); a.obj.scale.setScalar(0.01); this.g.add(a.obj);
       a.parade = id; a.speed = 0.2; a.sc = 1.25;
