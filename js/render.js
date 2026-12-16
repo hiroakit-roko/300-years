@@ -900,6 +900,36 @@ export class View {
       this.rain.position.set(tg.x, 0, tg.z); this.snow.position.set(tg.x, 0, tg.z);
       this.rain.material.opacity = this.wetK * 0.5; this.snow.material.opacity = this.wetK * 0.95;
     }
+    // 季節の舞いもの：春の昼は花びら、秋の昼は落ち葉、夏の夜は蛍
+    {
+      if (!this.drift) {
+        const n = 320, dp = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { dp[i * 3] = (Math.random() - 0.5) * 18; dp[i * 3 + 1] = Math.random() * 3.5; dp[i * 3 + 2] = (Math.random() - 0.5) * 18; }
+        const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+        this.drift = new THREE.Points(dg, new THREE.PointsMaterial({ color: '#ffc0d8', size: 0.13, map: this.smokeTex, transparent: true, opacity: 0, depthWrite: false }));
+        this.drift.frustumCulled = false; this.driftK = 0; this.driftMode = null;
+        this.scene.add(this.drift);
+      }
+      const se = s ? Math.floor(s.tick / SEASON_TICKS) % 4 : -1, nt = this.night || 0;
+      const want = !s || this.weather ? null : se === 0 && nt < 0.3 ? 'petal' : se === 2 && nt < 0.3 ? 'leaf' : se === 1 && nt > 0.6 ? 'fly' : null;
+      if (want !== this.driftMode && this.driftK < 0.02) {
+        this.driftMode = want;
+        const m = this.drift.material;
+        if (want) { m.color.set(want === 'petal' ? '#ffc4dc' : want === 'leaf' ? '#f08a2c' : '#d8ff6a'); m.size = want === 'fly' ? 0.3 : 0.26; m.blending = want === 'fly' ? THREE.AdditiveBlending : THREE.NormalBlending; m.needsUpdate = true; }
+      }
+      this.driftK += ((want && want === this.driftMode ? 1 : 0) - this.driftK) * Math.min(1, dt * 1.2);
+      this.drift.visible = this.driftK > 0.01;
+      if (this.drift.visible) {
+        const a = this.drift.geometry.attributes.position, fly = this.driftMode === 'fly', fall = this.driftMode === 'leaf' ? 0.75 : 0.5;
+        for (let i = 0; i < a.count; i++) {
+          if (fly) { a.array[i * 3] += Math.sin(t * 0.7 + i * 1.7) * dt * 0.35; a.array[i * 3 + 2] += Math.cos(t * 0.6 + i * 2.3) * dt * 0.35; a.array[i * 3 + 1] = 0.25 + ((i * 37) % 10) * 0.09 + Math.sin(t * 1.1 + i) * 0.12; }
+          else { a.array[i * 3 + 1] -= fall * dt * (0.7 + (i % 5) * 0.15); a.array[i * 3] += Math.sin(t * 1.3 + i) * dt * 0.5; a.array[i * 3 + 2] += Math.cos(t * 0.9 + i * 1.3) * dt * 0.3; if (a.array[i * 3 + 1] < 0) a.array[i * 3 + 1] += 3.5; }
+        }
+        a.needsUpdate = true;
+        this.drift.position.set(tg.x, 0, tg.z);
+        this.drift.material.opacity = this.driftK * (fly ? 0.7 + Math.sin(t * 3) * 0.3 : 1);
+      }
+    }
     this.ambient.update(dt, sp, this.s, this.ox, this.oz);
     this.stage.update(dt, sp, this.s, this.ox, this.oz, this.night);
     this.war.update(dt, sp, this.s, this.ox, this.oz, this.selUnits);
