@@ -354,6 +354,16 @@ export class View {
       }
     }
     if (walls || instant) this.#linkWalls(s);
+    // 建物は、となりに道があればそちらを正面にする（道がなければ元の向きのまま）
+    for (const [i, m] of this.models) {
+      const d = B[m.id];
+      if (d.road || d.wall || d.tw || d.fixed || d.need != null || d.cat === 'wonder') continue;
+      const x = i % s.w, y = (i / s.w) | 0;
+      for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+        const nx = x + dx, ny = y + dy, nb = nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.b[ny * s.w + nx];
+        if (nb && B[nb.id].road) { m.g.rotation.y = Math.atan2(dx, dy); break; }
+      }
+    }
     // 橋は、となりの道や陸に合わせて向きを直す
     for (const [i, m] of this.models) if (B[m.id].bridge) m.g.rotation.y = this.#bridgeDir(s, i % s.w, (i / s.w) | 0);
     this.#glow(s);
@@ -915,7 +925,7 @@ export class View {
       if (want !== this.driftMode && this.driftK < 0.02) {
         this.driftMode = want;
         const m = this.drift.material;
-        if (want) { m.color.set(want === 'petal' ? '#ffc4dc' : want === 'leaf' ? '#f08a2c' : '#d8ff6a'); m.size = want === 'fly' ? 0.3 : 0.26; m.blending = want === 'fly' ? THREE.AdditiveBlending : THREE.NormalBlending; m.needsUpdate = true; }
+        if (want) { m.color.set(want === 'petal' ? '#ffc4dc' : want === 'leaf' ? '#d9541a' : '#d8ff6a'); m.size = want === 'fly' ? 0.3 : want === 'leaf' ? 0.32 : 0.26; m.blending = want === 'fly' ? THREE.AdditiveBlending : THREE.NormalBlending; m.needsUpdate = true; }
       }
       this.driftK += ((want && want === this.driftMode ? 1 : 0) - this.driftK) * Math.min(1, dt * 1.2);
       this.drift.visible = this.driftK > 0.01;
