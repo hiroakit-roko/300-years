@@ -941,7 +941,7 @@ export class View {
         this.bow.visible = false; this.scene.add(this.bow);
       }
       if (this.wxKind !== 'snow' && this.weather && this.wetK > 0.8) this.wasRain = true;
-      if (this.wasRain && !this.weather && this.wetK < 0.5) { this.wasRain = false; if ((this.night || 0) < 0.2) this.bowLeft = 28; }
+      if (this.wasRain && !this.weather && this.wetK < 0.5) { this.wasRain = false; if ((this.night || 0) < 0.2) { this.bowLeft = 28; this.onRainbow?.(); } }
       if (this.bowLeft > 0) this.bowLeft -= dt;
       this.bowK += ((this.bowLeft > 0 && (this.night || 0) < 0.4 ? 1 : 0) - this.bowK) * Math.min(1, dt * 0.5);
       this.bow.visible = this.bowK > 0.01;
