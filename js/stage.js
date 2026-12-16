@@ -1,0 +1,103 @@
+// 街の情景：その場で演技する小さな場面（建設現場・踊り・祭り・露店など）を出し入れする（モデルは scenes.js）
+import * as THREE from 'three';
+import { SCENES, createScene } from './scenes.js';
+import { TERRAIN as T, FEAT } from './data.js';
+import { inTerr } from './sim.js';
+
+const rnd = Math.random;
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const SC = 1.35;   // 住民と同じくらいの見やすさに拡大
+
+export class Stage {
+  constructor(scene, lowEnd) {
+    this.g = new THREE.Group();
+    scene.add(this.g);
+    this.list = [];
+    this.k = lowEnd ? 0.5 : 1;
+    this.t = 0; this.acc = 9; this.party = 0;
+  }
+  reset() {
+    for (const a of this.list) this.g.remove(a.obj);
+    this.list.length = 0; this.acc = 9; this.party = 0;
+  }
+  #add(id, x, z, opt = {}) {
+    if (!SCENES[id]) return null;
+    const a = { id, x, z, born: this.t, until: this.t + (opt.life ?? 40 + rnd() * 40), tile: opt.tile, key: opt.key, sc: opt.sc ?? SC, obj: createScene(id), ph: rnd() * 10 };
+    a.obj.rotation.y = opt.rot ?? rnd() * 6.28;
+    a.obj.scale.setScalar(0.01);
+    this.g.add(a.obj);
+    this.list.push(a);
+    return a;
+  }
+  /** 建物を建てた瞬間に、足場と職人を数秒出す */
+  construct(x, y, era) {
+    this.#add(era >= 4 ? 'builders_modern' : 'builders_wood', x + 0.5, y + 0.5, { life: 4.5, rot: Math.floor(rnd() * 4) * (Math.PI / 2), sc: 1, key: 'build' });
+  }
+  /** 祝い事（時代が進んだ・災厄を退けた）: しばらく祭りが増える */
+  celebrate(sec = 40) { this.party = Math.max(this.party, sec); this.acc = 9; }
+
+  #plan(s, night) {
+    // 候補地：領内の、建物に隣接する空き地（草地）。水辺は別に集める
+    const free = [], shore = [], fires = [], markets = [];
+    const era = s.era;
+    for (let i = 0; i < s.b.length; i++) {
+      const x = i % s.w, y = (i / s.w) | 0, b = s.b[i];
+      if (b) { if (b.id === 'campfire') fires.push(i); else if (b.id === 'market') markets.push(i); continue; }
+      if (s.terrain[i] !== T.GRASS || s.feat[i] === FEAT.RUINS || !inTerr(s, x, y)) continue;
+      let nb = 0, wet = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
+        if (s.b[ny * s.w + nx]) nb++;
+        if (s.terrain[ny * s.w + nx] === T.WATER) wet++;
+      }
+      if (nb) free.push(i);
+      if (wet && nb) shore.push(i);
+    }
+    const used = new Set(this.list.map((a) => a.tile));
+    const have = (id) => this.list.filter((a) => a.id === id && !a.dead).length;
+    const ok = (id) => SCENES[id] && era >= SCENES[id].eraMin && era <= SCENES[id].eraMax;
+    const put = (id, pool, max, opt) => {
+      if (!ok(id) || have(id) >= Math.ceil(max * this.k)) return;
+      const c = pool.filter((i) => !used.has(i));
+      if (!c.length) return;
+      const i = pick(c);
+      used.add(i);
+      this.#add(id, (i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, { tile: i, ...opt });
+    };
+    const happy = s.st.happy >= 75, party = this.party > 0;
+    // 焚き火の踊り：夜か祝い事のとき、焚き火のタイルの上で輪になる
+    if (ok('dance_fire') && (night > 0.3 || party)) {
+      for (const i of fires) if (!used.has(i) && have('dance_fire') < 3) { used.add(i); this.#add('dance_fire', (i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, { tile: i, life: 25 + rnd() * 15, sc: 1.1 }); }
+    }
+    if (party || happy) { put('festival', free, party ? 3 : 1, { life: party ? this.party : 40 }); put('parade', free, party ? 3 : 1, { life: party ? this.party : 40 }); }
+    if (markets.length) put('market_stall', free.filter((i) => markets.some((m) => Math.abs((m % s.w) - (i % s.w)) <= 2 && Math.abs(((m / s.w) | 0) - ((i / s.w) | 0)) <= 2)), Math.min(3, markets.length));
+    if (night < 0.3) { put('children_play', free, 2); put('storyteller', free, 1); put('picnic', free, 2); put('fishing', shore, 2); }
+    else put('stargazer', free, 2);
+  }
+
+  update(dt, sp, s, ox, oz, night = 0) {
+    if (!s || !s.st) return;
+    const mv = Math.min(sp, 3);
+    this.t += dt;
+    this.acc += dt * Math.max(mv, 0.2);
+    if (this.party > 0) this.party -= dt * Math.max(mv, 0.3);
+    if (this.acc > 2.5) { this.acc = 0; this.#plan(s, night); }
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const a = this.list[i], o = a.obj;
+      // 場所に建物が建った・時間切れ・時代遅れになったら片付ける
+      if (!a.dead && (this.t > a.until || (a.key !== 'build' && a.tile != null && a.id !== 'dance_fire' && s.b[a.tile]) || (a.id === 'dance_fire' && !s.b[a.tile]) || s.era > SCENES[a.id].eraMax)) a.dead = this.t;
+      if (a.dead) {
+        const k = 1 - (this.t - a.dead) / 0.4;
+        if (k <= 0) { this.g.remove(o); this.list.splice(i, 1); continue; }
+        o.scale.setScalar(Math.max(0.01, k) * a.sc);
+      } else {
+        const age = this.t - a.born;
+        o.scale.setScalar(Math.min(1, Math.max(0.01, age / 0.4)) * a.sc);
+      }
+      o.position.set(a.x + ox, 0, a.z + oz);
+      const f = o.userData.animate;
+      if (f) f(this.t * (a.key === 'build' ? 1 : Math.max(Math.min(mv, 1.5), 0.3)) + a.ph);
+    }
+  }
+}

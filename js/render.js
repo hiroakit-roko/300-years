@@ -5,6 +5,7 @@ import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON } from './data.js';
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
 import { terrR, inTerr } from './sim.js';
 import { Ambient } from './ambient.js';
+import { Stage } from './stage.js';
 
 const SEG = 4;
 const WATER_Y = -0.1;
@@ -104,7 +105,7 @@ export class View {
     this.world.clear();
     for (const m of this.models.values()) this.bgroup.remove(m.g);
     this.models.clear();
-    this.ambient.reset();
+    this.ambient.reset(); this.stage.reset();
     this.terrU.value.set(s.cx + 0.5 + this.ox, s.cy + 0.5 + this.oz, terrR(s));
     this.#buildTerrain(s);
     this.#buildWater(s);
@@ -396,6 +397,7 @@ export class View {
     this.scene.add(this.clouds);
     // 住民・動物・乗り物
     this.ambient = new Ambient(this.scene, matchMedia('(pointer: coarse)').matches);
+    this.stage = new Stage(this.scene, matchMedia('(pointer: coarse)').matches);
     // 花火
     this.sparks = []; this.sparkPool = []; this.fwQueue = [];
     // 雨・雪
@@ -708,6 +710,7 @@ export class View {
       this.rain.material.opacity = this.wetK * 0.5; this.snow.material.opacity = this.wetK * 0.95;
     }
     this.ambient.update(dt, sp, this.s, this.ox, this.oz);
+    this.stage.update(dt, sp, this.s, this.ox, this.oz, this.night);
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i];
       p.userData.age += dt;

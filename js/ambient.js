@@ -1,6 +1,7 @@
 // 街のにぎわい：住民・動物・乗り物・船・鳥や飛行機を動かす（モデルは life.js）
 import * as THREE from 'three';
 import { ACTORS, createActor } from './life.js';
+import { createScene } from './scenes.js';
 import { TERRAIN as T } from './data.js';
 import { inTerr } from './sim.js';
 
@@ -92,11 +93,18 @@ export class Ambient {
     a.id = id;
     a.speed = (ACTORS[id].speed || 0.4) * (0.85 + rnd() * 0.3);
     a.obj = createActor(id);
+    if (hero) {
+      // 主人公：歩くときは歩行モデル、立ち止まると手帳を出して見回す
+      const g = new THREE.Group();
+      a.walk = a.obj; a.pose = createScene('hero');
+      g.add(a.walk, a.pose);
+      a.obj = g;
+    }
     a.sc = SCALE[slot] || 1;
     if (hero) {
       // 主人公：頭上に目印
       a.mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), new THREE.MeshBasicMaterial({ color: '#ffd166' }));
-      a.mark.position.y = 0.33;
+      a.mark.position.y = 0.36;
       a.obj.add(a.mark);
       a.sc *= 1.15;
     }
@@ -213,7 +221,7 @@ export class Ambient {
           a.x = a.tx; a.z = a.tz;
           if (a.slot === 'person' || a.slot === 'land') {
             a.cx = a.tx; a.cz = a.tz;
-            if (!this.#nextCorner(s, a)) { a.go = false; a.pref = null; a.wait = a.slot === 'land' ? 1 + rnd() * 3 : 1 + rnd() * 5; }
+            if (!this.#nextCorner(s, a)) { a.go = false; a.pref = null; a.wait = a.slot === 'land' ? 1 + rnd() * 3 : 1 + rnd() * 5 + (a.hero ? 5 : 0); }
           } else { a.go = false; a.wait = (a.slot === 'water' ? 2 : 1) + rnd() * 5; }
         } else {
           a.x += (dx / d) * step; a.z += (dz / d) * step;
@@ -229,7 +237,12 @@ export class Ambient {
       const off = a.off || 0;
       o.position.set(a.x + ox + Math.cos(a.rot) * off, y, a.z + oz - Math.sin(a.rot) * off);
       o.rotation.y = a.rot;
-      if (a.mark) { a.mark.position.y = 0.33 + Math.sin(this.t * 3) * 0.02; a.mark.rotation.y = this.t * 2; }
+      if (a.mark) {
+        a.mark.position.y = 0.36 + Math.sin(this.t * 3) * 0.02; a.mark.rotation.y = this.t * 2;
+        const moving = a.go && mv > 0;
+        a.walk.visible = moving; a.pose.visible = !moving;
+        (moving ? a.walk : a.pose).userData.animate(this.t, true);
+      }
       const f = o.userData.animate;
       if (f) f(this.t * (a.go ? Math.max(mv, 0.4) : 1) + i, a.go && mv > 0);
     }

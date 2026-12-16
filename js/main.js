@@ -242,7 +242,7 @@ function showPending() {
   if ($('#modalBox').dataset.key !== key) {
     $('#modalBox').dataset.key = key;
     $('#modalBox').innerHTML = h;
-    if (v.type === 'crisis') { sfx.crisis(v.ok); if (v.ok) view.fireworks(4); else view.shake(0.7); }
+    if (v.type === 'crisis') { sfx.crisis(v.ok); if (v.ok) { view.fireworks(4); view.stage.celebrate(30); } else view.shake(0.7); }
     else if (v.type === 'perk') sfx.good();
     else sfx.click();
   }
@@ -390,7 +390,7 @@ function onTile(x, y) {
   if (B[tool]) {
     const c = S.place(s, tool, x, y);
     after(c.ok, 'build', B[tool].cat);
-    if (c.ok) { view.burst(x, y, B[tool].cat === 'wonder' ? 26 : 12); if (B[tool].cat === 'wonder') view.fireworks(5); }
+    if (c.ok) { view.stage.construct(x, y, s.era); view.burst(x, y, B[tool].cat === 'wonder' ? 26 : 12); if (B[tool].cat === 'wonder') view.fireworks(5); }
     if (!c.ok) flashTip(whyText(c, tool), x, y);
     if (c.ok && B[tool].unique) setTool(tool);
     return;
@@ -507,7 +507,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'btnEra') {
     if (s.era < ERAS.length - 1) {
-      if (S.advance(s)) { sfx.era(); view.fireworks(10); eraFlash(); music.era(s.era); holdModal = performance.now() + 3300; setTimeout(() => s && showPending(), 3350); after(true); } else sfx.bad();
+      if (S.advance(s)) { sfx.era(); view.fireworks(10); view.stage.celebrate(60); eraFlash(); music.era(s.era); holdModal = performance.now() + 3300; setTimeout(() => s && showPending(), 3350); after(true); } else sfx.bad();
     } else if (S.launch(s)) { sfx.era(); after(true); } else sfx.bad();
     return;
   }
