@@ -148,7 +148,7 @@ function plan(s) {
 }
 function spawn(s) {
   const r = s.raid, p = r.plan, id = p.list.pop(), def = FOES[id], k = 1 + r.n * 0.05;
-  s.foes.push({ uid: s.uid++, type: id, x: p.x + 0.5 + (rnd() - 0.5) * 0.8, y: p.y + 0.5 + (rnd() - 0.5) * 0.8, hp: def.hp * k * (p.ambush ? 0.7 : 1), max: def.hp * k, cd: rnd() + (p.ambush ? 4 : 0), lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 });
+  s.foes.push({ uid: s.uid++, type: id, x: p.x + 0.5 + (rnd() - 0.5) * 0.8, y: p.y + 0.5 + (rnd() - 0.5) * 0.8, hp: def.hp * k * (p.ambush ? 0.6 : 1), max: def.hp * k, cd: rnd() + (p.ambush ? 6 : 0), lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 });
 }
 function endRaid(s) {
   const r = s.raid, win = !r.fled;
@@ -242,7 +242,7 @@ export function step(s, dt) {
     // 奇襲：予告のうちに兵が野営地へ踏み込むと、敵は支度の整わないまま（6割の数で）戦いになる
     const u = s.units.find((q) => !q.down && Math.hypot(q.x - r.plan.x - 0.5, q.y - r.plan.y - 0.5) <= 3);
     if (u) {
-      r.plan.list.length = Math.max(1, Math.ceil(r.plan.list.length * 0.6));
+      r.plan.list.length = Math.max(1, Math.ceil(r.plan.list.length * 0.5));
       r.plan.total = r.plan.list.length; r.plan.ambush = true; r.at = s.tick;
       log(s, '🗡️', `奇襲！ 敵は ${r.plan.total} に減り、手負いで出遅れる`, 'good');
       events.push({ t: 'ambush' });
