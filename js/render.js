@@ -355,6 +355,13 @@ export class View {
     this.ghost = null;
     this.sites = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.42, depthWrite: false }), 1400);
     this.sites.count = 0;
+    // 住環境の影響表示（範囲の枠と、影響を受ける住居のマーカー）
+    this.aura = new THREE.InstancedMesh(new THREE.RingGeometry(0.3, 0.46, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthTest: false }), 30);
+    this.aura.count = 0; this.aura.frustumCulled = false; this.aura.renderOrder = 5; this.aura.position.y = 0.05;
+    this.scene.add(this.aura);
+    this.auraBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), new THREE.LineBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.85, depthTest: false }));
+    this.auraBox.visible = false; this.auraBox.renderOrder = 5;
+    this.scene.add(this.auraBox);
     this.sites.position.y = 0.025;
     this.sites.frustumCulled = false;
     this.sites.renderOrder = 2;
@@ -386,6 +393,23 @@ export class View {
     this.scene.add(this.clouds);
     // 住民・動物・乗り物
     this.ambient = new Ambient(this.scene, matchMedia('(pointer: coarse)').matches);
+    // 花火
+    this.sparks = []; this.sparkPool = []; this.fwQueue = [];
+    // 雨・雪
+    const RN = 2600, rp = new Float32Array(RN * 3);
+    for (let i = 0; i < RN; i++) { rp[i * 3] = (Math.random() - 0.5) * 44; rp[i * 3 + 1] = Math.random() * 16; rp[i * 3 + 2] = (Math.random() - 0.5) * 36; }
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
+    this.snow = new THREE.Points(rg, new THREE.PointsMaterial({ color: '#ffffff', size: 0.24, map: this.smokeTex, transparent: true, opacity: 0, depthWrite: false }));
+    this.snow.frustumCulled = false;
+    this.scene.add(this.snow);
+    const lp = new Float32Array(RN * 6), lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.BufferAttribute(lp, 3));
+    this.rain = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#e4f0ff', transparent: true, opacity: 0, depthWrite: false }));
+    this.rain.frustumCulled = false;
+    this.scene.add(this.rain);
+    this.wxKind = 'rain';
+    this.weather = null; this.autoWeather = null; this.wetK = 0; this.nextWx = 40 + Math.random() * 60;
     this.pops = [];
     this.popPool = [];
     this.popTex = {};
@@ -440,6 +464,59 @@ export class View {
     }
   }
   /** 建てられる場所を光らせる list:[{x,y,m}] */
+  /** 建設・解体の土煙 */
+  burst(x, y, n = 12, color = '#cdbb98') {
+    const p = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, r = 0.25 + Math.random() * 0.3;
+      p.set(x + 0.5 + this.ox + Math.cos(a) * r, 0.08 + Math.random() * 0.25, y + 0.5 + this.oz + Math.sin(a) * r);
+      this.#emit(p, color, 0.22 + Math.random() * 0.2, 0.25 + Math.random() * 0.5, 0.7 + Math.random() * 0.6, 0.3);
+    }
+  }
+  /** 花火を n 発、少しずつずらして上げる */
+  fireworks(n = 6) {
+    for (let i = 0; i < n; i++) this.fwQueue.push(this.time + i * 0.35 + Math.random() * 0.25);
+  }
+  shake(v = 0.5) { this.shakeV = Math.max(this.shakeV || 0, v); }
+  setWeather(kind) {
+    if (kind === this.weather) return;
+    this.weather = kind;
+    if (kind) this.wxKind = kind;
+  }
+  #firework() {
+    const tg = this.controls.target, hue = Math.random();
+    const dist = this.camera.position.distanceTo(tg), sc = Math.max(0.5, dist / 22);
+    const c = new THREE.Vector3(tg.x + (Math.random() - 0.5) * 14 * sc, (2.5 + Math.random() * 3) * sc, tg.z + (Math.random() - 0.5) * 8 * sc - 2 * sc);
+    const col = new THREE.Color();
+    for (let i = 0; i < 46; i++) {
+      const s = this.sparkPool.pop() || (() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.smokeTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.scene.add(sp); return sp; })();
+      const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1), v = (2.6 + Math.random() * 1.2) * sc;
+      s.visible = true;
+      s.position.copy(c);
+      s.material.color.copy(col.setHSL((hue + (Math.random() - 0.5) * 0.08 + 1) % 1, 1, 0.6));
+      s.userData = { vx: Math.sin(ph) * Math.cos(th) * v, vy: Math.cos(ph) * v, vz: Math.sin(ph) * Math.sin(th) * v, age: 0, life: 1.1 + Math.random() * 0.6, sc };
+      this.sparks.push(s);
+    }
+    this.onFirework && this.onFirework();
+  }
+  showAura(list, box) {
+    const m4 = new THREE.Matrix4(), col = new THREE.Color();
+    this.aura.count = Math.min(30, list.length);
+    list.slice(0, 30).forEach((t, k) => {
+      m4.makeTranslation(t.x + 0.5 + this.ox, 0, t.y + 0.5 + this.oz);
+      this.aura.setMatrixAt(k, m4);
+      this.aura.setColorAt(k, col.set(t.d > 0 ? '#7dff9a' : '#ff5a5a'));
+    });
+    this.aura.instanceMatrix.needsUpdate = true;
+    if (this.aura.instanceColor) this.aura.instanceColor.needsUpdate = true;
+    this.auraBox.visible = !!box;
+    if (box) {
+      const w = box.r * 2 + 1;
+      this.auraBox.scale.set(w, 1, w);
+      this.auraBox.position.set(box.x + 0.5 + this.ox, 0.06, box.y + 0.5 + this.oz);
+      this.auraBox.material.color.set(box.good ? '#7dff9a' : '#ff8a5a');
+    }
+  }
   showSites(list) {
     const m4 = new THREE.Matrix4(), col = new THREE.Color();
     this.sites.count = Math.min(list.length, 1400);
@@ -534,9 +611,11 @@ export class View {
     this.sun.position.set(tg.x + Math.sin(az) * 30, elev * 38 + 6, tg.z + Math.cos(az) * 24 + 8);
     this.sun.target.position.copy(tg);
     this.sun.color.set('#fff3dc').lerp(C('#ffb070'), low * 0.8).lerp(C('#b4c8ff'), night);
-    this.sun.intensity = lerp(2.7, 1.35, night) * (1 - low * 0.3);
+    this.sun.intensity = lerp(2.7, 1.35, night) * (1 - low * 0.3) * (1 - (this.wetK || 0) * 0.35);
     this.hemi.intensity = lerp(0.95, 0.75, night);
     const sky = C('#9fc9ea').lerp(C('#f2b48a'), low * 0.7).lerp(C('#2a3a66'), night);
+    this.night = night;
+    sky.lerp(C('#7d8894'), (this.wetK || 0) * 0.55 * (1 - night * 0.6));
     this.scene.background.copy(sky);
     this.scene.fog.color.copy(sky);
     WINDOW_MAT.emissiveIntensity = lerp(0.12, 2.6, night);
@@ -583,6 +662,43 @@ export class View {
       p.scale.setScalar(u.size * (0.6 + k * 1.8));
       p.material.opacity = (1 - k) * 0.55;
     }
+    // 花火
+    while (this.fwQueue.length && this.fwQueue[0] <= t) { this.fwQueue.shift(); this.#firework(); }
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const p = this.sparks[i], u = p.userData;
+      u.age += dt;
+      if (u.age >= u.life) { p.visible = false; this.sparks.splice(i, 1); this.sparkPool.push(p); continue; }
+      const drag = Math.exp(-1.6 * dt);
+      u.vx *= drag; u.vz *= drag; u.vy = u.vy * drag - 1.6 * dt;
+      p.position.x += u.vx * dt; p.position.y += u.vy * dt; p.position.z += u.vz * dt;
+      const k = u.age / u.life;
+      p.scale.setScalar(0.36 * u.sc * (1 - k * 0.5));
+      p.material.opacity = (1 - k) * (0.75 + Math.sin(t * 40 + i) * 0.25);
+    }
+    // 天気（ときどき自然に雨。寒波の前は雪）
+    if (s && sp > 0) {
+      this.nextWx -= dt;
+      if (this.nextWx <= 0) { this.autoWeather = this.autoWeather ? null : 'rain'; this.nextWx = this.autoWeather ? 25 + Math.random() * 25 : 90 + Math.random() * 120; }
+    }
+    this.wetK += ((this.weather ? 1 : 0) - this.wetK) * Math.min(1, dt * 0.8);
+    const wxOn = this.wetK > 0.01, snow = this.wxKind === 'snow';
+    this.rain.visible = wxOn && !snow; this.snow.visible = wxOn && snow;
+    if (wxOn) {
+      const a = this.snow.geometry.attributes.position, fall = (snow ? 1.6 : 15) * dt;
+      for (let i = 0; i < a.count; i++) {
+        a.array[i * 3 + 1] -= fall * (0.8 + (i % 5) * 0.1);
+        if (snow) a.array[i * 3] += Math.sin(t * 1.5 + i) * dt * 0.4;
+        if (a.array[i * 3 + 1] < 0) a.array[i * 3 + 1] += 16;
+      }
+      a.needsUpdate = true;
+      if (!snow) {
+        const l = this.rain.geometry.attributes.position;
+        for (let i = 0; i < a.count; i++) { const x = a.array[i * 3], y = a.array[i * 3 + 1], z = a.array[i * 3 + 2]; l.array[i * 6] = x; l.array[i * 6 + 1] = y; l.array[i * 6 + 2] = z; l.array[i * 6 + 3] = x + 0.06; l.array[i * 6 + 4] = y + 0.38; l.array[i * 6 + 5] = z; }
+        l.needsUpdate = true;
+      }
+      this.rain.position.set(tg.x, 0, tg.z); this.snow.position.set(tg.x, 0, tg.z);
+      this.rain.material.opacity = this.wetK * 0.5; this.snow.material.opacity = this.wetK * 0.95;
+    }
     this.ambient.update(dt, sp, this.s, this.ox, this.oz);
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i];
@@ -605,6 +721,15 @@ export class View {
       tg.lerp(new THREE.Vector3(r.g.position.x, 0, r.g.position.z), dt * 2);
       this.camera.lookAt(r.g.position.x, y * 0.6, r.g.position.z);
       if (r.t > 6.5) { this.scene.remove(r.g); this.rocket = null; r.done && r.done(); }
+    }
+    if (this.shakeV > 0.01) {
+      const k = this.shakeV * 0.25;
+      const jx = (Math.random() - 0.5) * k, jy = (Math.random() - 0.5) * k;
+      this.camera.position.x += jx; this.camera.position.y += jy;
+      this.shakeV *= Math.exp(-4 * dt);
+      this.renderer.render(this.scene, this.camera);
+      this.camera.position.x -= jx; this.camera.position.y -= jy;
+      return;
     }
     this.renderer.render(this.scene, this.camera);
   }

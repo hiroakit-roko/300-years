@@ -1,16 +1,18 @@
 // UIとゲームループ
 import * as S from './sim.js';
-import { RES, RES_KEYS, ERAS, CATS, BUILDINGS as B, TECHS, PERKS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP } from './data.js';
+import { RES, RES_KEYS, ERAS, CATS, BUILDINGS as B, TECHS, PERKS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY } from './data.js';
 import { View } from './render.js';
 import { music } from './music.js';
+import { sfx } from './sfx.js';
 
 const $ = (q) => document.querySelector(q);
-const SAVE = 'civchron.save.v3', META = 'civchron.meta';
+const SAVE = 'y300.save.v1', META = 'civchron.meta';
 const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 容量不足などは無視 */ } };
 
 const meta = Object.assign({ lp: 0, unlocked: ['chief'], best: 0, runs: 0, wins: 0, leader: 'chief', diff: 1, sound: true, tut: true }, readJSON(META) || {});
 const view = new View($('#view'));
+view.onFirework = () => sfx.firework();
 let s = null, speed = 1, tool = null, sel = null, cat = 'house', acc = 0, lastSeq = 0, hoverCard = null, ending = false;
 const keys = new Set();
 
@@ -52,33 +54,11 @@ function defChips(def) {
   return out;
 }
 
-// ---------- 音 ----------
-let actx;
-function beep(freqs, dur = 0.07, type = 'triangle', vol = 0.05) {
-  if (!meta.sound) return;
-  try {
-    actx ||= new AudioContext();
-    freqs.forEach((f, i) => {
-      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * dur;
-      o.type = type; o.frequency.value = f;
-      g.gain.setValueAtTime(vol, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 1.8);
-      o.connect(g).connect(actx.destination);
-      o.start(t); o.stop(t + dur * 2);
-    });
-  } catch { /* 音が出せない環境 */ }
-}
-const sfx = {
-  build: () => beep([220, 330], 0.05, 'square', 0.03), bad: () => beep([130], 0.1, 'sawtooth', 0.03), tech: () => beep([523, 659, 784]),
-  era: () => beep([392, 523, 659, 784, 1047], 0.11), click: () => beep([700], 0.03), boom: () => beep([180, 120], 0.08, 'sawtooth', 0.04),
-  good: () => beep([659, 880]), warn: () => beep([330, 262, 330, 262], 0.12, 'square', 0.03),
-};
-
 // ---------- HUD ----------
 function renderTop() {
   const e = ERAS[s.era];
   document.documentElement.style.setProperty('--era', e.color);
-  setHTML($('#eraChip'), `<span class="ic">${e.icon}</span><b>${e.name}</b><small>${S.yearText(s.year)}</small>`);
+  setHTML($('#eraChip'), `<span class="ic">${e.icon}</span><b>${e.name}</b><small class="${S.yearsLeft(s) <= 50 ? 'low' : ''}">⏳${S.yearsLeft(s)}年</small><i class="life"><i style="width:${Math.max(0, 100 - (S.age(s) / LIFE.years) * 100)}%"></i></i>`);
   let h = '';
   for (const k of RES_KEYS) {
     if ((k === 'metal' || k === 'gold') && s.era < 1 && s.res[k] < 1) continue;
@@ -191,6 +171,7 @@ function toasts() {
     const d = document.createElement('div');
     d.className = 'toast ' + l.kind;
     d.innerHTML = `<span class="ic">${l.icon}</span>${l.msg}`;
+    if (l.icon === '📜') sfx.quest();
     $('#toasts').prepend(d);
     setTimeout(() => d.classList.add('out'), l.kind === 'era' ? 4200 : 3600);
     setTimeout(() => d.remove(), 4800);
@@ -234,7 +215,16 @@ function openTech() {
 
 // ---------- モーダル ----------
 let holdModal = 0;
+function showIntro() {
+  const p = STORY.intro[s.intro];
+  $('#modal').hidden = !p;
+  if (!p) { $('#modalBox').dataset.key = ''; return; }
+  if ($('#modalBox').dataset.key !== 'intro' + s.intro) sfx.story();
+  $('#modalBox').dataset.key = 'intro' + s.intro;
+  $('#modalBox').innerHTML = `<div class="story"><img src="${p.img}" alt=""><p>${p.text}</p></div><div class="opts sb"><button class="opt sm" data-story="skip">スキップ</button><span class="dots">${STORY.intro.map((_, i) => `<i class="${i === s.intro ? 'on' : ''}"></i>`).join('')}</span><button class="opt go" data-story="next">▶</button></div>`;
+}
 function showPending() {
+  if (s.intro != null) return showIntro();
   if (performance.now() < holdModal) return;
   const v = S.pendingView(s);
   $('#modal').hidden = !v;
@@ -251,7 +241,7 @@ function showPending() {
   if ($('#modalBox').dataset.key !== key) {
     $('#modalBox').dataset.key = key;
     $('#modalBox').innerHTML = h;
-    if (v.type === 'crisis') (v.ok ? sfx.good : sfx.warn)();
+    if (v.type === 'crisis') { sfx.crisis(v.ok); if (v.ok) view.fireworks(4); else view.shake(0.7); }
     else if (v.type === 'perk') sfx.good();
     else sfx.click();
   }
@@ -259,6 +249,7 @@ function showPending() {
 
 function showEnd() {
   const sc = S.score(s), win = s.over === 'win';
+  const end = win ? STORY.win : { img: `img/era-${s.era}.jpg`, text: s.over === 'time' ? STORY.time[s.era] : STORY.lose };
   if (!s.scored) {
     s.scored = true;
     meta.lp += sc.lp; meta.runs++; meta.best = Math.max(meta.best, sc.total);
@@ -268,7 +259,7 @@ function showEnd() {
   }
   $('#modal').hidden = false;
   $('#modalBox').dataset.key = 'end';
-  $('#modalBox').innerHTML = `<div class="mh ${win ? 'good' : 'bad'}"><span class="huge">${win ? '🚀' : '💀'}</span><b>${ERAS[s.era].icon} ${ERAS[s.era].name} · ${S.yearText(s.year)}</b></div>
+  $('#modalBox').innerHTML = `<div class="story end"><img src="${end.img}" alt=""><p>${end.text}</p></div><div class="mh ${win ? 'good' : 'bad'}"><b>${ERAS[s.era].icon} ${ERAS[s.era].name} · ${Math.floor(S.age(s))}年目</b></div>
     <div class="ks ctr">${sc.parts.map((p) => `<span class="k">${p.icon} ${fmt(p.v)}</span>`).join('')}</div>
     <div class="score">${fmt(sc.total)}<small>🏆 ${fmt(meta.best)}</small></div>
     <div class="lp">⭐ +${sc.lp}</div>
@@ -297,7 +288,7 @@ function renderTitle() {
   setHTML($('#tuts'), [[1, '🎓 チュートリアルあり'], [0, 'なし']].map(([v, n]) => `<button data-tut="${v}" class="${+meta.tut === v ? 'on' : ''}">${n}</button>`).join(''));
   const sv = readJSON(SAVE), bc = $('#btnContinue');
   bc.hidden = !(sv && sv.v === 3 && !sv.over);
-  if (!bc.hidden) bc.querySelector('span').textContent = `${ERAS[sv.era].icon} ${S.yearText(sv.year)}`;
+  if (!bc.hidden) bc.querySelector('span').textContent = `${ERAS[sv.era].icon} ⏳${S.yearsLeft(sv)}年`;
 }
 function toTitle() {
   s = null; ending = false;
@@ -318,6 +309,7 @@ const TUT = [
   { text: 'ここが次の時代への条件。人口・技術・資源がそろうと光るので押して進もう。進むたびに特性を1つ選べる。', go: () => '#btnEra' },
   { text: '📜 は依頼。達成すると報酬がもらえる。何を建てるか迷ったときの目安にもなる。', go: () => '#quest' },
   { text: '働き手が足りないときは、分野ごとに ⏸停止 / ▶通常 / ⏩残業 を切り替えて人手を回せる。', go: () => (cat !== 'food' ? '#cats [data-cat="food"]' : '#work') },
+  { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、煙を出す施設があると減る。建てる前に枠と ▲▼ で確認できる。', go: () => null },
   { text: '建物をクリックすると改築や撤去ができる。あとは自由に。宇宙時代に移民船を打ち上げれば勝利！', go: () => null, last: true },
 ];
 function tutNext() {
@@ -372,7 +364,7 @@ function refreshSites() {
   const list = [];
   if (tool === 'plant') {
     // 候補は多すぎるので光らせない
-  } else if (B[tool] && (B[tool].need != null || B[tool].adj || tool === 'farm')) {
+  } else if (B[tool] && (B[tool].need != null || B[tool].adj || tool === 'farm' || B[tool].housing)) {
     for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
       const c = S.canPlace(s, tool, x, y);
       if ((c.ok || c.why === 'cost') && (B[tool].need != null || c.m > 1.001)) list.push({ x, y, m: c.m });
@@ -380,8 +372,8 @@ function refreshSites() {
   }
   view.showSites(list);
 }
-function after(ok) {
-  (ok ? sfx.build : sfx.bad)();
+function after(ok, snd = 'build', arg) {
+  (ok ? sfx[snd] : sfx.bad)(arg);
   view.sync(s);
   renderAll(); toasts(); showPending();
   if (tool) refreshSites();
@@ -393,14 +385,15 @@ function onTile(x, y) {
   const i = y * s.w + x;
   if (B[tool]) {
     const c = S.place(s, tool, x, y);
-    after(c.ok);
+    after(c.ok, 'build', B[tool].cat);
+    if (c.ok) { view.burst(x, y, B[tool].cat === 'wonder' ? 26 : 12); if (B[tool].cat === 'wonder') view.fireworks(5); }
     if (!c.ok) flashTip(whyText(c, tool), x, y);
     if (c.ok && B[tool].unique) setTool(tool);
     return;
   }
-  if (tool === 'plant') return after(S.plant(s, x, y));
-  if (tool === 'demolish') { const ok = S.demolish(s, x, y); if (ok) sfx.boom(); view.sync(s); renderAll(); save(); return; }
-  if (s.feat[i] === FEAT.RUINS && S.inTerr(s, x, y)) { S.explore(s, x, y); sfx.good(); return after(true); }
+  if (tool === 'plant') return after(S.plant(s, x, y), 'plant');
+  if (tool === 'demolish') { const ok = S.demolish(s, x, y); if (ok) { sfx.boom(); view.burst(x, y, 20, '#8a8478'); } view.sync(s); renderAll(); save(); return; }
+  if (s.feat[i] === FEAT.RUINS && S.inTerr(s, x, y)) { S.explore(s, x, y); view.burst(x, y, 16, '#ffe9a8'); return after(true, 'quest'); }
   sel = s.b[i] ? { x, y } : null;
   if (sel) sfx.click();
   renderInfo();
@@ -417,21 +410,24 @@ function flashTip(txt, x, y) {
 }
 function eraFlash() {
   const f = $('#flash'), e = ERAS[s.era];
-  f.innerHTML = `<img src="img/era-${s.era}.jpg" alt=""><div><span>${e.icon}</span><b>${e.name}</b></div>`;
+  f.innerHTML = `<img src="img/era-${s.era}.jpg" alt=""><div><span>${e.icon}</span><b>${e.name}</b></div>${STORY.era[s.era] ? `<p>${STORY.era[s.era]}</p>` : ''}`;
   if (s.era < ERAS.length - 1) new Image().src = `img/era-${s.era + 1}.jpg`;
   f.hidden = false;
   f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
-  setTimeout(() => { f.hidden = true; }, 2300);
+  setTimeout(() => { f.hidden = true; }, 3600);
 }
 function onHover(x, y, px, py) {
   const tip = $('#tip');
+  if (x == null || !B[tool]) view.showAura([], null);
   if (x == null) { view.setHover(null); tip.hidden = true; return; }
   const i = y * s.w + x;
   let txt = '';
   if (B[tool]) {
     const c = S.canPlace(s, tool, x, y), d = B[tool];
     view.setHover(x, y, c.ok ? 'ok' : 'bad');
-    if (c.ok) txt = c.m > 1.001 ? `×${c.m.toFixed(2)}` : '';
+    const au = c.ok || c.why === 'cost' ? S.auraPreview(s, tool, x, y) : [];
+    view.showAura(au, S.auraOf(d) ? { x, y, r: S.AURA_R, good: S.auraOf(d) > 0 } : null);
+    if (c.ok) txt = (Math.abs(c.m - 1) > 0.001 ? `×${c.m.toFixed(2)}` : '') + (au.length ? ` 🏠${au[0].d > 0 ? '▲' : '▼'}${au.length}` : '');
     else txt = whyText(c, tool);
     tip.className = c.ok ? 'ok' : 'bad';
   } else if (tool === 'plant') {
@@ -487,7 +483,8 @@ document.addEventListener('click', (e) => {
   }
   if (d.diff) { meta.diff = +d.diff; writeJSON(META, meta); sfx.click(); return renderTitle(); }
   if (d.tut) { meta.tut = d.tut === '1'; writeJSON(META, meta); sfx.click(); return renderTitle(); }
-  if (t.id === 'btnStart') { sfx.era(); const ns = S.newGame({ leader: meta.leader, diff: meta.diff }); if (meta.tut) ns.tut = { i: 0 }; return startGame(ns); }
+  if (t.id === 'btnStart') { sfx.era(); const ns = S.newGame({ leader: meta.leader, diff: meta.diff }); if (meta.tut) ns.tut = { i: 0 }; ns.intro = 0; return startGame(ns); }
+  if (d.story) { sfx.click(); if (d.story === 'skip' || s.intro + 1 >= STORY.intro.length) delete s.intro; else s.intro++; showIntro(); renderAll(); return save(); }
   if (d.coach) { sfx.click(); if (d.coach === 'skip') s.tut = null; else tutNext(); renderCoach(); return save(); }
   if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.click(); startGame(sv); } return; }
   if (!s) return;
@@ -506,7 +503,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'btnEra') {
     if (s.era < ERAS.length - 1) {
-      if (S.advance(s)) { sfx.era(); eraFlash(); music.era(s.era); holdModal = performance.now() + 1900; setTimeout(() => s && showPending(), 1950); after(true); } else sfx.bad();
+      if (S.advance(s)) { sfx.era(); view.fireworks(10); eraFlash(); music.era(s.era); holdModal = performance.now() + 3300; setTimeout(() => s && showPending(), 3350); after(true); } else sfx.bad();
     } else if (S.launch(s)) { sfx.era(); after(true); } else sfx.bad();
     return;
   }
@@ -515,12 +512,12 @@ document.addEventListener('click', (e) => {
   if (t.id === 'btnMenu') return showMenu();
   if (d.menu === 'resume') { $('#modal').hidden = true; return; }
   if (d.menu === 'quit') { s.over = s.over || 'lose'; return showEnd(); }
-  if (t.id === 'btnSound') { meta.sound = !meta.sound; writeJSON(META, meta); music.setOn(meta.sound); t.textContent = meta.sound ? '🔊' : '🔇'; return; }
+  if (t.id === 'btnSound') { meta.sound = !meta.sound; writeJSON(META, meta); music.setOn(meta.sound); sfx.setOn(meta.sound); t.textContent = meta.sound ? '🔊' : '🔇'; return; }
   if (d.act && sel) {
     if (d.act === 'close') sel = null;
-    else if (d.act === 'up') return after(S.upgrade(s, sel.x, sel.y));
-    else if (d.act === 'upall') return after(S.upgradeAll(s, s.b[sel.y * s.w + sel.x].id) > 0);
-    else if (d.act === 'demolish') { S.demolish(s, sel.x, sel.y); sfx.boom(); sel = null; view.sync(s); renderAll(); save(); }
+    else if (d.act === 'up') { const ok = S.upgrade(s, sel.x, sel.y); if (ok) view.burst(sel.x, sel.y, 12); return after(ok, 'upgrade'); }
+    else if (d.act === 'upall') return after(S.upgradeAll(s, s.b[sel.y * s.w + sel.x].id) > 0, 'upgrade');
+    else if (d.act === 'demolish') { S.demolish(s, sel.x, sel.y); sfx.boom(); view.burst(sel.x, sel.y, 20, '#8a8478'); sel = null; view.sync(s); renderAll(); save(); }
     renderInfo();
   }
 });
@@ -569,7 +566,7 @@ function frame(now) {
   last = now;
   if (s) {
     const paused = !$('#modal').hidden || !$('#tech').hidden || ending;
-    if (!s.over && !paused && speed > 0) {
+    if (!s.over && !paused && speed > 0 && s.intro == null) {
       acc += dt * speed;
       let n = 0;
       while (acc >= 1 && n < 10) {
@@ -583,8 +580,8 @@ function frame(now) {
         popIcons(n);
         if (tool && s.tick % 3 === 0) refreshSites();
         if (s.tick % 10 < n) save();
-        if (s.over === 'lose') showEnd();
-        if (s.over === 'win' && !ending) { ending = true; if (tool) setTool(tool); sfx.era(); view.launchRocket(() => showEnd()); }
+        if (s.over === 'lose' || s.over === 'time') showEnd();
+        if (s.over === 'win' && !ending) { ending = true; if (tool) setTool(tool); sfx.launch(); view.launchRocket(() => { view.fireworks(14); showEnd(); }); }
       }
     }
     const px = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
@@ -592,13 +589,18 @@ function frame(now) {
     if (px || pz) view.pan(px * dt * 60, pz * dt * 60);
   }
   view.update(dt, s && !s.over && $('#modal').hidden ? speed : 0.3);
+  if (s && !$('#hud').hidden) {
+    sfx.ambient({ era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden });
+    const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
+    view.setWeather(cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.autoWeather);
+  }
   requestAnimationFrame(frame);
 }
 
 // タイトル背景用のデモ地形
 view.setState(S.newGame({ seed: 20261216 }));
 $('#btnSound').textContent = meta.sound ? '🔊' : '🔇';
-music.setOn(meta.sound);
+music.setOn(meta.sound); sfx.setOn(meta.sound);
 addEventListener('pointerdown', () => music.unlock(), { once: true });
 addEventListener('keydown', () => music.unlock(), { once: true });
 renderTitle();

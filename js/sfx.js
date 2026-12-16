@@ -1,0 +1,126 @@
+// 効果音と環境音（WebAudio で合成。音声ファイルは使わない）
+let ctx = null, out = null, wet = null, noiseBuf = null, on = true;
+let amb = null;
+
+function init() {
+  if (ctx) return true;
+  try {
+    ctx = new AudioContext();
+    out = ctx.createGain(); out.gain.value = 0.5;
+    const comp = ctx.createDynamicsCompressor();
+    out.connect(comp).connect(ctx.destination);
+    // 残響（ノイズから作った簡易インパルス）
+    const len = ctx.sampleRate * 1.6, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+    const conv = ctx.createConvolver(); conv.buffer = ir;
+    wet = ctx.createGain(); wet.gain.value = 0.3;
+    wet.connect(conv).connect(out);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const nd = noiseBuf.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    return true;
+  } catch { return false; }
+}
+const ok = () => on && init() && (ctx.state !== 'suspended' || (ctx.resume(), true));
+
+/** 音程つきの音。type: 波形, a: 立ち上がり, d: 減衰, slide: 終点の周波数 */
+function tone(f, { at = 0, d = 0.25, a = 0.005, vol = 0.2, type = 'sine', slide = 0, rev = 0.3, lp = 0 } = {}) {
+  const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+  let n = o;
+  if (lp) { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; o.connect(fl); n = fl; }
+  n.connect(g); g.connect(out);
+  if (rev) { const r = ctx.createGain(); r.gain.value = rev; g.connect(r).connect(wet); }
+  o.start(t); o.stop(t + a + d + 0.05);
+}
+/** ノイズ（打撃・風・土煙など）。f: フィルタ周波数, q: 鋭さ */
+function noise({ at = 0, d = 0.15, vol = 0.2, f = 1200, q = 1, type = 'bandpass', slide = 0, rev = 0.2, a = 0.003 } = {}) {
+  const t = ctx.currentTime + at, s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noiseBuf; s.loop = true;
+  fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
+  if (slide) fl.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+  s.connect(fl).connect(g); g.connect(out);
+  if (rev) { const r = ctx.createGain(); r.gain.value = rev; g.connect(r).connect(wet); }
+  s.start(t, Math.random()); s.stop(t + a + d + 0.05);
+}
+const bell = (f, at = 0, vol = 0.14, d = 0.9) => { tone(f, { at, d, vol, rev: 0.6 }); tone(f * 2.76, { at, d: d * 0.5, vol: vol * 0.35, rev: 0.6 }); tone(f * 5.4, { at, d: d * 0.25, vol: vol * 0.15, rev: 0.5 }); };
+const knock = (at, f = 180, vol = 0.3) => { noise({ at, d: 0.05, vol, f: f * 6, q: 2 }); tone(f, { at, d: 0.09, vol, type: 'triangle', slide: f * 0.6, rev: 0.15 }); };
+const clang = (at, f = 520, vol = 0.16) => { for (const m of [1, 1.51, 2.63, 3.94]) tone(f * m, { at, d: 0.35 / m + 0.1, vol: vol / m, type: 'square', lp: 5000, rev: 0.5 }); noise({ at, d: 0.03, vol: vol, f: 5000, q: 0.7 }); };
+const brass = (f, at, d, vol = 0.1) => { tone(f, { at, d, a: 0.04, vol, type: 'sawtooth', lp: 1700, rev: 0.5 }); tone(f * 1.005, { at, d, a: 0.04, vol: vol * 0.7, type: 'sawtooth', lp: 1300, rev: 0.5 }); };
+
+const S = {
+  click() { tone(900, { d: 0.035, vol: 0.07, type: 'triangle', rev: 0 }); noise({ d: 0.015, vol: 0.05, f: 4000, rev: 0 }); },
+  bad() { tone(150, { d: 0.16, vol: 0.14, type: 'sawtooth', lp: 700, slide: 100, rev: 0.1 }); tone(112, { at: 0.02, d: 0.16, vol: 0.1, type: 'square', lp: 500, rev: 0.1 }); },
+  good() { bell(880, 0, 0.1, 0.5); bell(1318, 0.09, 0.1, 0.7); },
+  coin() { tone(1568, { d: 0.07, vol: 0.09, type: 'square', lp: 6000 }); tone(2093, { at: 0.06, d: 0.3, vol: 0.09, type: 'square', lp: 6000, rev: 0.5 }); },
+  /** 建設：分野で材質の音を変える */
+  build(cat) {
+    noise({ d: 0.35, vol: 0.12, f: 500, q: 0.5, type: 'lowpass', slide: 150 });   // 土煙
+    if (cat === 'material' || cat === 'infra') { clang(0, 440); clang(0.13, 587, 0.11); }
+    else if (cat === 'wonder') { knock(0, 90, 0.4); bell(523, 0.1); bell(784, 0.22); bell(1047, 0.34); }
+    else if (cat === 'culture') { knock(0, 160); bell(659, 0.1, 0.1); bell(988, 0.2, 0.08); }
+    else if (cat === 'economy') { knock(0, 200); S.coin(); }
+    else { knock(0, 190); knock(0.09, 240, 0.24); knock(0.2, 150, 0.3); }
+  },
+  plant() { noise({ d: 0.12, vol: 0.1, f: 2500, q: 1.5 }); tone(520, { at: 0.04, d: 0.18, vol: 0.08, slide: 880 }); },
+  boom() { noise({ d: 0.7, vol: 0.4, f: 900, type: 'lowpass', slide: 60, rev: 0.4 }); tone(70, { d: 0.5, vol: 0.35, slide: 35, rev: 0.2 }); for (let i = 0; i < 4; i++) knock(0.1 + i * 0.09 + Math.random() * 0.04, 120 + Math.random() * 120, 0.16); },
+  upgrade() { knock(0, 200); clang(0.08, 660, 0.1); [523, 659, 784].forEach((f, i) => bell(f, 0.15 + i * 0.07, 0.08, 0.5)); },
+  tech() { [523, 659, 784, 1047, 1319].forEach((f, i) => bell(f, i * 0.075, 0.1, 0.9)); noise({ at: 0.05, d: 0.6, vol: 0.04, f: 6000, q: 3, slide: 9000, rev: 0.6 }); },
+  /** 時代が進む：ファンファーレ */
+  era() {
+    const seq = [[392, 0, 0.22], [523, 0.2, 0.22], [659, 0.4, 0.22], [784, 0.6, 0.9]];
+    for (const [f, at, d] of seq) { brass(f, at, d); brass(f / 2, at, d, 0.07); }
+    brass(988, 0.6, 0.9, 0.06); brass(523, 0.6, 0.9, 0.07);
+    tone(65, { at: 0.6, d: 1.2, vol: 0.3, slide: 50 }); noise({ at: 0.6, d: 1.4, vol: 0.12, f: 7000, type: 'highpass', rev: 0.7 });   // シンバル
+    [1047, 1319, 1568, 2093].forEach((f, i) => bell(f, 0.9 + i * 0.1, 0.06, 1.2));
+  },
+  warn() { for (let i = 0; i < 3; i++) { tone(440, { at: i * 0.32, d: 0.14, vol: 0.12, type: 'square', lp: 2200, rev: 0.4 }); tone(330, { at: i * 0.32 + 0.15, d: 0.14, vol: 0.12, type: 'square', lp: 2200, rev: 0.4 }); } },
+  /** 災厄の結果 */
+  crisis(win) {
+    if (win) { [523, 784, 1047].forEach((f, i) => brass(f, i * 0.14, 0.5, 0.08)); bell(1568, 0.42, 0.08, 1.2); }
+    else { noise({ d: 1.6, vol: 0.4, f: 300, type: 'lowpass', slide: 50, rev: 0.6 }); tone(55, { d: 1.4, vol: 0.4, slide: 30 }); brass(196, 0.1, 0.9, 0.1); brass(185, 0.1, 0.9, 0.1); }
+  },
+  firework() {
+    const at = Math.random() * 0.1;
+    noise({ at, d: 0.35, vol: 0.05, f: 800, q: 4, slide: 3000, rev: 0.3 });   // 上がる音
+    noise({ at: at + 0.4, d: 0.5, vol: 0.22, f: 2500, type: 'lowpass', slide: 300, rev: 0.7 });
+    tone(90, { at: at + 0.4, d: 0.3, vol: 0.2, slide: 45 });
+    for (let i = 0; i < 6; i++) noise({ at: at + 0.55 + Math.random() * 0.5, d: 0.04, vol: 0.05, f: 6000 + Math.random() * 3000, q: 3, rev: 0.5 });
+  },
+  launch() { noise({ d: 6, vol: 0.5, f: 150, type: 'lowpass', slide: 900, a: 1.2, rev: 0.5 }); tone(40, { d: 6, vol: 0.4, a: 1, slide: 70 }); noise({ at: 1, d: 5, vol: 0.12, f: 5000, type: 'highpass', a: 1, rev: 0.6 }); },
+  story() { bell(392, 0, 0.07, 1.6); bell(587, 0.12, 0.06, 1.6); },
+  quest() { S.coin(); bell(1319, 0.2, 0.07, 0.8); },
+};
+
+// ---------- 環境音（鳥・虫・街のざわめき） ----------
+function chirp() {
+  const f = 2200 + Math.random() * 2200, n = 2 + Math.floor(Math.random() * 4);
+  for (let i = 0; i < n; i++) tone(f * (1 + Math.random() * 0.15), { at: i * 0.09, d: 0.06, vol: 0.022, slide: f * 1.35, rev: 0.6 });
+}
+function cricket() { for (let i = 0; i < 5; i++) tone(4300, { at: i * 0.055, d: 0.03, vol: 0.012, type: 'square', lp: 6000, rev: 0.3 }); }
+function setAmbient({ era = 0, night = 0, active = true } = {}) {
+  if (!ok()) return;
+  if (!amb) {
+    // 風と街のざわめきは鳴らしっぱなしで音量だけ変える
+    const mk = (f, q, type) => { const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(); return g; };
+    amb = { wind: mk(380, 0.4, 'lowpass'), city: mk(170, 0.8, 'lowpass'), next: 0 };
+  }
+  const t = ctx.currentTime, urban = Math.max(0, (era - 3) / 4);
+  amb.wind.gain.setTargetAtTime(active ? 0.035 * (1 - urban * 0.6) : 0, t, 0.8);
+  amb.city.gain.setTargetAtTime(active ? 0.09 * urban : 0, t, 0.8);
+  if (!active || t < amb.next) return;
+  amb.next = t + 0.8 + Math.random() * 3.5;
+  if (night > 0.5) cricket(); else if (Math.random() < 1 - urban * 0.7) chirp();
+}
+
+function guard(fn) { return (...a) => { if (!ok()) return; try { fn(...a); } catch { /* 音が出せない環境 */ } }; }
+export const sfx = Object.fromEntries(Object.entries(S).map(([k, f]) => [k, guard(f)]));
+sfx.ambient = setAmbient;
+sfx.setOn = (v) => { on = v; if (out) out.gain.setTargetAtTime(v ? 0.5 : 0, ctx.currentTime, 0.05); };

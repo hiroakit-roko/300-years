@@ -1,7 +1,7 @@
 // シミュレーション本体（DOM非依存）
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, RARITY,
-  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER,
+  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE,
 } from './data.js';
 
 const rnd = Math.random;
@@ -198,6 +198,42 @@ function eachAdj(s, x, y, fn) {
   }
 }
 /** 立地の評価: ok=隣接条件を満たす, m=隣接倍率 */
+// ---------- 住環境：住居は周囲2マスの施設で収容力が変わる ----------
+export const AURA_R = 2;
+/** +1: 住みやすくする施設（文化・市場・井戸など） / -1: 煙や騒音を出す施設 */
+export const auraOf = (def) => (def.pollution > 0 ? -1 : def.happy > 0 || def.id === 'market' || def.id === 'well' ? 1 : 0);
+const isHome = (def) => !!def.housing && !def.fixed;
+function comfort(s, x, y, skip) {
+  const seen = new Set();
+  let neg = 0;
+  for (let dy = -AURA_R; dy <= AURA_R; dy++) for (let dx = -AURA_R; dx <= AURA_R; dx++) {
+    const nx = x + dx, ny = y + dy;
+    if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || (!dx && !dy)) continue;
+    const nb = s.b[ny * s.w + nx];
+    if (!nb || ny * s.w + nx === skip) continue;
+    const a = auraOf(B[nb.id]);
+    if (a > 0) seen.add(nb.id); else if (a < 0) neg++;
+  }
+  return clamp(1 + 0.15 * Math.min(4, seen.size) - 0.2 * Math.min(3, neg), 0.4, 1.6);
+}
+/** id を (x,y) に置いたとき、収容力が変わる周囲の住居 [{x,y,d}]（d: 変化量） */
+export function auraPreview(s, id, x, y) {
+  const def = B[id], out = [];
+  if (!auraOf(def)) return out;
+  const i0 = y * s.w + x, old = s.b[i0];
+  for (let dy = -AURA_R; dy <= AURA_R; dy++) for (let dx = -AURA_R; dx <= AURA_R; dx++) {
+    const nx = x + dx, ny = y + dy;
+    if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
+    const nb = s.b[ny * s.w + nx];
+    if (!nb || !isHome(B[nb.id])) continue;
+    const before = comfort(s, nx, ny);
+    s.b[i0] = { id };
+    const after = comfort(s, nx, ny);
+    s.b[i0] = old;
+    if (Math.abs(after - before) > 0.001) out.push({ x: nx, y: ny, d: after - before });
+  }
+  return out;
+}
 export function siteInfo(s, def, x, y) {
   let need = 0, bonus = 0, ore = 0;
   eachAdj(s, x, y, (i) => {
@@ -213,6 +249,7 @@ export function siteInfo(s, def, x, y) {
   if (def.adj) m += Math.min(def.adj.max, def.adj.per * bonus) * (s.fx ? s.fx.adj : 1);
   if (ore) m += Math.min(1, ore * 0.5);
   if ((def.id === 'farm' || def.id === 'gatherer') && s.feat[y * s.w + x] === FEAT.FERTILE) m += 0.5;
+  if (isHome(def)) m = comfort(s, x, y);
   return { ok: def.need == null || need > 0, m };
 }
 
@@ -236,7 +273,7 @@ export function recalc(s) {
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
     b.ok = si.ok; b.m = si.m;
-    housing += def.housing || 0;
+    housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
     if (def.power < 0) powerD -= def.power;
   }
@@ -789,6 +826,7 @@ export function tick(s) {
   s.year += ERAS[s.era].rate;
   s.tick++;
   if (s.pop <= 2) { s.pop = Math.max(0, s.pop); s.over = 'lose'; log(s, '💀', '', 'bad'); }
+  else if (!s.over && age(s) >= LIFE.years) { s.over = 'time'; log(s, '⏳', '', 'bad'); }
 }
 
 // ---------- スコア ----------
@@ -802,12 +840,15 @@ export function score(s) {
     { icon: '⚔️', v: s.crisesWon * 120 },
     { icon: '📜', v: (s.questsDone || 0) * 40 },
   ];
-  if (s.over === 'win') parts.push({ icon: '🚀', v: 2000 + Math.max(0, 4000 - s.tick) });
+  if (s.over === 'win') parts.push({ icon: '🚀', v: 2000 }, { icon: '⏳', v: yearsLeft(s) * 20 });
   const sum = parts.reduce((a, p) => a + p.v, 0);
   const total = Math.round(sum * DIFFS[s.diff].score);
   return { parts, total, lp: Math.floor(total / 150) };
 }
 
+/** 主人公が過ごした年数 */
+export const age = (s) => s.tick / LIFE.ticksPerYear;
+export const yearsLeft = (s) => Math.max(0, Math.ceil(LIFE.years - age(s)));
 export function yearText(y) {
   y = Math.round(y);
   return y < 0 ? `BC ${-y}` : `AD ${y}`;

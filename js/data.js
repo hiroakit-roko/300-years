@@ -29,7 +29,41 @@ export const ERAS = [
 ];
 
 // 3工程で建造。stage: 各工程のコスト / time: 1工程の所要ティック
-export const SHIP = { name: '移民船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 20000, metal: 5000, know: 30000 }, time: 45, techs: ['rocketry', 'lifesupport'] };
+// 主人公の寿命と時間の進み方
+export const LIFE = { years: 300, ticksPerYear: 7 };
+// 物語（短く、事実だけ）
+export const STORY = {
+  intro: [
+    { img: 'img/era-6.jpg', text: '2031年。研究所の事故に巻き込まれ、気がつくと一万年前の草原にいた。' },
+    { img: 'img/era-0.jpg', text: '体は歳をとらなくなっていた。ただし、もつのは300年だけ。' },
+    { img: 'img/era-5.jpg', text: '妻の美咲と、娘の陽菜。二人のいる時代へ帰るには、時を越える船が要る。' },
+    { img: 'img/title.jpg', text: 'この人々を導き、300年で宇宙時代まで文明を進める。' },
+  ],
+  // 時代が進むたびに出る一言
+  era: [
+    '',
+    '陽菜に読んでやった絵本に、こんな神殿が出てきた。',
+    '美咲と旅した城下町を思い出す。',
+    '陽菜が好きだった帆船の模型。本物は、ずっと大きい。',
+    '煙の匂い。祖父の工場と同じだ。',
+    '見覚えのある街並みになってきた。',
+    '画面の光。あの朝、陽菜が見ていたのと同じだ。',
+    'あと少し。船を完成させれば、帰れる。',
+  ],
+  win: { img: 'img/era-7.jpg', text: '船は時を越えた。玄関の灯りがついている。「おかえり」' },
+  time: [
+    '寿命が尽きた。焚き火のそばで、人々が見送ってくれた。',
+    '寿命が尽きた。神殿に名が刻まれた。',
+    '寿命が尽きた。城の鐘が鳴り続けた。',
+    '寿命が尽きた。残した手記は、後の学者たちが読み継いだ。',
+    '寿命が尽きた。機関車の汽笛が遠くで聞こえた。',
+    '寿命が尽きた。あの街まで、あと一歩だった。',
+    '寿命が尽きた。二人の時代まで、あと少しだった。',
+    '寿命が尽きた。船は完成しなかったが、いつか誰かが飛ばすだろう。',
+  ],
+  lose: '集落は消えた。帰る道は、もうない。',
+};
+export const SHIP = { name: '時空船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 20000, metal: 5000, know: 30000 }, time: 45, techs: ['rocketry', 'lifesupport'] };
 
 export const WORK_ORDER = ['food', 'infra', 'material', 'economy', 'culture', 'wonder', 'house'];
 export const CATS = {
