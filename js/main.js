@@ -185,6 +185,14 @@ function raidArrow() {
   el.style.left = cx + dx * k + 'px'; el.style.top = cy + dy * k + 'px';
   el.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dy, dx)}rad)`;
 }
+/** 初めての出来事で、主人公の独白を一度だけ出す */
+function tell(key) {
+  if (!s || !STORY.first[key]) return;
+  s.told ||= {};
+  if (s.told[key]) return;
+  s.told[key] = 1;
+  S.log(s, '🧑‍🔬', STORY.first[key], 'story');
+}
 /** battle.js の出来事を、画面と音に反映する */
 let shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false;
 function warEvents() {
@@ -196,9 +204,9 @@ function warEvents() {
     else if (e.t === 'raze') { razed = true; sfx.boom(); view.shake(0.5); }
     else if (e.t === 'warn') sfx.horn();
     else if (e.t === 'start') { sfx.warn(); music.battle?.(true); }
-    else if (e.t === 'end') { music.battle?.(false); if (e.win) { sfx.crisis(true); view.fireworks(5); view.stage.celebrate(30); } else sfx.crisis(false); }
-    else if (e.t === 'down') sfx.bad();
-    else if (e.t === 'ambush') { sfx.good(); sfx.horn(); }
+    else if (e.t === 'end') { music.battle?.(false); if (e.win) { sfx.crisis(true); view.fireworks(5); view.stage.celebrate(30); tell('raid'); } else sfx.crisis(false); }
+    else if (e.t === 'down') { sfx.bad(); tell('down'); }
+    else if (e.t === 'ambush') { sfx.good(); sfx.horn(); tell('ambush'); }
     else if (e.t === 'loot') sfx.coin();
   }
   if (razed) { view.sync(s); renderAll(); if (tool) refreshSites(); }
@@ -304,7 +312,8 @@ function toasts() {
     d.innerHTML = `<span class="ic">${l.icon}</span>${l.msg}`;
     if (l.icon === '📜') sfx.quest();
     if (l.icon === '🌾' && s.feast === l.t) { view.stage.celebrate(30); view.fireworks(3); setTimeout(() => sfx.festival(), 600); }
-    if (l.icon === '🐫' && s.caravan) { sfx.caravan?.(); view.ambient.caravan(s); s.caravan.at.forEach((i, k) => setTimeout(() => view.burst(i % s.w, (i / s.w) | 0, 5, '#ffd166'), k * 140)); }
+    if (l.icon === '🌾' && s.feast === l.t) tell('feast');
+    if (l.icon === '🐫' && s.caravan) { tell('caravan'); sfx.caravan?.(); view.ambient.caravan(s); s.caravan.at.forEach((i, k) => setTimeout(() => view.burst(i % s.w, (i / s.w) | 0, 5, '#ffd166'), k * 140)); }
     if (l.kind === 'story') { sfx.story(); $('#toasts').prepend(d); setTimeout(() => d.classList.add('out'), 7600); setTimeout(() => d.remove(), 8200); continue; }
     $('#toasts').prepend(d);
     setTimeout(() => d.classList.add('out'), l.kind === 'era' ? 4200 : 3600);
@@ -819,7 +828,7 @@ function frame(now) {
     sfx.ambient({ era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
     view.setWeather(cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.winter ? 'snow' : view.autoWeather);
-    if (S.season(s) !== lastSeason) { if (lastSeason >= 0) { S.log(s, SEASONS[S.season(s)].icon, SEASONS[S.season(s)].name); sfx.season?.(S.season(s)); } lastSeason = S.season(s); }
+    if (S.season(s) !== lastSeason) { if (lastSeason >= 0) { S.log(s, SEASONS[S.season(s)].icon, SEASONS[S.season(s)].name); sfx.season?.(S.season(s)); } lastSeason = S.season(s); if (lastSeason === 3) tell('winter'); }
   }
   requestAnimationFrame(frame);
 }
