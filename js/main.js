@@ -14,6 +14,7 @@ const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); 
 const meta = Object.assign({ lp: 0, unlocked: ['chief'], best: 0, runs: 0, wins: 0, leader: 'chief', diff: 1, sound: true, tut: true }, readJSON(META) || {});
 const view = new View($('#view'));
 view.onFirework = () => sfx.firework();
+view.onThunder = (far) => sfx.thunder?.(far);
 let s = null, speed = 1, tool = null, sel = null, cat = 'house', acc = 0, lastSeq = 0, hoverCard = null, ending = false;
 const keys = new Set();
 

@@ -766,6 +766,12 @@ export class View {
     this.sun.color.set('#fff3dc').lerp(C('#ffb070'), low * 0.8).lerp(C('#b4c8ff'), night);
     this.sun.intensity = lerp(2.7, 1.35, night) * (1 - low * 0.3) * (1 - (this.wetK || 0) * 0.35);
     this.hemi.intensity = lerp(0.95, 0.75, night);
+    // 雷：雨の強いあいだ、ときどき空が光り、少し遅れて雷鳴
+    if (this.weather === 'rain' && this.wetK > 0.7 && s && speed > 0) {
+      this.boltIn = (this.boltIn ?? 6 + Math.random() * 10) - dt;
+      if (this.boltIn <= 0) { this.boltIn = 7 + Math.random() * 14; this.flash = 1; const far = Math.random(); setTimeout(() => this.onThunder?.(far), 250 + far * 1600); }
+    }
+    if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 3.2); this.hemi.intensity += (this.flash > 0.55 || (this.flash > 0.2 && this.flash < 0.35) ? 2.6 : 0.5) * this.flash; }
     const sky = C('#9fc9ea').lerp(C('#f2b48a'), low * 0.7).lerp(C('#2a3a66'), night);
     this.night = night;
     this.glow.visible = night > 0.02;
