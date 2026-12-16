@@ -125,6 +125,39 @@ function moveUnits(pt) {
   view.war.flag(pt.x, pt.y, view.ox, view.oz);
   sfx.plant();
 }
+/** ミニマップ：地形・領土・建物・道・兵（緑）・敵（赤）・侵攻の旗・いま見ている場所 */
+const MINI_T = ['#4f8f4a', '#2f6b3a', '#2f6fa8', '#8a8478'];
+let miniAt = 0;
+function drawMini(now) {
+  const cv = $('#mini');
+  cv.hidden = !s || $('#hud').hidden;
+  if (cv.hidden || now < miniAt) return;
+  miniAt = now + 250;
+  // 地図の縦横比に合わせる
+  const hh = Math.round((cv.width * s.h) / s.w);
+  if (cv.height !== hh) { cv.height = hh; cv.style.height = (104 * s.h) / s.w + 'px'; }
+  const g = cv.getContext('2d'), k = cv.width / s.w;
+  g.fillStyle = '#0b1220'; g.fillRect(0, 0, cv.width, cv.height);
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    const i = y * s.w + x, b = s.b[i];
+    g.globalAlpha = S.inTerr(s, x, y) ? 1 : 0.42;
+    g.fillStyle = MINI_T[s.terrain[i]] || MINI_T[0];
+    g.fillRect(x * k, y * k, k + 0.5, k + 0.5);
+    if (!b) continue;
+    const d = B[b.id];
+    g.fillStyle = d.road ? '#c9b48a' : d.wall ? '#6b7280' : d.tw ? '#7dd3ff' : d.fixed ? '#ffd166' : b.hp != null ? '#ff8a3a' : '#f3ead7';
+    g.fillRect(x * k + (d.road ? k * 0.2 : 0), y * k + (d.road ? k * 0.2 : 0), d.road ? k * 0.6 : k, d.road ? k * 0.6 : k);
+  }
+  g.globalAlpha = 1;
+  const dot = (x, y, c, r) => { g.fillStyle = c; g.beginPath(); g.arc(x * k, y * k, r, 0, 6.3); g.fill(); };
+  for (const u of s.units || []) if (!u.down) dot(u.x, u.y, u.type === 'hero' ? '#ffd166' : '#5dff8a', u.type === 'hero' ? 4.5 : 3.5);
+  for (const f of s.foes || []) dot(f.x, f.y, '#ff4040', 3.5);
+  const r = Bt.raidInfo(s);
+  if (r && !r.live && Math.floor(now / 400) % 2) dot(r.x + 0.5, r.y + 0.5, '#ff4040', 6);
+  // いま見ている場所
+  const c = view.pickPoint(innerWidth / 2, innerHeight / 2);
+  if (c) { g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.strokeRect((c.x - 5) * k, (c.y - 3.5) * k, 10 * k, 7 * k); }
+}
 /** 敵の現れる場所が画面の外なら、その方向を画面の端の矢印で示す */
 function raidArrow() {
   const el = $('#raidArrow'), r = s && !$('#hud').hidden && !s.over && Bt.raidInfo(s);
@@ -584,6 +617,14 @@ function onHover(x, y, px, py) {
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
+$('#mini').addEventListener('pointerdown', (e) => {
+  if (!s) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const go = (ev) => view.focus(((ev.clientX - r.left) / r.width) * s.w, ((ev.clientY - r.top) / r.height) * s.h);
+  go(e); e.stopPropagation();
+  const mv = (ev) => go(ev), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+});
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button, [data-perk]');
   if (!t) return;
@@ -758,6 +799,7 @@ function frame(now) {
   }
   view.update(dt, s && !s.over && $('#modal').hidden ? speed : 0.3);
   raidArrow();
+  drawMini(performance.now());
   if (s && s.raid?.live && !s.over && speed > 0 && $('#modal').hidden) {
     const now = performance.now();
     if (now > drumAt) { drumAt = now + 2000; sfx.drums(); if (s.b.some((b) => b && b.hp != null)) sfx.crackle(); }

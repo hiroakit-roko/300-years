@@ -316,3 +316,8 @@ body.cine #raid, body.cine #army, body.cine #unit, body.cine #hint { opacity: 0;
 #raidArrow { position: fixed; z-index: 20; width: 40px; height: 40px; border-radius: 50%; background: #c8323ccc; border: 2px solid #ffb3b3; color: #fff; font-size: 20px; line-height: 1; display: flex; align-items: center; justify-content: center; animation: pulse 0.9s infinite; }
 #raidArrow[hidden] { display: none; }
 body.cine #raidArrow { opacity: 0; pointer-events: none; }
+
+#mini { position: fixed; right: 10px; bottom: 10px; width: 104px; height: 104px; border-radius: 12px; border: 1px solid #ffffff33; background: #0b1220cc; box-shadow: 0 6px 18px #0008; cursor: pointer; image-rendering: pixelated; z-index: 5; }
+#mini[hidden] { display: none; }
+body.cine #mini { opacity: 0; pointer-events: none; }
+@media (max-width: 720px) { #mini { display: none; } }
