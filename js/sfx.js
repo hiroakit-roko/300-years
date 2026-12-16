@@ -68,6 +68,18 @@ const S = {
     else if (cat === 'culture') { knock(0, 160); bell(659, 0.1, 0.1); bell(988, 0.2, 0.08); }
     else if (cat === 'economy') { knock(0, 200); S.coin(); }
     else { knock(0, 190); knock(0.09, 240, 0.24); knock(0.2, 150, 0.3); }
+    // 足場の職人が叩く音がしばらく続く
+    for (let t = 0.7; t < 3.8; t += 0.32 + Math.random() * 0.25) cat === 'material' || cat === 'infra' ? clang(t, 500 + Math.random() * 200, 0.035) : knock(t, 170 + Math.random() * 90, 0.07);
+  },
+  /** 祭りの囃子：太鼓と笛が数小節 */
+  festival() {
+    const scale = [587, 659, 784, 880, 988, 1175], beat = 0.26;
+    for (let i = 0; i < 24; i++) {
+      const at = i * beat;
+      if (i % 4 === 0) { tone(95, { at, d: 0.22, vol: 0.22, slide: 60, rev: 0.3 }); noise({ at, d: 0.05, vol: 0.08, f: 300, type: 'lowpass' }); }
+      else if (i % 2 === 1 || i % 8 === 6) knock(at, 260, 0.1);
+      if (i % 2 === 0 || Math.random() < 0.4) tone(scale[Math.floor(Math.random() * scale.length)], { at, d: beat * 0.9, a: 0.02, vol: 0.05, type: 'triangle', rev: 0.5 });
+    }
   },
   plant() { noise({ d: 0.12, vol: 0.1, f: 2500, q: 1.5 }); tone(520, { at: 0.04, d: 0.18, vol: 0.08, slide: 880 }); },
   boom() { noise({ d: 0.7, vol: 0.4, f: 900, type: 'lowpass', slide: 60, rev: 0.4 }); tone(70, { d: 0.5, vol: 0.35, slide: 35, rev: 0.2 }); for (let i = 0; i < 4; i++) knock(0.1 + i * 0.09 + Math.random() * 0.04, 120 + Math.random() * 120, 0.16); },

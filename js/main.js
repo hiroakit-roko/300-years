@@ -242,7 +242,7 @@ function showPending() {
   if ($('#modalBox').dataset.key !== key) {
     $('#modalBox').dataset.key = key;
     $('#modalBox').innerHTML = h;
-    if (v.type === 'crisis') { sfx.crisis(v.ok); if (v.ok) { view.fireworks(4); view.stage.celebrate(30); } else view.shake(0.7); }
+    if (v.type === 'crisis') { sfx.crisis(v.ok); if (v.ok) { view.fireworks(4); view.stage.celebrate(30); setTimeout(() => sfx.festival(), 1800); } else view.shake(0.7); }
     else if (v.type === 'perk') sfx.good();
     else sfx.click();
   }
@@ -512,7 +512,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'btnEra') {
     if (s.era < ERAS.length - 1) {
-      if (S.advance(s)) { sfx.era(); view.fireworks(10); view.stage.celebrate(60); eraFlash(); music.era(s.era); holdModal = performance.now() + 3300; setTimeout(() => s && showPending(), 3350); after(true); } else sfx.bad();
+      if (S.advance(s)) { sfx.era(); view.fireworks(10); view.stage.celebrate(60); setTimeout(() => sfx.festival(), 3400); eraFlash(); music.era(s.era); holdModal = performance.now() + 3300; setTimeout(() => s && showPending(), 3350); after(true); } else sfx.bad();
     } else if (S.launch(s)) { sfx.era(); after(true); } else sfx.bad();
     return;
   }
