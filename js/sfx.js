@@ -147,7 +147,16 @@ function chirp() {
   for (let i = 0; i < n; i++) tone(f * (1 + Math.random() * 0.15), { at: i * 0.09, d: 0.06, vol: 0.05, slide: f * 1.35, rev: 0.6 });
 }
 function cricket() { for (let i = 0; i < 5; i++) tone(4300, { at: i * 0.055, d: 0.03, vol: 0.025, type: 'square', lp: 6000, rev: 0.3 }); }
-function setAmbient({ era = 0, night = 0, active = true } = {}) {
+/** 蝉（夏の昼）：細かく震える高い音が数秒つづく */
+function cicada() {
+  const n = 14 + Math.floor(Math.random() * 10), f = 4200 + Math.random() * 600;
+  for (let k = 0; k < n; k++) noise({ at: k * 0.085, d: 0.07, vol: 0.022 * Math.min(1, k / 4, (n - k) / 4), f, q: 14, rev: 0.25 });
+}
+/** 冬の風のひと吹き */
+function gust() { noise({ d: 2.2, a: 0.8, vol: 0.06, f: 520, q: 2.2, slide: 900, rev: 0.5 }); }
+/** 秋の夜の虫（鈴のような連なり） */
+function suzu() { const f = 3100 + Math.random() * 500; for (let k = 0; k < 6; k++) tone(f, { at: k * 0.13, d: 0.1, vol: 0.02, rev: 0.4 }); }
+function setAmbient({ era = 0, night = 0, active = true, season = 1 } = {}) {
   if (!ok()) return;
   if (!amb) {
     // 風と街のざわめきは鳴らしっぱなしで音量だけ変える
@@ -155,11 +164,15 @@ function setAmbient({ era = 0, night = 0, active = true } = {}) {
     amb = { wind: mk(380, 0.4, 'lowpass'), city: mk(170, 0.8, 'lowpass'), next: 0 };
   }
   const t = ctx.currentTime, urban = Math.max(0, (era - 3) / 4);
-  amb.wind.gain.setTargetAtTime(active ? 0.07 * (1 - urban * 0.6) : 0, t, 0.8);
+  amb.wind.gain.setTargetAtTime(active ? (season === 3 ? 0.11 : 0.07) * (1 - urban * 0.6) : 0, t, 0.8);
   amb.city.gain.setTargetAtTime(active ? 0.16 * urban : 0, t, 0.8);
   if (!active || t < amb.next) return;
   amb.next = t + 0.8 + Math.random() * 3.5;
-  if (night > 0.5) cricket(); else if (Math.random() < 1 - urban * 0.7) chirp();
+  const wild = Math.random() < 1 - urban * 0.7;
+  if (season === 3) { if (Math.random() < 0.45) gust(); }                       // 冬は鳥も虫も静か
+  else if (night > 0.5) { if (season === 2) suzu(); else cricket(); }
+  else if (season === 1 && wild && Math.random() < 0.5) { cicada(); amb.next += 1.5; }
+  else if (wild) { chirp(); if (season === 0 && Math.random() < 0.6) setTimeout(chirp, 350); }  // 春は鳥がにぎやか
 }
 
 function guard(fn) { return (...a) => { if (!ok()) return; try { fn(...a); } catch { /* 音が出せない環境 */ } }; }
