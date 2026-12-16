@@ -1,6 +1,6 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
 import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, RAID, DIFFS, RES_KEYS } from './data.js';
-import { recalc, log, terrR, canAfford } from './sim.js';
+import { recalc, log, terrR, canAfford, season } from './sim.js';
 
 const rnd = Math.random;
 const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -179,7 +179,44 @@ function hurtFoe(s, f, dmg) {
   f.hp -= dmg;
   if (f.hp <= 0) { f.dead = true; s.raid.killed = (s.raid.killed || 0) + 1; events.push({ t: 'die', x: f.x, y: f.y, foe: true }); }
 }
-function hurtBld(s, i, dmg) {
+/**
+ * 火事。建物がくっついて建っていると燃え移る。道・壁・水は火を止める。
+ * 水辺の建物はすぐ消え、主人公や兵が近くにいれば消し止める。夏は起きやすく、冬は起きにくい。
+ */
+const burnable = (def) => !def.road && !def.wall && !def.tw && !def.fixed && def.cat !== 'wonder';
+export function ignite(s, i) {
+  const b = s.b[i];
+  if (!b || b.fire || !burnable(B[b.id]) || s.tick - (b.burnt ?? -999) < 90) return false;
+  b.fire = 14;
+  events.push({ t: 'fire', x: i % s.w, y: (i / s.w) | 0 });
+  return true;
+}
+function fires(s, dt) {
+  const se = season(s);
+  s.fireIn = (s.fireIn ?? 150 + rnd() * 150) - dt * [1, 2.5, 1, 0.4][se];
+  if (s.fireIn <= 0) {
+    s.fireIn = 140 + rnd() * 160;
+    const c = []; for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && !b.fire && burnable(B[b.id]) && B[b.id].cat === 'house') c.push(i); }
+    if (c.length >= 4 && ignite(s, c[Math.floor(rnd() * c.length)])) log(s, '🔥', '火事だ', 'bad');
+  }
+  for (let i = 0; i < s.b.length; i++) {
+    const b = s.b[i];
+    if (!b || !b.fire) continue;
+    const x = i % s.w, y = (i / s.w) | 0;
+    let wet = 1;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
+      const j = ny * s.w + nx;
+      if (s.terrain[j] === T.WATER && !s.b[j]) wet = 2.5;
+      else if (rnd() < 0.06 * dt) ignite(s, j);
+    }
+    const help = s.units.some((u) => !u.down && Math.hypot(u.x - x - 0.5, u.y - y - 0.5) <= 1.8) ? 5 : 1;
+    b.fire -= dt * wet * help;
+    if (b.fire <= 0) { delete b.fire; b.burnt = s.tick; if (help > 1) events.push({ t: 'doused', x, y }); continue; }
+    hurtBld(s, i, bldMaxHp(B[b.id]) * 0.1 * dt, true);
+  }
+}
+function hurtBld(s, i, dmg, burn) {
   const b = s.b[i];
   if (!b) return;
   const def = B[b.id];
@@ -188,7 +225,7 @@ function hurtBld(s, i, dmg) {
   if (b.hp > 0) return;
   s.b[i] = null;
   events.push({ t: 'raze', x: i % s.w, y: (i / s.w) | 0, id: b.id });
-  log(s, '🔥', `${def.name} が壊された`, 'bad');
+  log(s, '🔥', `${def.name} が${burn ? '焼け落ちた' : '壊された'}`, 'bad');
   recalc(s);
   FIELD.delete(s);
 }
@@ -361,6 +398,7 @@ export function step(s, dt) {
     // 平時は建物が少しずつ直る
     for (const b of s.b) if (b && b.hp != null) { const m = bldMaxHp(B[b.id]); b.hp += m * 0.01 * dt * 5; if (b.hp >= m) delete b.hp; }
   }
+  fires(s, dt);
   if (s.foes.some((f) => f.dead)) s.foes = s.foes.filter((f) => !f.dead);
   if (s.units.some((u) => u.dead)) { s.units = s.units.filter((u) => !u.dead); recalc(s); }
 }

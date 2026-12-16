@@ -230,6 +230,8 @@ function warEvents() {
     else if (e.t === 'end') view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 9, 8, 3);
     else if (e.t === 'ambush') { sfx.good(); sfx.horn(); tell('ambush'); }
     else if (e.t === 'loot') sfx.coin();
+    else if (e.t === 'fire') { const now = performance.now(); if (now - (warEvents.fireAt || 0) > 1500) { warEvents.fireAt = now; sfx.warn(); sfx.crackle(); } tell('fire'); view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 6, 12, 2); }
+    else if (e.t === 'doused') sfx.good();
   }
   if (razed) { view.sync(s); renderAll(); if (tool) refreshSites(); }
 }
@@ -851,6 +853,7 @@ function frame(now) {
     const now = performance.now();
     if (now > drumAt) { drumAt = now + 2000; sfx.drums(); if (s.b.some((b) => b && b.hp != null)) sfx.crackle(); }
   }
+  if (s && !s.raid?.live && !s.over && speed > 0 && $('#modal').hidden && performance.now() > drumAt && s.b.some((b) => b && b.fire)) { drumAt = performance.now() + 1100; sfx.crackle(); }
   if (s && !$('#hud').hidden) {
     sfx.ambient({ era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s) });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
