@@ -9,6 +9,19 @@ export const events = [];
 
 const heroHp = (era) => Math.round(UNITS.hero.hp * Math.pow(era + 1, 1.7));
 const heroDmg = (era) => UNITS.hero.dmg * Math.pow(era + 1, 1.9);
+/** 塔の射程。山ぎわは高台として +0.8（最大2つ）、まわりの森は見通しをさえぎり -0.3（最大4つ） */
+export function towerRange(s, def, x, y) {
+  let mt = 0, fo = 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue;
+    const nx = x + dx, ny = y + dy;
+    if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
+    const t = s.terrain[ny * s.w + nx];
+    if (t === T.MOUNTAIN) mt++; else if (t === T.FOREST && !s.b[ny * s.w + nx]) fo++;
+  }
+  mt = Math.min(2, mt); fo = Math.min(4, fo);
+  return { r: Math.max(1.5, def.tw.r + mt * 0.8 - fo * 0.3), mt, fo };
+}
 export const unitMaxHp = (s, u) => (u.type === 'hero' ? heroHp(s.era) : UNITS[u.type].hp);
 export const bldMaxHp = (def) => def.hp || 60 * (def.era + 1) * (def.era + 1);
 const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.WATER && s.terrain[y * s.w + x] !== T.MOUNTAIN;
@@ -323,7 +336,7 @@ export function step(s, dt) {
       const def = B[b.id], x = (i % s.w) + 0.5, y = ((i / s.w) | 0) + 0.5;
       const cd = (cds.get(i) || 0) - dt;
       if (cd > 0) { cds.set(i, cd); continue; }
-      const f = nearest(s.foes, x, y, def.tw.r);
+      const f = nearest(s.foes, x, y, towerRange(s, def, i % s.w, (i / s.w) | 0).r);
       if (!f) { cds.set(i, 0); continue; }
       const k = weak * lead(x, y) * (def.power < 0 ? Math.max(0.3, s.st.pr) : 1);
       cds.set(i, def.tw.cd / (lead(x, y) > 1 ? 1.15 : 1));
