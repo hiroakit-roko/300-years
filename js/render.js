@@ -930,6 +930,29 @@ export class View {
       this.rain.position.set(tg.x, 0, tg.z); this.snow.position.set(tg.x, 0, tg.z);
       this.rain.material.opacity = this.wetK * 0.5; this.snow.material.opacity = this.wetK * 0.95;
     }
+    // 虹：昼に雨が上がると、しばらく空にかかる
+    {
+      if (!this.bow) {
+        this.bow = new THREE.Group(); this.bowK = 0; this.bowLeft = 0; this.wasRain = false;
+        ['#ff5a5a', '#ffa64d', '#ffe866', '#7ddc6f', '#5bb6ff', '#8a7dff'].forEach((c, i) => {
+          const m = new THREE.Mesh(new THREE.TorusGeometry(4.4 - i * 0.13, 0.065, 6, 48, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+          this.bow.add(m);
+        });
+        this.bow.visible = false; this.scene.add(this.bow);
+      }
+      if (this.wxKind !== 'snow' && this.weather && this.wetK > 0.8) this.wasRain = true;
+      if (this.wasRain && !this.weather && this.wetK < 0.5) { this.wasRain = false; if ((this.night || 0) < 0.2) this.bowLeft = 28; }
+      if (this.bowLeft > 0) this.bowLeft -= dt;
+      this.bowK += ((this.bowLeft > 0 && (this.night || 0) < 0.4 ? 1 : 0) - this.bowK) * Math.min(1, dt * 0.5);
+      this.bow.visible = this.bowK > 0.01;
+      if (this.bow.visible) {
+        // カメラの向こう側、地平の少し下を中心に立てる
+        const dx = tg.x - this.camera.position.x, dz = tg.z - this.camera.position.z, d = Math.hypot(dx, dz) || 1;
+        this.bow.position.set(tg.x + (dx / d) * 3.5, -0.4, tg.z + (dz / d) * 3.5);
+        this.bow.rotation.y = Math.atan2(dx, dz);
+        for (const m of this.bow.children) m.material.opacity = this.bowK * 0.5;
+      }
+    }
     // 季節の舞いもの：春の昼は花びら、秋の昼は落ち葉、夏の夜は蛍
     {
       if (!this.drift) {
