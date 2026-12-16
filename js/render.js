@@ -884,6 +884,16 @@ export class View {
       const se = Math.floor(s.tick / SEASON_TICKS) % 4, tg = SEASONS[se].tint, c = this.treeMats.leaf2.color, k = Math.min(1, dt * 0.5);
       c.r += (tg[0] - c.r) * k; c.g += (tg[1] - c.g) * k; c.b += (tg[2] - c.b) * k;
       this.winter = se === 3;
+      // 冬と夜は、家の煙突から白い煙がのぼる（電気のある時代より前）
+      this.chimIn = (this.chimIn ?? 0) - dt;
+      if (this.chimIn <= 0 && speed > 0 && s.era < 5 && (this.winter || (this.night || 0) > 0.5)) {
+        this.chimIn = 0.3;
+        const hs = this.houseIdx ||= []; if (this.houseAt !== this.models.size) { this.houseAt = this.models.size; hs.length = 0; this.houseTop = new Map(); for (const [i, m] of this.models) if (B[m.id].cat === 'house' && !B[m.id].fixed) { hs.push(i); this.houseTop.set(i, new THREE.Box3().setFromObject(m.g).max.y); } }
+        // 画面の中心に近い家だけ、濃く出す
+        const cx = this.controls.target.x - this.ox, cz = this.controls.target.z - this.oz; let n = 0;
+        for (let k = 0; k < hs.length && n < 10; k++) { const i = hs[(k + (this.chimK || 0)) % hs.length], x = (i % s.w) + 0.5, z = ((i / s.w) | 0) + 0.5; if (Math.abs(x - cx) > 8 || Math.abs(z - cz) > 8) continue; n++; this.#emit(new THREE.Vector3(x + this.ox + ((i * 7) % 5 - 2) * 0.06, (this.houseTop.get(i) || 1) + 0.05, z + this.oz + ((i * 3) % 5 - 2) * 0.06), '#5a554f', 0.4, 0.32, 2.6, 0.02); }
+        this.chimK = ((this.chimK || 0) + 10) % Math.max(1, hs.length);
+      }
       this.snowU.value += ((this.winter ? 1 : 0) - this.snowU.value) * Math.min(1, dt * 0.35);
     }
     // 天気（ときどき自然に雨。寒波の前は雪）
