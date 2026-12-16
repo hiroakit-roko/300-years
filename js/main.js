@@ -202,6 +202,7 @@ function tell(key) {
 }
 /** battle.js の出来事を、画面と音に反映する */
 let shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false, heatOn = false, heatAt = 0;
+let hayashiAt = 0, hayashiN = 0;
 /** 住みやすさ：領土内の空き地に、家を建てたときの住環境の倍率を色で出す（1秒ごとに更新） */
 function drawHeat(now) {
   if (!heatOn || !s || now < heatAt) return;
@@ -871,6 +872,16 @@ function frame(now) {
     const now = performance.now();
     if (now > drumAt) { drumAt = now + 2000; sfx.drums(); if (s.b.some((b) => b && b.hp != null)) sfx.crackle(); }
   }
+  // 行列が歩いている間は囃子。カメラが近いほど大きい
+  if (s && !s.over && speed > 0 && $('#modal').hidden && performance.now() > (hayashiAt || 0)) {
+    const pa = view.ambient.list.find((a) => a.parade && !a.dead && a.go);
+    if (pa) {
+      hayashiAt = performance.now() + 1600;
+      const t = view.controls.target, far = Math.hypot(t.x - view.ox - pa.x, t.z - view.oz - pa.z) + view.camera.position.distanceTo(t) * 0.6;
+      sfx.hayashi(Math.max(0, Math.min(1, (26 - far) / 20)), pa.parade === 'band' || pa.parade === 'float');
+      hayashiN++;
+    } else hayashiAt = performance.now() + 400;
+  }
   if (s && !s.raid?.live && !s.over && speed > 0 && $('#modal').hidden && performance.now() > drumAt && s.b.some((b) => b && b.fire)) { drumAt = performance.now() + 1100; sfx.crackle(); }
   if (s && !$('#hud').hidden) {
     sfx.ambient({ era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
@@ -891,4 +902,4 @@ renderTitle();
 requestAnimationFrame(frame);
 
 // デバッグ用フック
-window.__game = { get s() { return s; }, S, view, startGame };
+window.__game = { get hayashiN() { return hayashiN; }, get s() { return s; }, S, view, startGame };

@@ -76,6 +76,23 @@ const S = {
     for (let t = 0.7; t < 3.8; t += 0.32 + Math.random() * 0.25) cat === 'material' || cat === 'infra' ? clang(t, 500 + Math.random() * 200, 0.035) : knock(t, 170 + Math.random() * 90, 0.07);
   },
   /** 祭りの囃子：太鼓と笛が数小節 */
+  /** 行列の囃子を1小節（1.6秒）。near は 0〜1、brass なら楽隊の行進曲 */
+  hayashi(near = 1, brass = false) {
+    const v = 0.25 + 0.75 * near, b = 0.2;
+    // 太鼓：ドン・ドン・カカ・ドン・（休）・ドン・カ・カ
+    for (const [i, hit] of [[0, 'd'], [1, 'd'], [2, 'k'], [2.5, 'k'], [3, 'd'], [5, 'd'], [6, 'k'], [7, 'k']]) {
+      const at = i * b;
+      if (hit === 'd') { tone(brass ? 92 : 118, { at, d: 0.22, vol: 0.17 * v, slide: -30, rev: 0.25 }); noise({ at, d: 0.05, vol: 0.05 * v, f: 420, q: 0.8, rev: 0.2 }); }
+      else noise({ at, d: 0.035, vol: 0.075 * v, f: brass ? 2600 : 1900, q: 2.5, rev: 0.15 });
+    }
+    // 笛（または ラッパ）：五音の短い節を毎回すこし変える
+    const sc = brass ? [392, 494, 587, 659, 784] : [1175, 1319, 1568, 1760, 2093];
+    let k = 1 + ((Math.random() * 3) | 0);
+    for (const i of [0, 2, 3, 4, 6]) {
+      k = Math.max(0, Math.min(4, k + ((Math.random() * 3) | 0) - 1));
+      tone(sc[k], { at: i * b, d: i === 4 ? 0.34 : 0.17, a: 0.02, vol: (brass ? 0.05 : 0.036) * v, type: brass ? 'sawtooth' : 'triangle', lp: brass ? 2200 : 0, rev: 0.4 });
+    }
+  },
   festival() {
     const scale = [587, 659, 784, 880, 988, 1175], beat = 0.26;
     for (let i = 0; i < 24; i++) {
