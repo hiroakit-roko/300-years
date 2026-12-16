@@ -542,7 +542,7 @@ export class View {
   /** 建てられる場所を光らせる list:[{x,y,m}] */
   /** 傷んだ建物から上がる煙と炎 */
   /** 消火の湯気 */
-  steam(x, y) { for (let i = 0; i < 14; i++) this.#emit(new THREE.Vector3(x + this.ox + (Math.random() - 0.5) * 0.7, 0.3 + Math.random() * 0.7, y + this.oz + (Math.random() - 0.5) * 0.7), '#f2f5f7', 0.6, 0.7 + Math.random() * 0.4, 1.6, 0.08); }
+  steam(x, y) { for (let i = 0; i < 30; i++) this.#emit(new THREE.Vector3(x + this.ox + (Math.random() - 0.5) * 0.6, 0.3 + Math.random() * 0.9, y + this.oz + (Math.random() - 0.5) * 0.6), '#ffffff', 0.85, 0.5 + Math.random() * 0.5, 2.2, 0.06); }
   /** 火事の炎：屋根の高さまで立ちのぼる炎と、舞い上がる火の粉 */
   blaze(x, y) {
     const at = (h) => new THREE.Vector3(x + this.ox + (Math.random() - 0.5) * 0.7, h, y + this.oz + (Math.random() - 0.5) * 0.7);
