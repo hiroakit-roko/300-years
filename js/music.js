@@ -27,7 +27,7 @@ function apply() {
   if (!id) return;
   const a = el(id);
   if (a.dataset.bad) return;
-  a.play().then(() => fade(a, VOL)).catch(() => {});
+  a.play().then(() => { if (cur === id) fade(a, VOL); else { clearInterval(a._iv); a.volume = 0; a.pause(); } }).catch(() => {});
 }
 export const music = {
   /** ユーザー操作のタイミングで呼ぶ（自動再生制限の解除） */
