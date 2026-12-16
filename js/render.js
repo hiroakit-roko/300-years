@@ -76,6 +76,26 @@ export class View {
   }
 
   /** 領土外を暗くし、境界線を描くシェーダ拡張 */
+  /** 建物用：上を向いた面（屋根・土台）だけに雪を積もらせる。同じマテリアルには一度だけ */
+  #snowify(obj) {
+    obj.traverse((o) => {
+      for (const mat of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
+        if (mat.userData.snow || !mat.isMeshStandardMaterial) continue;
+        mat.userData.snow = true;
+        const prev = mat.onBeforeCompile;
+        mat.onBeforeCompile = (sh, r) => {
+          prev?.call(mat, sh, r);
+          sh.uniforms.uSnow = this.snowU;
+          sh.vertexShader = 'varying float vSnowUp;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>',
+            '#include <beginnormal_vertex>\nvec3 snN = objectNormal;\n#ifdef USE_INSTANCING\nsnN = mat3(instanceMatrix) * snN;\n#endif\nvSnowUp = normalize(mat3(modelMatrix) * snN).y;');
+          sh.fragmentShader = 'uniform float uSnow;\nvarying float vSnowUp;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
+            '#include <dithering_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.9, 0.94, 1.0), uSnow * 0.7 * smoothstep(0.45, 0.8, vSnowUp));');
+        };
+        mat.customProgramCacheKey = () => 'snow';
+        mat.needsUpdate = true;
+      }
+    });
+  }
   #terrify(mat) {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uTerr = this.terrU;
@@ -326,6 +346,7 @@ export class View {
         else if (def.road || def.wall || def.tw) g.rotation.y = 0;
         else if (!def.need && def.cat !== 'wonder') g.rotation.y = Math.floor(h2(x, y) * 4) * Math.PI / 2;
         else if (def.need != null) g.rotation.y = this.#faceTerrain(s, x, y, def.need);
+        this.#snowify(g);
         this.bgroup.add(g);
         const rec = { id: b.id, key, g, icon: null, born: instant || def.road ? -9 : this.time, anim: !!(def.store && g.userData.animate) };
         this.models.set(i, rec);
