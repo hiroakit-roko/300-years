@@ -233,6 +233,7 @@ function warEvents() {
     else if (e.t === 'ambush') { sfx.good(); sfx.horn(); tell('ambush'); }
     else if (e.t === 'loot') sfx.coin();
     else if (e.t === 'fire') { const now = performance.now(); if (now - (warEvents.fireAt || 0) > 1500) { warEvents.fireAt = now; sfx.firebell(); sfx.crackle(); } tell('fire'); view.stage.fire(s, e.x, e.y); view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 6, 12, 2); }
+    else if (e.t === 'rod') { view.bolt(e.x + 0.5, e.y + 0.5); view.shake(0.3); }
     else if (e.t === 'splash') sfx.splash?.();
     else if (e.t === 'doused') { sfx.douse(); view.steam(e.x + 0.5, e.y + 0.5); }
   }
@@ -791,7 +792,7 @@ function hintText(key) {
   if (key === 'raid') return '<b>⚔️ 侵攻</b><p>敵は赤い旗から集落を目指す。壁を避けてすき間や道を通り、ふさがれると壊しにくる。押すと現れる場所を映す。</p><p>蓄えが多いと敵が増える（💰）。</p><p>予告のうちに兵を旗まで送ると奇襲になり、敵が半分に減って手負いで出遅れ、報酬が増える。ただし塔の助けは届かない。</p>';
   if (key === 'train') return '<b>訓練</b><p>兵を1体雇う。時代が進むと装備が自動で新しくなる。維持に食料や金がかかる。</p>';
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
-  if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
+  if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
   if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+25%。</p>';
   if (key === 'season') { const q = SEASONS[S.season(s)]; return `<b>${q.icon} ${q.name}</b><p>${TIPS.season}</p>`; }
   if (key === 'range') return `<b>🎯 射程</b><p>${TIPS.range}</p>`;

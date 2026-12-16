@@ -203,7 +203,12 @@ export function strike(s) {
   const c = [];
   for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && !b.fire && burnable(B[b.id]) && !watered(s, i % s.w, (i / s.w) | 0)) c.push(i); }
   if (c.length < 4) return -1;
-  const i = c[Math.floor(rnd() * c.length)];
+  const i = c[Math.floor(rnd() * c.length)], x = i % s.w, y = (i / s.w) | 0;
+  // 3マス以内に塔があれば、塔が雷を引き受ける（火事にならない）
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+    const nx = x + dx, ny = y + dy; if (dx * dx + dy * dy > 10 || nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
+    const b = s.b[ny * s.w + nx]; if (b && B[b.id].tw) { events.push({ t: 'rod', x: nx, y: ny }); return -1; }
+  }
   if (!ignite(s, i)) return -1;
   s.b[i].fire = 7;
   log(s, '⚡', '落雷', 'bad');
