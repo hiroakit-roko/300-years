@@ -184,6 +184,9 @@ const bark = () => { for (const at of [0, 0.16]) { tone(520, { at, d: 0.09, vol:
 const hammer = () => { const f = 180 + Math.random() * 60; for (let i = 0; i < 3; i++) knock(i * 0.28, f, 0.06); };
 const rooster = () => { [[660, 0, 0.12], [880, 0.13, 0.12], [780, 0.27, 0.1], [990, 0.38, 0.4]].forEach(([f, at, d]) => tone(f, { at, d, vol: 0.045, type: 'sawtooth', slide: f * (at > 0.3 ? 0.7 : 1.05), lp: 2600, rev: 0.3 })); };
 const chime = () => { bell(392, 0, 0.05, 1.6); bell(392, 0.9, 0.04, 1.6); };
+const honk = () => { for (const at of [0, 0.22]) { tone(392, { at, d: 0.14, vol: 0.035, type: 'square', lp: 1800, rev: 0.3 }); tone(494, { at, d: 0.14, vol: 0.03, type: 'square', lp: 1800, rev: 0.3 }); } };
+const bikebell = () => { for (const at of [0, 0.14]) { tone(2350, { at, d: 0.35, vol: 0.03, rev: 0.4 }); tone(3140, { at, d: 0.2, vol: 0.015, rev: 0.4 }); } };
+const blip = () => { [880, 1320, 1760].forEach((f, i) => tone(f, { at: i * 0.07, d: 0.09, vol: 0.03, type: 'triangle', rev: 0.35 })); };
 function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, near = 0 } = {}) {
   if (!ok()) return;
   if (!amb) {
@@ -212,7 +215,8 @@ function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, ne
   if (active && near > 0.45 && pop >= 8 && night < 0.3 && t > amb.life) {
     amb.life = t + 5 + Math.random() * 9;
     const r = Math.random();
-    if (r < 0.4) hammer(); else if (r < 0.7) bark(); else if (era >= 2 && era <= 4) chime(); else if (era < 5) rooster(); else bark();
+    if (era >= 5) { if (r < 0.3) honk(); else if (r < 0.55) bikebell(); else if (r < 0.75 && era >= 6) blip(); else if (r < 0.9) bark(); else hammer(); }
+    else if (r < 0.4) hammer(); else if (r < 0.7) bark(); else if (era >= 2) chime(); else rooster();
   }
   if (!active || t < amb.next) return;
   amb.next = t + 0.8 + Math.random() * 3.5;
@@ -227,6 +231,6 @@ function guard(fn) { return (...a) => { if (!ok()) return; try { fn(...a); } cat
 export const sfx = Object.fromEntries(Object.entries(S).map(([k, f]) => [k, guard(f)]));
 sfx.ambient = setAmbient;
 // 自然の音を単独で鳴らす（確認用）
-sfx.nature = { chirp, cricket, cicada, gust, suzu, bark, hammer, rooster, chime };
+sfx.nature = { chirp, cricket, cicada, gust, suzu, bark, hammer, rooster, chime, honk, bikebell, blip };
 sfx.ambState = () => (amb ? { crowd: amb.crowd.gain.value, wind: amb.wind.gain.value } : null);
 sfx.setOn = (v) => { on = v; if (out) out.gain.setTargetAtTime(v ? 0.85 : 0, ctx.currentTime, 0.05); };
