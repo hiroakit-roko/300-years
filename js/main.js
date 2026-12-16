@@ -143,7 +143,7 @@ function raidArrow() {
   el.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dy, dx)}rad)`;
 }
 /** battle.js の出来事を、画面と音に反映する */
-let shotAt = 0, drumAt = 0, lastSeason = -1;
+let shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false;
 function warEvents() {
   let razed = false;
   for (const e of Bt.events.splice(0)) {
@@ -219,6 +219,8 @@ function renderInfo() {
   const el = $('#info');
   const b = sel && s.b[sel.y * s.w + sel.x];
   el.hidden = !b;
+  // 選んだ塔の射程を地面に出す（建設中のプレビューが優先）
+  if (!hoverRange) { if (b && B[b.id].tw) { const tr = Bt.towerRange(s, B[b.id], sel.x, sel.y); view.showRange(sel.x, sel.y, tr.r, tr.r >= B[b.id].tw.r); } else view.showRange(0, 0, null); }
   if (!b) { sel = null; return; }
   const d = B[b.id], out = S.outputOf(s, b), up = S.upgradeInfo(s, sel.x, sel.y);
   const chips = [];
@@ -519,6 +521,7 @@ function eraFlash() {
 function onHover(x, y, px, py) {
   const tip = $('#tip');
   if (x == null || !B[tool]) view.showAura([], null);
+  if (hoverRange && !(x != null && B[tool]?.tw)) { hoverRange = false; view.showRange(0, 0, null); }
   if (x == null) { view.setHover(null); tip.hidden = true; return; }
   const i = y * s.w + x;
   let txt = '';
@@ -526,7 +529,7 @@ function onHover(x, y, px, py) {
     const c = S.canPlace(s, tool, x, y), d = B[tool];
     view.setHover(x, y, c.ok ? 'ok' : 'bad');
     const au = c.ok || c.why === 'cost' ? S.auraPreview(s, tool, x, y) : [];
-    if (d.tw) { const tr = Bt.towerRange(s, d, x, y); view.showAura([], { x, y, r: tr.r - 0.5, good: tr.r >= d.tw.r }); }
+    if (d.tw) { const tr = Bt.towerRange(s, d, x, y); view.showAura([], null); view.showRange(x, y, tr.r, tr.r >= d.tw.r); hoverRange = true; }
     else view.showAura(au, S.auraOf(d) || d.cat === 'wonder' || (d.housing && !d.fixed) ? { x, y, r: S.AURA_R, good: S.auraOf(d) >= 0 } : null);
     if (c.ok && d.tw) { const tr = Bt.towerRange(s, d, x, y); txt = `🎯${tr.r.toFixed(1)}` + (tr.mt ? ` ⛰️+${(tr.mt * 0.8).toFixed(1)}` : '') + (tr.fo ? ` 🌲-${(tr.fo * 0.3).toFixed(1)}` : ''); }
     else if (c.ok) txt = (Math.abs(c.m - 1) > 0.001 ? `×${c.m.toFixed(2)}` : '') + (au.some((q) => q.d > 0) ? ` ▲${au.filter((q) => q.d > 0).length}` : '') + (au.some((q) => q.d < 0) ? ` ▼${au.filter((q) => q.d < 0).length}` : '');

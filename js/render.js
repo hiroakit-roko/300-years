@@ -380,6 +380,11 @@ export class View {
     this.auraFill = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.16, depthWrite: false }));
     this.auraFill.renderOrder = 2;
     this.auraBox.add(this.auraFill);
+    // 塔の射程（円）
+    this.rangeRing = new THREE.Mesh(new THREE.RingGeometry(0.965, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide }));
+    this.rangeRing.add(new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.13, depthWrite: false })));
+    this.rangeRing.visible = false; this.rangeRing.renderOrder = 5;
+    this.scene.add(this.rangeRing);
     this.sites.position.y = 0.025;
     this.sites.frustumCulled = false;
     this.sites.renderOrder = 2;
@@ -602,6 +607,15 @@ export class View {
     const off = this.camera.position.clone().sub(tg), d = off.length();
     off.multiplyScalar((d + (c.dist - d) * Math.min(1, dt * 0.6)) / d);
     this.camera.position.copy(tg).add(off);
+  }
+  /** 塔の射程の円（r=null で消す） */
+  showRange(x, y, r, good = true) {
+    this.rangeRing.visible = r != null;
+    if (r == null) return;
+    this.rangeRing.scale.set(r, 1, r);
+    this.rangeRing.position.set(x + 0.5 + this.ox, 0.07, y + 0.5 + this.oz);
+    const c = good ? '#7dff9a' : '#ff8a5a';
+    this.rangeRing.material.color.set(c); this.rangeRing.children[0].material.color.set(c);
   }
   showAura(list, box) {
     const m4 = new THREE.Matrix4(), col = new THREE.Color();
