@@ -2,13 +2,14 @@
 import * as S from './sim.js';
 import { RES, RES_KEYS, ERAS, CATS, BUILDINGS as B, TECHS, PERKS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP } from './data.js';
 import { View } from './render.js';
+import { music } from './music.js';
 
 const $ = (q) => document.querySelector(q);
 const SAVE = 'civchron.save.v3', META = 'civchron.meta';
 const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 容量不足などは無視 */ } };
 
-const meta = Object.assign({ lp: 0, unlocked: ['chief'], best: 0, runs: 0, wins: 0, leader: 'chief', diff: 1, sound: true }, readJSON(META) || {});
+const meta = Object.assign({ lp: 0, unlocked: ['chief'], best: 0, runs: 0, wins: 0, leader: 'chief', diff: 1, sound: true, tut: true }, readJSON(META) || {});
 const view = new View($('#view'));
 let s = null, speed = 1, tool = null, sel = null, cat = 'house', acc = 0, lastSeq = 0, hoverCard = null, ending = false;
 const keys = new Set();
@@ -180,6 +181,7 @@ function renderInfo() {
 function renderAll() {
   renderTop(); renderCrisis(); renderSide(); renderBar(); renderInfo();
   if (!$('#tech').hidden) renderTree();
+  renderCoach();
 }
 
 function toasts() {
@@ -284,6 +286,7 @@ function showMenu() {
 
 // ---------- タイトル ----------
 function renderTitle() {
+  music.title();
   setHTML($('#meta'), `<span class="chip">⭐<b>${meta.lp}</b></span><span class="chip">🏆<b>${fmt(meta.best)}</b></span><span class="chip">🚀<b>${meta.wins}</b></span>`);
   setHTML($('#leaders'), Object.values(LEADERS).map((l) => {
     const own = meta.unlocked.includes(l.id);
@@ -291,6 +294,7 @@ function renderTitle() {
     return `<button class="leader${meta.leader === l.id ? ' on' : ''}${own ? '' : ' locked' + (meta.lp >= l.cost ? ' buy' : '')}" data-leader="${l.id}"><span class="big">${l.icon}</span><b>${l.name}</b><div class="ks">${chipsHTML(chips)}</div>${own ? '' : `<span class="lock">🔒 ⭐${l.cost}</span>`}</button>`;
   }).join(''));
   setHTML($('#diffs'), DIFFS.map((d, i) => `<button data-diff="${i}" class="${meta.diff === i ? 'on' : ''}">${d.icon} ${d.name}<small>×${d.score}</small></button>`).join(''));
+  setHTML($('#tuts'), [[1, '🎓 チュートリアルあり'], [0, 'なし']].map(([v, n]) => `<button data-tut="${v}" class="${+meta.tut === v ? 'on' : ''}">${n}</button>`).join(''));
   const sv = readJSON(SAVE), bc = $('#btnContinue');
   bc.hidden = !(sv && sv.v === 3 && !sv.over);
   if (!bc.hidden) bc.querySelector('span').textContent = `${ERAS[sv.era].icon} ${S.yearText(sv.year)}`;
@@ -301,6 +305,40 @@ function toTitle() {
   $('#title').hidden = false;
   renderTitle();
 }
+// ---------- チュートリアル ----------
+// go: 押してほしい場所（CSSセレクタ）を返す / done: 達成判定（無ければ「次へ」ボタン）
+const buildStep = (c, id) => () => (cat !== c ? `#cats [data-cat="${c}"]` : tool !== id ? `#builds [data-b="${id}"]` : null);
+const TUT = [
+  { text: '🏠 から「テント」を選び、光っているマスをクリックして建てよう。住居の数が人口の上限になる。', go: buildStep('house', 'tent'), count: 'tent' },
+  { text: '次は食料。🍖 から「採集場」を建てよう。食料が尽きると人が減っていく。金色のマスは産出ボーナス付き。', go: buildStep('food', 'gatherer'), count: 'gatherer' },
+  { text: '時間の進む速さはここで変えられる。▶▶ を押してみよう（Space キーで一時停止）。', go: () => '#speed [data-sp="3"]', done: () => speed >= 3 },
+  { text: '💡知識が貯まったら 🔬 を開いて技術を研究しよう。まずは「石器」。新しい建物が解放される。', go: () => ($('#tech').hidden ? '#btnTech' : '#tree [data-tech="tools"]'), done: () => !!s.techs.tools },
+  { text: '解放された「伐採所」を建てよう。森の隣にしか置けない。木材はほとんどの建設に使う。', go: () => (!$('#tech').hidden ? '#tech [data-close]' : buildStep('material', 'woodcutter')()), count: 'woodcutter' },
+  { text: '画面上の帯は迫っている災厄。⏳が 0 になるまでに条件（ここでは食料の備蓄）を満たせば被害を受けない。', go: () => '#crisis' },
+  { text: 'ここが次の時代への条件。人口・技術・資源がそろうと光るので押して進もう。進むたびに特性を1つ選べる。', go: () => '#btnEra' },
+  { text: '📜 は依頼。達成すると報酬がもらえる。何を建てるか迷ったときの目安にもなる。', go: () => '#quest' },
+  { text: '働き手が足りないときは、分野ごとに ⏸停止 / ▶通常 / ⏩残業 を切り替えて人手を回せる。', go: () => (cat !== 'food' ? '#cats [data-cat="food"]' : '#work') },
+  { text: '建物をクリックすると改築や撤去ができる。あとは自由に。宇宙時代に移民船を打ち上げれば勝利！', go: () => null, last: true },
+];
+function tutNext() {
+  if (!s.tut) return;
+  s.tut = s.tut.i + 1 < TUT.length ? { i: s.tut.i + 1 } : null;
+}
+function renderCoach() {
+  const el = $('#coach'), ring = $('#ring');
+  if (!s || !s.tut || s.over || !TUT[s.tut.i] || !$('#modal').hidden || !$('#title').hidden) { el.hidden = ring.hidden = true; return; }
+  let st = TUT[s.tut.i];
+  if (st.count) { s.tut.base ??= s.st.counts[st.count] || 0; st = { ...st, done: () => (s.st.counts[st.count] || 0) > s.tut.base }; }
+  if (st.done && st.done()) { tutNext(); sfx.good(); return renderCoach(); }
+  const html = `<div class="ct">${st.text}</div><div class="cb"><span>${s.tut.i + 1}/${TUT.length}</span><button data-coach="skip">スキップ</button>${st.done ? '' : `<button data-coach="next" class="go">${st.last ? 'OK' : '次へ ▶'}</button>`}</div>`;
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+  el.hidden = false;
+  const sel = st.go(), tg = sel && document.querySelector(sel), r = tg && !tg.hidden && tg.getBoundingClientRect();
+  if (!r || !r.width) { ring.hidden = true; return; }
+  ring.hidden = false;
+  Object.assign(ring.style, { left: r.left - 5 + 'px', top: r.top - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' });
+}
+
 function startGame(state) {
   s = state;
   S.recalc(s);
@@ -308,6 +346,8 @@ function startGame(state) {
   view.setState(s);
   view.setGhost(null); view.showSites([]); view.setHover(null); view.setShip(S.shipFrac(s));
   $('#title').hidden = true; $('#hud').hidden = false;
+  music.era(s.era);
+  if (s.era < ERAS.length - 1) new Image().src = `img/era-${s.era + 1}.jpg`;
   setSpeed(1);
   renderAll();
   showPending();
@@ -377,7 +417,8 @@ function flashTip(txt, x, y) {
 }
 function eraFlash() {
   const f = $('#flash'), e = ERAS[s.era];
-  f.innerHTML = `<span>${e.icon}</span><b>${e.name}</b>`;
+  f.innerHTML = `<img src="img/era-${s.era}.jpg" alt=""><div><span>${e.icon}</span><b>${e.name}</b></div>`;
+  if (s.era < ERAS.length - 1) new Image().src = `img/era-${s.era + 1}.jpg`;
   f.hidden = false;
   f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
   setTimeout(() => { f.hidden = true; }, 2300);
@@ -445,7 +486,9 @@ document.addEventListener('click', (e) => {
     return renderTitle();
   }
   if (d.diff) { meta.diff = +d.diff; writeJSON(META, meta); sfx.click(); return renderTitle(); }
-  if (t.id === 'btnStart') { sfx.era(); return startGame(S.newGame({ leader: meta.leader, diff: meta.diff })); }
+  if (d.tut) { meta.tut = d.tut === '1'; writeJSON(META, meta); sfx.click(); return renderTitle(); }
+  if (t.id === 'btnStart') { sfx.era(); const ns = S.newGame({ leader: meta.leader, diff: meta.diff }); if (meta.tut) ns.tut = { i: 0 }; return startGame(ns); }
+  if (d.coach) { sfx.click(); if (d.coach === 'skip') s.tut = null; else tutNext(); renderCoach(); return save(); }
   if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.click(); startGame(sv); } return; }
   if (!s) return;
   if (d.sp) { sfx.click(); return setSpeed(+d.sp); }
@@ -463,7 +506,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'btnEra') {
     if (s.era < ERAS.length - 1) {
-      if (S.advance(s)) { sfx.era(); eraFlash(); holdModal = performance.now() + 1900; setTimeout(() => s && showPending(), 1950); after(true); } else sfx.bad();
+      if (S.advance(s)) { sfx.era(); eraFlash(); music.era(s.era); holdModal = performance.now() + 1900; setTimeout(() => s && showPending(), 1950); after(true); } else sfx.bad();
     } else if (S.launch(s)) { sfx.era(); after(true); } else sfx.bad();
     return;
   }
@@ -472,7 +515,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'btnMenu') return showMenu();
   if (d.menu === 'resume') { $('#modal').hidden = true; return; }
   if (d.menu === 'quit') { s.over = s.over || 'lose'; return showEnd(); }
-  if (t.id === 'btnSound') { meta.sound = !meta.sound; writeJSON(META, meta); t.textContent = meta.sound ? '🔊' : '🔇'; return; }
+  if (t.id === 'btnSound') { meta.sound = !meta.sound; writeJSON(META, meta); music.setOn(meta.sound); t.textContent = meta.sound ? '🔊' : '🔇'; return; }
   if (d.act && sel) {
     if (d.act === 'close') sel = null;
     else if (d.act === 'up') return after(S.upgrade(s, sel.x, sel.y));
@@ -555,6 +598,9 @@ function frame(now) {
 // タイトル背景用のデモ地形
 view.setState(S.newGame({ seed: 20261216 }));
 $('#btnSound').textContent = meta.sound ? '🔊' : '🔇';
+music.setOn(meta.sound);
+addEventListener('pointerdown', () => music.unlock(), { once: true });
+addEventListener('keydown', () => music.unlock(), { once: true });
 renderTitle();
 requestAnimationFrame(frame);
 

@@ -1,0 +1,227 @@
+// 街のにぎわい：住民・動物・乗り物・船・鳥や飛行機を動かす（モデルは life.js）
+import * as THREE from 'three';
+import { ACTORS, createActor } from './life.js';
+import { TERRAIN as T } from './data.js';
+import { inTerr } from './sim.js';
+
+const rnd = Math.random;
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const WATER_Y = -0.085;
+const SCALE = { person: 1.45, land: 1.3, farm: 1.3, animal: 1.4, water: 1.25, air: 1.5 };
+
+export class Ambient {
+  constructor(scene, lowEnd) {
+    this.g = new THREE.Group();
+    scene.add(this.g);
+    this.list = [];
+    this.k = lowEnd ? 0.5 : 1;
+    this.acc = 0;
+    this.t = 0;
+  }
+
+  reset() {
+    for (const a of this.list) this.g.remove(a.obj);
+    this.list.length = 0;
+    this.acc = 9;
+  }
+
+  // ---------- 出現数の管理 ----------
+  #pool(kind, era, filter) {
+    const out = [];
+    for (const id in ACTORS) {
+      const m = ACTORS[id];
+      if (m.kind !== kind || era < m.eraMin || era > m.eraMax || (filter && !filter(id))) continue;
+      for (let i = 0; i < (m.weight || 1); i++) out.push(id);
+    }
+    return out;
+  }
+
+  #census(s) {
+    const blds = [], farms = [], water = [], wild = [];
+    for (let i = 0; i < s.b.length; i++) {
+      const x = i % s.w, y = (i / s.w) | 0, t = s.terrain[i];
+      if (s.b[i]) { blds.push(i); if (s.b[i].id === 'farm') farms.push(i); }
+      else if (t === T.WATER) water.push(i);
+      else if (t !== T.MOUNTAIN && Math.hypot(x - s.cx, y - s.cy) < 6 + s.era * 2 + 5) wild.push(i);
+    }
+    this.cen = { blds, farms, water, wild };
+    const k = this.k, era = s.era;
+    return {
+      person: blds.length > 1 ? Math.round(Math.min(64, Math.max(3, s.pop / 4)) * k) : 0,
+      land: era >= 1 && blds.length >= 8 ? Math.round(Math.min(14, blds.length / 10) * k) : 0,
+      farm: Math.round(Math.min(14, farms.length * 1.5) * k),
+      animal: wild.length > 20 ? Math.round(Math.max(4, 11 - era) * k) : 0,
+      water: water.length > 6 ? Math.round(Math.min(8, 1 + era / 2 + (s.st.counts.port || 0) + (s.st.counts.fisher || 0) / 2) * k) : 0,
+      air: Math.round((5 + Math.min(4, Math.max(0, era - 2))) * k),
+    };
+  }
+
+  #spawn(s, slot) {
+    const era = s.era, c = this.cen, DOMESTIC = ['sheep', 'cow', 'chicken', 'horse'];
+    let id, a = { slot, wait: rnd() * 2, go: false, rot: rnd() * 6.28 };
+    if (slot === 'person' || slot === 'land') {
+      id = pick(this.#pool(slot, era));
+      const i = pick(c.blds);
+      a.cx = (i % s.w) + (rnd() < 0.5 ? 0 : 1); a.cz = ((i / s.w) | 0) + (rnd() < 0.5 ? 0 : 1);
+      a.x = a.cx; a.z = a.cz;
+      a.off = slot === 'person' ? (rnd() - 0.5) * 0.1 : 0;
+    } else if (slot === 'farm') {
+      id = pick(this.#pool('animal', era, (q) => DOMESTIC.includes(q)));
+      const i = pick(c.farms);
+      a.home = i; a.x = (i % s.w) + 0.5; a.z = ((i / s.w) | 0) + 0.5;
+    } else if (slot === 'animal') {
+      id = pick(this.#pool('animal', era, (q) => !DOMESTIC.includes(q)));
+      const i = pick(c.wild);
+      a.x = (i % s.w) + rnd(); a.z = ((i / s.w) | 0) + rnd();
+    } else if (slot === 'water') {
+      id = pick(this.#pool('water', era));
+      const i = pick(c.water);
+      a.x = (i % s.w) + 0.5; a.z = ((i / s.w) | 0) + 0.5;
+    } else {
+      const birds = this.list.filter((q) => q.slot === 'air' && ACTORS[q.id].eraMin === 0).length;
+      id = pick(this.#pool('air', era, (q) => (birds < 4 ? ACTORS[q].eraMin === 0 : ACTORS[q].eraMin > 0)));
+      if (!id) id = pick(this.#pool('air', era));
+      const ang = rnd() * 6.28, big = ACTORS[id]?.eraMin > 0;
+      a.dx = Math.sin(ang); a.dz = Math.cos(ang);
+      a.x = s.w / 2 - a.dx * (s.w * 0.7) + (rnd() - 0.5) * 20; a.z = s.h / 2 - a.dz * (s.w * 0.7) + (rnd() - 0.5) * 14;
+      a.alt = big ? 5 + rnd() * 4 : 1.6 + rnd() * 1.6;
+      a.go = true; a.rot = ang; a.ph = rnd() * 6;
+    }
+    if (!id) return;
+    a.id = id;
+    a.speed = (ACTORS[id].speed || 0.4) * (0.85 + rnd() * 0.3);
+    a.obj = createActor(id);
+    a.sc = SCALE[slot] || 1;
+    a.obj.scale.setScalar(0.01);
+    a.born = this.t;
+    this.g.add(a.obj);
+    this.list.push(a);
+  }
+
+  // ---------- 経路 ----------
+  #edgeOk(s, ax, az, bx, bz) {
+    const ok = (x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.WATER && s.terrain[y * s.w + x] !== T.MOUNTAIN;
+    if (az === bz) { const x = Math.min(ax, bx); return ok(x, az - 1) && ok(x, az); }
+    const z = Math.min(az, bz);
+    return ok(ax - 1, z) && ok(ax, z);
+  }
+  #nextCorner(s, a) {
+    const dx = Math.sign(a.gx - a.cx), dz = Math.sign(a.gz - a.cz);
+    if (!dx && !dz) return false;
+    const opts = [];
+    if (dx && this.#edgeOk(s, a.cx, a.cz, a.cx + dx, a.cz)) opts.push([dx, 0]);
+    if (dz && this.#edgeOk(s, a.cx, a.cz, a.cx, a.cz + dz)) opts.push([0, dz]);
+    if (!opts.length) return false;
+    const o = a.pref && opts.find((q) => q[0] === a.pref[0] && q[1] === a.pref[1] && rnd() < 0.85) || pick(opts);
+    a.pref = o;
+    a.tx = a.cx + o[0]; a.tz = a.cz + o[1];
+    return true;
+  }
+
+  #think(s, a) {
+    const c = this.cen;
+    if (a.slot === 'person' || a.slot === 'land') {
+      for (let k = 0; k < 6; k++) {
+        const i = pick(c.blds), x = i % s.w, y = (i / s.w) | 0;
+        if (Math.abs(x - a.cx) + Math.abs(y - a.cz) > (a.slot === 'land' ? 22 : 12)) continue;
+        a.gx = x + (rnd() < 0.5 ? 0 : 1); a.gz = y + (rnd() < 0.5 ? 0 : 1);
+        if (this.#nextCorner(s, a)) { a.go = true; return; }
+      }
+      a.wait = 1 + rnd() * 2;
+    } else if (a.slot === 'water') {
+      for (let k = 0; k < 8; k++) {
+        const i = pick(c.water), tx = (i % s.w) + 0.5, tz = ((i / s.w) | 0) + 0.5, d = Math.hypot(tx - a.x, tz - a.z);
+        if (d < 1 || d > 12) continue;
+        let ok = true;
+        for (let q = 0.5; q < d && ok; q += 0.5) {
+          const x = Math.floor(a.x + ((tx - a.x) * q) / d), z = Math.floor(a.z + ((tz - a.z) * q) / d);
+          ok = s.terrain[z * s.w + x] === T.WATER;
+        }
+        if (ok) { a.tx = tx; a.tz = tz; a.go = true; return; }
+      }
+      a.wait = 2 + rnd() * 3;
+    } else {
+      // 動物：近くの空き地へ
+      for (let k = 0; k < 6; k++) {
+        const bx = a.home != null ? (a.home % s.w) + 0.5 : a.x, bz = a.home != null ? ((a.home / s.w) | 0) + 0.5 : a.z;
+        const r = a.home != null ? 1.4 : 3.5;
+        const tx = bx + (rnd() - 0.5) * 2 * r, tz = bz + (rnd() - 0.5) * 2 * r, x = Math.floor(tx), z = Math.floor(tz);
+        if (x < 0 || z < 0 || x >= s.w || z >= s.h) continue;
+        const i = z * s.w + x, t = s.terrain[i];
+        if (t === T.WATER || t === T.MOUNTAIN || (s.b[i] && i !== a.home)) continue;
+        a.tx = tx; a.tz = tz; a.go = true;
+        return;
+      }
+      a.wait = 1 + rnd() * 3;
+    }
+  }
+
+  // ---------- 毎フレーム ----------
+  update(dt, sp, s, ox, oz) {
+    if (!s || !s.st) return;
+    this.t += dt;
+    this.acc += dt;
+    if (this.acc > 0.7) {
+      this.acc = 0;
+      const want = this.#census(s), have = {};
+      for (const a of this.list) have[a.slot] = (have[a.slot] || 0) + 1;
+      for (const slot in want) {
+        let n = Math.min(3, want[slot] - (have[slot] || 0));
+        while (n-- > 0) this.#spawn(s, slot);
+      }
+      // 時代遅れ・過剰・居場所を失ったものを退場
+      for (const a of this.list) {
+        const m = ACTORS[a.id];
+        const tile = Math.floor(a.z) * s.w + Math.floor(a.x);
+        if (a.dead) continue;
+        if (s.era > m.eraMax + (a.slot === 'person' ? 1 : 0) || (have[a.slot] || 0) > want[a.slot] + 2 && rnd() < 0.2) { a.dead = this.t; have[a.slot]--; }
+        else if ((a.slot === 'animal' && s.b[tile]) || (a.slot === 'farm' && (!s.b[a.home] || s.b[a.home].id !== 'farm')) || (a.slot === 'water' && s.terrain[tile] !== T.WATER)) a.dead = this.t;
+      }
+    }
+    const mv = Math.min(sp, 3);
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const a = this.list[i], o = a.obj;
+      if (a.dead) {
+        const k = 1 - (this.t - a.dead) / 0.4;
+        if (k <= 0) { this.g.remove(o); this.list.splice(i, 1); continue; }
+        o.scale.setScalar(k * a.sc);
+      } else {
+        const age = this.t - a.born;
+        if (age < 0.4) o.scale.setScalar(Math.max(0.01, age / 0.4) * a.sc);
+        else if (o.scale.x !== a.sc) o.scale.setScalar(a.sc);
+      }
+      let y = 0;
+      if (a.slot === 'air') {
+        a.x += a.dx * a.speed * dt * Math.max(mv, 0.3); a.z += a.dz * a.speed * dt * Math.max(mv, 0.3);
+        y = a.alt + Math.sin(this.t * 0.6 + a.ph) * 0.25;
+        if (Math.hypot(a.x - s.w / 2, a.z - s.h / 2) > s.w * 0.95) { a.x = s.w / 2 - a.dx * s.w * 0.9 + (rnd() - 0.5) * 16; a.z = s.h / 2 - a.dz * s.w * 0.9 + (rnd() - 0.5) * 12; }
+      } else if (!a.go) {
+        a.wait -= dt * Math.max(mv, 0.2);
+        if (a.wait <= 0 && mv > 0) this.#think(s, a);
+      } else {
+        const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = a.speed * dt * mv;
+        if (d <= step || d < 1e-4) {
+          a.x = a.tx; a.z = a.tz;
+          if (a.slot === 'person' || a.slot === 'land') {
+            a.cx = a.tx; a.cz = a.tz;
+            if (!this.#nextCorner(s, a)) { a.go = false; a.pref = null; a.wait = a.slot === 'land' ? 1 + rnd() * 3 : 1 + rnd() * 5; }
+          } else { a.go = false; a.wait = (a.slot === 'water' ? 2 : 1) + rnd() * 5; }
+        } else {
+          a.x += (dx / d) * step; a.z += (dz / d) * step;
+          const want = Math.atan2(dx, dz);
+          let df = want - a.rot;
+          while (df > Math.PI) df -= 2 * Math.PI;
+          while (df < -Math.PI) df += 2 * Math.PI;
+          a.rot += df * Math.min(1, dt * (a.slot === 'water' ? 2 : 9) * Math.max(mv, 0.5));
+        }
+      }
+      if (a.slot === 'water') y = WATER_Y + Math.sin(this.t * 1.4 + a.x * 2) * 0.012;
+      // 道の右側を歩く
+      const off = a.off || 0;
+      o.position.set(a.x + ox + Math.cos(a.rot) * off, y, a.z + oz - Math.sin(a.rot) * off);
+      o.rotation.y = a.rot;
+      const f = o.userData.animate;
+      if (f) f(this.t * (a.go ? Math.max(mv, 0.4) : 1) + i, a.go && mv > 0);
+    }
+  }
+}

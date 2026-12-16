@@ -4,6 +4,7 @@ import { MapControls } from 'three/addons/controls/MapControls.js';
 import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON } from './data.js';
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
 import { terrR, inTerr } from './sim.js';
+import { Ambient } from './ambient.js';
 
 const SEG = 4;
 const WATER_Y = -0.1;
@@ -103,7 +104,7 @@ export class View {
     this.world.clear();
     for (const m of this.models.values()) this.bgroup.remove(m.g);
     this.models.clear();
-    this.walk.length = 0;
+    this.ambient.reset();
     this.terrU.value.set(s.cx + 0.5 + this.ox, s.cy + 0.5 + this.oz, terrR(s));
     this.#buildTerrain(s);
     this.#buildWater(s);
@@ -383,16 +384,8 @@ export class View {
       this.clouds.add(cl);
     }
     this.scene.add(this.clouds);
-    // 住民
-    const wg = new THREE.CapsuleGeometry(0.028, 0.05, 2, 6).translate(0, 0.055, 0);
-    this.walkers = new THREE.InstancedMesh(wg, new THREE.MeshStandardMaterial({ roughness: 0.8 }), 90);
-    this.walkers.count = 0;
-    this.walkers.castShadow = true;
-    this.walkers.frustumCulled = false;
-    const wc = new THREE.Color();
-    for (let i = 0; i < 90; i++) this.walkers.setColorAt(i, wc.setHSL(h2(i, 7), 0.45, 0.5 + h2(i, 9) * 0.25));
-    this.scene.add(this.walkers);
-    this.walk = [];
+    // 住民・動物・乗り物
+    this.ambient = new Ambient(this.scene, matchMedia('(pointer: coarse)').matches);
     this.pops = [];
     this.popPool = [];
     this.popTex = {};
@@ -420,35 +413,6 @@ export class View {
     p.position.set(m.g.position.x, 0.7, m.g.position.z);
     p.userData.age = 0;
     this.pops.push(p);
-  }
-
-  #walkers(dt, sp) {
-    const s = this.s, keys = [...this.models.keys()];
-    const want = s && keys.length > 1 ? Math.max(2, Math.min(90, Math.floor(s.pop / 3))) : 0;
-    while (this.walk.length < want) {
-      const k = keys[Math.floor(Math.random() * keys.length)];
-      this.walk.push({ x: (k % s.w) + 0.5 + this.ox, z: ((k / s.w) | 0) + 0.5 + this.oz, tx: 0, tz: 0, wait: 0, v: 0.35 + Math.random() * 0.3, go: false });
-    }
-    this.walk.length = Math.min(this.walk.length, want);
-    const m4 = new THREE.Matrix4();
-    this.walk.forEach((w, i) => {
-      if (!w.go) {
-        w.wait -= dt * sp;
-        if (w.wait <= 0) {
-          const k = keys[Math.floor(Math.random() * keys.length)];
-          const tx = (k % s.w) + 0.5 + this.ox + (Math.random() - 0.5) * 0.8, tz = ((k / s.w) | 0) + 0.5 + this.oz + (Math.random() < 0.5 ? -0.5 : 0.5);
-          if (Math.hypot(tx - w.x, tz - w.z) < 9) { w.tx = tx; w.tz = tz; w.go = true; }
-        }
-      } else {
-        const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz), step = w.v * dt * sp;
-        if (d <= step) { w.x = w.tx; w.z = w.tz; w.go = false; w.wait = 1 + Math.random() * 4; }
-        else { w.x += (dx / d) * step; w.z += (dz / d) * step; }
-      }
-      m4.makeTranslation(w.x, w.go ? Math.abs(Math.sin(this.time * 9 + i)) * 0.012 : 0, w.z);
-      this.walkers.setMatrixAt(i, m4);
-    });
-    this.walkers.count = this.walk.length;
-    this.walkers.instanceMatrix.needsUpdate = true;
   }
 
   setGhost(id) {
@@ -619,7 +583,7 @@ export class View {
       p.scale.setScalar(u.size * (0.6 + k * 1.8));
       p.material.opacity = (1 - k) * 0.55;
     }
-    this.#walkers(dt, Math.min(sp, 3));
+    this.ambient.update(dt, sp, this.s, this.ox, this.oz);
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i];
       p.userData.age += dt;
