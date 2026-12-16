@@ -14,7 +14,7 @@ const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); 
 const meta = Object.assign({ lp: 0, unlocked: ['chief'], best: 0, runs: 0, wins: 0, leader: 'chief', diff: 1, sound: true, tut: true }, readJSON(META) || {});
 const view = new View($('#view'));
 view.onFirework = () => sfx.firework();
-view.onThunder = (far) => sfx.thunder?.(far);
+view.onThunder = (far) => { sfx.thunder?.(far); if (s && !s.over && speed > 0 && far < 0.3 && Math.random() < 0.3) Bt.strike(s); };
 view.onRainbow = () => { if (s && !s.over) { sfx.rainbow?.(); tell('rainbow'); } };
 let s = null, speed = 1, tool = null, sel = null, cat = 'house', acc = 0, lastSeq = 0, hoverCard = null, ending = false;
 const keys = new Set();
@@ -791,7 +791,7 @@ function hintText(key) {
   if (key === 'raid') return '<b>⚔️ 侵攻</b><p>敵は赤い旗から集落を目指す。壁を避けてすき間や道を通り、ふさがれると壊しにくる。押すと現れる場所を映す。</p><p>蓄えが多いと敵が増える（💰）。</p><p>予告のうちに兵を旗まで送ると奇襲になり、敵が半分に減って手負いで出遅れ、報酬が増える。ただし塔の助けは届かない。</p>';
   if (key === 'train') return '<b>訓練</b><p>兵を1体雇う。時代が進むと装備が自動で新しくなる。維持に食料や金がかかる。</p>';
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
-  if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
+  if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
   if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+25%。</p>';
   if (key === 'season') { const q = SEASONS[S.season(s)]; return `<b>${q.icon} ${q.name}</b><p>${TIPS.season}</p>`; }
   if (key === 'range') return `<b>🎯 射程</b><p>${TIPS.range}</p>`;
@@ -864,6 +864,7 @@ function frame(now) {
     sfx.ambient({ era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s) });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
     view.setWeather(cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.winter ? 'snow' : view.autoWeather);
+    s.rainy = view.weather === 'rain' && view.wetK > 0.5;
     if (S.season(s) !== lastSeason) { if (lastSeason >= 0) { S.log(s, SEASONS[S.season(s)].icon, SEASONS[S.season(s)].name); sfx.season?.(S.season(s)); } lastSeason = S.season(s); if (lastSeason === 3) tell('winter'); else if (lastSeason === 0 && s.tick > 100) tell('spring'); }
   }
 }

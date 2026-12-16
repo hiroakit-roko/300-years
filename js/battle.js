@@ -198,6 +198,17 @@ export function fireRisk(s, def, x, y) {
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && burnable(B[b.id])) n++; }
   return n;
 }
+/** 落雷：井戸に守られていない建物のどれかに火がつく。雨の中なので短く燃える。火がついたマスを返す */
+export function strike(s) {
+  const c = [];
+  for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && !b.fire && burnable(B[b.id]) && !watered(s, i % s.w, (i / s.w) | 0)) c.push(i); }
+  if (c.length < 4) return -1;
+  const i = c[Math.floor(rnd() * c.length)];
+  if (!ignite(s, i)) return -1;
+  s.b[i].fire = 7;
+  log(s, '⚡', '落雷', 'bad');
+  return i;
+}
 export function ignite(s, i) {
   const b = s.b[i];
   if (!b || b.fire || !burnable(B[b.id]) || s.tick - (b.burnt ?? -999) < 90) return false;
@@ -217,7 +228,7 @@ function fires(s, dt) {
     const b = s.b[i];
     if (!b || !b.fire) continue;
     const x = i % s.w, y = (i / s.w) | 0;
-    let wet = watered(s, x, y) ? 3 : 1, open = 0;
+    let wet = watered(s, x, y) ? 3 : s.rainy ? 2 : 1, open = 0;   // 雨の日は火が早く消える
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
       const j = ny * s.w + nx;
