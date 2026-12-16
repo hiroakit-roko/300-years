@@ -179,16 +179,29 @@ function cicada() {
 function gust() { noise({ d: 2.2, a: 0.8, vol: 0.06, f: 520, q: 2.2, slide: 900, rev: 0.5 }); }
 /** 秋の夜の虫（鈴のような連なり） */
 function suzu() { const f = 3100 + Math.random() * 500; for (let k = 0; k < 6; k++) tone(f, { at: k * 0.13, d: 0.1, vol: 0.02, rev: 0.4 }); }
-function setAmbient({ era = 0, night = 0, active = true, season = 1 } = {}) {
+// 寄って見たときに聞こえる生活の音
+const bark = () => { for (const at of [0, 0.16]) { tone(520, { at, d: 0.09, vol: 0.05, type: 'sawtooth', slide: 330, lp: 1800, rev: 0.25 }); noise({ at, d: 0.06, vol: 0.03, f: 1100, q: 1.5 }); } };
+const hammer = () => { const f = 180 + Math.random() * 60; for (let i = 0; i < 3; i++) knock(i * 0.28, f, 0.06); };
+const rooster = () => { [[660, 0, 0.12], [880, 0.13, 0.12], [780, 0.27, 0.1], [990, 0.38, 0.4]].forEach(([f, at, d]) => tone(f, { at, d, vol: 0.045, type: 'sawtooth', slide: f * (at > 0.3 ? 0.7 : 1.05), lp: 2600, rev: 0.3 })); };
+const chime = () => { bell(392, 0, 0.05, 1.6); bell(392, 0.9, 0.04, 1.6); };
+function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, near = 0 } = {}) {
   if (!ok()) return;
   if (!amb) {
     // 風と街のざわめきは鳴らしっぱなしで音量だけ変える
     const mk = (f, q, type) => { const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(); return g; };
-    amb = { wind: mk(380, 0.4, 'lowpass'), city: mk(170, 0.8, 'lowpass'), next: 0 };
+    amb = { wind: mk(380, 0.4, 'lowpass'), city: mk(170, 0.8, 'lowpass'), crowd: mk(620, 1.1, 'bandpass'), next: 0, life: 0 };
   }
   const t = ctx.currentTime, urban = Math.max(0, (era - 3) / 4);
   amb.wind.gain.setTargetAtTime(active ? (season === 3 ? 0.11 : 0.07) * (1 - urban * 0.6) : 0, t, 0.8);
   amb.city.gain.setTargetAtTime(active ? 0.16 * urban : 0, t, 0.8);
+  // 人のざわめき：人が多いほど、寄るほど大きい。夜は静か。ゆっくり揺らす
+  const folk = Math.min(1, pop / 150) * near * (1 - night * 0.75);
+  amb.crowd.gain.setTargetAtTime(active ? 0.085 * folk * (0.75 + 0.25 * Math.sin(t * 0.9) * Math.sin(t * 0.37)) : 0, t, 0.5);
+  if (active && near > 0.45 && pop >= 8 && night < 0.3 && t > amb.life) {
+    amb.life = t + 5 + Math.random() * 9;
+    const r = Math.random();
+    if (r < 0.4) hammer(); else if (r < 0.7) bark(); else if (era >= 2 && era <= 4) chime(); else if (era < 5) rooster(); else bark();
+  }
   if (!active || t < amb.next) return;
   amb.next = t + 0.8 + Math.random() * 3.5;
   const wild = Math.random() < 1 - urban * 0.7;
@@ -202,5 +215,6 @@ function guard(fn) { return (...a) => { if (!ok()) return; try { fn(...a); } cat
 export const sfx = Object.fromEntries(Object.entries(S).map(([k, f]) => [k, guard(f)]));
 sfx.ambient = setAmbient;
 // 自然の音を単独で鳴らす（確認用）
-sfx.nature = { chirp, cricket, cicada, gust, suzu };
+sfx.nature = { chirp, cricket, cicada, gust, suzu, bark, hammer, rooster, chime };
+sfx.ambState = () => (amb ? { crowd: amb.crowd.gain.value, wind: amb.wind.gain.value } : null);
 sfx.setOn = (v) => { on = v; if (out) out.gain.setTargetAtTime(v ? 0.85 : 0, ctx.currentTime, 0.05); };

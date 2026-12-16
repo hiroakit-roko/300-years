@@ -862,7 +862,7 @@ function frame(now) {
   }
   if (s && !s.raid?.live && !s.over && speed > 0 && $('#modal').hidden && performance.now() > drumAt && s.b.some((b) => b && b.fire)) { drumAt = performance.now() + 1100; sfx.crackle(); }
   if (s && !$('#hud').hidden) {
-    sfx.ambient({ era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s) });
+    sfx.ambient({ era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
     view.setWeather(cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.winter ? 'snow' : view.autoWeather);
     s.rainy = view.weather === 'rain' && view.wetK > 0.5;
