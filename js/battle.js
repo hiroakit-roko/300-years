@@ -184,6 +184,13 @@ function hurtFoe(s, f, dmg) {
  * 水辺の建物はすぐ消え、主人公や兵が近くにいれば消し止める。夏は起きやすく、冬は起きにくい。
  */
 const burnable = (def) => !def.road && !def.wall && !def.tw && !def.fixed && def.cat !== 'wonder';
+/** 火が移りうる、となりの建物の数（建設の判断用） */
+export function fireRisk(s, def, x, y) {
+  if (!burnable(def)) return 0;
+  let n = 0;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && burnable(B[b.id])) n++; }
+  return n;
+}
 export function ignite(s, i) {
   const b = s.b[i];
   if (!b || b.fire || !burnable(B[b.id]) || s.tick - (b.burnt ?? -999) < 90) return false;
