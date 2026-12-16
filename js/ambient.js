@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ACTORS, createActor } from './life.js';
 import { createScene } from './scenes.js';
+import { PARADES, createParade } from './parade.js';
 import { TERRAIN as T, BUILDINGS as B } from './data.js';
 import { inTerr } from './sim.js';
 
@@ -58,6 +59,34 @@ export class Ambient {
   }
 
   /** 隊商：集落からいちばん遠い道の端に荷車の列を出し、しばらく道を進ませる */
+  /** 祝いの行列：いちばん遠い道から集落まで、神輿や楽隊がゆっくり練り歩く */
+  parade(s) {
+    const c = this.cen;
+    if (!c || c.roads.length < 4) return 0;
+    if (this.list.some((a) => a.parade && !a.dead)) return 0;
+    const rd = this.#roadDist(s);
+    let far = null, fd = 2;
+    for (const r of c.roads) if (rd[r] > fd) { fd = rd[r]; far = r; }
+    if (far == null) return 0;
+    const ids = Object.keys(PARADES).filter((id) => s.era >= PARADES[id].eraMin && s.era <= PARADES[id].eraMax);
+    const lead = s.era >= 5 ? 'float' : s.era >= 4 ? 'band' : 'mikoshi';
+    const order = [ids.includes(lead) ? lead : ids[0], ...ids.filter((id) => id !== lead)].slice(0, 4);
+    let made = 0;
+    order.forEach((id, k) => {
+      const n = this.list.length;
+      this.#spawn(s, 'land');
+      const a = this.list[n];
+      if (!a) return;
+      this.g.remove(a.obj);
+      a.obj = createParade(id); a.obj.scale.setScalar(0.01); this.g.add(a.obj);
+      a.parade = id; a.speed = 0.2; a.sc = 1.25;
+      a.road = true; a.rt = far; a.prev = null; a.off = 0; a.go = false; a.wait = k * 2.6; a.until = this.t + 90;
+      a.x = (far % s.w) + 0.5; a.z = ((far / s.w) | 0) + 0.5;
+      if (!made) this.lastParade = a;
+      made++;
+    });
+    return made;
+  }
   caravan(s) {
     const c = this.cen;
     if (!c || c.roads.length < 3 || s.era < 1) return;

@@ -343,7 +343,7 @@ function toasts() {
     d.className = 'toast ' + l.kind;
     d.innerHTML = `<span class="ic">${l.icon}</span>${l.msg}`;
     if (l.icon === '📜') sfx.quest();
-    if (l.icon === '🌾' && s.feast === l.t) { view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 8, 12, 1); view.stage.celebrate(30); view.fireworks(3); setTimeout(() => sfx.festival(), 600); }
+    if (l.icon === '🌾' && s.feast === l.t) { if (view.ambient.parade(s)) view.direct(view.ambient.lastParade, 5.5, 22, 1); else view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 8, 12, 1); view.stage.celebrate(30); view.fireworks(3); setTimeout(() => sfx.festival(), 600); }
     if (l.icon === '🌾' && s.feast === l.t) tell('feast');
     if (l.icon === '🐫' && s.caravan) { tell('caravan'); sfx.caravan?.(); view.ambient.caravan(s); view.direct(view.ambient.lastCaravan, 5.5, 14, 1); s.caravan.at.forEach((i, k) => setTimeout(() => view.burst(i % s.w, (i / s.w) | 0, 5, '#ffd166'), k * 140)); }
     if (l.kind === 'story') { sfx.story(); $('#toasts').prepend(d); setTimeout(() => d.classList.add('out'), 7600); setTimeout(() => d.remove(), 8200); continue; }
@@ -723,7 +723,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'btnEra') {
     if (s.era < ERAS.length - 1) {
-      if (S.advance(s)) { Bt.onEra(s); sfx.era(); view.fireworks(10); view.stage.celebrate(60); setTimeout(() => sfx.festival(), 3400); eraFlash(); music.era(s.era); holdModal = performance.now() + 3300; setTimeout(() => s && showPending(), 3350); after(true); } else sfx.bad();
+      if (S.advance(s)) { setTimeout(() => { if (s && !s.over && view.ambient.parade(s)) view.direct(view.ambient.lastParade, 5.5, 22, 1); }, 4500); Bt.onEra(s); sfx.era(); view.fireworks(10); view.stage.celebrate(60); setTimeout(() => sfx.festival(), 3400); eraFlash(); music.era(s.era); holdModal = performance.now() + 3300; setTimeout(() => s && showPending(), 3350); after(true); } else sfx.bad();
     } else if (S.launch(s)) { sfx.era(); after(true); } else sfx.bad();
     return;
   }
