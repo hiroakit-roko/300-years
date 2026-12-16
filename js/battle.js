@@ -91,7 +91,7 @@ export function order(s, uids, x, y) {
     const ring = Math.ceil(Math.sqrt(k + 1)) - 1, a = k * 2.4;
     const tx = x + Math.cos(a) * ring * 0.32, ty = y + Math.sin(a) * ring * 0.32;
     u.path = findPath(s, u.x, u.y, passable(s, Math.floor(tx), Math.floor(ty)) ? tx : x, passable(s, Math.floor(tx), Math.floor(ty)) ? ty : y);
-    u.hold = false;
+    u.hold = false; u.post = null; u.pat = null; u.idle = 0;
   });
   return list.length;
 }
@@ -269,7 +269,20 @@ export function step(s, dt) {
       continue;
     }
     const f = nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8));
-    if (!f) continue;
+    if (!f) {
+      // 平時の見回り：兵は持ち場（最後に止まった場所）のまわりを、ときどき歩いて回る
+      if (!calm || u.type === 'hero') { u.pat = null; continue; }
+      u.post ||= [u.x, u.y];
+      if (u.pat) { u.act = 'walk'; if (walk(s, u, u.pat[0], u.pat[1], def.sp * 0.45, dt)) { u.pat = null; u.idle = 0; u.wait = 4 + rnd() * 7; } continue; }
+      u.idle = (u.idle || 0) + dt;
+      if (u.idle > (u.wait ?? 3 + rnd() * 6)) {
+        const a = rnd() * 6.283, r = 0.6 + rnd() * 1.1, tx = u.post[0] + Math.cos(a) * r, ty = u.post[1] + Math.sin(a) * r;
+        const free = (x, y) => passable(s, Math.floor(x), Math.floor(y)) && !(s.b[Math.floor(y) * s.w + Math.floor(x)] && !B[s.b[Math.floor(y) * s.w + Math.floor(x)].id].road);
+        if (free(tx, ty) && free((tx + u.x) / 2, (ty + u.y) / 2)) u.pat = [tx, ty]; else u.idle = 0;
+      }
+      continue;
+    }
+    u.pat = null;
     const d = Math.hypot(f.x - u.x, f.y - u.y);
     u.a = Math.atan2(f.x - u.x, f.y - u.y);
     if (d > def.r) { u.act = 'walk'; walk(s, u, f.x, f.y, def.sp, dt); continue; }
