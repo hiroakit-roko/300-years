@@ -135,7 +135,7 @@ function plan(s) {
 }
 function spawn(s) {
   const r = s.raid, p = r.plan, id = p.list.pop(), def = FOES[id], k = 1 + r.n * 0.05;
-  s.foes.push({ uid: s.uid++, type: id, x: p.x + 0.5 + (rnd() - 0.5) * 0.8, y: p.y + 0.5 + (rnd() - 0.5) * 0.8, hp: def.hp * k, max: def.hp * k, cd: rnd(), lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 });
+  s.foes.push({ uid: s.uid++, type: id, x: p.x + 0.5 + (rnd() - 0.5) * 0.8, y: p.y + 0.5 + (rnd() - 0.5) * 0.8, hp: def.hp * k * (p.ambush ? 0.7 : 1), max: def.hp * k, cd: rnd() + (p.ambush ? 4 : 0), lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 });
 }
 function endRaid(s) {
   const r = s.raid, win = !r.fled;
@@ -231,7 +231,7 @@ export function step(s, dt) {
     if (u) {
       r.plan.list.length = Math.max(1, Math.ceil(r.plan.list.length * 0.6));
       r.plan.total = r.plan.list.length; r.plan.ambush = true; r.at = s.tick;
-      log(s, '🗡️', `奇襲！ 敵は ${r.plan.total} に減った`, 'good');
+      log(s, '🗡️', `奇襲！ 敵は ${r.plan.total} に減り、手負いで出遅れる`, 'good');
       events.push({ t: 'ambush' });
     }
   }

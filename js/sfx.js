@@ -124,7 +124,7 @@ const S = {
     brass(98, 0, 1.8, 0.035); brass(147, 1, 0.8, 0.025);
   },
   /** 建物が燃える音 */
-  crackle() { for (let i = 0; i < 5; i++) noise({ at: Math.random() * 0.5, d: 0.03, vol: 0.05, f: 2500 + Math.random() * 3000, q: 2, rev: 0.2 }); noise({ d: 0.6, vol: 0.03, f: 400, type: 'lowpass' }); },
+  crackle() { for (let i = 0; i < 5; i++) noise({ at: Math.random() * 0.5, d: 0.04, vol: 0.16, f: 2500 + Math.random() * 3000, q: 2, rev: 0.2 }); noise({ d: 0.6, vol: 0.09, f: 400, type: 'lowpass' }); },
   story() { bell(392, 0, 0.07, 1.6); bell(587, 0.12, 0.06, 1.6); },
   quest() { S.coin(); bell(1319, 0.2, 0.07, 0.8); },
 };
