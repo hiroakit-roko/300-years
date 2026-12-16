@@ -598,7 +598,10 @@ function flashTip(txt, x, y) {
 }
 function eraFlash() {
   const f = $('#flash'), e = ERAS[s.era];
-  f.innerHTML = `<img src="img/era-${s.era}.jpg" alt=""><div><span>${e.icon}</span><b>${e.name}</b></div>${STORY.era[s.era] ? `<p>${STORY.era[s.era]}</p>` : ''}`;
+  // 到達した年と、自己最速との差
+  const ey = s.eraAt?.[s.era], eb = meta.eraAt?.[s.era];
+  const when = ey == null ? '' : `<em class="when">⏳ ${ey}年${eb == null ? '' : ey < eb ? ` <i class="up">▲${eb - ey}</i>` : ey > eb ? ` <i class="dn">▼${ey - eb}</i>` : ''}</em>`;
+  f.innerHTML = `<img src="img/era-${s.era}.jpg" alt=""><div><span>${e.icon}</span><b>${e.name}</b>${when}</div>${STORY.era[s.era] ? `<p>${STORY.era[s.era]}</p>` : ''}`;
   if (s.era < ERAS.length - 1) new Image().src = `img/era-${s.era + 1}.jpg`;
   f.hidden = false;
   f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';

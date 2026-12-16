@@ -336,3 +336,9 @@ body.cine #btnHeat { display: none; }
 .tl small { margin-left: 4px; font-size: 0.78em; }
 .tl small.up { color: #7ee08a; }
 .tl small.dn { color: #ff8a7a; }
+
+/* 時代が進んだときの、到達年と自己最速との差 */
+#eraFlash .when, .when { display: block; font-style: normal; font-size: 15px; font-weight: 600; opacity: 0.95; margin-top: 2px; letter-spacing: 0; }
+.when i { font-style: normal; font-size: 0.9em; }
+.when .up { color: #7ee08a; }
+.when .dn { color: #ff8a7a; }
