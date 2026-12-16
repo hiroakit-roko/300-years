@@ -241,7 +241,7 @@ function hurtBld(s, i, dmg, burn) {
   b.hit = s.tick;
   if (b.hp > 0) return;
   s.b[i] = null;
-  events.push({ t: 'raze', x: i % s.w, y: (i / s.w) | 0, id: b.id });
+  events.push({ t: 'raze', x: i % s.w, y: (i / s.w) | 0, id: b.id, burn: !!burn });
   log(s, '🔥', `${def.name} が${burn ? '焼け落ちた' : '壊された'}`, 'bad');
   recalc(s);
   FIELD.delete(s);

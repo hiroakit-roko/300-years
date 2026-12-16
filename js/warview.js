@@ -29,6 +29,7 @@ class Bar {
   dispose(parent) { parent.remove(this.bg, this.fg); }
 }
 
+const SCORCH_GEO = new THREE.CircleGeometry(0.46, 20);
 export class WarView {
   constructor(scene, view) {
     this.view = view;
@@ -138,7 +139,15 @@ export class WarView {
       v.burst(e.x, e.y, 22, '#6d6258');
       const obj = createWar('rubble');
       obj.position.set(e.x + 0.5 + ox, 0, e.y + 0.5 + oz); obj.rotation.y = Math.random() * 6.28;
-      this.g.add(obj); this.props.push({ obj, until: this.t + 45, tile: e.y * s.w + e.x });
+      // 焼け跡：黒く焦げた地面が残り、しばらく燻る
+      let scorch = null;
+      if (e.burn) {
+        scorch = new THREE.Mesh(SCORCH_GEO, new THREE.MeshBasicMaterial({ color: '#15110e', transparent: true, opacity: 0.7, depthWrite: false }));
+        scorch.rotation.x = -Math.PI / 2; scorch.position.y = 0.025; scorch.renderOrder = 1;
+        obj.add(scorch);
+        obj.traverse((o) => { if (o.isMesh && o !== scorch) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.35); } });
+      }
+      this.g.add(obj); this.props.push({ obj, until: this.t + (e.burn ? 70 : 45), tile: e.y * s.w + e.x, scorch, x: e.x + 0.5, y: e.y + 0.5, born: this.t });
     } else if (e.t === 'loot') v.burst(e.x, e.y, 4, '#ffd166');
     else if (e.t === 'down') v.burst(e.x - 0.5, e.y - 0.5, 10, '#ffffff');
   }
@@ -182,7 +191,12 @@ export class WarView {
     // 瓦礫・予告の旗・建物の体力
     for (let i = this.props.length - 1; i >= 0; i--) {
       const p = this.props[i];
-      if (this.t > p.until || s.b[p.tile]) { this.g.remove(p.obj); this.props.splice(i, 1); }
+      if (this.t > p.until || s.b[p.tile]) { this.g.remove(p.obj); if (p.scorch) p.scorch.material.dispose(); this.props.splice(i, 1); continue; }
+      if (p.scorch) {
+        const left = p.until - this.t;
+        p.scorch.material.opacity = 0.7 * Math.min(1, left / 15);
+        if (this.t - p.born < 30 && Math.random() < dt * 2.5) this.view.smoke(p.x, p.y, false);   // 燻る煙
+      }
     }
     const ri = raidInfo(s);
     if (ri) {
