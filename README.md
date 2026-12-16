@@ -8,6 +8,7 @@
 - 主人公と兵を選んで動かし、塔・壁・兵で敵の侵攻を防ぐ（蓄えが多いほど敵が増える）
 - 道でつないだ建物は効率が上がり（道が足りないと混雑）、橋で水を渡れ、道の先から隊商が金を運んでくる
 - 火事: くっつけて建てた建物には燃え移る。道・壁・水辺が火を止め、主人公や兵が近くにいれば消し止める（`js/battle.js` の `fires`）
+- 井戸: まわり2マスの建物に火が移らなくなり、出火してもすぐ消える（`js/battle.js` の `watered`、モデルは `js/well.js`）
 - 資源には倉庫で決まる上限がある
 - 塔は山ぎわで射程が伸び、森の中では縮む。予告のうちに兵を敵の旗へ送ると奇襲になる
 - 春夏秋冬がめぐり、畑の収穫・景色・音・街の人の過ごし方が変わる。秋に蓄えがあれば収穫祭
@@ -20,5 +21,5 @@
 
 - `js/sim.js` 経済と時代の進行（画面に依存しない） / `js/battle.js` 兵・敵・塔の戦い / `js/data.js` 建物・技術・兵・敵・物語などの数値と文面
 - `js/render.js` 3D表示 / `js/warview.js` 戦いの表示 / `js/ambient.js` `js/stage.js` 街のにぎわい / `js/sfx.js` 効果音（WebAudio 合成） / `js/music.js` BGM
-- 3Dモデル: `js/models.js` 建物、`js/life.js` 住民・動物・乗り物、`js/scenes.js` `js/seasonal.js` 情景、`js/war.js` 兵・敵・塔・壁、`js/extra.js` 倉庫・道、`js/bridge.js` 橋
+- 3Dモデル: `js/models.js` 建物、`js/life.js` 住民・動物・乗り物、`js/scenes.js` `js/seasonal.js` 情景、`js/war.js` 兵・敵・塔・壁、`js/extra.js` 倉庫・道、`js/bridge.js` 橋、`js/well.js` 井戸
 - 強さや費用を調整するときは `js/data.js` の `BUILDINGS` / `UNITS` / `FOES` / `RAID` / `SEASONS` / `STORE_BASE` を見る

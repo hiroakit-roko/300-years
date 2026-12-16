@@ -183,10 +183,16 @@ function hurtFoe(s, f, dmg) {
  * 火事。建物がくっついて建っていると燃え移る。道・壁・水は火を止める。
  * 水辺の建物はすぐ消え、主人公や兵が近くにいれば消し止める。夏は起きやすく、冬は起きにくい。
  */
-const burnable = (def) => !def.road && !def.wall && !def.tw && !def.fixed && def.cat !== 'wonder';
+const burnable = (def) => !def.road && !def.wall && !def.tw && !def.fixed && !def.well && def.cat !== 'wonder';
+export const WELL_R = 2;
+/** 井戸がまわり2マス以内にあるか */
+export function watered(s, x, y) {
+  for (let dy = -WELL_R; dy <= WELL_R; dy++) for (let dx = -WELL_R; dx <= WELL_R; dx++) { const nx = x + dx, ny = y + dy; if (dx * dx + dy * dy > 6.3 || nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && B[b.id].well) return true; }
+  return false;
+}
 /** 火が移りうる、となりの建物の数（建設の判断用） */
 export function fireRisk(s, def, x, y) {
-  if (!burnable(def)) return 0;
+  if (!burnable(def) || watered(s, x, y)) return 0;
   let n = 0;
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && burnable(B[b.id])) n++; }
   return n;
@@ -210,12 +216,12 @@ function fires(s, dt) {
     const b = s.b[i];
     if (!b || !b.fire) continue;
     const x = i % s.w, y = (i / s.w) | 0;
-    let wet = 1;
+    let wet = watered(s, x, y) ? 3 : 1;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
       const j = ny * s.w + nx;
-      if (s.terrain[j] === T.WATER && !s.b[j]) wet = 2.5;
-      else if (rnd() < 0.06 * dt) ignite(s, j);
+      if (s.terrain[j] === T.WATER && !s.b[j]) wet = Math.max(wet, 2.5);
+      else if (rnd() < 0.06 * dt && !watered(s, nx, ny)) ignite(s, j);
     }
     const help = s.units.some((u) => !u.down && Math.hypot(u.x - x - 0.5, u.y - y - 0.5) <= 1.8) ? 5 : 1;
     b.fire -= dt * wet * help;

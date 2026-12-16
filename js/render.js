@@ -10,6 +10,7 @@ import { WarView } from './warview.js';
 import { createWar } from './war.js';
 import { createExtra } from './extra.js';
 import { createBridge } from './bridge.js';
+import { createWell } from './well.js';
 
 const SEG = 4;
 const WATER_Y = -0.1;
@@ -21,7 +22,7 @@ const h2 = (x, y) => {
 const lerp = (a, b, t) => a + (b - a) * t;
 const C = (hex) => new THREE.Color(hex);
 
-const modelKey = (id, era) => (B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : B[id].road ? (era < 2 ? 'road_dirt' : era < 4 ? 'road_stone' : 'road_asphalt') : id);
+const modelKey = (id, era) => (B[id].well ? (era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant') : B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : B[id].road ? (era < 2 ? 'road_dirt' : era < 4 ? 'road_stone' : 'road_asphalt') : id);
 
 export class View {
   constructor(canvas) {
@@ -336,7 +337,7 @@ export class View {
       }
       if (b && (!m || key !== m.key)) {
         const def0 = B[b.id];
-        let g = def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
+        let g = def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
         if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
         walls = walls || !!(def0.wall || def0.tw);
         const x = i % s.w, y = (i / s.w) | 0;
@@ -348,7 +349,7 @@ export class View {
         else if (def.need != null) g.rotation.y = this.#faceTerrain(s, x, y, def.need);
         this.#snowify(g);
         this.bgroup.add(g);
-        const rec = { id: b.id, key, g, icon: null, born: instant || def.road ? -9 : this.time, anim: !!(def.store && g.userData.animate) };
+        const rec = { id: b.id, key, g, icon: null, born: instant || def.road ? -9 : this.time, anim: !!((def.store || def.well) && g.userData.animate) };
         this.models.set(i, rec);
         if (!instant && !def.road) { g.scale.setScalar(0.01); this.#puff(g.position, 8, '#d8c7a0'); }
       }
@@ -357,7 +358,7 @@ export class View {
     // 建物は、となりに道があればそちらを正面にする（道がなければ元の向きのまま）
     for (const [i, m] of this.models) {
       const d = B[m.id];
-      if (d.road || d.wall || d.tw || d.fixed || d.need != null || d.cat === 'wonder') continue;
+      if (d.road || d.wall || d.tw || d.fixed || d.well || d.need != null || d.cat === 'wonder') continue;
       const x = i % s.w, y = (i / s.w) | 0;
       for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
         const nx = x + dx, ny = y + dy, nb = nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.b[ny * s.w + nx];

@@ -146,7 +146,7 @@ function drawMini(now) {
     g.fillRect(x * k, y * k, k + 0.5, k + 0.5);
     if (!b) continue;
     const d = B[b.id];
-    g.fillStyle = d.road ? '#c9b48a' : d.wall ? '#6b7280' : d.tw ? '#7dd3ff' : d.fixed ? '#ffd166' : b.hp != null ? '#ff8a3a' : '#f3ead7';
+    g.fillStyle = d.road ? '#c9b48a' : d.well ? '#4fb3ff' : d.wall ? '#6b7280' : d.tw ? '#7dd3ff' : d.fixed ? '#ffd166' : b.hp != null ? '#ff8a3a' : '#f3ead7';
     g.fillRect(x * k + (d.road ? k * 0.2 : 0), y * k + (d.road ? k * 0.2 : 0), d.road ? k * 0.6 : k, d.road ? k * 0.6 : k);
   }
   g.globalAlpha = 1;
@@ -296,7 +296,7 @@ function renderInfo() {
   const b = sel && s.b[sel.y * s.w + sel.x];
   el.hidden = !b;
   // 選んだ塔の射程を地面に出す（建設中のプレビューが優先）
-  if (!hoverRange) { if (b && B[b.id].tw) { const tr = Bt.towerRange(s, B[b.id], sel.x, sel.y); view.showRange(sel.x, sel.y, tr.r, tr.r >= B[b.id].tw.r); } else view.showRange(0, 0, null); }
+  if (!hoverRange) { if (b && B[b.id].well) view.showRange(sel.x, sel.y, Bt.WELL_R + 0.5, true); else if (b && B[b.id].tw) { const tr = Bt.towerRange(s, B[b.id], sel.x, sel.y); view.showRange(sel.x, sel.y, tr.r, tr.r >= B[b.id].tw.r); } else view.showRange(0, 0, null); }
   if (!b) { sel = null; return; }
   const d = B[b.id], out = S.outputOf(s, b), up = S.upgradeInfo(s, sel.x, sel.y);
   const chips = [];
@@ -601,7 +601,7 @@ function eraFlash() {
 function onHover(x, y, px, py) {
   const tip = $('#tip');
   if (x == null || !B[tool]) view.showAura([], null);
-  if (hoverRange && !(x != null && B[tool]?.tw)) { hoverRange = false; view.showRange(0, 0, null); }
+  if (hoverRange && !(x != null && (B[tool]?.tw || B[tool]?.well))) { hoverRange = false; view.showRange(0, 0, null); }
   if (x == null) { view.setHover(null); tip.hidden = true; return; }
   const i = y * s.w + x;
   let txt = '';
@@ -610,11 +610,12 @@ function onHover(x, y, px, py) {
     view.setHover(x, y, c.ok ? 'ok' : 'bad');
     const au = c.ok || c.why === 'cost' ? S.auraPreview(s, tool, x, y) : [];
     if (d.tw) { const tr = Bt.towerRange(s, d, x, y); view.showAura([], null); view.showRange(x, y, tr.r, tr.r >= d.tw.r); hoverRange = true; }
+    else if (d.well) { view.showAura([], null); view.showRange(x, y, Bt.WELL_R + 0.5, true); hoverRange = true; }
     else view.showAura(au, S.auraOf(d) || d.cat === 'wonder' || (d.housing && !d.fixed) ? { x, y, r: S.AURA_R, good: S.auraOf(d) >= 0 } : null);
     if (c.ok && d.tw) { const tr = Bt.towerRange(s, d, x, y); txt = `🎯${tr.r.toFixed(1)}` + (tr.mt ? ` ⛰️+${(tr.mt * 0.8).toFixed(1)}` : '') + (tr.fo ? ` 🌲-${(tr.fo * 0.3).toFixed(1)}` : ''); }
     else if (c.ok) txt = (Math.abs(c.m - 1) > 0.001 ? `×${c.m.toFixed(2)}` : '') + (au.some((q) => q.d > 0) ? ` ▲${au.filter((q) => q.d > 0).length}` : '') + (au.some((q) => q.d < 0) ? ` ▼${au.filter((q) => q.d < 0).length}` : '');
     else txt = whyText(c, tool);
-    if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) txt += ` 🔥${fr}`; }
+    if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) txt += ` 🔥${fr}`; else if (!d.well && !d.road && !d.wall && !d.tw && Bt.watered(s, x, y)) txt += ' 💧'; }
     tip.className = c.ok ? 'ok' : 'bad';
   } else if (tool === 'plant') {
     view.setHover(x, y, S.canPlant(s, x, y) ? 'ok' : 'bad');
@@ -788,7 +789,7 @@ function hintText(key) {
   if (key === 'raid') return '<b>⚔️ 侵攻</b><p>敵は赤い旗から集落を目指す。壁を避けてすき間や道を通り、ふさがれると壊しにくる。押すと現れる場所を映す。</p><p>蓄えが多いと敵が増える（💰）。</p><p>予告のうちに兵を旗まで送ると奇襲になり、敵が半分に減って手負いで出遅れ、報酬が増える。ただし塔の助けは届かない。</p>';
   if (key === 'train') return '<b>訓練</b><p>兵を1体雇う。時代が進むと装備が自動で新しくなる。維持に食料や金がかかる。</p>';
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
-  if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。</p>';
+  if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。</p>';
   if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+25%。</p>';
   if (key === 'season') { const q = SEASONS[S.season(s)]; return `<b>${q.icon} ${q.name}</b><p>${TIPS.season}</p>`; }
   if (key === 'range') return `<b>🎯 射程</b><p>${TIPS.range}</p>`;
