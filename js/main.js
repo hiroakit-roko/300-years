@@ -200,11 +200,16 @@ let shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false, heatOn = false,
 function drawHeat(now) {
   if (!heatOn || !s || now < heatAt) return;
   heatAt = now + 1000;
-  const home = Object.keys(B).find((k) => B[k].housing && !B[k].fixed), list = [];
+  // 建物を選んでいるときはその建物の向き不向き、選んでいないときは住宅の住みやすさ
+  const def = B[tool] && !B[tool].road && !B[tool].wall ? B[tool] : B[Object.keys(B).find((k) => B[k].housing && !B[k].fixed)], list = [];
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
     const i = y * s.w + x, t = s.terrain[i];
-    if (s.b[i] || t === 2 || t === 3 || s.feat[i] === FEAT.RUINS || !S.inTerr(s, x, y)) continue;
-    list.push({ x, y, v: S.siteInfo(s, B[home], x, y).m - 1 });
+    if (s.b[i] || (def.water ? t !== 2 : t === 2) || t === 3 || s.feat[i] === FEAT.RUINS || !S.inTerr(s, x, y)) continue;
+    if (def.tw) { list.push({ x, y, v: (Bt.towerRange(s, def, x, y).r - def.tw.r) / 3 }); continue; }
+    const si = S.siteInfo(s, def, x, y);
+    // 季節による増減は場所の良し悪しではないので除く
+    const k = def.id === 'farm' || def.id === 'gatherer' ? SEASONS[S.season(s)].food : 1;
+    list.push({ x, y, v: si.ok ? si.m / k - 1 : -0.45 });
   }
   view.showHeat(list);
 }
@@ -514,6 +519,7 @@ function setSpeed(v) {
   for (const b of document.querySelectorAll('#speed button')) b.classList.toggle('on', +b.dataset.sp === v);
 }
 function setTool(t) {
+  heatAt = 0;
   tool = tool === t ? null : t;
   sel = null;
   if (tool && selU.length) { selU = []; renderArmy(); }
@@ -777,7 +783,7 @@ function hintText(key) {
   if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+25%。</p>';
   if (key === 'season') { const q = SEASONS[S.season(s)]; return `<b>${q.icon} ${q.name}</b><p>${TIPS.season}</p>`; }
   if (key === 'range') return `<b>🎯 射程</b><p>${TIPS.range}</p>`;
-  if (key === 'heat') return '<b>🏘️ 住みやすさ</b><p>空き地を、家を建てたときの住環境で色分けする。緑ほど多く住め、赤は騒音や煙で減る。快適な施設・水辺・森のそばが緑になる。</p>';
+  if (key === 'heat') return '<b>🏘️ 住みやすさ</b><p>空き地を色分けする。建物を選んでいるときはその建物の向き不向き（緑ほど効率が高く、赤は低いか建てられない）、選んでいないときは家の住みやすさ。</p>';
   if (key === 'life') return `<b>⏳ 寿命</b><p>${TIPS.life}</p>`;
   return TIPS[key] ? `<p>${TIPS[key]}</p>` : '';
 }
