@@ -118,6 +118,13 @@ const S = {
   fall(foe) { tone(foe ? 200 : 330, { d: 0.22, vol: 0.1, type: 'sawtooth', lp: 900, slide: foe ? 70 : 160, rev: 0.2 }); },
   /** 敵襲の角笛 */
   horn() { brass(147, 0, 0.9, 0.14); brass(147 * 1.5, 0.05, 0.9, 0.06); brass(131, 1.0, 1.3, 0.14); tone(55, { d: 2.2, vol: 0.18, a: 0.2 }); },
+  /** 季節の変わり目（0春 鳥 / 1夏 明るい和音 / 2秋 木の葉 / 3冬 風と鈴） */
+  season(i) {
+    if (i === 0) for (let k = 0; k < 4; k++) tone(2200 + k * 260, { at: k * 0.11, d: 0.09, vol: 0.06, slide: 2900 + k * 200, rev: 0.4 });
+    else if (i === 1) [523, 659, 784].forEach((f, k) => tone(f, { at: k * 0.08, d: 0.6, vol: 0.06, rev: 0.5 }));
+    else if (i === 2) { noise({ d: 1.1, vol: 0.07, f: 1800, q: 0.8, rev: 0.5 }); [440, 392, 330].forEach((f, k) => tone(f, { at: k * 0.16, d: 0.5, vol: 0.05, rev: 0.5 })); }
+    else { noise({ d: 1.6, vol: 0.08, f: 500, q: 1.5, rev: 0.6 }); [1568, 2093].forEach((f, k) => tone(f, { at: 0.3 + k * 0.22, d: 0.8, vol: 0.045, rev: 0.7 })); }
+  },
   /** 侵攻中の陣太鼓（2秒ぶん） */
   drums() {
     for (const [at, f, v] of [[0, 62, 0.3], [0.5, 62, 0.22], [0.75, 62, 0.16], [1, 70, 0.3], [1.5, 62, 0.22]]) { tone(f, { at, d: 0.3, vol: v, slide: f * 0.6, rev: 0.35 }); noise({ at, d: 0.06, vol: v * 0.3, f: 220, type: 'lowpass', rev: 0.3 }); }

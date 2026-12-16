@@ -1,6 +1,6 @@
 // UIとゲームループ
 import * as S from './sim.js';
-import { RES, RES_KEYS, ERAS, CATS, BUILDINGS as B, TECHS, PERKS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, TIPS, UNIT_CAP } from './data.js';
+import { RES, RES_KEYS, ERAS, CATS, BUILDINGS as B, TECHS, PERKS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, TIPS, UNIT_CAP, SEASONS } from './data.js';
 import * as Bt from './battle.js';
 import { View } from './render.js';
 import { music } from './music.js';
@@ -64,7 +64,7 @@ function defChips(def) {
 function renderTop() {
   const e = ERAS[s.era];
   document.documentElement.style.setProperty('--era', e.color);
-  setHTML($('#eraChip'), `<span class="ic">${e.icon}</span><b>${e.name}</b><small class="${S.yearsLeft(s) <= 50 ? 'low' : ''}">⏳${S.yearsLeft(s)}年</small><i class="life"><i style="width:${Math.max(0, 100 - (S.age(s) / LIFE.years) * 100)}%"></i></i>`);
+  setHTML($('#eraChip'), `<span class="ic">${e.icon}</span><b>${e.name}</b><small data-tip="season">${SEASONS[S.season(s)].icon}</small><small class="${S.yearsLeft(s) <= 50 ? 'low' : ''}">⏳${S.yearsLeft(s)}年</small><i class="life"><i style="width:${Math.max(0, 100 - (S.age(s) / LIFE.years) * 100)}%"></i></i>`);
   let h = '';
   for (const k of RES_KEYS) {
     if ((k === 'metal' || k === 'gold') && s.era < 1 && s.res[k] < 1) continue;
@@ -143,7 +143,7 @@ function raidArrow() {
   el.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dy, dx)}rad)`;
 }
 /** battle.js の出来事を、画面と音に反映する */
-let shotAt = 0, drumAt = 0;
+let shotAt = 0, drumAt = 0, lastSeason = -1;
 function warEvents() {
   let razed = false;
   for (const e of Bt.events.splice(0)) {
@@ -694,6 +694,7 @@ function hintText(key) {
   if (key === 'train') return '<b>訓練</b><p>兵を1体雇う。時代が進むと装備が自動で新しくなる。維持に食料や金がかかる。</p>';
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
   if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+25%。</p>';
+  if (key === 'season') { const q = SEASONS[S.season(s)]; return `<b>${q.icon} ${q.name}</b><p>${TIPS.season}</p>`; }
   if (key === 'life') return `<b>⏳ 寿命</b><p>${TIPS.life}</p>`;
   return TIPS[key] ? `<p>${TIPS[key]}</p>` : '';
 }
@@ -757,7 +758,8 @@ function frame(now) {
   if (s && !$('#hud').hidden) {
     sfx.ambient({ era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
-    view.setWeather(cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.autoWeather);
+    view.setWeather(cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.winter ? 'snow' : view.autoWeather);
+    if (S.season(s) !== lastSeason) { if (lastSeason >= 0) { S.log(s, SEASONS[S.season(s)].icon, SEASONS[S.season(s)].name); sfx.season?.(S.season(s)); } lastSeason = S.season(s); }
   }
   requestAnimationFrame(frame);
 }

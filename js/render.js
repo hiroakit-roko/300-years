@@ -1,7 +1,7 @@
 // 3D描画（three.js）
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
-import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON } from './data.js';
+import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASONS, SEASON_TICKS } from './data.js';
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
 import { terrR, inTerr } from './sim.js';
 import { Ambient } from './ambient.js';
@@ -241,6 +241,7 @@ export class View {
     this.treeMats ||= {
       trunk: this.#terrify(new THREE.MeshStandardMaterial({ color: '#5d432c', roughness: 1 })),
       leaf: this.#terrify(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true })),
+      leaf2: this.#terrify(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true })),
       wheat: this.#terrify(new THREE.MeshStandardMaterial({ color: '#e3c95a', roughness: 0.9 })),
       ore: this.#terrify(new THREE.MeshStandardMaterial({ color: '#f2b544', roughness: 0.25, metalness: 0.9, emissive: '#7a4a00', emissiveIntensity: 0.5, flatShading: true })),
     };
@@ -263,7 +264,7 @@ export class View {
     };
     mk(trunkG, this.treeMats.trunk, trees, (t, k, im) => place(t, k, im));
     mk(coniG, this.treeMats.leaf, coni, (t, k, im) => place(t, k, im, [0.36, 0.42, 0.26]));
-    mk(leafG, this.treeMats.leaf, leaf, (t, k, im) => place(t, k, im, [0.27, 0.5, 0.33]));
+    mk(leafG, this.treeMats.leaf2, leaf, (t, k, im) => place(t, k, im, [0.27, 0.5, 0.33]));
     mk(new THREE.ConeGeometry(0.025, 0.2, 4).translate(0, 0.1, 0), this.treeMats.wheat, wheat, (t, k, im) => { m4.makeTranslation(t[0], 0, t[1]); im.setMatrixAt(k, m4); });
     mk(new THREE.OctahedronGeometry(0.16, 0), this.treeMats.ore, ores.flatMap((o) => [0, 1, 2].map((k) => [o[0] + (h2(k, o[3] * 99) - 0.5) * 0.5, o[1] + (h2(o[3] * 77, k) - 0.5) * 0.5, o[2] * (0.75 + k * 0.1), o[3] + k])), (t, k, im) => {
       q.setFromAxisAngle(yAxis, t[3] * 9);
@@ -785,6 +786,12 @@ export class View {
       const k = u.age / u.life;
       p.scale.setScalar(0.36 * u.sc * (1 - k * 0.5));
       p.material.opacity = (1 - k) * (0.75 + Math.sin(t * 40 + i) * 0.25);
+    }
+    // 季節：広葉樹の色がゆっくり移る。冬は雪
+    if (s && this.treeMats) {
+      const se = Math.floor(s.tick / SEASON_TICKS) % 4, tg = SEASONS[se].tint, c = this.treeMats.leaf2.color, k = Math.min(1, dt * 0.5);
+      c.r += (tg[0] - c.r) * k; c.g += (tg[1] - c.g) * k; c.b += (tg[2] - c.b) * k;
+      this.winter = se === 3;
     }
     // 天気（ときどき自然に雨。寒波の前は雪）
     if (s && sp > 0) {

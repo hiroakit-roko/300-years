@@ -107,7 +107,16 @@ export const FOES_OF_ERA = [['wolf', 'raider'], ['raider', 'raider_spear'], ['ra
 // 侵攻の間隔（秒）と、最初の侵攻まで
 export const RAID = { first: 170, every: [150, 210], warn: 45 };
 // 数値の説明（カーソルを合わせると出る）
+// 季節：35秒（5年）ごとに移る。畑と採集の産出が変わる
+export const SEASONS = [
+  { name: '春', icon: '🌸', food: 1.1, tint: [3.4, 0.95, 2.4] },
+  { name: '夏', icon: '☀️', food: 1, tint: [1, 1, 1] },
+  { name: '秋', icon: '🍂', food: 1.3, tint: [3.0, 1.1, 0.5] },
+  { name: '冬', icon: '❄️', food: 0.6, tint: [2.2, 1.6, 2.4] },
+];
+export const SEASON_TICKS = 35;
 export const TIPS = {
+  season: '季節は5年ごとに移る。畑と採集所の産出は 春+10% / 秋+30% / 冬-40%。冬に備えて食料を蓄えるか、漁や牧畜など季節に左右されない食料を持とう。',
   pop: '人口 / 住める人数。住居を増やすと人が増える。',
   work: '働いている人 / 必要な人手。足りないと建物の産出が落ちる。',
   idle: '手の空いている人。働く建物を増やせる。',

@@ -1,8 +1,7 @@
 // シミュレーション本体（DOM非依存）
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, RARITY,
-  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, UNITS, UNIT_CAP,
-} from './data.js';
+  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS } from './data.js';
 
 const rnd = Math.random;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -280,6 +279,7 @@ export function roadLinked(s, x, y) {
 }
 const usesRoad = (def) => !def.road && !def.wall && !def.tw && !def.fixed && (def.prod || def.housing || def.store);
 export const heroOf = (s) => (s.units || []).find((u) => u.type === 'hero' && !u.down);
+export const season = (s) => Math.floor(s.tick / SEASON_TICKS) % 4;
 export function siteInfo(s, def, x, y) {
   let need = 0, bonus = 0, ore = 0;
   eachAdj(s, x, y, (i) => {
@@ -296,6 +296,7 @@ export function siteInfo(s, def, x, y) {
   if (ore) m += Math.min(1, ore * 0.5);
   if ((def.id === 'farm' || def.id === 'gatherer') && s.feat[y * s.w + x] === FEAT.FERTILE) m += 0.5;
   m = isHome(def) ? auraMult(s, def, x, y) : Math.max(0.2, m + auraMult(s, def, x, y) - 1);
+  if (def.id === 'farm' || def.id === 'gatherer') m *= SEASONS[season(s)].food;
   const rd = usesRoad(def) && roadLinked(s, x, y);
   if (rd) m *= 1 + 0.15 * (s.st?.flow ?? 1);   // 道が混むと効果が薄れる
   const h = heroOf(s);

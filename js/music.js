@@ -35,6 +35,8 @@ export const music = {
   setOn(v) { on = v; apply(); },
   title() { want = 'title'; apply(); },
   era(i) { want = ERA_TRACK[i] || 'dawn'; apply(); },
+  /** 侵攻中は音量を落として、太鼓と戦いの音を立たせる */
+  battle(v) { const a = cur && els[cur]; if (a && !a.dataset.bad && !a.paused) fade(a, v ? VOL * 0.4 : VOL); },
   TRACKS,
 };
 document.addEventListener('visibilitychange', () => { const a = cur && els[cur]; if (a) document.hidden ? a.pause() : on && a.play().catch(() => {}); });
