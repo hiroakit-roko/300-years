@@ -222,7 +222,7 @@ export const BUILDINGS = {
   stonewall: { name: '城壁', icon: '🧱', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 25 }, hp: 700, wall: true, defense: 1, tip: '壊されにくい壁。すき間に塔を置いて敵を集める。' },
 
   // 道・倉庫
-  road: { name: '道', icon: '🛣️', cat: 'logi', era: 0, cost: { wood: 2 }, road: true, hp: 9999, tip: '45秒ごとに隊商が来て、道でつながった商いの建物（金を生む建物）に金を落とす。集落から道でつながった建物は産出・収容+15%。道1マスで2軒まで。足りないと混雑して効果が薄れる。兵は道の上を速く進む（敵も）。' },
+  road: { name: '道', icon: '🛣️', cat: 'logi', era: 0, cost: { wood: 2 }, road: true, hp: 9999, tip: '45秒ごとに隊商が来て、道でつながった商いの建物（金を生む建物）に金を落とす。集落から道でつながった建物は産出・収容+15%。道1マスで2軒まで。足りないと混雑して効果が薄れる。兵は道の上を速く進む（敵も）。祝いの行列は道を通り、沿道の家2軒につき幸福+1（最大+10）。' },
   well: { name: '井戸', icon: '⛲', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 8, stone: 12 }, well: true, tip: 'まわり2マスの建物を火事から守る。火が移ってこなくなり、出火してもすぐ消える。近くの家は住みやすくなる。' },
   bridge: { name: '橋', icon: '🌉', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 14 }, hp: 9999, road: true, bridge: true, water: true, tip: '水の上に道を通す。対岸を道でつなぐ近道になり、兵も渡れる。ただし敵も渡ってくる。' },
   storehouse: { name: '貯蔵庫', icon: '📦', cat: 'logi', era: 0, cost: { wood: 25 }, store: 250, up: 'warehouse', tip: '資源の上限を増やす。上限を超えた分は捨てられる。' },

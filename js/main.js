@@ -344,7 +344,7 @@ function toasts() {
     d.className = 'toast ' + l.kind;
     d.innerHTML = `<span class="ic">${l.icon}</span>${l.msg}`;
     if (l.icon === '📜') sfx.quest();
-    if (l.icon === '🌾' && s.feast === l.t) { if (view.ambient.parade(s)) view.direct(view.ambient.lastParade, 5.5, 22, 1); else view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 8, 12, 1); view.stage.celebrate(30); view.fireworks(3); setTimeout(() => sfx.festival(), 600); }
+    if (l.icon === '🌾' && s.feast === l.t) { if (!parade()) { view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 8, 12, 1); setTimeout(() => sfx.festival(), 600); } view.stage.celebrate(30); view.fireworks(3); }
     if (l.icon === '🌾' && s.feast === l.t) tell('feast');
     if (l.icon === '🐫' && s.caravan) { tell('caravan'); sfx.caravan?.(); view.ambient.caravan(s); view.direct(view.ambient.lastCaravan, 5.5, 14, 1); s.caravan.at.forEach((i, k) => setTimeout(() => view.burst(i % s.w, (i / s.w) | 0, 5, '#ffd166'), k * 140)); }
     if (l.kind === 'story') { sfx.story(); $('#toasts').prepend(d); setTimeout(() => d.classList.add('out'), 7600); setTimeout(() => d.remove(), 8200); continue; }
@@ -601,6 +601,28 @@ function flashTip(txt, x, y) {
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => { tip.hidden = true; }, 1100);
 }
+// 祝いの行列。沿道の家が多いほど、しばらく幸福が上がる
+function parade() {
+  const n = view.ambient.parade(s);
+  if (!n) return 0;
+  view.direct(view.ambient.lastParade, 5.5, 22, 1);
+  const seen = new Set();
+  for (const i of view.ambient.lastRoute || []) {
+    const x = i % s.w, y = (i / s.w) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const j = (y + dy) * s.w + x + dx;
+      if (s.b[j] && B[s.b[j].id].cat === 'house') seen.add(j);
+    }
+  }
+  const add = Math.min(10, Math.ceil(seen.size / 2));
+  if (add) {
+    s.mods.push({ k: 'happy', add, until: s.tick + 60 });
+    S.log(s, '🏮', `🏠${seen.size} 😊+${add}`, 'good');
+    let k = 0;
+    for (const j of seen) setTimeout(() => view.burst(j % s.w, (j / s.w) | 0, 6, '#ffb347'), 300 + 250 * k++);
+  }
+  return n;
+}
 function eraFlash() {
   const f = $('#flash'), e = ERAS[s.era];
   // 到達した年と、自己最速との差
@@ -724,7 +746,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'btnEra') {
     if (s.era < ERAS.length - 1) {
-      if (S.advance(s)) { setTimeout(() => { if (s && !s.over && view.ambient.parade(s)) view.direct(view.ambient.lastParade, 5.5, 22, 1); }, 4500); Bt.onEra(s); sfx.era(); view.fireworks(10); view.stage.celebrate(60); setTimeout(() => sfx.festival(), 3400); eraFlash(); music.era(s.era); holdModal = performance.now() + 3300; setTimeout(() => s && showPending(), 3350); after(true); } else sfx.bad();
+      if (S.advance(s)) { setTimeout(() => { if (s && !s.over) parade(); }, 4500); hayashiAt = performance.now() + 9600; Bt.onEra(s); sfx.era(); view.fireworks(10); view.stage.celebrate(60); setTimeout(() => sfx.festival(), 3400); eraFlash(); music.era(s.era); holdModal = performance.now() + 3300; setTimeout(() => s && showPending(), 3350); after(true); } else sfx.bad();
     } else if (S.launch(s)) { sfx.era(); after(true); } else sfx.bad();
     return;
   }

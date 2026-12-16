@@ -68,6 +68,15 @@ export class Ambient {
     let far = null, fd = 2;
     for (const r of c.roads) if (rd[r] > fd) { fd = rd[r]; far = r; }
     if (far == null) return 0;
+    // 通り道（いちばん遠い道から集落まで）を控えておく
+    const route = [far];
+    for (let i = far, guard = 0; rd[i] > 2 && guard < 400; guard++) {
+      const x = i % s.w, y = (i / s.w) | 0;
+      const nx = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => (y + dy) * s.w + x + dx).find((j) => rd[j] && rd[j] === rd[i] - 1);
+      if (nx == null) break;
+      route.push(nx); i = nx;
+    }
+    this.lastRoute = route;
     const ids = Object.keys(PARADES).filter((id) => s.era >= PARADES[id].eraMin && s.era <= PARADES[id].eraMax);
     const lead = s.era >= 5 ? 'float' : s.era >= 4 ? 'band' : 'mikoshi';
     const order = [ids.includes(lead) ? lead : ids[0], ...ids.filter((id) => id !== lead)].slice(0, 4);
