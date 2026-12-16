@@ -232,7 +232,7 @@ function warEvents() {
     else if (e.t === 'ambush') { sfx.good(); sfx.horn(); tell('ambush'); }
     else if (e.t === 'loot') sfx.coin();
     else if (e.t === 'fire') { const now = performance.now(); if (now - (warEvents.fireAt || 0) > 1500) { warEvents.fireAt = now; sfx.firebell(); sfx.crackle(); } tell('fire'); view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 6, 12, 2); }
-    else if (e.t === 'doused') sfx.good();
+    else if (e.t === 'doused') { sfx.douse(); view.steam(e.x + 0.5, e.y + 0.5); }
   }
   if (razed) { view.sync(s); renderAll(); if (tool) refreshSites(); }
 }

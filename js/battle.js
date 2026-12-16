@@ -183,7 +183,8 @@ function hurtFoe(s, f, dmg) {
  * 火事。建物がくっついて建っていると燃え移る。道・壁・水は火を止める。
  * 水辺の建物はすぐ消え、主人公や兵が近くにいれば消し止める。夏は起きやすく、冬は起きにくい。
  */
-const burnable = (def) => !def.road && !def.wall && !def.tw && !def.fixed && !def.well && def.cat !== 'wonder';
+// 現代以降の施設（鉄とコンクリート）は燃えない。住宅はどの時代でも燃える
+const burnable = (def) => !def.road && !def.wall && !def.tw && !def.fixed && !def.well && def.cat !== 'wonder' && (def.era < 5 || def.cat === 'house');
 export const WELL_R = 2;
 /** 井戸がまわり2マス以内にあるか */
 export function watered(s, x, y) {
@@ -225,7 +226,7 @@ function fires(s, dt) {
     }
     const help = s.units.some((u) => !u.down && Math.hypot(u.x - x - 0.5, u.y - y - 0.5) <= 1.8) ? 5 : 1;
     b.fire -= dt * wet * help;
-    if (b.fire <= 0) { delete b.fire; b.burnt = s.tick; if (help > 1) events.push({ t: 'doused', x, y }); continue; }
+    if (b.fire <= 0) { delete b.fire; b.burnt = s.tick; if (help > 1 || wet > 1) events.push({ t: 'doused', x, y }); continue; }
     hurtBld(s, i, bldMaxHp(B[b.id]) * 0.1 * dt, true);
   }
 }

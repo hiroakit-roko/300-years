@@ -121,6 +121,8 @@ const S = {
   },
   fall(foe) { tone(foe ? 200 : 330, { d: 0.22, vol: 0.1, type: 'sawtooth', lp: 900, slide: foe ? 70 : 160, rev: 0.2 }); },
   /** 敵襲の角笛 */
+  /** 消火：水をかけて「ジュッ」と消える */
+  douse() { noise({ d: 0.12, vol: 0.14, f: 900, q: 0.6 }); noise({ at: 0.06, d: 0.7, vol: 0.2, f: 3200, q: 0.9, slide: 1300, rev: 0.3, a: 0.02 }); tone(520, { at: 0.02, d: 0.18, vol: 0.05, slide: 240 }); },
   /** 半鐘：火事の知らせ。速い連打 */
   firebell() { for (let i = 0; i < 7; i++) { const at = i * 0.17 + (i > 3 ? 0.12 : 0); clang(at, 880, 0.065); tone(1760, { at, d: 0.22, vol: 0.03, rev: 0.5 }); } },
   horn() { brass(147, 0, 0.9, 0.14); brass(147 * 1.5, 0.05, 0.9, 0.06); brass(131, 1.0, 1.3, 0.14); tone(55, { d: 2.2, vol: 0.18, a: 0.2 }); },
