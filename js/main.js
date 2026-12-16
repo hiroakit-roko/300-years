@@ -195,7 +195,19 @@ function tell(key) {
   S.log(s, '🧑‍🔬', STORY.first[key], 'story');
 }
 /** battle.js の出来事を、画面と音に反映する */
-let shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false;
+let shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false, heatOn = false, heatAt = 0;
+/** 住みやすさ：領土内の空き地に、家を建てたときの住環境の倍率を色で出す（1秒ごとに更新） */
+function drawHeat(now) {
+  if (!heatOn || !s || now < heatAt) return;
+  heatAt = now + 1000;
+  const home = Object.keys(B).find((k) => B[k].housing && !B[k].fixed), list = [];
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    const i = y * s.w + x, t = s.terrain[i];
+    if (s.b[i] || t === 2 || t === 3 || s.feat[i] === FEAT.RUINS || !S.inTerr(s, x, y)) continue;
+    list.push({ x, y, v: S.siteInfo(s, B[home], x, y).m - 1 });
+  }
+  view.showHeat(list);
+}
 function warEvents() {
   let razed = false;
   for (const e of Bt.events.splice(0)) {
@@ -698,6 +710,7 @@ document.addEventListener('click', (e) => {
     if (!all && d.unit === 'hero') { const h = s.units.find((u) => u.type === 'hero'); view.focus(h.x, h.y); }
     return selectUnits(all ? [] : ids, e.shiftKey);
   }
+  if (t.id === 'btnHeat') { sfx.click(); heatOn = !heatOn; t.classList.toggle('on', heatOn); heatAt = 0; if (!heatOn) view.showHeat(null); return; }
   if (t.id === 'btnCine') { sfx.click(); return setCine(!document.body.classList.contains('cine')); }
   if (d.menu === 'resume') { $('#modal').hidden = true; return; }
   if (d.menu === 'quit') { s.over = s.over || 'lose'; return showEnd(); }
@@ -764,6 +777,7 @@ function hintText(key) {
   if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+25%。</p>';
   if (key === 'season') { const q = SEASONS[S.season(s)]; return `<b>${q.icon} ${q.name}</b><p>${TIPS.season}</p>`; }
   if (key === 'range') return `<b>🎯 射程</b><p>${TIPS.range}</p>`;
+  if (key === 'heat') return '<b>🏘️ 住みやすさ</b><p>空き地を、家を建てたときの住環境で色分けする。緑ほど多く住め、赤は騒音や煙で減る。快適な施設・水辺・森のそばが緑になる。</p>';
   if (key === 'life') return `<b>⏳ 寿命</b><p>${TIPS.life}</p>`;
   return TIPS[key] ? `<p>${TIPS[key]}</p>` : '';
 }
@@ -822,6 +836,7 @@ function frame(now) {
   view.update(dt, s && !s.over && $('#modal').hidden ? speed : 0.3);
   raidArrow();
   drawMini(performance.now());
+  drawHeat(performance.now());
   if (s && s.raid?.live && !s.over && speed > 0 && $('#modal').hidden) {
     const now = performance.now();
     if (now > drumAt) { drumAt = now + 2000; sfx.drums(); if (s.b.some((b) => b && b.hp != null)) sfx.crackle(); }

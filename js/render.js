@@ -399,6 +399,10 @@ export class View {
     this.sites = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.42, depthWrite: false }), 1400);
     this.sites.count = 0;
     // 住環境の影響表示（範囲の枠と、影響を受ける住居のマーカー）
+    // 住みやすさの色分け（空き地1マスに1枚）
+    this.heat = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.68, depthWrite: false }), 4096);
+    this.heat.count = 0; this.heat.renderOrder = 3; this.heat.frustumCulled = false;
+    this.scene.add(this.heat);
     this.aura = new THREE.InstancedMesh(new THREE.RingGeometry(0.3, 0.46, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthTest: false }), 30);
     this.aura.count = 0; this.aura.frustumCulled = false; this.aura.renderOrder = 5; this.aura.position.y = 0.05;
     this.scene.add(this.aura);
@@ -640,6 +644,24 @@ export class View {
   #bridgeDir(s, x, y) {
     const sc = (nx, ny) => { if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) return 0; const j = ny * s.w + nx, b = s.b[j]; return b && B[b.id].road ? 3 : s.terrain[j] !== T.WATER ? 1 : 0; };
     return sc(x, y - 1) + sc(x, y + 1) > sc(x - 1, y) + sc(x + 1, y) ? Math.PI / 2 : 0;
+  }
+  /** 住みやすさの色分け。list: [{x, y, v}]  v>0 緑（良い）/ v<0 赤（悪い）/ 0 は薄い白。null で消す */
+  showHeat(list) {
+    const m4 = new THREE.Matrix4(), col = new THREE.Color(), n = list ? Math.min(4096, list.length) : 0;
+    this.heat.count = n;
+    for (let k = 0; k < n; k++) {
+      const t = list[k];
+      m4.makeTranslation(t.x + 0.5 + this.ox, 0.045, t.y + 0.5 + this.oz);
+      this.heat.setMatrixAt(k, m4);
+      // 変化なしは暗い灰色、良いほど鮮やかな緑、悪いほど赤
+      const a = Math.min(1, Math.abs(t.v) / 0.45), g = 0.22;
+      if (t.v > 0.001) col.setRGB(g + (0.05 - g) * a, g + (1 - g) * a, g + (0.3 - g) * a);
+      else if (t.v < -0.001) col.setRGB(g + (1 - g) * a, g + (0.12 - g) * a, g + (0.08 - g) * a);
+      else col.setRGB(g, g, g + 0.04);
+      this.heat.setColorAt(k, col);
+    }
+    this.heat.instanceMatrix.needsUpdate = true;
+    if (this.heat.instanceColor) this.heat.instanceColor.needsUpdate = true;
   }
   /** 塔の射程の円（r=null で消す） */
   showRange(x, y, r, good = true) {

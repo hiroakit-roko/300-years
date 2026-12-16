@@ -327,3 +327,6 @@ body.cine #mini { opacity: 0; pointer-events: none; }
   #raid { top: auto; bottom: 258px; max-width: calc(100vw - 20px); font-size: 12px; padding: 5px 10px; gap: 6px; }
   #unit { left: 64px; right: 10px; width: auto; top: 150px; padding: 6px 10px; }
 }
+
+#btnHeat.on { background: #2f6b3a; border-color: #7dff9a; }
+body.cine #btnHeat { display: none; }
