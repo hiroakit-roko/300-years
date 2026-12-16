@@ -6,7 +6,7 @@ function init() {
   if (ctx) return true;
   try {
     ctx = new AudioContext();
-    out = ctx.createGain(); out.gain.value = 0.5;
+    out = ctx.createGain(); out.gain.value = 0.85;
     const comp = ctx.createDynamicsCompressor();
     out.connect(comp).connect(ctx.destination);
     // 残響（ノイズから作った簡易インパルス）
@@ -102,9 +102,9 @@ const S = {
 // ---------- 環境音（鳥・虫・街のざわめき） ----------
 function chirp() {
   const f = 2200 + Math.random() * 2200, n = 2 + Math.floor(Math.random() * 4);
-  for (let i = 0; i < n; i++) tone(f * (1 + Math.random() * 0.15), { at: i * 0.09, d: 0.06, vol: 0.022, slide: f * 1.35, rev: 0.6 });
+  for (let i = 0; i < n; i++) tone(f * (1 + Math.random() * 0.15), { at: i * 0.09, d: 0.06, vol: 0.05, slide: f * 1.35, rev: 0.6 });
 }
-function cricket() { for (let i = 0; i < 5; i++) tone(4300, { at: i * 0.055, d: 0.03, vol: 0.012, type: 'square', lp: 6000, rev: 0.3 }); }
+function cricket() { for (let i = 0; i < 5; i++) tone(4300, { at: i * 0.055, d: 0.03, vol: 0.025, type: 'square', lp: 6000, rev: 0.3 }); }
 function setAmbient({ era = 0, night = 0, active = true } = {}) {
   if (!ok()) return;
   if (!amb) {
@@ -113,8 +113,8 @@ function setAmbient({ era = 0, night = 0, active = true } = {}) {
     amb = { wind: mk(380, 0.4, 'lowpass'), city: mk(170, 0.8, 'lowpass'), next: 0 };
   }
   const t = ctx.currentTime, urban = Math.max(0, (era - 3) / 4);
-  amb.wind.gain.setTargetAtTime(active ? 0.035 * (1 - urban * 0.6) : 0, t, 0.8);
-  amb.city.gain.setTargetAtTime(active ? 0.09 * urban : 0, t, 0.8);
+  amb.wind.gain.setTargetAtTime(active ? 0.07 * (1 - urban * 0.6) : 0, t, 0.8);
+  amb.city.gain.setTargetAtTime(active ? 0.16 * urban : 0, t, 0.8);
   if (!active || t < amb.next) return;
   amb.next = t + 0.8 + Math.random() * 3.5;
   if (night > 0.5) cricket(); else if (Math.random() < 1 - urban * 0.7) chirp();
@@ -123,4 +123,4 @@ function setAmbient({ era = 0, night = 0, active = true } = {}) {
 function guard(fn) { return (...a) => { if (!ok()) return; try { fn(...a); } catch { /* 音が出せない環境 */ } }; }
 export const sfx = Object.fromEntries(Object.entries(S).map(([k, f]) => [k, guard(f)]));
 sfx.ambient = setAmbient;
-sfx.setOn = (v) => { on = v; if (out) out.gain.setTargetAtTime(v ? 0.5 : 0, ctx.currentTime, 0.05); };
+sfx.setOn = (v) => { on = v; if (out) out.gain.setTargetAtTime(v ? 0.85 : 0, ctx.currentTime, 0.05); };

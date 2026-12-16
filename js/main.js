@@ -172,6 +172,7 @@ function toasts() {
     d.className = 'toast ' + l.kind;
     d.innerHTML = `<span class="ic">${l.icon}</span>${l.msg}`;
     if (l.icon === '📜') sfx.quest();
+    if (l.kind === 'story') { sfx.story(); $('#toasts').prepend(d); setTimeout(() => d.classList.add('out'), 7600); setTimeout(() => d.remove(), 8200); continue; }
     $('#toasts').prepend(d);
     setTimeout(() => d.classList.add('out'), l.kind === 'era' ? 4200 : 3600);
     setTimeout(() => d.remove(), 4800);
@@ -253,6 +254,8 @@ function showEnd() {
   if (!s.scored) {
     s.scored = true;
     meta.lp += sc.lp; meta.runs++; meta.best = Math.max(meta.best, sc.total);
+    meta.eraBest = Math.max(meta.eraBest || 0, s.era);
+    if (win) meta.fast = Math.min(meta.fast || 999, Math.ceil(S.age(s)));
     if (win) meta.wins++;
     writeJSON(META, meta);
     localStorage.removeItem(SAVE);
@@ -260,6 +263,7 @@ function showEnd() {
   $('#modal').hidden = false;
   $('#modalBox').dataset.key = 'end';
   $('#modalBox').innerHTML = `<div class="story end"><img src="${end.img}" alt=""><p>${end.text}</p></div><div class="mh ${win ? 'good' : 'bad'}"><b>${ERAS[s.era].icon} ${ERAS[s.era].name} · ${Math.floor(S.age(s))}年目</b></div>
+    <div class="tl">${(s.eraAt || [0]).map((y, i) => (y == null ? '' : `<span><i>${ERAS[i].icon}</i>${y}年</span>`)).join('')}</div>
     <div class="ks ctr">${sc.parts.map((p) => `<span class="k">${p.icon} ${fmt(p.v)}</span>`).join('')}</div>
     <div class="score">${fmt(sc.total)}<small>🏆 ${fmt(meta.best)}</small></div>
     <div class="lp">⭐ +${sc.lp}</div>
@@ -278,7 +282,7 @@ function showMenu() {
 // ---------- タイトル ----------
 function renderTitle() {
   music.title();
-  setHTML($('#meta'), `<span class="chip">⭐<b>${meta.lp}</b></span><span class="chip">🏆<b>${fmt(meta.best)}</b></span><span class="chip">🚀<b>${meta.wins}</b></span>`);
+  setHTML($('#meta'), `<span class="chip">⭐<b>${meta.lp}</b></span><span class="chip">🏆<b>${fmt(meta.best)}</b></span><span class="chip">🚀<b>${meta.wins}</b></span>${meta.runs ? `<span class="chip">${ERAS[meta.eraBest || 0].icon}<b>${ERAS[meta.eraBest || 0].name}</b></span>` : ''}${meta.fast ? `<span class="chip">⏱<b>${meta.fast}年</b></span>` : ''}`);
   setHTML($('#leaders'), Object.values(LEADERS).map((l) => {
     const own = meta.unlocked.includes(l.id);
     const chips = [...S.fxChips(l.fx), ...Object.keys(l.start).map((k) => `${RES[k].icon}+${l.start[k]}`), ...(l.perk ? ['🎁'] : [])];

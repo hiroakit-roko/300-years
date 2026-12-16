@@ -1,7 +1,7 @@
 // シミュレーション本体（DOM非依存）
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, RARITY,
-  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE,
+  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY,
 } from './data.js';
 
 const rnd = Math.random;
@@ -489,6 +489,7 @@ export function advance(s) {
   pay(s, ERAS[a.next].need.cost);
   s.era = a.next;
   s.year = Math.max(s.year, ERAS[s.era].year);
+  (s.eraAt ||= [0])[s.era] = Math.floor(age(s));
   log(s, ERAS[s.era].icon, ERAS[s.era].name, 'era');
   if (CRISES[s.era]) s.crises.push({ i: s.era, at: s.tick + CRISES[s.era].delay });
   if (s.era === 1) {
@@ -839,6 +840,8 @@ export function tick(s) {
   s.tick++;
   if (s.pop <= 2) { s.pop = Math.max(0, s.pop); s.over = 'lose'; log(s, '💀', '', 'bad'); }
   else if (!s.over && age(s) >= LIFE.years) { s.over = 'time'; log(s, '⏳', '', 'bad'); }
+  const yr = Math.floor(age(s));
+  if (yr !== s.yr) { s.yr = yr; if (STORY.years[yr]) log(s, '💭', STORY.years[yr], 'story'); }
 }
 
 // ---------- スコア ----------
