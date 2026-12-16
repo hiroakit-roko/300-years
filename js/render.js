@@ -613,8 +613,14 @@ export class View {
     pos.needsUpdate = col.needsUpdate = true;
   }
   /** 眺めるモード：カメラがゆっくり回りながら、主人公・祭り・街角を順に映す */
+  /** 眺めるモード中、出来事の起きた場所へカメラを向ける。a は {x, z}（動くものでもよい）。pri が今より低ければ無視 */
+  direct(a, dist = 6, sec = 8, pri = 1) {
+    const c = this.cine;
+    if (!c || !a || (c.pri > pri && c.next > 0)) return;
+    c.focus = a; c.dist = dist; c.next = sec; c.pri = pri;
+  }
   cinema(on) {
-    this.cine = on ? { next: 0, focus: null, dist: 9 } : null;
+    this.cine = on ? { next: 0, focus: null, dist: 9, pri: 0 } : null;
     this.controls.autoRotate = !!on;
     this.controls.autoRotateSpeed = 0.7;
   }
@@ -622,6 +628,7 @@ export class View {
     const c = this.cine, s = this.s;
     c.next -= dt;
     if (c.next <= 0 || !c.focus) {
+      c.pri = 0;
       c.next = 11 + Math.random() * 5;
       const opts = [];
       const hero = this.ambient.list.find((a) => a.hero);

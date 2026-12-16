@@ -224,6 +224,10 @@ function warEvents() {
     else if (e.t === 'start') { sfx.warn(); music.battle?.(true); }
     else if (e.t === 'end') { music.battle?.(false); if (e.win) { sfx.crisis(true); view.fireworks(5); view.stage.celebrate(30); tell('raid'); } else sfx.crisis(false); }
     else if (e.t === 'down') { sfx.bad(); tell('down'); }
+    // 眺めるモード：予告は旗へ、開戦したら先頭の敵を追う
+    if (e.t === 'warn') { const r = Bt.raidInfo(s); if (r) view.direct({ x: r.x + 0.5, z: r.y + 0.5 }, 7, 7, 2); }
+    else if (e.t === 'start') view.direct({ get x() { return (s.foes[0] || s.units[0] || { x: s.cx + 0.5 }).x; }, get z() { return (s.foes[0] || s.units[0] || { y: s.cy + 0.5 }).y; } }, 6.5, 30, 3);
+    else if (e.t === 'end') view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 9, 8, 3);
     else if (e.t === 'ambush') { sfx.good(); sfx.horn(); tell('ambush'); }
     else if (e.t === 'loot') sfx.coin();
   }
@@ -329,9 +333,9 @@ function toasts() {
     d.className = 'toast ' + l.kind;
     d.innerHTML = `<span class="ic">${l.icon}</span>${l.msg}`;
     if (l.icon === '📜') sfx.quest();
-    if (l.icon === '🌾' && s.feast === l.t) { view.stage.celebrate(30); view.fireworks(3); setTimeout(() => sfx.festival(), 600); }
+    if (l.icon === '🌾' && s.feast === l.t) { view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 8, 12, 1); view.stage.celebrate(30); view.fireworks(3); setTimeout(() => sfx.festival(), 600); }
     if (l.icon === '🌾' && s.feast === l.t) tell('feast');
-    if (l.icon === '🐫' && s.caravan) { tell('caravan'); sfx.caravan?.(); view.ambient.caravan(s); s.caravan.at.forEach((i, k) => setTimeout(() => view.burst(i % s.w, (i / s.w) | 0, 5, '#ffd166'), k * 140)); }
+    if (l.icon === '🐫' && s.caravan) { tell('caravan'); sfx.caravan?.(); view.ambient.caravan(s); view.direct(view.ambient.lastCaravan, 5.5, 14, 1); s.caravan.at.forEach((i, k) => setTimeout(() => view.burst(i % s.w, (i / s.w) | 0, 5, '#ffd166'), k * 140)); }
     if (l.kind === 'story') { sfx.story(); $('#toasts').prepend(d); setTimeout(() => d.classList.add('out'), 7600); setTimeout(() => d.remove(), 8200); continue; }
     $('#toasts').prepend(d);
     setTimeout(() => d.classList.add('out'), l.kind === 'era' ? 4200 : 3600);
@@ -561,7 +565,7 @@ function onTile(x, y) {
   if (B[tool]) {
     const c = S.place(s, tool, x, y);
     after(c.ok, 'build', B[tool].cat);
-    if (c.ok) { view.stage.construct(x, y, s.era); view.burst(x, y, B[tool].cat === 'wonder' ? 26 : 12); if (B[tool].cat === 'wonder') view.fireworks(5); }
+    if (c.ok) { view.direct({ x: x + 0.5, z: y + 0.5 }, 5, 6, 1); view.stage.construct(x, y, s.era); view.burst(x, y, B[tool].cat === 'wonder' ? 26 : 12); if (B[tool].cat === 'wonder') view.fireworks(5); }
     if (!c.ok) flashTip(whyText(c, tool), x, y);
     if (c.ok && B[tool].unique) setTool(tool);
     return;

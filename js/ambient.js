@@ -72,6 +72,7 @@ export class Ambient {
       if (!a) continue;
       a.road = true; a.rt = far; a.prev = null; a.off = 0; a.go = false; a.wait = k * 1.3; a.until = this.t + 40;
       a.x = (far % s.w) + 0.5; a.z = ((far / s.w) | 0) + 0.5;
+      this.lastCaravan = a;
     }
   }
   #spawn(s, slot, hero) {
