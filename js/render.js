@@ -362,6 +362,9 @@ export class View {
     this.auraBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), new THREE.LineBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.85, depthTest: false }));
     this.auraBox.visible = false; this.auraBox.renderOrder = 5;
     this.scene.add(this.auraBox);
+    this.auraFill = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.16, depthWrite: false }));
+    this.auraFill.renderOrder = 2;
+    this.auraBox.add(this.auraFill);
     this.sites.position.y = 0.025;
     this.sites.frustumCulled = false;
     this.sites.renderOrder = 2;
@@ -515,6 +518,7 @@ export class View {
       this.auraBox.scale.set(w, 1, w);
       this.auraBox.position.set(box.x + 0.5 + this.ox, 0.06, box.y + 0.5 + this.oz);
       this.auraBox.material.color.set(box.good ? '#7dff9a' : '#ff8a5a');
+      this.auraFill.material.color.set(box.good ? '#7dff9a' : '#ff8a5a');
     }
   }
   showSites(list) {
@@ -640,8 +644,12 @@ export class View {
     const sp = Math.max(speed, 0);
     for (const m of this.models.values()) {
       const age = t - m.born;
-      if (age < 0.5) { const k = age / 0.5; m.g.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.18 * (1 - k) - (1 - k) * (1 - k) * 0.99); }
-      else if (m.g.scale.x !== 1) m.g.scale.setScalar(1);
+      if (age < 1.1) {
+        // 地面からせり上がり、最後に少し弾む
+        const k = age / 1.1, up = Math.min(1, k / 0.75), e = 1 - Math.pow(1 - up, 3), b = k > 0.75 ? Math.sin(((k - 0.75) / 0.25) * Math.PI) * 0.06 : 0;
+        m.g.scale.set(1 + b * 0.5, Math.max(0.02, e + b), 1 + b * 0.5);
+        if (!m.old && Math.random() < dt * 14) this.burst(m.g.position.x - this.ox - 0.5, m.g.position.z - this.oz - 0.5, 1);
+      } else if (m.g.scale.y !== 1) m.g.scale.set(1, 1, 1);
       const u = m.g.userData;
       if (u.spin && u.spin.length && m.active) for (const sp2 of u.spin) sp2.obj.rotation[sp2.axis] += sp2.speed * dt * Math.min(sp, 2);
       if (u.fire) { const f = 0.85 + Math.sin(t * 13 + m.g.position.x * 5) * 0.12 + Math.sin(t * 29) * 0.06; u.fire.scale.set(f, f * (1 + Math.sin(t * 17) * 0.1), f); }

@@ -309,7 +309,7 @@ const TUT = [
   { text: 'ここが次の時代への条件。人口・技術・資源がそろうと光るので押して進もう。進むたびに特性を1つ選べる。', go: () => '#btnEra' },
   { text: '📜 は依頼。達成すると報酬がもらえる。何を建てるか迷ったときの目安にもなる。', go: () => '#quest' },
   { text: '働き手が足りないときは、分野ごとに ⏸停止 / ▶通常 / ⏩残業 を切り替えて人手を回せる。', go: () => (cat !== 'food' ? '#cats [data-cat="food"]' : '#work') },
-  { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、煙を出す施設があると減る。建てる前に枠と ▲▼ で確認できる。', go: () => null },
+  { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、石切り場や工場があると減る。建てる前に枠と ▲▼ で確認できる。', go: () => null },
   { text: '建物をクリックすると改築や撤去ができる。あとは自由に。宇宙時代に移民船を打ち上げれば勝利！', go: () => null, last: true },
 ];
 function tutNext() {
@@ -426,8 +426,8 @@ function onHover(x, y, px, py) {
     const c = S.canPlace(s, tool, x, y), d = B[tool];
     view.setHover(x, y, c.ok ? 'ok' : 'bad');
     const au = c.ok || c.why === 'cost' ? S.auraPreview(s, tool, x, y) : [];
-    view.showAura(au, S.auraOf(d) ? { x, y, r: S.AURA_R, good: S.auraOf(d) > 0 } : null);
-    if (c.ok) txt = (Math.abs(c.m - 1) > 0.001 ? `×${c.m.toFixed(2)}` : '') + (au.length ? ` 🏠${au[0].d > 0 ? '▲' : '▼'}${au.length}` : '');
+    view.showAura(au, S.auraOf(d) || d.cat === 'wonder' || (d.housing && !d.fixed) ? { x, y, r: S.AURA_R, good: S.auraOf(d) >= 0 } : null);
+    if (c.ok) txt = (Math.abs(c.m - 1) > 0.001 ? `×${c.m.toFixed(2)}` : '') + (au.some((q) => q.d > 0) ? ` ▲${au.filter((q) => q.d > 0).length}` : '') + (au.some((q) => q.d < 0) ? ` ▼${au.filter((q) => q.d < 0).length}` : '');
     else txt = whyText(c, tool);
     tip.className = c.ok ? 'ok' : 'bad';
   } else if (tool === 'plant') {

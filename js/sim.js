@@ -198,37 +198,49 @@ function eachAdj(s, x, y, fn) {
   }
 }
 /** 立地の評価: ok=隣接条件を満たす, m=隣接倍率 */
-// ---------- 住環境：住居は周囲2マスの施設で収容力が変わる ----------
+// ---------- 立地：周囲2マスの施設が、住居の収容力や生産に影響する ----------
 export const AURA_R = 2;
+const NOISY = { quarry: 1, mine: 1, smithy: 1 };
 /** +1: 住みやすくする施設（文化・市場・井戸など） / -1: 煙や騒音を出す施設 */
-export const auraOf = (def) => (def.pollution > 0 ? -1 : def.happy > 0 || def.id === 'market' || def.id === 'well' ? 1 : 0);
+export const auraOf = (def) => (def.pollution > 0 || NOISY[def.id] ? -1 : def.happy > 0 || def.id === 'market' || def.id === 'well' ? 1 : 0);
 const isHome = (def) => !!def.housing && !def.fixed;
-function comfort(s, x, y, skip) {
-  const seen = new Set();
-  let neg = 0;
+/** (x,y) の周囲にある施設の内訳 */
+function around(s, x, y) {
+  const good = new Set();
+  let bad = 0, smoke = 0, wonder = 0;
   for (let dy = -AURA_R; dy <= AURA_R; dy++) for (let dx = -AURA_R; dx <= AURA_R; dx++) {
     const nx = x + dx, ny = y + dy;
     if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || (!dx && !dy)) continue;
     const nb = s.b[ny * s.w + nx];
-    if (!nb || ny * s.w + nx === skip) continue;
-    const a = auraOf(B[nb.id]);
-    if (a > 0) seen.add(nb.id); else if (a < 0) neg++;
+    if (!nb) continue;
+    const d = B[nb.id], a = auraOf(d);
+    if (a > 0) good.add(nb.id); else if (a < 0) bad++;
+    if (d.pollution > 0) smoke++;
+    if (d.cat === 'wonder') wonder++;
   }
-  return clamp(1 + 0.15 * Math.min(4, seen.size) - 0.2 * Math.min(3, neg), 0.4, 1.6);
+  return { good: good.size, bad, smoke, wonder };
 }
-/** id を (x,y) に置いたとき、収容力が変わる周囲の住居 [{x,y,d}]（d: 変化量） */
+/** 立地による倍率（住居は収容力、それ以外は産出） */
+function auraMult(s, def, x, y) {
+  const a = around(s, x, y);
+  if (isHome(def)) return clamp(1 + 0.15 * Math.min(4, a.good) - 0.2 * Math.min(3, a.bad), 0.4, 1.6);
+  let m = 0;
+  if (def.cat === 'food' && def.workers) m -= 0.15 * Math.min(3, a.smoke);   // 煙のそばの畑や漁場は減産
+  if (def.prod && def.cat !== 'wonder' && a.wonder) m += 0.1;                 // 名所のそばは活気づく
+  return 1 + m;
+}
+/** id を (x,y) に置いたとき、効率が変わる周囲の建物 [{x,y,d}]（d: 変化量） */
 export function auraPreview(s, id, x, y) {
-  const def = B[id], out = [];
-  if (!auraOf(def)) return out;
-  const i0 = y * s.w + x, old = s.b[i0];
+  const out = [], i0 = y * s.w + x, old = s.b[i0];
+  if (!auraOf(B[id]) && B[id].cat !== 'wonder') return out;
   for (let dy = -AURA_R; dy <= AURA_R; dy++) for (let dx = -AURA_R; dx <= AURA_R; dx++) {
     const nx = x + dx, ny = y + dy;
-    if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
+    if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || (!dx && !dy)) continue;
     const nb = s.b[ny * s.w + nx];
-    if (!nb || !isHome(B[nb.id])) continue;
-    const before = comfort(s, nx, ny);
+    if (!nb) continue;
+    const before = auraMult(s, B[nb.id], nx, ny);
     s.b[i0] = { id };
-    const after = comfort(s, nx, ny);
+    const after = auraMult(s, B[nb.id], nx, ny);
     s.b[i0] = old;
     if (Math.abs(after - before) > 0.001) out.push({ x: nx, y: ny, d: after - before });
   }
@@ -249,7 +261,7 @@ export function siteInfo(s, def, x, y) {
   if (def.adj) m += Math.min(def.adj.max, def.adj.per * bonus) * (s.fx ? s.fx.adj : 1);
   if (ore) m += Math.min(1, ore * 0.5);
   if ((def.id === 'farm' || def.id === 'gatherer') && s.feat[y * s.w + x] === FEAT.FERTILE) m += 0.5;
-  if (isHome(def)) m = comfort(s, x, y);
+  m = isHome(def) ? auraMult(s, def, x, y) : Math.max(0.2, m + auraMult(s, def, x, y) - 1);
   return { ok: def.need == null || need > 0, m };
 }
 

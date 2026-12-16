@@ -56,7 +56,7 @@ export class Ambient {
     };
   }
 
-  #spawn(s, slot) {
+  #spawn(s, slot, hero) {
     const era = s.era, c = this.cen, DOMESTIC = ['sheep', 'cow', 'chicken', 'horse'];
     let id, a = { slot, wait: rnd() * 2, go: false, rot: rnd() * 6.28 };
     if (slot === 'person' || slot === 'land') {
@@ -87,11 +87,19 @@ export class Ambient {
       a.alt = big ? 5 + rnd() * 4 : 1.6 + rnd() * 1.6;
       a.go = true; a.rot = ang; a.ph = rnd() * 6;
     }
+    if (hero) { id = 'scientist'; a.hero = true; }
     if (!id) return;
     a.id = id;
     a.speed = (ACTORS[id].speed || 0.4) * (0.85 + rnd() * 0.3);
     a.obj = createActor(id);
     a.sc = SCALE[slot] || 1;
+    if (hero) {
+      // 主人公：頭上に目印
+      a.mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), new THREE.MeshBasicMaterial({ color: '#ffd166' }));
+      a.mark.position.y = 0.33;
+      a.obj.add(a.mark);
+      a.sc *= 1.15;
+    }
     a.obj.scale.setScalar(0.01);
     a.born = this.t;
     this.g.add(a.obj);
@@ -165,6 +173,7 @@ export class Ambient {
       this.acc = 0;
       const want = this.#census(s), have = {};
       for (const a of this.list) have[a.slot] = (have[a.slot] || 0) + 1;
+      if (!this.list.some((a) => a.hero) && this.cen.blds.length) this.#spawn(s, 'person', true);
       for (const slot in want) {
         let n = Math.min(3, want[slot] - (have[slot] || 0));
         while (n-- > 0) this.#spawn(s, slot);
@@ -173,7 +182,7 @@ export class Ambient {
       for (const a of this.list) {
         const m = ACTORS[a.id];
         const tile = Math.floor(a.z) * s.w + Math.floor(a.x);
-        if (a.dead) continue;
+        if (a.dead || a.hero) continue;
         if (s.era > m.eraMax + (a.slot === 'person' ? 1 : 0) || (have[a.slot] || 0) > want[a.slot] + 2 && rnd() < 0.2) { a.dead = this.t; have[a.slot]--; }
         else if ((a.slot === 'animal' && s.b[tile]) || (a.slot === 'farm' && (!s.b[a.home] || s.b[a.home].id !== 'farm')) || (a.slot === 'water' && s.terrain[tile] !== T.WATER)) a.dead = this.t;
       }
@@ -220,6 +229,7 @@ export class Ambient {
       const off = a.off || 0;
       o.position.set(a.x + ox + Math.cos(a.rot) * off, y, a.z + oz - Math.sin(a.rot) * off);
       o.rotation.y = a.rot;
+      if (a.mark) { a.mark.position.y = 0.33 + Math.sin(this.t * 3) * 0.02; a.mark.rotation.y = this.t * 2; }
       const f = o.userData.animate;
       if (f) f(this.t * (a.go ? Math.max(mv, 0.4) : 1) + i, a.go && mv > 0);
     }
