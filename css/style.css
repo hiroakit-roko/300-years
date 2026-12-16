@@ -345,3 +345,9 @@ body.cine #btnHeat { display: none; }
 
 /* タイトル画面の自己最速 */
 #meta .tl.rec { flex-basis: 100%; margin: 6px 0 0; }
+
+/* 次の時代の自己最速との競争 */
+#eraChip small.pace { color: #ffd166; }
+#eraChip small.pace.dn { color: var(--ng); }
+#eraChip .life { overflow: visible; }
+#eraChip .life .ghost { position: absolute; top: -3px; width: 2px; height: 6px; background: #fff; box-shadow: 0 0 3px #000; }
