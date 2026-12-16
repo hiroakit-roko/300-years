@@ -189,14 +189,26 @@ function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, ne
   if (!amb) {
     // 風と街のざわめきは鳴らしっぱなしで音量だけ変える
     const mk = (f, q, type) => { const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(); return g; };
-    amb = { wind: mk(380, 0.4, 'lowpass'), city: mk(170, 0.8, 'lowpass'), crowd: mk(620, 1.1, 'bandpass'), next: 0, life: 0 };
+    // 人のざわめき：声の帯域を3つに分け、それぞれを話す速さ（毎秒3〜6回）で別々に揺らす
+    const babble = () => {
+      const master = ctx.createGain(); master.gain.value = 0; master.connect(out);
+      [[430, 3, 3.1, 1], [1050, 3, 4.3, 0.8], [2100, 3.5, 5.7, 0.5]].forEach(([f, q, rate, lv], i) => {
+        const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(), lfo2 = ctx.createOscillator(), lg2 = ctx.createGain();
+        s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = 0.9 + i * 0.13; fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q;
+        g.gain.value = 0.5 * lv; lfo.frequency.value = rate; lg.gain.value = 0.32 * lv; lfo2.frequency.value = rate * 0.37; lg2.gain.value = 0.18 * lv;
+        lfo.connect(lg).connect(g.gain); lfo2.connect(lg2).connect(g.gain);
+        s.connect(fl).connect(g).connect(master); s.start(); lfo.start(); lfo2.start();
+      });
+      return master;
+    };
+    amb = { wind: mk(380, 0.4, 'lowpass'), city: mk(170, 0.8, 'lowpass'), crowd: babble(), next: 0, life: 0 };
   }
   const t = ctx.currentTime, urban = Math.max(0, (era - 3) / 4);
   amb.wind.gain.setTargetAtTime(active ? (season === 3 ? 0.11 : 0.07) * (1 - urban * 0.6) : 0, t, 0.8);
   amb.city.gain.setTargetAtTime(active ? 0.16 * urban : 0, t, 0.8);
   // 人のざわめき：人が多いほど、寄るほど大きい。夜は静か。ゆっくり揺らす
   const folk = Math.min(1, pop / 150) * near * (1 - night * 0.75);
-  amb.crowd.gain.setTargetAtTime(active ? 0.085 * folk * (0.75 + 0.25 * Math.sin(t * 0.9) * Math.sin(t * 0.37)) : 0, t, 0.5);
+  amb.crowd.gain.setTargetAtTime(active ? 0.32 * folk : 0, t, 0.5);
   if (active && near > 0.45 && pop >= 8 && night < 0.3 && t > amb.life) {
     amb.life = t + 5 + Math.random() * 9;
     const r = Math.random();
