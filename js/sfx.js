@@ -24,7 +24,9 @@ function init() {
 const ok = () => on && init() && (ctx.state !== 'suspended' || (ctx.resume(), true));
 
 /** 音程つきの音。type: 波形, a: 立ち上がり, d: 減衰, slide: 終点の周波数 */
-function tone(f, { at = 0, d = 0.25, a = 0.005, vol = 0.2, type = 'sine', slide = 0, rev = 0.3, lp = 0 } = {}) {
+function tone(f, { at = 0, d = 0.25, a = 0.005, vol = 0.2, type = 'sine', slide = 0, rev = 0.3, lp = 0, over = true } = {}) {
+  // 低い音は小さなスピーカーでは出ないので、3倍音を重ねて輪郭を聞こえるようにする
+  if (over && f < 170 && type === 'sine') { const k = f < 90 ? 6 : 4; tone(f * k, { at, d: d * 0.8, a, vol: vol * 0.5, type: 'triangle', slide: slide ? slide * k : 0, rev, over: false }); tone(f * k * 1.5, { at, d: d * 0.5, a, vol: vol * 0.22, type: 'triangle', slide: slide ? slide * k * 1.5 : 0, rev, over: false }); }
   const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t);
   if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
@@ -38,7 +40,9 @@ function tone(f, { at = 0, d = 0.25, a = 0.005, vol = 0.2, type = 'sine', slide 
   o.start(t); o.stop(t + a + d + 0.05);
 }
 /** ノイズ（打撃・風・土煙など）。f: フィルタ周波数, q: 鋭さ */
-function noise({ at = 0, d = 0.15, vol = 0.2, f = 1200, q = 1, type = 'bandpass', slide = 0, rev = 0.2, a = 0.003 } = {}) {
+function noise({ at = 0, d = 0.15, vol = 0.2, f = 1200, q = 1, type = 'bandpass', slide = 0, rev = 0.2, a = 0.003, over = true } = {}) {
+  // こもった低い雑音にも、中音の成分を少し重ねる
+  if (over && type === 'lowpass' && f < 1000) noise({ at, d: d * 0.8, vol: vol * 1.3, f: 620, q: 0.7, slide: slide ? Math.max(260, slide * 4) : 0, rev, a, over: false });
   const t = ctx.currentTime + at, s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = noiseBuf; s.loop = true;
   fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
@@ -51,7 +55,7 @@ function noise({ at = 0, d = 0.15, vol = 0.2, f = 1200, q = 1, type = 'bandpass'
   s.start(t, Math.random()); s.stop(t + a + d + 0.05);
 }
 const bell = (f, at = 0, vol = 0.14, d = 0.9) => { tone(f, { at, d, vol, rev: 0.6 }); tone(f * 2.76, { at, d: d * 0.5, vol: vol * 0.35, rev: 0.6 }); tone(f * 5.4, { at, d: d * 0.25, vol: vol * 0.15, rev: 0.5 }); };
-const knock = (at, f = 180, vol = 0.3) => { noise({ at, d: 0.05, vol, f: f * 6, q: 2 }); tone(f, { at, d: 0.09, vol, type: 'triangle', slide: f * 0.6, rev: 0.15 }); };
+const knock = (at, f = 180, vol = 0.3) => { noise({ at, d: 0.06, vol: vol * 1.5, f: f * 6, q: 2 }); tone(f, { at, d: 0.09, vol, type: 'triangle', slide: f * 0.6, rev: 0.15 }); tone(f * 4.2, { at, d: 0.07, vol: vol * 0.7, type: 'triangle', slide: f * 3, rev: 0.2, over: false }); };
 const clang = (at, f = 520, vol = 0.16) => { for (const m of [1, 1.51, 2.63, 3.94]) tone(f * m, { at, d: 0.35 / m + 0.1, vol: vol / m, type: 'square', lp: 5000, rev: 0.5 }); noise({ at, d: 0.03, vol: vol, f: 5000, q: 0.7 }); };
 const brass = (f, at, d, vol = 0.1) => { tone(f, { at, d, a: 0.04, vol, type: 'sawtooth', lp: 1700, rev: 0.5 }); tone(f * 1.005, { at, d, a: 0.04, vol: vol * 0.7, type: 'sawtooth', lp: 1300, rev: 0.5 }); };
 
