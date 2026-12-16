@@ -1,6 +1,12 @@
 // 街の情景：その場で演技する小さな場面（建設現場・踊り・祭り・露店など）を出し入れする（モデルは scenes.js）
 import * as THREE from 'three';
-import { SCENES, createScene } from './scenes.js';
+import { SCENES as BASE, createScene as baseScene } from './scenes.js';
+import { SEASONAL, createSeasonal } from './seasonal.js';
+import { SEASON_TICKS } from './data.js';
+// 季節の情景も同じ仕組みで扱う
+const SCENES = { ...BASE, ...SEASONAL };
+const createScene = (id) => (SEASONAL[id] ? createSeasonal(id) : baseScene(id));
+const seasonOf = (s) => Math.floor(s.tick / SEASON_TICKS) % 4;
 import { TERRAIN as T, FEAT } from './data.js';
 import { inTerr } from './sim.js';
 
@@ -72,6 +78,9 @@ export class Stage {
     }
     if (party || happy) { put('festival', free, party ? 3 : 1, { life: party ? this.party : 40 }); put('parade', free, party ? 3 : 1, { life: party ? this.party : 40 }); }
     if (markets.length) put('market_stall', free.filter((i) => markets.some((m) => Math.abs((m % s.w) - (i % s.w)) <= 2 && Math.abs(((m / s.w) | 0) - ((i / s.w) | 0)) <= 2)), Math.min(3, markets.length));
+    // 季節の情景：その季節のものから、昼に2〜3か所
+    if (night < 0.3) { const se = seasonOf(s); for (const id in SEASONAL) if (SEASONAL[id].season === se) put(id, id === 'splash' ? (shore.length ? shore : free) : free, 1, { life: 30 + rnd() * 20 }); }
+    else if (seasonOf(s) === 3) put('warmfire', free, 2, { life: 30 });
     if (night < 0.3) { put('children_play', free, 2); put('storyteller', free, 1); put('picnic', free, 2); put('fishing', shore, 2); }
     else put('stargazer', free, 2);
   }
@@ -86,7 +95,7 @@ export class Stage {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const a = this.list[i], o = a.obj;
       // 場所に建物が建った・時間切れ・時代遅れになったら片付ける
-      if (!a.dead && (this.t > a.until || (a.key !== 'build' && a.tile != null && a.id !== 'dance_fire' && s.b[a.tile]) || (a.id === 'dance_fire' && !s.b[a.tile]) || s.era > SCENES[a.id].eraMax)) a.dead = this.t;
+      if (!a.dead && (this.t > a.until || (a.key !== 'build' && a.tile != null && a.id !== 'dance_fire' && s.b[a.tile]) || (a.id === 'dance_fire' && !s.b[a.tile]) || s.era > SCENES[a.id].eraMax || (SCENES[a.id].season != null && SCENES[a.id].season !== seasonOf(s)))) a.dead = this.t;
       if (a.dead) {
         const k = 1 - (this.t - a.dead) / 0.4;
         if (k <= 0) { this.g.remove(o); this.list.splice(i, 1); continue; }
