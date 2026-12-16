@@ -61,8 +61,10 @@ export class Ambient {
   caravan(s) {
     const c = this.cen;
     if (!c || c.roads.length < 3 || s.era < 1) return;
-    let far = c.roads[0], fd = -1;
-    for (const r of c.roads) { const d = Math.hypot((r % s.w) - s.cx, ((r / s.w) | 0) - s.cy); if (d > fd) { fd = d; far = r; } }
+    const rd = this.#roadDist(s);
+    let far = null, fd = 1;
+    for (const r of c.roads) if (rd[r] > fd) { fd = rd[r]; far = r; }
+    if (far == null) return;
     for (let k = 0; k < 3; k++) {
       const n = this.list.length;
       this.#spawn(s, 'land');
@@ -155,6 +157,23 @@ export class Ambient {
     return true;
   }
 
+  /** 集落から道づたいの歩数（1=集落。届かない道は0）。道の数が変わったら作り直す */
+  #roadDist(s) {
+    const n = this.cen.roads.length;
+    if (this.rd && this.rdN === n) return this.rd;
+    const d = new Uint16Array(s.w * s.h), q = [s.cy * s.w + s.cx];
+    d[q[0]] = 1;
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % s.w, y = (i / s.w) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, j = ny * s.w + nx;
+        if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || d[j] || !s.b[j] || !(B[s.b[j].id].road || B[s.b[j].id].gate)) continue;
+        d[j] = d[i] + 1; q.push(j);
+      }
+    }
+    this.rd = d; this.rdN = n;
+    return d;
+  }
   /** 道の上を隣の道タイルへ進む（右側通行。行き止まりでは引き返す） */
   #nextRoad(s, a) {
     const x = a.rt % s.w, y = (a.rt / s.w) | 0, opts = [];
@@ -165,7 +184,10 @@ export class Ambient {
     }
     if (!opts.length) return false;
     const fwd = opts.filter((o) => o[2] !== a.prev);
-    const o = (a.pref && fwd.find((q) => q[0] === a.pref[0] && q[1] === a.pref[1] && rnd() < 0.7)) || (fwd.length ? pick(fwd) : opts[0]);
+    // 隊商は道のりで集落に近づく道を選び、着いたら荷を下ろして待つ
+    const cd = a.until && this.#roadDist(s);
+    if (cd && cd[a.rt] === 1) { a.until = Math.min(a.until, this.t + 8); return false; }
+    const o = (cd && opts.filter((q) => cd[q[2]] > 0).sort((p, q) => cd[p[2]] - cd[q[2]])[0]) || (a.pref && fwd.find((q) => q[0] === a.pref[0] && q[1] === a.pref[1] && rnd() < 0.7)) || (fwd.length ? pick(fwd) : opts[0]);
     a.pref = o; a.prev = a.rt; a.rt = o[2];
     const side = a.slot === 'land' ? 0.2 : 0.36;
     a.tx = (o[2] % s.w) + 0.5 - o[1] * side; a.tz = ((o[2] / s.w) | 0) + 0.5 + o[0] * side;
