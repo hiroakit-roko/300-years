@@ -568,7 +568,7 @@ function onTile(x, y) {
   if (B[tool]) {
     const c = S.place(s, tool, x, y);
     after(c.ok, 'build', B[tool].cat);
-    if (c.ok) { view.direct({ x: x + 0.5, z: y + 0.5 }, 5, 6, 1); view.stage.construct(x, y, s.era); view.burst(x, y, B[tool].cat === 'wonder' ? 26 : 12); if (B[tool].cat === 'wonder') view.fireworks(5); }
+    if (c.ok) { const pd = B[tool]; if (pd?.bridge) tell('bridge'); else if (pd?.tw) tell('tower'); else if (pd?.cat === 'wonder') tell('wonder'); view.direct({ x: x + 0.5, z: y + 0.5 }, 5, 6, 1); view.stage.construct(x, y, s.era); view.burst(x, y, B[tool].cat === 'wonder' ? 26 : 12); if (B[tool].cat === 'wonder') view.fireworks(5); }
     if (!c.ok) flashTip(whyText(c, tool), x, y);
     if (c.ok && B[tool].unique) setTool(tool);
     return;
@@ -861,7 +861,7 @@ function frame(now) {
     sfx.ambient({ era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s) });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
     view.setWeather(cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.winter ? 'snow' : view.autoWeather);
-    if (S.season(s) !== lastSeason) { if (lastSeason >= 0) { S.log(s, SEASONS[S.season(s)].icon, SEASONS[S.season(s)].name); sfx.season?.(S.season(s)); } lastSeason = S.season(s); if (lastSeason === 3) tell('winter'); }
+    if (S.season(s) !== lastSeason) { if (lastSeason >= 0) { S.log(s, SEASONS[S.season(s)].icon, SEASONS[S.season(s)].name); sfx.season?.(S.season(s)); } lastSeason = S.season(s); if (lastSeason === 3) tell('winter'); else if (lastSeason === 0 && s.tick > 100) tell('spring'); }
   }
 }
 
