@@ -420,6 +420,8 @@ function showPending() {
 
 function showEnd() {
   const sc = S.score(s), win = s.over === 'win';
+  // 時代ごとの自己最速（到達した年）と比べる。記録の更新は一度だけ
+  const prevBest = (s.recBase ||= [...(meta.eraAt || [])]);
   const end = win ? STORY.win : { img: `img/era-${s.era}.jpg`, text: s.over === 'time' ? STORY.time[s.era] : STORY.lose };
   if (!s.scored) {
     s.scored = true;
@@ -427,13 +429,14 @@ function showEnd() {
     meta.eraBest = Math.max(meta.eraBest || 0, s.era);
     if (win) meta.fast = Math.min(meta.fast || 999, Math.ceil(S.age(s)));
     if (win) meta.wins++;
+    meta.eraAt = ERAS.map((_, i) => { const a = s.eraAt?.[i], b = prevBest[i]; return a == null ? b ?? null : b == null ? a : Math.min(a, b); });
     writeJSON(META, meta);
     localStorage.removeItem(SAVE);
   }
   $('#modal').hidden = false;
   $('#modalBox').dataset.key = 'end';
   $('#modalBox').innerHTML = `<div class="story end"><img src="${end.img}" alt=""><p>${end.text}</p></div><div class="mh ${win ? 'good' : 'bad'}"><b>${ERAS[s.era].icon} ${ERAS[s.era].name} · ${Math.floor(S.age(s))}年目</b></div>
-    <div class="tl">${(s.eraAt || [0]).map((y, i) => (y == null ? '' : `<span><i>${ERAS[i].icon}</i>${y}年</span>`)).join('')}</div>
+    <div class="tl">${(s.eraAt || [0]).map((y, i) => (y == null ? '' : `<span${i > 0 && prevBest[i] != null && y < prevBest[i] ? ' class="rec"' : ''}><i>${ERAS[i].icon}</i>${y}年${i > 0 && prevBest[i] != null && y !== prevBest[i] ? `<small class="${y < prevBest[i] ? 'up' : 'dn'}">${y < prevBest[i] ? '▲' : '▼'}${Math.abs(y - prevBest[i])}</small>` : i > 0 && prevBest[i] == null ? '<small class="up">★</small>' : ''}</span>`)).join('')}</div>
     <div class="ks ctr">${sc.parts.map((p) => `<span class="k">${p.icon} ${fmt(p.v)}</span>`).join('')}</div>
     <div class="score">${fmt(sc.total)}<small>🏆 ${fmt(meta.best)}</small></div>
     <div class="lp">⭐ +${sc.lp}</div>

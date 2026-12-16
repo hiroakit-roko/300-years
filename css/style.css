@@ -330,3 +330,9 @@ body.cine #mini { opacity: 0; pointer-events: none; }
 
 #btnHeat.on { background: #2f6b3a; border-color: #7dff9a; }
 body.cine #btnHeat { display: none; }
+
+/* 結末の年表：自己最速との差 */
+.tl span.rec { color: #ffd166; }
+.tl small { margin-left: 4px; font-size: 0.78em; }
+.tl small.up { color: #7ee08a; }
+.tl small.dn { color: #ff8a7a; }
