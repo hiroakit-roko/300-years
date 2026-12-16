@@ -121,6 +121,8 @@ const S = {
   },
   fall(foe) { tone(foe ? 200 : 330, { d: 0.22, vol: 0.1, type: 'sawtooth', lp: 900, slide: foe ? 70 : 160, rev: 0.2 }); },
   /** 敵襲の角笛 */
+  /** バケツの水をかける音 */
+  splash() { noise({ d: 0.22, vol: 0.09, f: 1500 + Math.random() * 500, q: 0.7, slide: 700, rev: 0.25, a: 0.01 }); noise({ at: 0.05, d: 0.3, vol: 0.05, f: 3400, q: 0.8, slide: 1800, rev: 0.3, a: 0.02 }); },
   /** 消火：水をかけて「ジュッ」と消える */
   douse() { noise({ d: 0.12, vol: 0.14, f: 900, q: 0.6 }); noise({ at: 0.06, d: 0.7, vol: 0.2, f: 3200, q: 0.9, slide: 1300, rev: 0.3, a: 0.02 }); tone(520, { at: 0.02, d: 0.18, vol: 0.05, slide: 240 }); },
   /** 半鐘：火事の知らせ。速い連打 */

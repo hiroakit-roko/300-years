@@ -217,15 +217,18 @@ function fires(s, dt) {
     const b = s.b[i];
     if (!b || !b.fire) continue;
     const x = i % s.w, y = (i / s.w) | 0;
-    let wet = watered(s, x, y) ? 3 : 1;
+    let wet = watered(s, x, y) ? 3 : 1, open = 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
       const j = ny * s.w + nx;
       if (s.terrain[j] === T.WATER && !s.b[j]) wet = Math.max(wet, 2.5);
+      else if (s.terrain[j] !== T.MOUNTAIN && (!s.b[j] || s.b[j].id === 'road')) open++;   // 住民が消火に入れる側
       else if (rnd() < 0.06 * dt && !watered(s, nx, ny)) ignite(s, j);
     }
     const help = s.units.some((u) => !u.down && Math.hypot(u.x - x - 0.5, u.y - y - 0.5) <= 1.8) ? 5 : 1;
-    b.fire -= dt * wet * help;
+    const room = open >= 2;   // 二方が空いていれば、住民の消火が間に合う
+    b.fire -= dt * wet * help * (room ? 1.5 : 1);
+    if (open) { b.spl = (b.spl || 0) + dt; if (b.spl > 1.1) { b.spl = 0; events.push({ t: 'splash', x, y }); } }
     if (b.fire <= 0) { delete b.fire; b.burnt = s.tick; if (help > 1 || wet > 1) events.push({ t: 'doused', x, y }); continue; }
     hurtBld(s, i, bldMaxHp(B[b.id]) * 0.1 * dt, true);
   }
