@@ -297,7 +297,7 @@ export function siteInfo(s, def, x, y) {
   if ((def.id === 'farm' || def.id === 'gatherer') && s.feat[y * s.w + x] === FEAT.FERTILE) m += 0.5;
   m = isHome(def) ? auraMult(s, def, x, y) : Math.max(0.2, m + auraMult(s, def, x, y) - 1);
   const rd = usesRoad(def) && roadLinked(s, x, y);
-  if (rd) m *= 1.15;
+  if (rd) m *= 1 + 0.15 * (s.st?.flow ?? 1);   // 道が混むと効果が薄れる
   const h = heroOf(s);
   const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
   if (led) m *= 1.25;
@@ -370,6 +370,10 @@ export function recalc(s) {
   if (s.pop > housing) happy -= 15;
   for (const m of s.mods) if (m.k === 'happy') happy += m.add;
   happy = Math.round(clamp(happy, 0, 100));
+  // 交通：道1マスで建物2軒ぶんをさばける。足りないと混雑して道の効果が落ちる
+  let roadN = 0, linked = 0;
+  for (const b of s.b) { if (!b) continue; if (B[b.id].road) roadN++; else if (b.rd) linked++; }
+  const flow = linked ? Math.min(1, (roadN * 2) / linked) : 1;
   let store = STORE_BASE[s.era], ucap = 0;
   const keep = {};
   for (const b of s.b) {
@@ -380,7 +384,7 @@ export function recalc(s) {
     for (const r in def.keep || {}) keep[r] = (keep[r] || 0) + def.keep[r];
   }
   for (const u of s.units || []) for (const r in UNITS[u.type].keep || {}) keep[r] = (keep[r] || 0) + UNITS[u.type].keep[r];
-  s.st = { store, ucap, keep, housing, jobs, powerS: Math.round(powerS), powerD, wr, wrc, need, pr, amenity, defense, poll, happy, hospitals, counts };
+  s.st = { flow, roadN, linked, store, ucap, keep, housing, jobs, powerS: Math.round(powerS), powerD, wr, wrc, need, pr, amenity, defense, poll, happy, hospitals, counts };
   return s.st;
 }
 const multOf = (fx, def) => (fx.mult[def.id] || 1) * (fx.mult['cat:' + def.cat] || 1);

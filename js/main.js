@@ -80,6 +80,7 @@ function renderTop() {
   h += `<span class="chip${st.happy < 40 ? ' warn' : ''}" data-tip="happy">${face}<b>${st.happy}</b></span>`;
   h += `<span class="chip" data-tip="defense">🛡️<b>${st.defense}</b></span>`;
   if (st.powerS || st.powerD) h += `<span class="chip${st.pr < 0.99 ? ' warn' : ''}" data-tip="power">⚡<b>${st.powerS}</b><small>/${st.powerD}</small></span>`;
+  if (st.linked) h += `<span class="chip${st.flow < 0.99 ? ' warn' : ''}" data-tip="flow">${st.flow < 0.6 ? '🚧' : '🛣️'}<b>${Math.round(st.flow * 100)}%</b></span>`;
   if (st.poll > 0) h += `<span class="chip" data-tip="poll">☁️<b>${Math.round(st.poll)}</b></span>`;
   if (s.starving) h += '<span class="chip warn">🍖✖</span>';
   for (const m of s.mods) h += `<span class="chip mod">${m.icon || '⏱'}<small>${m.until - s.tick}</small></span>`;
@@ -229,7 +230,7 @@ function renderInfo() {
   const same = s.st.counts[b.id] || 0;
   let h = `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><button class="ibtn sm" data-act="close">✕</button></div>`;
   if (d.workers || d.need != null || d.power < 0 || d.cons) h += `<div class="eff"><i style="width:${Math.round(b.eff * 100)}%" class="${b.eff < 0.5 ? 'low' : ''}"></i></div>`;
-  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}${b.rd ? '<span class="k plus" data-tip="road">🛣️+15%</span>' : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div><div class="acts">`;
+  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}${b.rd ? `<span class="k plus" data-tip="road">🛣️+${Math.round(15 * s.st.flow)}%</span>` : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div><div class="acts">`;
   if (up) {
     h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<span class="cost">${costHTML(up.cost)}</span></button>`;
     if (same > 1) h += `<button data-act="upall" class="${up.ok ? '' : 'na'}">⬆×${same}</button>`;

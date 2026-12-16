@@ -115,6 +115,7 @@ export const TIPS = {
   defense: '守りの固さ。大侵攻などの災厄に耐える力。兵舎・城・塔で上がる。',
   power: '電力の供給 / 需要。足りないと電気を使う建物が止まる。',
   poll: '汚染。多いと幸福が下がる。公園で減らせる。',
+  flow: '道の流れ。道1マスで建物2軒ぶん。つないだ建物に対して道が少ないと混雑し、道の効果（+15%）が薄れる。道を延ばすと解消する。',
   army: '兵の数 / 養える数。兵舎や城を建てると増やせる。',
   life: '主人公の残り寿命。0になる前に時空船を飛ばす。',
 };
@@ -189,7 +190,7 @@ export const BUILDINGS = {
   stonewall: { name: '城壁', icon: '🧱', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 25 }, hp: 700, wall: true, defense: 1, tip: '壊されにくい壁。すき間に塔を置いて敵を集める。' },
 
   // 道・倉庫
-  road: { name: '道', icon: '🛣️', cat: 'logi', era: 0, cost: { wood: 2 }, road: true, hp: 9999, tip: '集落から道でつながった建物は産出・収容+15%。兵は道の上を速く進む（敵も）。' },
+  road: { name: '道', icon: '🛣️', cat: 'logi', era: 0, cost: { wood: 2 }, road: true, hp: 9999, tip: '集落から道でつながった建物は産出・収容+15%。道1マスで2軒まで。足りないと混雑して効果が薄れる。兵は道の上を速く進む（敵も）。' },
   storehouse: { name: '貯蔵庫', icon: '📦', cat: 'logi', era: 0, cost: { wood: 25 }, store: 250, up: 'warehouse', tip: '資源の上限を増やす。上限を超えた分は捨てられる。' },
   warehouse: { name: '倉庫', icon: '🏚️', cat: 'logi', era: 2, tech: 'guilds', cost: { wood: 120, stone: 80 }, store: 1500, keep: { gold: 0.1 }, up: 'depot', tip: '資源の上限を増やす。' },
   depot: { name: '物流倉庫', icon: '🏗️', cat: 'logi', era: 4, tech: 'steam', cost: { stone: 300, metal: 200 }, store: 8000, keep: { gold: 0.5 }, up: 'vault', tip: '資源の上限を増やす。' },
