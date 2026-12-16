@@ -197,7 +197,10 @@ export class WarView {
         live.add(i);
         let bar = this.bbars.get(i);
         if (!bar) { bar = new Bar(this.g, '#ffb14a'); this.bbars.set(i, bar); }
-        bar.set((i % s.w) + 0.5 + ox, 0.95, ((i / s.w) | 0) + 0.5 + oz, b.hp / bldMaxHp(B[b.id]), true, 0.6);
+        const k = b.hp / bldMaxHp(B[b.id]);
+        bar.set((i % s.w) + 0.5 + ox, 0.95, ((i / s.w) | 0) + 0.5 + oz, k, true, 0.6);
+        // 傷んだ建物は煙を上げ、半分を切ると燃える
+        if (k < 0.8 && !B[b.id].road && (k < 0.5 || Math.random() < 0.5)) this.view.smoke((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, k < 0.5);
       }
       for (const [i, bar] of this.bbars) if (!live.has(i)) { bar.dispose(this.g); this.bbars.delete(i); }
     }

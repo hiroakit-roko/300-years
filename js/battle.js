@@ -139,7 +139,7 @@ function spawn(s) {
 }
 function endRaid(s) {
   const r = s.raid, win = !r.fled;
-  const gold = Math.round(8 * Math.pow(s.era + 1, 2.2) * (r.killed || 0) * 0.5);
+  const gold = Math.round(8 * Math.pow(s.era + 1, 2.2) * (r.killed || 0) * 0.5 * (r.plan.ambush ? 1.5 : 1));
   if (r.killed) s.res.gold += gold;
   log(s, win ? '🛡️' : '💢', win ? `侵攻を退けた 💰+${gold}` : `略奪された（${r.fled}）`, win ? 'good' : 'bad');
   events.push({ t: 'end', win });
@@ -225,6 +225,16 @@ export function step(s, dt) {
   const r = s.raid, hero = s.units.find((u) => u.type === 'hero');
   // 侵攻の予告 → 開始 → 終了
   if (!r.live && !r.plan && s.tick >= r.at - RAID.warn) plan(s);
+  if (!r.live && r.plan && s.tick < r.at) {
+    // 奇襲：予告のうちに兵が野営地へ踏み込むと、敵は支度の整わないまま（6割の数で）戦いになる
+    const u = s.units.find((q) => !q.down && Math.hypot(q.x - r.plan.x - 0.5, q.y - r.plan.y - 0.5) <= 3);
+    if (u) {
+      r.plan.list.length = Math.max(1, Math.ceil(r.plan.list.length * 0.6));
+      r.plan.total = r.plan.list.length; r.plan.ambush = true; r.at = s.tick;
+      log(s, '🗡️', `奇襲！ 敵は ${r.plan.total} に減った`, 'good');
+      events.push({ t: 'ambush' });
+    }
+  }
   if (!r.live && r.plan && s.tick >= r.at) { r.live = true; r.gap = 0; r.killed = 0; r.fled = 0; events.push({ t: 'start' }); }
   if (r.live && r.plan.list.length) { r.gap -= dt; if (r.gap <= 0) { spawn(s); r.gap = 0.45 + rnd() * 0.5; } }
   if (r.live && !r.plan.list.length && !s.foes.length) endRaid(s);

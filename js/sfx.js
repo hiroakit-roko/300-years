@@ -118,6 +118,13 @@ const S = {
   fall(foe) { tone(foe ? 200 : 330, { d: 0.22, vol: 0.1, type: 'sawtooth', lp: 900, slide: foe ? 70 : 160, rev: 0.2 }); },
   /** 敵襲の角笛 */
   horn() { brass(147, 0, 0.9, 0.14); brass(147 * 1.5, 0.05, 0.9, 0.06); brass(131, 1.0, 1.3, 0.14); tone(55, { d: 2.2, vol: 0.18, a: 0.2 }); },
+  /** 侵攻中の陣太鼓（2秒ぶん） */
+  drums() {
+    for (const [at, f, v] of [[0, 62, 0.3], [0.5, 62, 0.22], [0.75, 62, 0.16], [1, 70, 0.3], [1.5, 62, 0.22]]) { tone(f, { at, d: 0.3, vol: v, slide: f * 0.6, rev: 0.35 }); noise({ at, d: 0.06, vol: v * 0.3, f: 220, type: 'lowpass', rev: 0.3 }); }
+    brass(98, 0, 1.8, 0.035); brass(147, 1, 0.8, 0.025);
+  },
+  /** 建物が燃える音 */
+  crackle() { for (let i = 0; i < 5; i++) noise({ at: Math.random() * 0.5, d: 0.03, vol: 0.05, f: 2500 + Math.random() * 3000, q: 2, rev: 0.2 }); noise({ d: 0.6, vol: 0.03, f: 400, type: 'lowpass' }); },
   story() { bell(392, 0, 0.07, 1.6); bell(587, 0.12, 0.06, 1.6); },
   quest() { S.coin(); bell(1319, 0.2, 0.07, 0.8); },
 };

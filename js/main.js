@@ -143,7 +143,7 @@ function raidArrow() {
   el.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dy, dx)}rad)`;
 }
 /** battle.js の出来事を、画面と音に反映する */
-let shotAt = 0;
+let shotAt = 0, drumAt = 0;
 function warEvents() {
   let razed = false;
   for (const e of Bt.events.splice(0)) {
@@ -155,6 +155,7 @@ function warEvents() {
     else if (e.t === 'start') { sfx.warn(); music.battle?.(true); }
     else if (e.t === 'end') { music.battle?.(false); if (e.win) { sfx.crisis(true); view.fireworks(5); view.stage.celebrate(30); } else sfx.crisis(false); }
     else if (e.t === 'down') sfx.bad();
+    else if (e.t === 'ambush') { sfx.good(); sfx.horn(); }
     else if (e.t === 'loot') sfx.coin();
   }
   if (razed) { view.sync(s); renderAll(); if (tool) refreshSites(); }
@@ -689,7 +690,7 @@ function hintText(key) {
   }
   if (key === 'hero') return `<b>🧑‍🔬 主人公</b><p>${UNITS.hero.tip}</p><p>押すと選択（H キー）。</p>`;
   if (key === 'army') return `<b>⚔️ 兵</b><p>${TIPS.army}</p><p>押すと全員を選択（G キー）。</p>`;
-  if (key === 'raid') return '<b>⚔️ 侵攻</b><p>敵は赤い旗から集落を目指す。壁を避けてすき間や道を通り、ふさがれると壊しにくる。押すと現れる場所を映す。</p><p>蓄えが多いと敵が増える（💰）。</p>';
+  if (key === 'raid') return '<b>⚔️ 侵攻</b><p>敵は赤い旗から集落を目指す。壁を避けてすき間や道を通り、ふさがれると壊しにくる。押すと現れる場所を映す。</p><p>蓄えが多いと敵が増える（💰）。</p><p>予告のうちに兵を旗まで送ると奇襲になり、敵が6割に減って報酬が増える。ただし塔の助けは届かない。</p>';
   if (key === 'train') return '<b>訓練</b><p>兵を1体雇う。時代が進むと装備が自動で新しくなる。維持に食料や金がかかる。</p>';
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
   if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+25%。</p>';
@@ -749,6 +750,10 @@ function frame(now) {
   }
   view.update(dt, s && !s.over && $('#modal').hidden ? speed : 0.3);
   raidArrow();
+  if (s && s.raid?.live && !s.over && speed > 0 && $('#modal').hidden) {
+    const now = performance.now();
+    if (now > drumAt) { drumAt = now + 2000; sfx.drums(); if (s.b.some((b) => b && b.hp != null)) sfx.crackle(); }
+  }
   if (s && !$('#hud').hidden) {
     sfx.ambient({ era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;

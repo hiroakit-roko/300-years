@@ -491,6 +491,15 @@ export class View {
     }
   }
   /** 建てられる場所を光らせる list:[{x,y,m}] */
+  /** 傷んだ建物から上がる煙と炎 */
+  smoke(x, y, fire) {
+    const at = () => new THREE.Vector3(x + this.ox + (Math.random() - 0.5) * 0.5, 0.3 + Math.random() * 0.3, y + this.oz + (Math.random() - 0.5) * 0.5);
+    this.#emit(at(), '#4a4541', 0.42, 0.6, 1.8, 0.05);
+    if (fire) {
+      this.#emit(at(), '#3a3632', 0.5, 0.7, 1.9, 0.06);
+      for (let i = 0; i < 6; i++) this.#emit(at(), ['#ff9a2a', '#ffd166', '#ff5a1f'][i % 3], 0.5, 0.45, 0.7, 0.03);
+    }
+  }
   /** 建設・解体の土煙 */
   burst(x, y, n = 12, color = '#cdbb98') {
     const p = new THREE.Vector3();
