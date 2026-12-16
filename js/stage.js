@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { SCENES as BASE, createScene as baseScene } from './scenes.js';
 import { SEASONAL, createSeasonal } from './seasonal.js';
+import { FIRESCENES, createFireScene } from './firescene.js';
 import { SEASON_TICKS } from './data.js';
 // 季節の情景も同じ仕組みで扱う
-const SCENES = { ...BASE, ...SEASONAL };
-const createScene = (id) => (SEASONAL[id] ? createSeasonal(id) : baseScene(id));
+const SCENES = { ...BASE, ...SEASONAL, ...FIRESCENES };
+const createScene = (id) => (FIRESCENES[id] ? createFireScene(id) : SEASONAL[id] ? createSeasonal(id) : baseScene(id));
 const seasonOf = (s) => Math.floor(s.tick / SEASON_TICKS) % 4;
 import { TERRAIN as T, FEAT } from './data.js';
 import { inTerr } from './sim.js';
@@ -34,6 +35,20 @@ export class Stage {
     this.g.add(a.obj);
     this.list.push(a);
     return a;
+  }
+  /** 火事：燃えている建物のとなりの空き地に、消火する人々と野次馬を出す。火が消えたら片付く */
+  fire(s, x, y) {
+    const at = y * s.w + x;
+    let n = this.list.filter((a) => a.fireAt === at && !a.dead).length;
+    for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+      if (n >= 2) break;
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
+      const j = ny * s.w + nx;
+      if ((s.b[j] && s.b[j].id !== 'road') || s.terrain[j] === T.WATER || s.terrain[j] === T.MOUNTAIN) continue;
+      if (this.list.some((a) => a.key === 'fire' && !a.dead && Math.floor(a.x) === nx && Math.floor(a.z) === ny)) continue;
+      const a = this.#add(n ? 'gawk' : s.era < 4 ? 'brigade' : 'pump', nx + 0.5, ny + 0.5, { life: 40, rot: Math.atan2(-dx, -dy), sc: 1.15, key: 'fire' });
+      if (a) { a.fireAt = at; n++; }
+    }
   }
   /** 建物を建てた瞬間に、足場と職人を数秒出す */
   construct(x, y, era) {
@@ -94,6 +109,7 @@ export class Stage {
     if (this.acc > 2.5) { this.acc = 0; this.#plan(s, night); }
     for (let i = this.list.length - 1; i >= 0; i--) {
       const a = this.list[i], o = a.obj;
+      if (a.key === 'fire' && !a.dead && !s.b[a.fireAt]?.fire) a.until = Math.min(a.until, this.t + 1.2);
       // 場所に建物が建った・時間切れ・時代遅れになったら片付ける
       if (!a.dead && (this.t > a.until || (a.key !== 'build' && a.tile != null && a.id !== 'dance_fire' && s.b[a.tile]) || (a.id === 'dance_fire' && !s.b[a.tile]) || s.era > SCENES[a.id].eraMax || (SCENES[a.id].season != null && SCENES[a.id].season !== seasonOf(s)))) a.dead = this.t;
       if (a.dead) {
