@@ -948,7 +948,9 @@ export class View {
       if (this.bow.visible) {
         // カメラの向こう側、地平の少し下を中心に立てる
         const dx = tg.x - this.camera.position.x, dz = tg.z - this.camera.position.z, d = Math.hypot(dx, dz) || 1;
-        this.bow.position.set(tg.x + (dx / d) * 3.5, -0.4, tg.z + (dz / d) * 3.5);
+        const bk = Math.min(1.6, Math.max(0.4, this.camera.position.distanceTo(tg) / 14.2));   // カメラの距離に合わせて、いつも画面に入る大きさにする
+        this.bow.scale.setScalar(bk);
+        this.bow.position.set(tg.x + (dx / d) * 3.5 * bk, -0.4 * bk, tg.z + (dz / d) * 3.5 * bk);
         this.bow.rotation.y = Math.atan2(dx, dz);
         for (const m of this.bow.children) m.material.opacity = this.bowK * 0.5;
       }
