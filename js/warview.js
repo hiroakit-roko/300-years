@@ -204,6 +204,7 @@ export class WarView {
         bar.set((i % s.w) + 0.5 + ox, 0.95, ((i / s.w) | 0) + 0.5 + oz, k, true, 0.6);
         // 傷んだ建物は煙を上げ、半分を切ると燃える
         if ((k < 0.8 || b.fire) && !B[b.id].road && (k < 0.5 || b.fire || Math.random() < 0.5)) this.view.smoke((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, k < 0.5 || !!b.fire);
+        if (b.fire) this.view.blaze((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5);
       }
       for (const [i, bar] of this.bbars) if (!live.has(i)) { bar.dispose(this.g); this.bbars.delete(i); }
     }
