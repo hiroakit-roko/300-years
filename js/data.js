@@ -78,7 +78,7 @@ export const STORY = {
 export const STORE_BASE = [150, 500, 1000, 2000, 5000, 12000, 30000, 60000];
 // 兵（時代で自動的に装備が変わる）。cost は1体の訓練費、keep は毎秒の維持費
 export const UNITS = {
-  hero: { name: '主人公', icon: '🧑‍🔬', hp: 60, dmg: 3, r: 0.6, cd: 0.8, sp: 1.3, tip: '近くの建物の産出+25%、近くの兵と塔の攻撃+30%。倒れても集落で起き上がる。' },
+  hero: { name: '主人公', icon: '🧑‍🔬', hp: 90, dmg: 5, r: 0.6, cd: 0.8, sp: 1.3, tip: '近くの建物の産出+25%、近くの兵と塔の攻撃+30%。倒れても集落で起き上がる。' },
   warrior: { name: '戦士', icon: '🪓', hp: 40, dmg: 5, r: 0.5, cd: 0.8, sp: 1.2, cost: { food: 30 }, keep: { food: 0.15 } },
   spearman: { name: '槍兵', icon: '🛡️', hp: 90, dmg: 11, r: 0.6, cd: 0.8, sp: 1.2, cost: { food: 50, metal: 10 }, keep: { food: 0.2 } },
   knight: { name: '騎士', icon: '⚔️', hp: 260, dmg: 28, r: 0.6, cd: 0.8, sp: 1.3, cost: { food: 80, metal: 40, gold: 30 }, keep: { food: 0.3, gold: 0.1 } },
@@ -185,6 +185,7 @@ export const BUILDINGS = {
   turret: { name: '機銃塔', icon: '🔫', cat: 'infra', era: 5, tech: 'massprod', cost: { metal: 500, gold: 600 }, defense: 40, hp: 2600, keep: { gold: 1 }, power: -3, tw: { r: 4, dmg: 45, cd: 0.25, shot: 'bullet' }, up: 'lasertower', tip: '連射で群れを止める。電力が要る。' },
   lasertower: { name: 'レーザー塔', icon: '🔆', cat: 'infra', era: 7, tech: 'fusion', cost: { metal: 2000, gold: 5000 }, defense: 100, hp: 7000, keep: { gold: 4 }, power: -15, tw: { r: 5, dmg: 420, cd: 0.8, shot: 'laser' }, tip: '長射程・高威力。電力が要る。' },
   palisade: { name: '柵', icon: '🪵', cat: 'infra', era: 0, tech: 'tools', cost: { wood: 6 }, hp: 90, wall: true, up: 'stonewall', tip: '敵の足を止める。敵はすき間や道を選んで進む。' },
+  gate: { name: '城門', icon: '⛩️', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 60, wood: 30 }, hp: 600, wall: true, gate: true, tip: '道をつないだまま壁を閉じられる。味方と住民は通れ、敵は通れない。' },
   stonewall: { name: '城壁', icon: '🧱', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 25 }, hp: 700, wall: true, defense: 1, tip: '壊されにくい壁。すき間に塔を置いて敵を集める。' },
 
   // 道・倉庫

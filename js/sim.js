@@ -263,7 +263,7 @@ function roadMap(s) {
       const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
       const j = ny * s.w + nx;
-      if (!ok[j] && s.b[j] && B[s.b[j].id].road) { ok[j] = 1; q.push(j); }
+      if (!ok[j] && s.b[j] && (B[s.b[j].id].road || B[s.b[j].id].gate)) { ok[j] = 1; q.push(j); }
     }
   }
   ROADS.set(s, ok);

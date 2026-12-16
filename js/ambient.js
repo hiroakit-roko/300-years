@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ACTORS, createActor } from './life.js';
 import { createScene } from './scenes.js';
-import { TERRAIN as T } from './data.js';
+import { TERRAIN as T, BUILDINGS as B } from './data.js';
 import { inTerr } from './sim.js';
 
 const rnd = Math.random;
@@ -38,18 +38,18 @@ export class Ambient {
   }
 
   #census(s) {
-    const blds = [], farms = [], water = [], wild = [];
+    const blds = [], farms = [], water = [], wild = [], roads = [];
     for (let i = 0; i < s.b.length; i++) {
       const x = i % s.w, y = (i / s.w) | 0, t = s.terrain[i];
-      if (s.b[i]) { blds.push(i); if (s.b[i].id === 'farm') farms.push(i); }
+      if (s.b[i]) { if (B[s.b[i].id].road) roads.push(i); else if (!B[s.b[i].id].wall) blds.push(i); if (s.b[i].id === 'farm') farms.push(i); }
       else if (t === T.WATER) water.push(i);
       else if (t !== T.MOUNTAIN && Math.hypot(x - s.cx, y - s.cy) < 6 + s.era * 2 + 5) wild.push(i);
     }
-    this.cen = { blds, farms, water, wild };
+    this.cen = { blds, farms, water, wild, roads };
     const k = this.k, era = s.era;
     return {
       person: blds.length > 1 ? Math.round(Math.min(64, Math.max(3, s.pop / 4)) * k) : 0,
-      land: era >= 1 && blds.length >= 8 ? Math.round(Math.min(14, blds.length / 10) * k) : 0,
+      land: era >= 1 && blds.length >= 8 ? Math.round(Math.min(18, blds.length / 10 + roads.length / 8) * k) : 0,
       farm: Math.round(Math.min(14, farms.length * 1.5) * k),
       animal: wild.length > 20 ? Math.round(Math.max(4, 11 - era) * k) : 0,
       water: water.length > 6 ? Math.round(Math.min(8, 1 + era / 2 + (s.st.counts.port || 0) + (s.st.counts.fisher || 0) / 2) * k) : 0,
@@ -66,6 +66,12 @@ export class Ambient {
       a.cx = (i % s.w) + (rnd() < 0.5 ? 0 : 1); a.cz = ((i / s.w) | 0) + (rnd() < 0.5 ? 0 : 1);
       a.x = a.cx; a.z = a.cz;
       a.off = slot === 'person' ? (rnd() - 0.5) * 0.1 : 0;
+      // 道があれば、乗り物は道を走り、人の半分は道の端を歩く
+      if (!hero && (slot === 'land' ? c.roads.length >= 5 : c.roads.length >= 3 && rnd() < 0.5)) {
+        const r = pick(c.roads);
+        a.road = true; a.rt = r; a.off = 0;
+        a.x = (r % s.w) + 0.5; a.z = ((r / s.w) | 0) + 0.5;
+      }
     } else if (slot === 'farm') {
       id = pick(this.#pool('animal', era, (q) => DOMESTIC.includes(q)));
       const i = pick(c.farms);
@@ -134,8 +140,30 @@ export class Ambient {
     return true;
   }
 
+  /** 道の上を隣の道タイルへ進む（右側通行。行き止まりでは引き返す） */
+  #nextRoad(s, a) {
+    const x = a.rt % s.w, y = (a.rt / s.w) | 0, opts = [];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy, j = ny * s.w + nx;
+      if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || !s.b[j] || !(B[s.b[j].id].road || B[s.b[j].id].gate || B[s.b[j].id].fixed)) continue;
+      opts.push([dx, dy, j]);
+    }
+    if (!opts.length) return false;
+    const fwd = opts.filter((o) => o[2] !== a.prev);
+    const o = (a.pref && fwd.find((q) => q[0] === a.pref[0] && q[1] === a.pref[1] && rnd() < 0.7)) || (fwd.length ? pick(fwd) : opts[0]);
+    a.pref = o; a.prev = a.rt; a.rt = o[2];
+    const side = a.slot === 'land' ? 0.2 : 0.36;
+    a.tx = (o[2] % s.w) + 0.5 - o[1] * side; a.tz = ((o[2] / s.w) | 0) + 0.5 + o[0] * side;
+    return true;
+  }
+
   #think(s, a) {
     const c = this.cen;
+    if (a.road) {
+      if (!s.b[a.rt]) { a.dead = this.t; return; }
+      if (this.#nextRoad(s, a)) a.go = true; else a.wait = 2 + rnd() * 3;
+      return;
+    }
     if (a.slot === 'person' || a.slot === 'land') {
       for (let k = 0; k < 6; k++) {
         const i = pick(c.blds), x = i % s.w, y = (i / s.w) | 0;
@@ -218,7 +246,9 @@ export class Ambient {
         const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = a.speed * dt * mv;
         if (d <= step || d < 1e-4) {
           a.x = a.tx; a.z = a.tz;
-          if (a.slot === 'person' || a.slot === 'land') {
+          if (a.road) {
+            if (rnd() < (a.slot === 'land' ? 0.04 : 0.12) || !s.b[a.rt] || !this.#nextRoad(s, a)) { a.go = false; a.wait = 1 + rnd() * 3; }
+          } else if (a.slot === 'person' || a.slot === 'land') {
             a.cx = a.tx; a.cz = a.tz;
             if (!this.#nextCorner(s, a)) { a.go = false; a.pref = null; a.wait = a.slot === 'land' ? 1 + rnd() * 3 : 1 + rnd() * 5 + (a.hero ? 5 : 0); }
           } else { a.go = false; a.wait = (a.slot === 'water' ? 2 : 1) + rnd() * 5; }

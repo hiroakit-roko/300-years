@@ -312,3 +312,7 @@ body.cine #btnCine { background: var(--gold); color: #10141c; }
 [data-tip] { cursor: help; }
 button[data-tip] { cursor: pointer; }
 body.cine #raid, body.cine #army, body.cine #unit, body.cine #hint { opacity: 0; pointer-events: none; }
+
+#raidArrow { position: fixed; z-index: 20; width: 40px; height: 40px; border-radius: 50%; background: #c8323ccc; border: 2px solid #ffb3b3; color: #fff; font-size: 20px; line-height: 1; display: flex; align-items: center; justify-content: center; animation: pulse 0.9s infinite; }
+#raidArrow[hidden] { display: none; }
+body.cine #raidArrow { opacity: 0; pointer-events: none; }

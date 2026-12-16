@@ -311,7 +311,7 @@ export class View {
       }
       if (b && (!m || key !== m.key)) {
         const def0 = B[b.id];
-        let g = def0.road ? createExtra(key) : def0.store ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
+        let g = def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
         if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
         walls = walls || !!(def0.wall || def0.tw);
         const x = i % s.w, y = (i / s.w) | 0;
@@ -532,6 +532,11 @@ export class View {
     for (const [i, m] of this.models) {
       if (!B[m.id].wall) continue;
       const x = i % s.w, y = (i / s.w) | 0;
+      if (B[m.id].gate) {
+        // 門は壁の並びに合わせて向きを決める（通路は壁と直交）
+        m.g.rotation.y = solid(x, y - 1) || solid(x, y + 1) ? Math.PI / 2 : 0;
+        continue;
+      }
       m.g.userData.link?.(solid(x, y - 1), solid(x + 1, y), solid(x, y + 1), solid(x - 1, y));
     }
   }
@@ -643,7 +648,7 @@ export class View {
   project(x, y, h = 0.6) {
     const v = new THREE.Vector3(x + 0.5 + this.ox, h, y + 0.5 + this.oz).project(this.camera);
     const r = this.canvas.getBoundingClientRect();
-    return { x: (v.x * 0.5 + 0.5) * r.width + r.left, y: (-v.y * 0.5 + 0.5) * r.height + r.top };
+    return { x: (v.x * 0.5 + 0.5) * r.width + r.left, y: (-v.y * 0.5 + 0.5) * r.height + r.top, z: v.z };
   }
 
   // ---------- パーティクル ----------

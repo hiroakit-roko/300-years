@@ -124,6 +124,23 @@ function moveUnits(pt) {
   view.war.flag(pt.x, pt.y, view.ox, view.oz);
   sfx.plant();
 }
+/** 敵の現れる場所が画面の外なら、その方向を画面の端の矢印で示す */
+function raidArrow() {
+  const el = $('#raidArrow'), r = s && !$('#hud').hidden && !s.over && Bt.raidInfo(s);
+  if (!r) { el.hidden = true; return; }
+  // 侵攻中は先頭の敵を指す
+  const f = r.live && s.foes[0];
+  const p = view.project(f ? f.x - 0.5 : r.x, f ? f.y - 0.5 : r.y, 0.3), m = 46;
+  const inside = p.z < 1 && p.x > m && p.y > m + 40 && p.x < innerWidth - m && p.y < innerHeight - m - 60;
+  el.hidden = inside;
+  if (inside) return;
+  const cx = innerWidth / 2, cy = innerHeight / 2;
+  let dx = p.x - cx, dy = p.y - cy;
+  if (p.z >= 1) { dx = -dx; dy = -dy; }
+  const k = Math.min((cx - m) / Math.abs(dx || 1e-6), (cy - m - 50) / Math.abs(dy || 1e-6));
+  el.style.left = cx + dx * k + 'px'; el.style.top = cy + dy * k + 'px';
+  el.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dy, dx)}rad)`;
+}
 /** battle.js の出来事を、画面と音に反映する */
 let shotAt = 0;
 function warEvents() {
@@ -602,6 +619,7 @@ document.addEventListener('click', (e) => {
   if (d.opt) { if (S.choose(s, +d.opt)) { sfx.click(); view.sync(s); renderAll(); toasts(); showPending(); save(); } else sfx.bad(); return; }
   if (d.end) return toTitle();
   if (t.id === 'btnMenu') return showMenu();
+  if (t.id === 'raidArrow') { const r = Bt.raidInfo(s); if (r) view.focus(r.x + 0.5, r.y + 0.5); return sfx.click(); }
   if (t.id === 'raid') { const r = Bt.raidInfo(s); if (r) view.focus(r.x + 0.5, r.y + 0.5); return sfx.click(); }
   if (d.unit) {
     if (d.unit === 'none') return selectUnits([]);
@@ -729,6 +747,7 @@ function frame(now) {
     if (px || pz) view.pan(px * dt * 60, pz * dt * 60);
   }
   view.update(dt, s && !s.over && $('#modal').hidden ? speed : 0.3);
+  raidArrow();
   if (s && !$('#hud').hidden) {
     sfx.ambient({ era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;

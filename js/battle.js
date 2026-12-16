@@ -128,9 +128,10 @@ function plan(s) {
     if (id === 'ram' && (list.filter((q) => q === 'ram').length >= 1 + Math.floor(n / 8) || k < 2)) id = kinds[0];
     list.push(id);
   }
-  r.plan = { x: spot.x, y: spot.y, list, total: n, rich: w > 0.6 };
+  if (r.n === 0) { list.length = 0; list.push(kinds[0], kinds[0]); }   // 初回は小手調べ
+  r.plan = { x: spot.x, y: spot.y, list, total: list.length, rich: w > 0.6 };
   events.push({ t: 'warn', x: spot.x, y: spot.y });
-  log(s, '⚔️', `敵が近づいている（${n}）`, 'bad');
+  log(s, '⚔️', `敵が近づいている（${list.length}）`, 'bad');
 }
 function spawn(s) {
   const r = s.raid, p = r.plan, id = p.list.pop(), def = FOES[id], k = 1 + r.n * 0.05;
