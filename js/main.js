@@ -68,7 +68,7 @@ function renderTop() {
   document.documentElement.style.setProperty('--era', e.color);
   // 次の時代の自己最速まであと何年か（過ぎたら赤い▼）。寿命の帯にも印を出す
   const nb = s.era < ERAS.length - 1 ? meta.eraAt?.[s.era + 1] : null, lead = nb == null ? 0 : nb - Math.floor(S.age(s));
-  const pace = nb == null ? '' : `<small class="pace ${lead >= 0 ? '' : 'dn'}">${ERAS[s.era + 1].icon}${lead >= 0 ? `⏱${lead}` : `▼${-lead}`}</small>`;
+  const pace = nb == null ? '' : `<small class="pace ${lead < 0 ? 'dn' : lead <= 5 ? 'soon' : ''}">${ERAS[s.era + 1].icon}${lead >= 0 ? `⏱${lead}` : `▼${-lead}`}</small>`;
   const ghost = nb == null ? '' : `<b class="ghost" style="left:${Math.max(0, 100 - (nb / LIFE.years) * 100)}%"></b>`;
   setHTML($('#eraChip'), `<span class="ic">${e.icon}</span><b>${e.name}</b><small data-tip="season">${SEASONS[S.season(s)].icon}</small><small class="${S.yearsLeft(s) <= 50 ? 'low' : ''}">⏳${S.yearsLeft(s)}年</small>${pace}<i class="life"><i style="width:${Math.max(0, 100 - (S.age(s) / LIFE.years) * 100)}%"></i>${ghost}</i>`);
   let h = '';

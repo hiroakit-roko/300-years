@@ -350,4 +350,6 @@ body.cine #btnHeat { display: none; }
 #eraChip small.pace { color: #ffd166; }
 #eraChip small.pace.dn { color: var(--ng); }
 #eraChip .life { overflow: visible; }
-#eraChip .life .ghost { position: absolute; top: -3px; width: 2px; height: 6px; background: #fff; box-shadow: 0 0 3px #000; }
+#eraChip .life .ghost { position: absolute; top: -5px; width: 3px; height: 8px; margin-left: -1px; border-radius: 1px; background: #fff; box-shadow: 0 0 3px #000; }
+#eraChip small.pace.soon { animation: paceSoon 0.9s ease-in-out infinite; }
+@keyframes paceSoon { 50% { opacity: 0.45; } }
