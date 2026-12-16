@@ -321,3 +321,9 @@ body.cine #raidArrow { opacity: 0; pointer-events: none; }
 #mini[hidden] { display: none; }
 body.cine #mini { opacity: 0; pointer-events: none; }
 @media (max-width: 720px) { #mini { display: none; } }
+#raid { white-space: nowrap; }
+@media (max-width: 720px) {
+  /* 狭い画面では、侵攻の表示を下の災厄バナーの上に寄せ、資源の列と重ならないようにする */
+  #raid { top: auto; bottom: 258px; max-width: calc(100vw - 20px); font-size: 12px; padding: 5px 10px; gap: 6px; }
+  #unit { left: 64px; right: 10px; width: auto; top: 150px; padding: 6px 10px; }
+}

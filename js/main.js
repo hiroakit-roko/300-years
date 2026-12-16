@@ -174,7 +174,7 @@ function raidArrow() {
   if (!r) { el.hidden = true; return; }
   // 侵攻中は先頭の敵を指す
   const f = r.live && s.foes[0];
-  const p = view.project(f ? f.x - 0.5 : r.x, f ? f.y - 0.5 : r.y, 0.3), m = 46;
+  const p = view.project(f ? f.x - 0.5 : r.x, f ? f.y - 0.5 : r.y, 0.3), m = innerWidth < 720 ? 84 : 46;
   const inside = p.z < 1 && p.x > m && p.y > m + 40 && p.x < innerWidth - m && p.y < innerHeight - m - 60;
   el.hidden = inside;
   if (inside) return;
