@@ -223,7 +223,12 @@ function around(s, x, y) {
 /** 立地による倍率（住居は収容力、それ以外は産出） */
 function auraMult(s, def, x, y) {
   const a = around(s, x, y);
-  if (isHome(def)) return clamp(1 + 0.15 * Math.min(4, a.good) - 0.2 * Math.min(3, a.bad), 0.4, 1.6);
+  if (isHome(def)) {
+    // 水辺・森の隣は住み心地がよい
+    let water = 0, forest = 0;
+    eachAdj(s, x, y, (i) => { if (s.b[i]) return; if (s.terrain[i] === T.WATER) water = 1; else if (s.terrain[i] === T.FOREST) forest = 1; });
+    return clamp(1 + 0.15 * Math.min(4, a.good) - 0.2 * Math.min(3, a.bad) + 0.1 * (water + forest), 0.4, 1.8);
+  }
   let m = 0;
   if (def.cat === 'food' && def.workers) m -= 0.15 * Math.min(3, a.smoke);   // 煙のそばの畑や漁場は減産
   if (def.prod && def.cat !== 'wonder' && a.wonder) m += 0.1;                 // 名所のそばは活気づく

@@ -315,6 +315,7 @@ export class View {
         if (!instant) { g.scale.setScalar(0.01); this.#puff(g.position, 8, '#d8c7a0'); }
       }
     }
+    this.#glow(s);
     // 稼働していない建物にアイコン
     for (const [i, m] of this.models) {
       const b = s.b[i], def = B[m.id];
@@ -398,6 +399,14 @@ export class View {
     // 住民・動物・乗り物
     this.ambient = new Ambient(this.scene, matchMedia('(pointer: coarse)').matches);
     this.stage = new Stage(this.scene, matchMedia('(pointer: coarse)').matches);
+    // 夜の灯り
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(600 * 3), 3));
+    gg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(600 * 3), 3));
+    gg.setDrawRange(0, 0);
+    this.glow = new THREE.Points(gg, new THREE.PointsMaterial({ size: 2.4, map: this.smokeTex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.glow.frustumCulled = false;
+    this.scene.add(this.glow);
     // 花火
     this.sparks = []; this.sparkPool = []; this.fwQueue = [];
     // 雨・雪
@@ -503,6 +512,21 @@ export class View {
       this.sparks.push(s);
     }
     this.onFirework && this.onFirework();
+  }
+  /** 夜の灯り：建物ごとに光の粒を置く（時代で色が変わる） */
+  #glow(s) {
+    const n = Math.min(this.models.size, 600), pos = this.glow.geometry.attributes.position, col = this.glow.geometry.attributes.color, c = new THREE.Color();
+    let k = 0;
+    for (const [i, m] of this.models) {
+      if (k >= 600) break;
+      const def = B[m.id], x = i % s.w, y = (i / s.w) | 0;
+      pos.setXYZ(k, x + 0.5 + this.ox + (h2(x, y) - 0.5) * 0.3, 0.16 + Math.min(0.5, def.era * 0.07), y + 0.5 + this.oz + (h2(y, x) - 0.5) * 0.3);
+      c.set(def.era <= 3 ? '#ff9a3c' : def.era <= 5 ? '#ffd58a' : '#9fd8ff');
+      col.setXYZ(k, c.r, c.g, c.b);
+      k++;
+    }
+    this.glow.geometry.setDrawRange(0, k);
+    pos.needsUpdate = col.needsUpdate = true;
   }
   showAura(list, box) {
     const m4 = new THREE.Matrix4(), col = new THREE.Color();
@@ -621,6 +645,8 @@ export class View {
     this.hemi.intensity = lerp(0.95, 0.75, night);
     const sky = C('#9fc9ea').lerp(C('#f2b48a'), low * 0.7).lerp(C('#2a3a66'), night);
     this.night = night;
+    this.glow.visible = night > 0.02;
+    this.glow.material.opacity = night * (0.85 + Math.sin(t * 2.3) * 0.04);
     sky.lerp(C('#7d8894'), (this.wetK || 0) * 0.55 * (1 - night * 0.6));
     this.scene.background.copy(sky);
     this.scene.fog.color.copy(sky);

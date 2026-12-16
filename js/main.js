@@ -149,7 +149,7 @@ function renderInfo() {
   const same = s.st.counts[b.id] || 0;
   let h = `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><button class="ibtn sm" data-act="close">✕</button></div>`;
   if (d.workers || d.need != null || d.power < 0 || d.cons) h += `<div class="eff"><i style="width:${Math.round(b.eff * 100)}%" class="${b.eff < 0.5 ? 'low' : ''}"></i></div>`;
-  h += `<div class="ks">${chipsHTML(chips)}${b.m > 1.001 ? `<span class="k plus">×${b.m.toFixed(2)}</span>` : ''}</div><div class="acts">`;
+  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}</div><div class="acts">`;
   if (up) {
     h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<span class="cost">${costHTML(up.cost)}</span></button>`;
     if (same > 1) h += `<button data-act="upall" class="${up.ok ? '' : 'na'}">⬆×${same}</button>`;
@@ -313,7 +313,7 @@ const TUT = [
   { text: 'ここが次の時代への条件。人口・技術・資源がそろうと光るので押して進もう。進むたびに特性を1つ選べる。', go: () => '#btnEra' },
   { text: '📜 は依頼。達成すると報酬がもらえる。何を建てるか迷ったときの目安にもなる。', go: () => '#quest' },
   { text: '働き手が足りないときは、分野ごとに ⏸停止 / ▶通常 / ⏩残業 を切り替えて人手を回せる。', go: () => (cat !== 'food' ? '#cats [data-cat="food"]' : '#work') },
-  { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、石切り場や工場があると減る。建てる前に枠と ▲▼ で確認できる。', go: () => null },
+  { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、石切り場や工場があると減る。水辺や森の隣も好まれる。建てる前に枠と ▲▼ で確認できる。', go: () => null },
   { text: '建物をクリックすると改築や撤去ができる。あとは自由に。宇宙時代に移民船を打ち上げれば勝利！', go: () => null, last: true },
 ];
 function tutNext() {
