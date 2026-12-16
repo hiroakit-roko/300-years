@@ -541,6 +541,16 @@ export class View {
   }
   /** 建てられる場所を光らせる list:[{x,y,m}] */
   /** 傷んだ建物から上がる煙と炎 */
+  /** 稲妻：空からそのマスへ落ちる、折れ曲がった光の筋 */
+  bolt(x, y) {
+    const pts = []; let px = x + this.ox + 1.5, pz = y + this.oz - 1;
+    for (let h = 9; h > 0; h -= 1) { pts.push(new THREE.Vector3(px, h, pz)); px += (x + this.ox - px) / h + (Math.random() - 0.5) * 1.3; pz += (y + this.oz - pz) / h + (Math.random() - 0.5) * 1.3; }
+    pts.push(new THREE.Vector3(x + this.ox, 0.3, y + this.oz));
+    const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), 40, 0.07, 5), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 1, fog: false }));
+    this.scene.add(m); this.flash = 1;
+    (this.bolts ||= []).push({ m, life: 0.5 });
+    for (let i = 0; i < 10; i++) this.#emit(new THREE.Vector3(x + this.ox + (Math.random() - 0.5) * 0.5, 0.4 + Math.random() * 0.5, y + this.oz + (Math.random() - 0.5) * 0.5), '#fff6c2', 0.3, 1.2, 0.5, 0.2);
+  }
   /** 消火の湯気 */
   steam(x, y) { for (let i = 0; i < 30; i++) this.#emit(new THREE.Vector3(x + this.ox + (Math.random() - 0.5) * 0.6, 0.3 + Math.random() * 0.9, y + this.oz + (Math.random() - 0.5) * 0.6), '#ffffff', 0.85, 0.5 + Math.random() * 0.5, 2.2, 0.06); }
   /** 火事の炎：屋根の高さまで立ちのぼる炎と、舞い上がる火の粉 */
@@ -930,6 +940,7 @@ export class View {
       this.rain.position.set(tg.x, 0, tg.z); this.snow.position.set(tg.x, 0, tg.z);
       this.rain.material.opacity = this.wetK * 0.5; this.snow.material.opacity = this.wetK * 0.95;
     }
+    if (this.bolts) for (let i = this.bolts.length - 1; i >= 0; i--) { const q = this.bolts[i]; q.life -= dt; q.m.material.opacity = Math.min(1, Math.max(0, q.life / 0.25)) * (Math.random() < 0.25 ? 0.5 : 1); if (q.life <= 0) { this.scene.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); this.bolts.splice(i, 1); } }
     // 虹：昼に雨が上がると、しばらく空にかかる
     {
       if (!this.bow) {
