@@ -57,6 +57,21 @@ export class Ambient {
     };
   }
 
+  /** 隊商：集落からいちばん遠い道の端に荷車の列を出し、しばらく道を進ませる */
+  caravan(s) {
+    const c = this.cen;
+    if (!c || c.roads.length < 3 || s.era < 1) return;
+    let far = c.roads[0], fd = -1;
+    for (const r of c.roads) { const d = Math.hypot((r % s.w) - s.cx, ((r / s.w) | 0) - s.cy); if (d > fd) { fd = d; far = r; } }
+    for (let k = 0; k < 3; k++) {
+      const n = this.list.length;
+      this.#spawn(s, 'land');
+      const a = this.list[n];
+      if (!a) continue;
+      a.road = true; a.rt = far; a.prev = null; a.off = 0; a.go = false; a.wait = k * 1.3; a.until = this.t + 40;
+      a.x = (far % s.w) + 0.5; a.z = ((far / s.w) | 0) + 0.5;
+    }
+  }
   #spawn(s, slot, hero) {
     const era = s.era, c = this.cen, DOMESTIC = ['sheep', 'cow', 'chicken', 'horse'];
     let id, a = { slot, wait: rnd() * 2, go: false, rot: rnd() * 6.28 };
@@ -218,6 +233,7 @@ export class Ambient {
         const m = ACTORS[a.id];
         const tile = Math.floor(a.z) * s.w + Math.floor(a.x);
         if (a.dead || a.hero) continue;
+        if (a.until) { if (this.t > a.until) a.dead = this.t; continue; }
         if (s.era > m.eraMax + (a.slot === 'person' ? 1 : 0) || (have[a.slot] || 0) > want[a.slot] + 2 && rnd() < 0.2) { a.dead = this.t; have[a.slot]--; }
         else if ((a.slot === 'animal' && s.b[tile]) || (a.slot === 'farm' && (!s.b[a.home] || s.b[a.home].id !== 'farm')) || (a.slot === 'water' && s.terrain[tile] !== T.WATER)) a.dead = this.t;
       }
