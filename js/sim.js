@@ -438,7 +438,7 @@ export function canPlace(s, id, x, y) {
   if (x < 0 || y < 0 || x >= s.w || y >= s.h) return { ok: false, why: 'tile' };
   const i = y * s.w + x, t = s.terrain[i];
   if (!inTerr(s, x, y)) return { ok: false, why: 'terr' };
-  if (s.b[i] || t === T.WATER || t === T.MOUNTAIN || s.feat[i] === FEAT.RUINS) return { ok: false, why: 'tile' };
+  if (s.b[i] || (def.water ? t !== T.WATER : t === T.WATER) || t === T.MOUNTAIN || s.feat[i] === FEAT.RUINS) return { ok: false, why: 'tile' };
   if ((def.unique && s.st.counts[id]) || (def.max && (s.st.counts[id] || 0) >= def.max)) return { ok: false, why: 'unique' };
   const si = siteInfo(s, def, x, y);
   if (!si.ok) return { ok: false, why: 'need', m: si.m };

@@ -9,6 +9,7 @@ import { Stage } from './stage.js';
 import { WarView } from './warview.js';
 import { createWar } from './war.js';
 import { createExtra } from './extra.js';
+import { createBridge } from './bridge.js';
 
 const SEG = 4;
 const WATER_Y = -0.1;
@@ -20,7 +21,7 @@ const h2 = (x, y) => {
 const lerp = (a, b, t) => a + (b - a) * t;
 const C = (hex) => new THREE.Color(hex);
 
-const modelKey = (id, era) => (B[id].road ? (era < 2 ? 'road_dirt' : era < 4 ? 'road_stone' : 'road_asphalt') : id);
+const modelKey = (id, era) => (B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : B[id].road ? (era < 2 ? 'road_dirt' : era < 4 ? 'road_stone' : 'road_asphalt') : id);
 
 export class View {
   constructor(canvas) {
@@ -312,13 +313,14 @@ export class View {
       }
       if (b && (!m || key !== m.key)) {
         const def0 = B[b.id];
-        let g = def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
+        let g = def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
         if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
         walls = walls || !!(def0.wall || def0.tw);
         const x = i % s.w, y = (i / s.w) | 0;
         g.position.set(x + 0.5 + this.ox, 0, y + 0.5 + this.oz);
         const def = B[b.id];
-        if (def.road || def.wall || def.tw) g.rotation.y = 0;
+        if (def.bridge) g.rotation.y = this.#bridgeDir(s, x, y);
+        else if (def.road || def.wall || def.tw) g.rotation.y = 0;
         else if (!def.need && def.cat !== 'wonder') g.rotation.y = Math.floor(h2(x, y) * 4) * Math.PI / 2;
         else if (def.need != null) g.rotation.y = this.#faceTerrain(s, x, y, def.need);
         this.bgroup.add(g);
@@ -328,6 +330,8 @@ export class View {
       }
     }
     if (walls || instant) this.#linkWalls(s);
+    // 橋は、となりの道や陸に合わせて向きを直す
+    for (const [i, m] of this.models) if (B[m.id].bridge) m.g.rotation.y = this.#bridgeDir(s, i % s.w, (i / s.w) | 0);
     this.#glow(s);
     // 稼働していない建物にアイコン
     for (const [i, m] of this.models) {
@@ -607,6 +611,11 @@ export class View {
     const off = this.camera.position.clone().sub(tg), d = off.length();
     off.multiplyScalar((d + (c.dist - d) * Math.min(1, dt * 0.6)) / d);
     this.camera.position.copy(tg).add(off);
+  }
+  /** 橋の向き：東西に道か陸があれば 0、南北なら 90度。道（橋）を陸より優先する */
+  #bridgeDir(s, x, y) {
+    const sc = (nx, ny) => { if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) return 0; const j = ny * s.w + nx, b = s.b[j]; return b && B[b.id].road ? 3 : s.terrain[j] !== T.WATER ? 1 : 0; };
+    return sc(x, y - 1) + sc(x, y + 1) > sc(x - 1, y) + sc(x + 1, y) ? Math.PI / 2 : 0;
   }
   /** 塔の射程の円（r=null で消す） */
   showRange(x, y, r, good = true) {

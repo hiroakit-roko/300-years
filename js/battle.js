@@ -24,7 +24,7 @@ export function towerRange(s, def, x, y) {
 }
 export const unitMaxHp = (s, u) => (u.type === 'hero' ? heroHp(s.era) : UNITS[u.type].hp);
 export const bldMaxHp = (def) => def.hp || 60 * (def.era + 1) * (def.era + 1);
-const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.WATER && s.terrain[y * s.w + x] !== T.MOUNTAIN;
+const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.MOUNTAIN && (s.terrain[y * s.w + x] !== T.WATER || !!(s.b[y * s.w + x] && B[s.b[y * s.w + x].id].bridge));
 const onRoad = (s, x, y) => { const b = s.b[Math.floor(y) * s.w + Math.floor(x)]; return b && B[b.id].road; };
 
 /** 新規開始・古いセーブの読み込み時に、戦いの状態を用意する */
