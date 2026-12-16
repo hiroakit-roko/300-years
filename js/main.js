@@ -260,6 +260,7 @@ function toasts() {
     d.className = 'toast ' + l.kind;
     d.innerHTML = `<span class="ic">${l.icon}</span>${l.msg}`;
     if (l.icon === '📜') sfx.quest();
+    if (l.icon === '🐫' && s.caravan) { sfx.caravan?.(); s.caravan.at.forEach((i, k) => setTimeout(() => view.burst(i % s.w, (i / s.w) | 0, 5, '#ffd166'), k * 140)); }
     if (l.kind === 'story') { sfx.story(); $('#toasts').prepend(d); setTimeout(() => d.classList.add('out'), 7600); setTimeout(() => d.remove(), 8200); continue; }
     $('#toasts').prepend(d);
     setTimeout(() => d.classList.add('out'), l.kind === 'era' ? 4200 : 3600);

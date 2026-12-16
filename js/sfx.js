@@ -125,6 +125,11 @@ const S = {
     else if (i === 2) { noise({ d: 1.1, vol: 0.07, f: 1800, q: 0.8, rev: 0.5 }); [440, 392, 330].forEach((f, k) => tone(f, { at: k * 0.16, d: 0.5, vol: 0.05, rev: 0.5 })); }
     else { noise({ d: 1.6, vol: 0.08, f: 500, q: 1.5, rev: 0.6 }); [1568, 2093].forEach((f, k) => tone(f, { at: 0.3 + k * 0.22, d: 0.8, vol: 0.045, rev: 0.7 })); }
   },
+  /** 隊商の到着（鈴とコイン） */
+  caravan() {
+    for (let k = 0; k < 5; k++) tone(1760 + (k % 2) * 330, { at: k * 0.13, d: 0.18, vol: 0.05, rev: 0.4 });
+    for (let k = 0; k < 3; k++) tone(1245 + k * 310, { at: 0.75 + k * 0.07, d: 0.14, vol: 0.07, rev: 0.3 });
+  },
   /** 侵攻中の陣太鼓（2秒ぶん） */
   drums() {
     for (const [at, f, v] of [[0, 62, 0.3], [0.5, 62, 0.22], [0.75, 62, 0.16], [1, 70, 0.3], [1.5, 62, 0.22]]) { tone(f, { at, d: 0.3, vol: v, slide: f * 0.6, rev: 0.35 }); noise({ at, d: 0.06, vol: v * 0.3, f: 220, type: 'lowpass', rev: 0.3 }); }

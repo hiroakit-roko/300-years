@@ -841,6 +841,16 @@ export function tick(s) {
   const st = recalc(s), fx = s.fx;
   const before = { ...s.res };
   const hm = 0.7 + 0.4 * (st.happy / 100);
+  // 隊商：45秒ごと、道でつながった商いの建物（金を生む建物）に金を落としていく。道が混んでいると減る
+  if (s.tick > 0 && s.tick % 45 === 0) {
+    const at = [];
+    for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && b.rd && B[b.id].prod?.gold && !B[b.id].cons?.gold) at.push(i); }
+    if (at.length) {
+      const g = Math.round(at.length * 6 * Math.pow(s.era + 1, 1.6) * st.flow);
+      s.res.gold += g; s.caravan = { n: s.tick, at: at.slice(0, 12), gold: g };
+      log(s, '🐫', `隊商 💰+${g}`, 'good');
+    }
+  }
   const demand = {}, cons = [];
   for (const b of s.b) {
     if (!b) continue;

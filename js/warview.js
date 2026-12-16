@@ -95,7 +95,7 @@ export class WarView {
         obj.position.y = o.down ? 0.04 : 0;
       } else obj.userData.animate?.(this.t + (o.uid % 7) * 0.13, act);
       // 撃退の直後、兵は跳ねて喜ぶ
-      if (this.t < (this.cheerUntil || 0) && !o.down && o.max == null) obj.position.y = Math.abs(Math.sin(this.t * 9 + o.uid)) * 0.14;
+      if (this.t < (this.cheerUntil || 0) && !o.down && !foe) obj.position.y = Math.abs(Math.sin(this.t * 9 + o.uid)) * 0.14;
       const max = foe ? o.max : unitMaxHp(s, o), k = o.hp / max;
       const top = (foe ? (FOES[o.type].fly ? 0.5 : 0.3) : 0.32) * e.sc / SC * 1.5 + (BIG[o.type] ? 0.25 : 0);
       e.bar.set(x, top, z, k, !o.down && (k < 0.999 || (sel && sel.includes(o.uid))));
