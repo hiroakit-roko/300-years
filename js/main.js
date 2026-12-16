@@ -155,8 +155,18 @@ function drawMini(now) {
   const r = Bt.raidInfo(s);
   if (r && !r.live && Math.floor(now / 400) % 2) dot(r.x + 0.5, r.y + 0.5, '#ff4040', 6);
   // いま見ている場所
+  // 画面の四隅が地面に当たる点を結ぶ（ズームや回転に追従。地平線より上は遠くの点で代用）
   const c = view.pickPoint(innerWidth / 2, innerHeight / 2);
-  if (c) { g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.strokeRect((c.x - 5) * k, (c.y - 3.5) * k, 10 * k, 7 * k); }
+  if (c) {
+    const pts = [[0, 0], [innerWidth, 0], [innerWidth, innerHeight], [0, innerHeight]].map(([px, py]) => {
+      const q = view.pickPoint(px, py) || { x: c.x, y: c.y };
+      const dx = q.x - c.x, dy = q.y - c.y, d = Math.hypot(dx, dy), m = Math.min(1, 30 / (d || 1));
+      return [c.x + dx * m, c.y + dy * m];
+    });
+    g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.beginPath();
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k)));
+    g.closePath(); g.stroke();
+  }
 }
 /** 敵の現れる場所が画面の外なら、その方向を画面の端の矢印で示す */
 function raidArrow() {
