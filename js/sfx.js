@@ -29,7 +29,7 @@ function tone(f, { at = 0, d = 0.25, a = 0.005, vol = 0.2, type = 'sine', slide 
   o.type = type; o.frequency.setValueAtTime(f, t);
   if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + a);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol), t + a);
   g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
   let n = o;
   if (lp) { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; o.connect(fl); n = fl; }
@@ -44,7 +44,7 @@ function noise({ at = 0, d = 0.15, vol = 0.2, f = 1200, q = 1, type = 'bandpass'
   fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
   if (slide) fl.frequency.exponentialRampToValueAtTime(slide, t + d);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + a);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol), t + a);
   g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
   s.connect(fl).connect(g); g.connect(out);
   if (rev) { const r = ctx.createGain(); r.gain.value = rev; g.connect(r).connect(wet); }
@@ -150,7 +150,7 @@ function cricket() { for (let i = 0; i < 5; i++) tone(4300, { at: i * 0.055, d: 
 /** 蝉（夏の昼）：細かく震える高い音が数秒つづく */
 function cicada() {
   const n = 14 + Math.floor(Math.random() * 10), f = 4200 + Math.random() * 600;
-  for (let k = 0; k < n; k++) noise({ at: k * 0.085, d: 0.07, vol: 0.022 * Math.min(1, k / 4, (n - k) / 4), f, q: 14, rev: 0.25 });
+  for (let k = 0; k < n; k++) noise({ at: k * 0.085, d: 0.07, vol: 0.022 * Math.min(1, (k + 1) / 4, (n - k) / 4), f, q: 14, rev: 0.25 });
 }
 /** 冬の風のひと吹き */
 function gust() { noise({ d: 2.2, a: 0.8, vol: 0.06, f: 520, q: 2.2, slide: 900, rev: 0.5 }); }

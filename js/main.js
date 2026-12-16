@@ -788,6 +788,7 @@ addEventListener('keydown', (e) => {
 // ---------- ループ ----------
 let last = performance.now();
 function frame(now) {
+  requestAnimationFrame(frame);   // 先に次の予約を入れ、途中で例外が出ても進行が止まらないようにする
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (s) {
@@ -830,7 +831,6 @@ function frame(now) {
     view.setWeather(cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.winter ? 'snow' : view.autoWeather);
     if (S.season(s) !== lastSeason) { if (lastSeason >= 0) { S.log(s, SEASONS[S.season(s)].icon, SEASONS[S.season(s)].name); sfx.season?.(S.season(s)); } lastSeason = S.season(s); if (lastSeason === 3) tell('winter'); }
   }
-  requestAnimationFrame(frame);
 }
 
 // タイトル背景用のデモ地形

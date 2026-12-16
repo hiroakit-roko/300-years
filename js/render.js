@@ -52,6 +52,7 @@ export class View {
     this.scene.add(this.sun, this.sun.target);
 
     this.terrU = { value: new THREE.Vector3(0, 0, 6) };
+    this.snowU = { value: 0 };   // 冬の積雪（0〜1）
     this.ray = new THREE.Raycaster();
     this.world = new THREE.Group();
     this.scene.add(this.world);
@@ -78,10 +79,12 @@ export class View {
   #terrify(mat) {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uTerr = this.terrU;
+      sh.uniforms.uSnow = this.snowU;
       sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\nvec4 wp4 = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwp4 = instanceMatrix * wp4;\n#endif\nvWPos = (modelMatrix * wp4).xyz;');
-      sh.fragmentShader = 'uniform vec3 uTerr;\nvarying vec3 vWPos;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
+      sh.fragmentShader = 'uniform vec3 uTerr;\nuniform float uSnow;\nvarying vec3 vWPos;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
         `#include <dithering_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.9, 0.94, 1.0), uSnow * 0.62 * smoothstep(-0.03, 0.01, vWPos.y));
         float dT = distance(vWPos.xz, uTerr.xy);
         float kT = smoothstep(uTerr.z + 0.35, uTerr.z + 1.4, dT);
         vec3 gT = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.5, 0.2)));
@@ -815,6 +818,7 @@ export class View {
       const se = Math.floor(s.tick / SEASON_TICKS) % 4, tg = SEASONS[se].tint, c = this.treeMats.leaf2.color, k = Math.min(1, dt * 0.5);
       c.r += (tg[0] - c.r) * k; c.g += (tg[1] - c.g) * k; c.b += (tg[2] - c.b) * k;
       this.winter = se === 3;
+      this.snowU.value += ((this.winter ? 1 : 0) - this.snowU.value) * Math.min(1, dt * 0.35);
     }
     // 天気（ときどき自然に雨。寒波の前は雪）
     if (s && sp > 0) {
