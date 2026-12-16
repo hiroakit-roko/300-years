@@ -383,6 +383,11 @@ function after(ok, snd = 'build', arg) {
   if (tool) refreshSites();
   save();
 }
+function setCine(on) {
+  document.body.classList.toggle('cine', on);
+  if (on && tool) setTool(tool);
+  view.cinema(on);
+}
 function save() { if (s && !s.over) writeJSON(SAVE, s); }
 
 function onTile(x, y) {
@@ -514,6 +519,7 @@ document.addEventListener('click', (e) => {
   if (d.opt) { if (S.choose(s, +d.opt)) { sfx.click(); view.sync(s); renderAll(); toasts(); showPending(); save(); } else sfx.bad(); return; }
   if (d.end) return toTitle();
   if (t.id === 'btnMenu') return showMenu();
+  if (t.id === 'btnCine') { sfx.click(); return setCine(!document.body.classList.contains('cine')); }
   if (d.menu === 'resume') { $('#modal').hidden = true; return; }
   if (d.menu === 'quit') { s.over = s.over || 'lose'; return showEnd(); }
   if (t.id === 'btnSound') { meta.sound = !meta.sound; writeJSON(META, meta); music.setOn(meta.sound); sfx.setOn(meta.sound); t.textContent = meta.sound ? '🔊' : '🔇'; return; }
@@ -539,6 +545,7 @@ $('#perks').addEventListener('pointerover', (e) => {
 });
 $('#perks').addEventListener('pointerleave', () => { $('#tip').hidden = true; });
 
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('cine')) setCine(false); });
 addEventListener('keydown', (e) => {
   if (!s) return;
   const k = e.key.toLowerCase();

@@ -282,3 +282,7 @@ span.big { font-size: 40px; min-width: 0; min-height: 0; background: none; borde
 .tl { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin: 8px 0 2px; font-size: 12px; color: var(--dim); }
 .tl span { display: inline-flex; align-items: center; gap: 3px; }
 .tl i { font-style: normal; font-size: 15px; }
+
+/* 眺めるモード：操作部を隠す */
+body.cine #hud > *:not(#top):not(#ctl):not(#toasts), body.cine #top > *:not(#eraChip), body.cine #ctl > *:not(#btnCine), body.cine #coach, body.cine #ring, body.cine #tip { opacity: 0; pointer-events: none; transition: opacity 0.4s; }
+body.cine #btnCine { background: var(--gold); color: #10141c; }

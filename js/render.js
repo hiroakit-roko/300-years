@@ -528,6 +528,34 @@ export class View {
     this.glow.geometry.setDrawRange(0, k);
     pos.needsUpdate = col.needsUpdate = true;
   }
+  /** 眺めるモード：カメラがゆっくり回りながら、主人公・祭り・街角を順に映す */
+  cinema(on) {
+    this.cine = on ? { next: 0, focus: null, dist: 9 } : null;
+    this.controls.autoRotate = !!on;
+    this.controls.autoRotateSpeed = 0.7;
+  }
+  #cinema(dt) {
+    const c = this.cine, s = this.s;
+    c.next -= dt;
+    if (c.next <= 0 || !c.focus) {
+      c.next = 11 + Math.random() * 5;
+      const opts = [];
+      const hero = this.ambient.list.find((a) => a.hero);
+      if (hero) opts.push({ a: hero, dist: 5.5 }, { a: hero, dist: 7 });
+      for (const a of this.stage.list) if (!a.dead && a.key !== 'build') opts.push({ a, dist: 5 });
+      for (const a of this.ambient.list) if (a.slot === 'land' || a.slot === 'water') opts.push({ a, dist: 7 });
+      const b = [...this.models.keys()];
+      for (let k = 0; k < 3 && b.length; k++) { const i = b[Math.floor(Math.random() * b.length)]; opts.push({ a: { x: (i % s.w) + 0.5, z: ((i / s.w) | 0) + 0.5 }, dist: 9 + Math.random() * 5 }); }
+      opts.push({ a: { x: s.cx + 0.5, z: s.cy + 0.5 }, dist: 16 });
+      const o = opts[Math.floor(Math.random() * opts.length)];
+      c.focus = o.a; c.dist = o.dist;
+    }
+    const tg = this.controls.target, f = c.focus, k = Math.min(1, dt * 0.9);
+    tg.x += (f.x + this.ox - tg.x) * k; tg.z += (f.z + this.oz - tg.z) * k;
+    const off = this.camera.position.clone().sub(tg), d = off.length();
+    off.multiplyScalar((d + (c.dist - d) * Math.min(1, dt * 0.6)) / d);
+    this.camera.position.copy(tg).add(off);
+  }
   showAura(list, box) {
     const m4 = new THREE.Matrix4(), col = new THREE.Color();
     this.aura.count = Math.min(30, list.length);
@@ -626,6 +654,7 @@ export class View {
   update(dt, speed) {
     this.time += dt;
     const t = this.time, s = this.s;
+    if (this.cine && s) this.#cinema(dt);
     this.controls.update();
     const tg = this.controls.target;
     if (s) { tg.x = Math.max(this.ox, Math.min(-this.ox, tg.x)); tg.z = Math.max(this.oz, Math.min(-this.oz, tg.z)); tg.y = 0; }
