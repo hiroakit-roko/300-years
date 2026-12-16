@@ -128,10 +128,11 @@ const S = {
   /** 雷鳴。far=0 は近く（鋭い一撃と長い轟き）、1 は遠く（こもった轟きだけ） */
   thunder(far = 0.5) {
     const v = 0.34 - far * 0.2;
-    if (far < 0.5) noise({ d: 0.18, vol: v * 0.9, f: 3200, q: 0.6, slide: 500, rev: 0.6 });
-    noise({ d: 2.6, a: 0.05, vol: v, f: 240 - far * 90, type: 'lowpass', slide: 55, rev: 0.7 });
-    for (let k = 0; k < 4; k++) noise({ at: 0.35 + k * 0.4 + Math.random() * 0.2, d: 0.5, vol: v * (0.6 - k * 0.12), f: 150, type: 'lowpass', slide: 60, rev: 0.7 });
-    tone(52, { d: 1.8, vol: v * 0.7, slide: 30, rev: 0.5 });
+    if (far < 0.5) { noise({ d: 0.22, vol: v * 1.6, f: 3200, q: 0.6, slide: 500, rev: 0.6 }); noise({ at: 0.05, d: 0.3, vol: v * 1.1, f: 1400, q: 0.7, slide: 300, rev: 0.6 }); }
+    noise({ d: 2.2, a: 0.08, vol: v * 2.2, f: 560 - far * 160, q: 0.7, slide: 220, rev: 0.7 });
+    noise({ d: 2.6, a: 0.05, vol: v * 0.6, f: 240 - far * 90, type: 'lowpass', slide: 55, rev: 0.7 });
+    for (let k = 0; k < 4; k++) { const at = 0.35 + k * 0.4 + Math.random() * 0.2; noise({ at, d: 0.5, vol: v * (0.6 - k * 0.12), f: 150, type: 'lowpass', slide: 60, rev: 0.7 }); noise({ at, d: 0.4, vol: v * (1.3 - k * 0.25), f: 460, q: 0.8, slide: 220, rev: 0.7 }); }
+    tone(52, { d: 1.8, vol: v * 0.3, slide: 30, rev: 0.5 });
   },
   /** 隊商の到着（鈴とコイン） */
   caravan() {
@@ -140,7 +141,7 @@ const S = {
   },
   /** 侵攻中の陣太鼓（2秒ぶん） */
   drums() {
-    for (const [at, f, v] of [[0, 62, 0.3], [0.5, 62, 0.22], [0.75, 62, 0.16], [1, 70, 0.3], [1.5, 62, 0.22]]) { tone(f, { at, d: 0.3, vol: v, slide: f * 0.6, rev: 0.35 }); noise({ at, d: 0.06, vol: v * 0.3, f: 220, type: 'lowpass', rev: 0.3 }); }
+    for (const [at, f, v] of [[0, 92, 0.3], [0.5, 92, 0.22], [0.75, 92, 0.16], [1, 104, 0.3], [1.5, 92, 0.22]]) { tone(f, { at, d: 0.3, vol: v * 0.5, slide: f * 0.6, rev: 0.35 }); tone(f * 3.6, { at, d: 0.14, vol: v * 0.8, slide: f * 2.2, type: 'triangle', rev: 0.3 }); noise({ at, d: 0.09, vol: v * 1.5, f: 620, q: 0.8, rev: 0.3 }); }
     brass(98, 0, 1.8, 0.035); brass(147, 1, 0.8, 0.025);
   },
   /** 建物が燃える音 */
@@ -186,4 +187,6 @@ function setAmbient({ era = 0, night = 0, active = true, season = 1 } = {}) {
 function guard(fn) { return (...a) => { if (!ok()) return; try { fn(...a); } catch { /* 音が出せない環境 */ } }; }
 export const sfx = Object.fromEntries(Object.entries(S).map(([k, f]) => [k, guard(f)]));
 sfx.ambient = setAmbient;
+// 自然の音を単独で鳴らす（確認用）
+sfx.nature = { chirp, cricket, cicada, gust, suzu };
 sfx.setOn = (v) => { on = v; if (out) out.gain.setTargetAtTime(v ? 0.85 : 0, ctx.currentTime, 0.05); };
