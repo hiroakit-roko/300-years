@@ -841,6 +841,13 @@ export function tick(s) {
   const st = recalc(s), fx = s.fx;
   const before = { ...s.res };
   const hm = 0.7 + 0.4 * (st.happy / 100);
+  // 収穫祭：秋の入りに食料が上限の7割以上あれば、秋のあいだ幸福+10。足りなければ冬の心配で-5
+  if (s.tick > 0 && s.tick % SEASON_TICKS === 0 && season(s) === 2) {
+    const rich = s.res.food >= st.store * 0.7;
+    s.mods.push({ k: 'happy', add: rich ? 10 : -5, until: s.tick + SEASON_TICKS });
+    s.feast = rich ? s.tick : 0;
+    log(s, rich ? '🌾' : '🍂', rich ? '収穫祭 😊+10' : '蓄えが少ない 😟-5', rich ? 'good' : 'bad');
+  }
   // 隊商：45秒ごと、道でつながった商いの建物（金を生む建物）に金を落としていく。道が混んでいると減る
   if (s.tick > 0 && s.tick % 45 === 0) {
     const at = [];

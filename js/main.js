@@ -303,6 +303,7 @@ function toasts() {
     d.className = 'toast ' + l.kind;
     d.innerHTML = `<span class="ic">${l.icon}</span>${l.msg}`;
     if (l.icon === '📜') sfx.quest();
+    if (l.icon === '🌾' && s.feast === l.t) { view.stage.celebrate(30); view.fireworks(3); setTimeout(() => sfx.festival(), 600); }
     if (l.icon === '🐫' && s.caravan) { sfx.caravan?.(); view.ambient.caravan(s); s.caravan.at.forEach((i, k) => setTimeout(() => view.burst(i % s.w, (i / s.w) | 0, 5, '#ffd166'), k * 140)); }
     if (l.kind === 'story') { sfx.story(); $('#toasts').prepend(d); setTimeout(() => d.classList.add('out'), 7600); setTimeout(() => d.remove(), 8200); continue; }
     $('#toasts').prepend(d);
