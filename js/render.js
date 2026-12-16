@@ -1,0 +1,609 @@
+// 3D描画（three.js）
+import * as THREE from 'three';
+import { MapControls } from 'three/addons/controls/MapControls.js';
+import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON } from './data.js';
+import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
+import { terrR, inTerr } from './sim.js';
+
+const SEG = 4;
+const WATER_Y = -0.1;
+const h2 = (x, y) => {
+  let n = (x * 374761393 + y * 668265263) | 0;
+  n = (n ^ (n >>> 13)) * 1274126177;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+};
+const lerp = (a, b, t) => a + (b - a) * t;
+const C = (hex) => new THREE.Color(hex);
+
+export class View {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const lowEnd = matchMedia('(pointer: coarse)').matches;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowEnd, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, lowEnd ? 1.5 : 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.scene = new THREE.Scene();
+    this.scene.background = C('#9fc9ea');
+    this.scene.fog = new THREE.Fog('#9fc9ea', 40, 95);
+    this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 220);
+    this.camera.position.set(0, 12, 13);
+    this.controls = new MapControls(this.camera, canvas);
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, minDistance: 4, maxDistance: 46, maxPolarAngle: 1.2, minPolarAngle: 0.15, zoomToCursor: true, screenSpacePanning: false });
+
+    this.hemi = new THREE.HemisphereLight('#cfe6ff', '#5b5a3c', 0.9);
+    this.scene.add(this.hemi);
+    this.sun = new THREE.DirectionalLight('#fff3dc', 2.6);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(lowEnd ? 1024 : 2048, lowEnd ? 1024 : 2048);
+    const sc = this.sun.shadow.camera;
+    sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 120;
+    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.04;
+    this.scene.add(this.sun, this.sun.target);
+
+    this.terrU = { value: new THREE.Vector3(0, 0, 6) };
+    this.ray = new THREE.Raycaster();
+    this.world = new THREE.Group();
+    this.scene.add(this.world);
+    this.bgroup = new THREE.Group();
+    this.scene.add(this.bgroup);
+    this.models = new Map(); // tile index -> {id, g, icon}
+    this.anims = [];
+    this.time = 0;
+    this.day = 0.12;
+    this.iconTex = {};
+    this.#initFx();
+    addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  resize() {
+    const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** 領土外を暗くし、境界線を描くシェーダ拡張 */
+  #terrify(mat) {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTerr = this.terrU;
+      sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>',
+        '#include <project_vertex>\nvec4 wp4 = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwp4 = instanceMatrix * wp4;\n#endif\nvWPos = (modelMatrix * wp4).xyz;');
+      sh.fragmentShader = 'uniform vec3 uTerr;\nvarying vec3 vWPos;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
+        `#include <dithering_fragment>
+        float dT = distance(vWPos.xz, uTerr.xy);
+        float kT = smoothstep(uTerr.z + 0.35, uTerr.z + 1.4, dT);
+        vec3 gT = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.5, 0.2)));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, gT * vec3(0.5, 0.56, 0.72), kT * 0.8);
+        float rT = smoothstep(0.07, 0.0, abs(dT - uTerr.z - 0.5));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.88, 0.45), rT * 0.75);`);
+    };
+    return mat;
+  }
+
+  tileH(s, x, y) {
+    x = Math.max(0, Math.min(s.w - 1, x)); y = Math.max(0, Math.min(s.h - 1, y));
+    const t = s.terrain[y * s.w + x];
+    if (t !== T.WATER && t !== T.MOUNTAIN) return 0;
+    let n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = Math.max(0, Math.min(s.w - 1, x + dx)), ny = Math.max(0, Math.min(s.h - 1, y + dy));
+      if (s.terrain[ny * s.w + nx] === t) n++;
+    }
+    return t === T.WATER ? -0.3 - 0.05 * n : 0.3 + 0.1 * n + h2(x, y) * 0.45;
+  }
+
+  // ---------- 状態からシーンを構築 ----------
+  setState(s) {
+    this.s = s;
+    this.ox = -s.w / 2; this.oz = -s.h / 2;
+    this.world.clear();
+    for (const m of this.models.values()) this.bgroup.remove(m.g);
+    this.models.clear();
+    this.terrU.value.set(s.cx + 0.5 + this.ox, s.cy + 0.5 + this.oz, terrR(s));
+    this.#buildTerrain(s);
+    this.#buildWater(s);
+    this.#buildDecor(s);
+    this.mapVer = s.mapVer;
+    this.controls.target.set(s.cx + 0.5 + this.ox, 0, s.cy + 0.5 + this.oz);
+    this.camera.position.set(this.controls.target.x + 1, 9.5, this.controls.target.z + 10.5);
+    this.sync(s, true);
+  }
+
+  #buildTerrain(s) {
+    const { w, h } = s, nx = w * SEG + 1, nz = h * SEG + 1;
+    const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
+    const heights = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) heights[y * w + x] = this.tileH(s, x, y);
+    this.heights = heights;
+    const cl = (v, m) => Math.max(0, Math.min(m - 1, v));
+    const TH = (x, y) => heights[cl(y, h) * w + cl(x, w)];
+    const TT = (x, y) => s.terrain[cl(y, h) * w + cl(x, w)];
+    const edgeH = (x, y) => (TT(x, y) === T.MOUNTAIN ? TH(x, y) * 0.55 : TH(x, y));
+    const cGrassA = C('#6f9f4a'), cGrassB = C('#86b257'), cForest = C('#4c7a3a'), cFert = C('#a9c44f'), cSand = C('#cdbd8c'), cDeep = C('#2f5266');
+    const cRock = C('#8a8272'), cRock2 = C('#6e6a60'), cSnow = C('#f4f6f8'), cMoss = C('#6f8a4c');
+    const tmp = new THREE.Color();
+    const tileCol = (x, y, hh, out) => {
+      const i = cl(y, h) * w + cl(x, w), t = s.terrain[i], r = h2(x, y);
+      if (t === T.WATER) out.copy(cSand).lerp(cDeep, Math.min(1, -hh * 1.9));
+      else if (t === T.MOUNTAIN) {
+        out.copy(cMoss).lerp(cRock, Math.min(1, hh * 2.4)).lerp(cRock2, r * 0.5);
+        if (hh > 1.15) out.lerp(cSnow, Math.min(1, (hh - 1.15) * 3.5));
+      } else if (s.feat[i] === FEAT.FERTILE) out.copy(cFert).lerp(cGrassB, r * 0.3);
+      else if (t === T.FOREST) out.copy(cForest).lerp(cGrassA, r * 0.35);
+      else out.copy(cGrassA).lerp(cGrassB, r);
+      return out;
+    };
+    const acc = new THREE.Color();
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const tx = Math.floor(i / SEG), ty = Math.floor(j / SEG), rx = i % SEG, ry = j % SEG;
+      const xs = rx === 0 ? [tx - 1, tx] : [tx], ys = ry === 0 ? [ty - 1, ty] : [ty];
+      let hh = 0, n = 0, water = false, land = false;
+      acc.setRGB(0, 0, 0);
+      const edge = rx === 0 || ry === 0;
+      for (const yy of ys) for (const xx of xs) {
+        const t = TT(xx, yy);
+        let v;
+        if (edge) v = edgeH(xx, yy);
+        else if (t === T.MOUNTAIN) v = TH(xx, yy) * (rx === 2 && ry === 2 ? 1 : rx === 2 || ry === 2 ? 0.85 : 0.72) + (h2(i, j) - 0.5) * 0.16;
+        else v = TH(xx, yy);
+        hh += v; n++;
+        if (t === T.WATER) water = true; else land = true;
+      }
+      hh /= n;
+      for (const yy of ys) for (const xx of xs) { tileCol(xx, yy, hh, tmp); acc.r += tmp.r / n; acc.g += tmp.g / n; acc.b += tmp.b / n; }
+      if (water && land) acc.lerp(cSand, 0.75);
+      const g = 0.93 + h2(i * 7 + 3, j * 5 + 1) * 0.14;
+      const k = (j * nx + i) * 3;
+      pos[k] = i / SEG + this.ox; pos[k + 1] = hh; pos[k + 2] = j / SEG + this.oz;
+      col[k] = acc.r * g; col[k + 1] = acc.g * g; col[k + 2] = acc.b * g;
+      uv[(j * nx + i) * 2] = i / SEG; uv[(j * nx + i) * 2 + 1] = j / SEG;
+    }
+    const idx = [];
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      if ((i + j) % 2) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    if (!this.terrMat) {
+      this.terrMat = this.#terrify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map: grainTexture() }));
+    }
+    if (this.terrain) { this.terrain.geometry.dispose(); }
+    this.terrain = new THREE.Mesh(geo, this.terrMat);
+    this.terrain.receiveShadow = true;
+    this.terrain.castShadow = true;
+    this.world.add(this.terrain);
+  }
+
+  #buildWater(s) {
+    const geo = new THREE.PlaneGeometry(s.w + 60, s.h + 60, 96, 72);
+    geo.rotateX(-Math.PI / 2);
+    this.waterMat ||= this.#terrify(new THREE.MeshPhysicalMaterial({ color: '#3a93b8', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.74, clearcoat: 0.6 }));
+    this.water = new THREE.Mesh(geo, this.waterMat);
+    this.water.position.y = WATER_Y;
+    this.water.receiveShadow = true;
+    this.water.userData.base = geo.attributes.position.array.slice();
+    this.world.add(this.water);
+    // 海底（マップの外側）
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#27485a', roughness: 1 }));
+    bed.position.y = -0.75;
+    this.world.add(bed);
+  }
+
+  #buildDecor(s) {
+    if (this.decor) { this.world.remove(this.decor); this.decor.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); }
+    const d = (this.decor = new THREE.Group());
+    this.world.add(d);
+    const trees = [], wheat = [], ores = [];
+    this.ruinObjs = [];
+    for (let i = 0; i < s.w * s.h; i++) {
+      const x = i % s.w, y = (i / s.w) | 0, wx = x + 0.5 + this.ox, wz = y + 0.5 + this.oz;
+      if (s.terrain[i] === T.FOREST) {
+        const n = 4 + Math.floor(h2(x + 9, y) * 3);
+        for (let k = 0; k < n; k++) trees.push([wx + (h2(x * 3 + k, y * 5) - 0.5) * 0.86, wz + (h2(x * 7, y * 3 + k) - 0.5) * 0.86, 0.55 + h2(x + k * 11, y + k) * 0.6, h2(x + k, y * 13 + k)]);
+      } else if (s.feat[i] === FEAT.FERTILE && !s.b[i]) {
+        for (let k = 0; k < 7; k++) wheat.push([wx + (h2(x * 5 + k, y) - 0.5) * 0.8, wz + (h2(x, y * 5 + k) - 0.5) * 0.8]);
+      } else if (s.feat[i] === FEAT.ORE) ores.push([wx, wz, this.heights[i], h2(x, y)]);
+      if (s.feat[i] === FEAT.RUINS) {
+        const g = createRuins();
+        g.position.set(wx, 0, wz);
+        g.rotation.y = h2(x, y) * 6.28;
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.34, 2.6, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+        beam.position.y = 1.3;
+        g.add(beam);
+        g.userData = { beam, x, y };
+        d.add(g);
+        this.ruinObjs.push(g);
+      }
+    }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+    const yAxis = new THREE.Vector3(0, 1, 0);
+    // 針葉樹と広葉樹
+    const trunkG = new THREE.CylinderGeometry(0.035, 0.05, 0.3, 5).translate(0, 0.15, 0);
+    const coniG = mergeSimple([new THREE.ConeGeometry(0.2, 0.42, 7).translate(0, 0.42, 0), new THREE.ConeGeometry(0.15, 0.36, 7).translate(0, 0.66, 0), new THREE.ConeGeometry(0.09, 0.26, 7).translate(0, 0.86, 0)]);
+    const leafG = mergeSimple([new THREE.IcosahedronGeometry(0.2, 1).translate(0, 0.46, 0), new THREE.IcosahedronGeometry(0.14, 1).translate(0.1, 0.62, 0.04), new THREE.IcosahedronGeometry(0.13, 1).translate(-0.09, 0.6, -0.06)]);
+    this.treeMats ||= {
+      trunk: this.#terrify(new THREE.MeshStandardMaterial({ color: '#5d432c', roughness: 1 })),
+      leaf: this.#terrify(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true })),
+      wheat: this.#terrify(new THREE.MeshStandardMaterial({ color: '#e3c95a', roughness: 0.9 })),
+      ore: this.#terrify(new THREE.MeshStandardMaterial({ color: '#f2b544', roughness: 0.25, metalness: 0.9, emissive: '#7a4a00', emissiveIntensity: 0.5, flatShading: true })),
+    };
+    const coni = trees.filter((t) => t[3] < 0.55), leaf = trees.filter((t) => t[3] >= 0.55);
+    const mk = (geo, mat, list, fn) => {
+      if (!list.length) return null;
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((t, k) => fn(t, k, im));
+      im.castShadow = true; im.receiveShadow = true;
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      d.add(im);
+      return im;
+    };
+    const place = (t, k, im, tint) => {
+      q.setFromAxisAngle(yAxis, t[3] * 40);
+      m4.compose(v.set(t[0], 0, t[1]), q, sc.set(t[2], t[2] * (0.9 + t[3] * 0.4), t[2]));
+      im.setMatrixAt(k, m4);
+      if (tint) im.setColorAt(k, col.setHSL(tint[0] + (t[3] - 0.5) * 0.05, tint[1], tint[2] + (h2(k, 3) - 0.5) * 0.08));
+    };
+    mk(trunkG, this.treeMats.trunk, trees, (t, k, im) => place(t, k, im));
+    mk(coniG, this.treeMats.leaf, coni, (t, k, im) => place(t, k, im, [0.36, 0.42, 0.26]));
+    mk(leafG, this.treeMats.leaf, leaf, (t, k, im) => place(t, k, im, [0.27, 0.5, 0.33]));
+    mk(new THREE.ConeGeometry(0.025, 0.2, 4).translate(0, 0.1, 0), this.treeMats.wheat, wheat, (t, k, im) => { m4.makeTranslation(t[0], 0, t[1]); im.setMatrixAt(k, m4); });
+    mk(new THREE.OctahedronGeometry(0.16, 0), this.treeMats.ore, ores.flatMap((o) => [0, 1, 2].map((k) => [o[0] + (h2(k, o[3] * 99) - 0.5) * 0.5, o[1] + (h2(o[3] * 77, k) - 0.5) * 0.5, o[2] * (0.75 + k * 0.1), o[3] + k])), (t, k, im) => {
+      q.setFromAxisAngle(yAxis, t[3] * 9);
+      m4.compose(v.set(t[0], t[2], t[1]), q, sc.setScalar(0.7 + h2(k, 5) * 0.6));
+      im.setMatrixAt(k, m4);
+    });
+  }
+
+  #icon(emoji) {
+    if (!this.iconTex[emoji]) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 96;
+      const g = c.getContext('2d');
+      g.fillStyle = 'rgba(20,24,32,.82)';
+      g.beginPath(); g.arc(48, 48, 44, 0, 7); g.fill();
+      g.strokeStyle = '#ff6b6b'; g.lineWidth = 6; g.stroke();
+      g.font = '50px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(emoji, 48, 52);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      this.iconTex[emoji] = new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true });
+    }
+    return this.iconTex[emoji];
+  }
+
+  /** 建物・地形の差分反映 */
+  sync(s, instant) {
+    this.s = s;
+    if (s.mapVer !== this.mapVer) {
+      this.mapVer = s.mapVer;
+      this.world.remove(this.terrain);
+      this.#buildTerrain(s);
+      this.#buildDecor(s);
+    }
+    const r = terrR(s);
+    if (this.terrTarget !== r) { this.terrTarget = r; if (instant) this.terrU.value.z = r; }
+    for (let i = 0; i < s.b.length; i++) {
+      const b = s.b[i], m = this.models.get(i);
+      if (m && (!b || b.id !== m.id)) {
+        this.bgroup.remove(m.g);
+        this.models.delete(i);
+        if (!b) this.#puff(m.g.position, 10, '#b9a88a');
+      }
+      if (b && (!m || b.id !== m.id)) {
+        const g = createBuildingModel(b.id);
+        const x = i % s.w, y = (i / s.w) | 0;
+        g.position.set(x + 0.5 + this.ox, 0, y + 0.5 + this.oz);
+        const def = B[b.id];
+        if (!def.need && def.cat !== 'wonder') g.rotation.y = Math.floor(h2(x, y) * 4) * Math.PI / 2;
+        else if (def.need != null) g.rotation.y = this.#faceTerrain(s, x, y, def.need);
+        this.bgroup.add(g);
+        const rec = { id: b.id, g, icon: null, born: instant ? -9 : this.time };
+        this.models.set(i, rec);
+        if (!instant) { g.scale.setScalar(0.01); this.#puff(g.position, 8, '#d8c7a0'); }
+      }
+    }
+    // 稼働していない建物にアイコン
+    for (const [i, m] of this.models) {
+      const b = s.b[i], def = B[m.id];
+      let why = null;
+      if (b.eff !== undefined && b.eff < 0.5) why = !b.ok ? TERRAIN_ICON[def.need] : def.power < 0 && s.st.pr < 0.5 ? '⚡' : def.workers && s.st.wr < 0.5 ? '👷' : def.cons ? '💰' : null;
+      if (why !== m.why) {
+        m.why = why;
+        if (m.icon) { m.g.remove(m.icon); m.icon = null; }
+        if (why) {
+          m.icon = new THREE.Sprite(this.#icon(why));
+          m.icon.scale.setScalar(0.42);
+          m.icon.position.y = 1.25;
+          m.icon.renderOrder = 5;
+          m.g.add(m.icon);
+        }
+      }
+      m.active = !b.eff || b.eff >= 0.5;
+    }
+    for (const g of this.ruinObjs) g.userData.beam.visible = inTerr(s, g.userData.x, g.userData.y);
+  }
+
+  #faceTerrain(s, x, y, t) {
+    const dirs = [[0, 1, 0], [1, 0, 1], [0, -1, 2], [-1, 0, 3]];
+    for (const [dx, dy, k] of dirs) {
+      const nx = x + dx, ny = y + dy;
+      if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.terrain[ny * s.w + nx] === t) return (k * Math.PI) / 2;
+    }
+    return 0;
+  }
+
+  // ---------- カーソル・候補地 ----------
+  #initFx() {
+    this.hover = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false }));
+    this.hover.position.y = 0.03;
+    this.hover.visible = false;
+    this.hover.renderOrder = 3;
+    this.scene.add(this.hover);
+    this.ghostMat = new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.55, depthWrite: false });
+    this.ghost = null;
+    this.sites = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.42, depthWrite: false }), 1400);
+    this.sites.count = 0;
+    this.sites.position.y = 0.025;
+    this.sites.frustumCulled = false;
+    this.sites.renderOrder = 2;
+    this.scene.add(this.sites);
+    // 煙
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    this.smokeTex = new THREE.CanvasTexture(c);
+    this.parts = [];
+    this.partPool = [];
+    // 雲
+    this.clouds = new THREE.Group();
+    const cm = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, transparent: true, opacity: 0.9 });
+    for (let i = 0; i < 9; i++) {
+      const cl = new THREE.Group();
+      for (let k = 0; k < 5; k++) {
+        const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1 + h2(i, k) * 1.2, 2), cm);
+        m.position.set((k - 2) * 1.3, h2(k, i) * 0.5, (h2(i + 5, k) - 0.5) * 1.6);
+        m.scale.y = 0.45;
+        cl.add(m);
+      }
+      cl.position.set((h2(i, 1) - 0.5) * 90, 13 + h2(i, 2) * 5, (h2(i, 3) - 0.5) * 70);
+      cl.userData.v = 0.25 + h2(i, 4) * 0.35;
+      this.clouds.add(cl);
+    }
+    this.scene.add(this.clouds);
+  }
+
+  setGhost(id) {
+    if (this.ghostId === id) return;
+    this.ghostId = id;
+    if (this.ghost) { this.scene.remove(this.ghost); this.ghost = null; }
+    if (id && B[id]) {
+      this.ghost = createBuildingModel(id);
+      this.ghost.traverse((o) => { if (o.isMesh) { o.material = this.ghostMat; o.castShadow = false; o.receiveShadow = false; } });
+      this.ghost.visible = false;
+      this.scene.add(this.ghost);
+    }
+  }
+  /** color: 'ok' | 'bad' | 'sel' */
+  setHover(x, y, color) {
+    if (x == null) { this.hover.visible = false; if (this.ghost) this.ghost.visible = false; return; }
+    const hex = color === 'ok' ? '#7dff9a' : color === 'bad' ? '#ff5a5a' : '#ffffff';
+    this.hover.visible = true;
+    this.hover.material.color.set(hex);
+    this.hover.position.set(x + 0.5 + this.ox, 0.03, y + 0.5 + this.oz);
+    if (this.ghost) {
+      this.ghost.visible = true;
+      this.ghostMat.color.set(hex);
+      this.ghost.position.set(x + 0.5 + this.ox, 0, y + 0.5 + this.oz);
+    }
+  }
+  /** 建てられる場所を光らせる list:[{x,y,m}] */
+  showSites(list) {
+    const m4 = new THREE.Matrix4(), col = new THREE.Color();
+    this.sites.count = Math.min(list.length, 1400);
+    let max = 1;
+    for (const t of list) max = Math.max(max, t.m);
+    list.slice(0, 1400).forEach((t, k) => {
+      m4.makeTranslation(t.x + 0.5 + this.ox, 0, t.y + 0.5 + this.oz);
+      this.sites.setMatrixAt(k, m4);
+      const q = max > 1 ? (t.m - 1) / (max - 1) : 0.4;
+      this.sites.setColorAt(k, col.setHSL(lerp(0.3, 0.14, q), 0.9, lerp(0.42, 0.62, q)));
+    });
+    this.sites.instanceMatrix.needsUpdate = true;
+    if (this.sites.instanceColor) this.sites.instanceColor.needsUpdate = true;
+  }
+
+  pick(cx, cy) {
+    const r = this.canvas.getBoundingClientRect();
+    this.ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.camera);
+    // 建物（背が高い）を先に判定
+    const hb = this.ray.intersectObjects(this.bgroup.children, true)[0];
+    const ht = this.terrain ? this.ray.intersectObject(this.terrain)[0] : null;
+    let p = null;
+    if (hb && (!ht || hb.distance < ht.distance)) {
+      let o = hb.object;
+      while (o.parent && o.parent !== this.bgroup) o = o.parent;
+      p = o.position;
+    } else if (ht) p = ht.point;
+    if (!p) return null;
+    const x = Math.floor(p.x - this.ox), y = Math.floor(p.z - this.oz);
+    if (x < 0 || y < 0 || x >= this.s.w || y >= this.s.h) return null;
+    return { x, y };
+  }
+  /** タイルの画面座標 */
+  project(x, y, h = 0.6) {
+    const v = new THREE.Vector3(x + 0.5 + this.ox, h, y + 0.5 + this.oz).project(this.camera);
+    const r = this.canvas.getBoundingClientRect();
+    return { x: (v.x * 0.5 + 0.5) * r.width + r.left, y: (-v.y * 0.5 + 0.5) * r.height + r.top };
+  }
+
+  // ---------- パーティクル ----------
+  #emit(pos, color, size, vy, life, spread = 0.03) {
+    let p = this.partPool.pop();
+    if (!p) {
+      p = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.smokeTex, transparent: true, depthWrite: false }));
+      this.scene.add(p);
+    }
+    p.visible = true;
+    p.material.color.set(color);
+    p.position.copy(pos);
+    p.userData = { vx: (Math.random() - 0.5) * spread * 4, vz: (Math.random() - 0.5) * spread * 4, vy, life, age: 0, size };
+    this.parts.push(p);
+  }
+  #puff(pos, n, color) {
+    const v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) this.#emit(v.set(pos.x + (Math.random() - 0.5) * 0.7, 0.1 + Math.random() * 0.2, pos.z + (Math.random() - 0.5) * 0.7), color, 0.35, 0.25, 0.9, 0.12);
+  }
+
+  launchRocket(done) {
+    let at = null;
+    for (const [i, m] of this.models) if (m.id === 'spacecenter') at = m.g.position;
+    const g = createRocket();
+    g.position.copy(at || this.controls.target);
+    g.position.x += 0.12;
+    this.scene.add(g);
+    this.rocket = { g, t: 0, done };
+  }
+
+  // ---------- 毎フレーム ----------
+  update(dt, speed) {
+    this.time += dt;
+    const t = this.time, s = this.s;
+    this.controls.update();
+    const tg = this.controls.target;
+    if (s) { tg.x = Math.max(this.ox, Math.min(-this.ox, tg.x)); tg.z = Math.max(this.oz, Math.min(-this.oz, tg.z)); tg.y = 0; }
+
+    // 昼夜
+    this.day = (this.day + (dt * Math.max(speed, 0.25)) / 300) % 1;
+    const d = this.day;
+    const night = d > 0.72 ? Math.min(1, (d - 0.72) / 0.06) * (d > 0.94 ? Math.max(0, 1 - (d - 0.94) / 0.06) : 1) : 0;
+    const ang = (d / 0.72) * Math.PI;
+    const elev = night > 0 ? 0.5 : Math.max(0.18, Math.sin(ang) * 0.95);
+    const az = night > 0 ? 2.2 : lerp(-1.1, 1.1, d / 0.72);
+    const low = night > 0 ? 0 : 1 - Math.min(1, Math.sin(ang) * 1.8);
+    this.sun.position.set(tg.x + Math.sin(az) * 30, elev * 38 + 6, tg.z + Math.cos(az) * 24 + 8);
+    this.sun.target.position.copy(tg);
+    this.sun.color.set('#fff3dc').lerp(C('#ffb070'), low * 0.8).lerp(C('#9db8ff'), night);
+    this.sun.intensity = lerp(2.7, 0.5, night) * (1 - low * 0.35);
+    this.hemi.intensity = lerp(0.95, 0.32, night);
+    const sky = C('#9fc9ea').lerp(C('#f2b48a'), low * 0.7).lerp(C('#141c34'), night);
+    this.scene.background.copy(sky);
+    this.scene.fog.color.copy(sky);
+    WINDOW_MAT.emissiveIntensity = lerp(0.12, 2.2, night);
+    this.renderer.toneMappingExposure = lerp(1.05, 0.9, night);
+
+    // 領土の拡大アニメ
+    if (this.terrTarget != null) this.terrU.value.z += (this.terrTarget - this.terrU.value.z) * Math.min(1, dt * 2);
+
+    // 水面
+    if (this.water) {
+      const p = this.water.geometry.attributes.position, base = this.water.userData.base;
+      for (let i = 0; i < p.count; i++) {
+        const x = base[i * 3], z = base[i * 3 + 2];
+        p.array[i * 3 + 1] = Math.sin(x * 1.3 + t * 1.1) * 0.025 + Math.sin(z * 1.7 + t * 0.8) * 0.02 + Math.sin((x + z) * 0.6 + t * 0.5) * 0.02;
+      }
+      p.needsUpdate = true;
+      this.water.geometry.computeVertexNormals();
+    }
+    for (const c of this.clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 50) c.position.x = -50; }
+
+    // 建物
+    const sp = Math.max(speed, 0);
+    for (const m of this.models.values()) {
+      const age = t - m.born;
+      if (age < 0.5) { const k = age / 0.5; m.g.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.18 * (1 - k) - (1 - k) * (1 - k) * 0.99); }
+      else if (m.g.scale.x !== 1) m.g.scale.setScalar(1);
+      const u = m.g.userData;
+      if (u.spin && u.spin.length && m.active) for (const sp2 of u.spin) sp2.obj.rotation[sp2.axis] += sp2.speed * dt * Math.min(sp, 2);
+      if (u.fire) { const f = 0.85 + Math.sin(t * 13 + m.g.position.x * 5) * 0.12 + Math.sin(t * 29) * 0.06; u.fire.scale.set(f, f * (1 + Math.sin(t * 17) * 0.1), f); }
+      if (u.smoke && u.smoke.length && m.active && sp > 0 && Math.random() < dt * 5) {
+        const sm = u.smoke[Math.floor(Math.random() * u.smoke.length)];
+        const wp = sm.clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, m.g.rotation.y).add(m.g.position);
+        const heavy = m.id === 'factory' || m.id === 'coalplant' || m.id === 'steelworks';
+        this.#emit(wp, heavy ? '#5c5a58' : '#c9c4bb', heavy ? 0.36 : 0.2, heavy ? 0.5 : 0.35, heavy ? 2.6 : 1.6);
+      }
+      if (m.icon) m.icon.position.y = 1.2 + Math.sin(t * 3) * 0.05;
+    }
+    for (let i = this.parts.length - 1; i >= 0; i--) {
+      const p = this.parts[i], u = p.userData;
+      u.age += dt;
+      if (u.age >= u.life) { p.visible = false; this.parts.splice(i, 1); this.partPool.push(p); continue; }
+      const k = u.age / u.life;
+      p.position.x += (u.vx + 0.08) * dt; p.position.z += u.vz * dt; p.position.y += u.vy * dt;
+      p.scale.setScalar(u.size * (0.6 + k * 1.8));
+      p.material.opacity = (1 - k) * 0.55;
+    }
+    for (const g of this.ruinObjs || []) g.userData.beam.material.opacity = 0.22 + Math.sin(t * 2.5) * 0.12;
+    if (this.sites.count) this.sites.material.opacity = 0.34 + Math.sin(t * 4) * 0.1;
+
+    if (this.rocket) {
+      const r = this.rocket;
+      r.t += dt;
+      const y = r.t < 1 ? 0 : Math.pow(r.t - 1, 2.2) * 0.9;
+      r.g.position.y = y;
+      if (r.t > 0.4) for (let k = 0; k < 3; k++) this.#emit(new THREE.Vector3(r.g.position.x, Math.max(0.1, y - 0.1), r.g.position.z), r.t < 1.2 ? '#fff1c9' : '#f0f0f0', 0.5, -0.3, 2.2, 0.2);
+      tg.lerp(new THREE.Vector3(r.g.position.x, 0, r.g.position.z), dt * 2);
+      this.camera.lookAt(r.g.position.x, y * 0.6, r.g.position.z);
+      if (r.t > 6.5) { this.scene.remove(r.g); this.rocket = null; r.done && r.done(); }
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** WASD/矢印キーでの移動 */
+  pan(dx, dz) {
+    const f = new THREE.Vector3();
+    this.camera.getWorldDirection(f);
+    f.y = 0; f.normalize();
+    const r = new THREE.Vector3(-f.z, 0, f.x);
+    const k = this.camera.position.distanceTo(this.controls.target) * 0.02;
+    const mv = f.multiplyScalar(-dz * k).add(r.multiplyScalar(dx * k));
+    this.controls.target.add(mv);
+    this.camera.position.add(mv);
+  }
+}
+
+function mergeSimple(geos) {
+  let n = 0, ni = 0;
+  for (const g of geos) { n += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = [];
+  let o = 0;
+  for (const g of geos) {
+    pos.set(g.attributes.position.array, o * 3);
+    nor.set(g.attributes.normal.array, o * 3);
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(g.index.array[i] + o);
+    else for (let i = 0; i < g.attributes.position.count; i++) idx.push(i + o);
+    o += g.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setIndex(idx);
+  return out;
+}
+
+function grainTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d'), img = g.createImageData(128, 128);
+  for (let i = 0; i < 128 * 128; i++) {
+    const v = 215 + Math.floor(Math.random() * 40);
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}

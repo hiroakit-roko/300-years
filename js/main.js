@@ -1,0 +1,525 @@
+// UIとゲームループ
+import * as S from './sim.js';
+import { RES, RES_KEYS, ERAS, CATS, BUILDINGS as B, TECHS, PERKS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP } from './data.js';
+import { View } from './render.js';
+
+const $ = (q) => document.querySelector(q);
+const SAVE = 'civchron.save.v3', META = 'civchron.meta';
+const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 容量不足などは無視 */ } };
+
+const meta = Object.assign({ lp: 0, unlocked: ['chief'], best: 0, runs: 0, wins: 0, leader: 'chief', diff: 1, sound: true }, readJSON(META) || {});
+const view = new View($('#view'));
+let s = null, speed = 1, tool = null, sel = null, cat = 'house', acc = 0, lastSeq = 0, hoverCard = null, ending = false;
+const keys = new Set();
+
+// ---------- 小物 ----------
+const fmt = (n) => {
+  n = Math.floor(n);
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M';
+  if (n >= 1e4) return (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + 'k';
+  return String(n);
+};
+const fmtRate = (r) => (Math.abs(r) >= 10 ? Math.round(r) : Math.round(r * 10) / 10);
+const cache = new WeakMap();
+function setHTML(el, html) {
+  if (cache.get(el) === html) return;
+  cache.set(el, html);
+  el.innerHTML = html;
+}
+const costHTML = (cost) => Object.keys(cost).map((k) => `<span class="c${s && s.res[k] < cost[k] ? ' lack' : ''}">${RES[k].icon}${fmt(cost[k])}</span>`).join('');
+const chipsHTML = (arr, cls = '') => arr.map((c) => `<span class="k ${cls}">${c}</span>`).join('');
+
+function defChips(def) {
+  const out = [];
+  if (def.housing) out.push(`🏠+${def.housing}`);
+  if (def.workers) out.push(`👷${def.workers}`);
+  for (const r in def.prod || {}) out.push(`${RES[r].icon}+${def.prod[r]}`);
+  for (const r in def.cons || {}) out.push(`${RES[r].icon}-${def.cons[r]}`);
+  if (def.happy) out.push(`😊+${def.happy}`);
+  if (def.defense) out.push(`🛡️+${def.defense}`);
+  if (def.power) out.push(`⚡${def.power > 0 ? '+' : ''}${def.power}`);
+  if (def.pollution) out.push(`☁️${def.pollution > 0 ? '+' : ''}${def.pollution}`);
+  if (def.need != null) out.push(`📍${TERRAIN_ICON[def.need]}`);
+  if (def.adj) {
+    const a = def.adj, ic = a.t != null ? TERRAIN_ICON[a.t] : a.b ? B[a.b].icon : CATS[a.cat].icon;
+    out.push(`${ic}×n +${Math.round(a.per * 100)}%`);
+  }
+  if (def.id === 'farm' || def.id === 'gatherer') out.push('🌼+50%');
+  if (def.id === 'mine') out.push('🔶+50%');
+  out.push(...S.fxChips(def.fx));
+  return out;
+}
+
+// ---------- 音 ----------
+let actx;
+function beep(freqs, dur = 0.07, type = 'triangle', vol = 0.05) {
+  if (!meta.sound) return;
+  try {
+    actx ||= new AudioContext();
+    freqs.forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * dur;
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 1.8);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur * 2);
+    });
+  } catch { /* 音が出せない環境 */ }
+}
+const sfx = {
+  build: () => beep([220, 330], 0.05, 'square', 0.03), bad: () => beep([130], 0.1, 'sawtooth', 0.03), tech: () => beep([523, 659, 784]),
+  era: () => beep([392, 523, 659, 784, 1047], 0.11), click: () => beep([700], 0.03), boom: () => beep([180, 120], 0.08, 'sawtooth', 0.04),
+  good: () => beep([659, 880]), warn: () => beep([330, 262, 330, 262], 0.12, 'square', 0.03),
+};
+
+// ---------- HUD ----------
+function renderTop() {
+  const e = ERAS[s.era];
+  document.documentElement.style.setProperty('--era', e.color);
+  setHTML($('#eraChip'), `<span class="ic">${e.icon}</span><b>${e.name}</b><small>${S.yearText(s.year)}</small>`);
+  let h = '';
+  for (const k of RES_KEYS) {
+    if ((k === 'metal' || k === 'gold') && s.era < 1 && s.res[k] < 1) continue;
+    const r = s.rate[k];
+    h += `<span class="chip${s.res[k] < 1 && r <= 0 ? ' zero' : ''}" title="${RES[k].name}">${RES[k].icon}<b>${fmt(s.res[k])}</b>${Math.abs(r) >= 0.05 ? `<i class="${r > 0 ? 'up' : 'down'}">${r > 0 ? '+' : ''}${fmtRate(r)}</i>` : ''}</span>`;
+  }
+  setHTML($('#res'), h);
+  const st = s.st, face = st.happy >= 65 ? '😊' : st.happy >= 40 ? '😐' : '😠';
+  h = `<span class="chip${s.pop >= st.housing ? ' warn' : ''}" title="人口">👥<b>${fmt(s.pop)}</b><small>/${fmt(st.housing)}</small></span>`;
+  if (st.jobs) h += `<span class="chip${st.wr < 0.99 ? ' warn' : ''}" title="労働">👷<b>${fmt(Math.min(s.pop, st.jobs))}</b><small>/${fmt(st.jobs)}</small></span>`;
+  h += `<span class="chip${st.happy < 40 ? ' warn' : ''}" title="幸福">${face}<b>${st.happy}</b></span>`;
+  h += `<span class="chip" title="防衛">🛡️<b>${st.defense}</b></span>`;
+  if (st.powerS || st.powerD) h += `<span class="chip${st.pr < 0.99 ? ' warn' : ''}" title="電力">⚡<b>${st.powerS}</b><small>/${st.powerD}</small></span>`;
+  if (st.poll > 0) h += `<span class="chip" title="汚染">☁️<b>${Math.round(st.poll)}</b></span>`;
+  if (s.starving) h += '<span class="chip warn">🍖✖</span>';
+  for (const m of s.mods) h += `<span class="chip mod">${m.icon || '⏱'}<small>${m.until - s.tick}</small></span>`;
+  setHTML($('#stats'), h);
+}
+
+function renderCrisis() {
+  const c = S.crisisInfo(s), el = $('#crisis');
+  el.hidden = !c;
+  if (!c) return;
+  const p = Math.round((1 - c.left / c.total) * 100);
+  setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b>${c.def.name}</b><span class="${c.ok ? 'ok' : 'ng'}">${c.icon} ${fmt(c.val)} ${c.less ? '≤' : '/'} ${fmt(c.need)}</span></div><div class="bar"><i style="width:${p}%"></i></div></div><span class="left">⏳${c.left}</span>`);
+  el.classList.toggle('soon', c.left < 40 && !c.ok);
+}
+
+function renderSide() {
+  const n = Object.keys(TECHS).filter((id) => S.techState(s, id) === 'ok' && s.res.know >= S.techCost(s, id)).length;
+  $('#techBadge').hidden = !n;
+  $('#techBadge').textContent = n;
+  const a = S.advanceInfo(s) || S.launchInfo(s), btn = $('#btnEra');
+  const icon = s.era < ERAS.length - 1 ? ERAS[s.era + 1].icon : SHIP.icon;
+  btn.classList.toggle('ready', a.ok);
+  setHTML(btn, `<span>${icon}</span><div class="checks">${a.checks.map((c) => `<em class="${c.ok ? 'ok' : ''}">${c.icon} ${c.need === 1 && c.have <= 1 ? (c.ok ? '✔' : '✖') : `${fmt(c.have)}/${fmt(c.need)}`}</em>`).join('')}</div>`);
+  setHTML($('#perks'), s.perks.map((id) => `<span class="perk r${PERKS[id].r}" data-perk="${id}">${PERKS[id].icon}</span>`).join(''));
+}
+
+function renderBar() {
+  const cats = Object.keys(CATS).filter((c) => Object.values(B).some((d) => d.cat === c && S.unlocked(s, d.id)));
+  if (!cats.includes(cat)) cat = cats[0];
+  setHTML($('#cats'), cats.map((c) => `<button data-cat="${c}" class="${c === cat ? 'on' : ''}" title="${CATS[c].name}">${CATS[c].icon}</button>`).join(''));
+  const list = Object.values(B).filter((d) => d.cat === cat && S.unlocked(s, d.id));
+  setHTML($('#builds'), list.map((d) => {
+    const cost = S.costOf(s, d.id), built = d.unique && s.st.counts[d.id];
+    return `<button class="b${tool === d.id ? ' on' : ''}${built ? ' built' : !S.canAfford(s, cost) ? ' na' : ''}" data-b="${d.id}"><span class="ic">${d.icon}</span><span class="nm">${d.name}</span><span class="cost">${built ? '✔' : costHTML(cost)}</span></button>`;
+  }).join(''));
+  for (const t of document.querySelectorAll('#tools .tool')) t.classList.toggle('on', tool === t.dataset.tool);
+  $('#tools small').innerHTML = costHTML(S.PLANT_COST);
+  renderCard();
+}
+
+function renderCard() {
+  const id = hoverCard || (B[tool] ? tool : null), el = $('#card');
+  el.hidden = !id;
+  if (!id) return;
+  const d = B[id];
+  setHTML(el, `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><span class="cost">${costHTML(S.costOf(s, id))}</span></div><div class="ks">${chipsHTML(defChips(d))}</div>`);
+  const btn = document.querySelector(`#builds [data-b="${id}"]`);
+  if (btn) {
+    const r = btn.getBoundingClientRect();
+    el.style.left = Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, r.left + r.width / 2 - el.offsetWidth / 2)) + 'px';
+    el.style.bottom = innerHeight - r.top + 10 + 'px';
+  }
+}
+
+function renderInfo() {
+  const el = $('#info');
+  const b = sel && s.b[sel.y * s.w + sel.x];
+  el.hidden = !b;
+  if (!b) { sel = null; return; }
+  const d = B[b.id], out = S.outputOf(s, b), up = S.upgradeInfo(s, sel.x, sel.y);
+  const chips = [];
+  for (const r in out) chips.push(`${RES[r].icon}+${fmtRate(out[r])}`);
+  if (d.housing) chips.push(`🏠${d.housing}`);
+  if (d.happy) chips.push(`😊+${Math.round(d.happy * b.eff)}`);
+  if (d.defense) chips.push(`🛡️+${Math.round(d.defense * b.eff)}`);
+  if (d.power > 0) chips.push(`⚡+${d.power}`);
+  chips.push(...S.fxChips(d.fx));
+  const same = s.st.counts[b.id] || 0;
+  let h = `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><button class="ibtn sm" data-act="close">✕</button></div>`;
+  if (d.workers || d.need != null || d.power < 0 || d.cons) h += `<div class="eff"><i style="width:${Math.round(b.eff * 100)}%" class="${b.eff < 0.5 ? 'low' : ''}"></i></div>`;
+  h += `<div class="ks">${chipsHTML(chips)}${b.m > 1.001 ? `<span class="k plus">×${b.m.toFixed(2)}</span>` : ''}</div><div class="acts">`;
+  if (up) {
+    h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<span class="cost">${costHTML(up.cost)}</span></button>`;
+    if (same > 1) h += `<button data-act="upall" class="${up.ok ? '' : 'na'}">⬆×${same}</button>`;
+  }
+  if (!d.fixed) h += '<button data-act="demolish" class="danger">🧨</button>';
+  setHTML(el, h + '</div>');
+}
+
+function renderAll() {
+  renderTop(); renderCrisis(); renderSide(); renderBar(); renderInfo();
+  if (!$('#tech').hidden) renderTree();
+}
+
+function toasts() {
+  for (const l of s.log) {
+    if (l.n <= lastSeq) continue;
+    lastSeq = l.n;
+    const d = document.createElement('div');
+    d.className = 'toast ' + l.kind;
+    d.innerHTML = `<span class="ic">${l.icon}</span>${l.msg}`;
+    $('#toasts').prepend(d);
+    setTimeout(() => d.classList.add('out'), l.kind === 'era' ? 4200 : 3600);
+    setTimeout(() => d.remove(), 4800);
+  }
+}
+
+// ---------- 技術ツリー ----------
+const NW = 172, NH = 76, CG = 50, RG = 14, PADX = 20, PADY = 50;
+const nodePos = (t) => ({ x: PADX + t.era * (NW + CG), y: PADY + t.row * (NH + RG) });
+function renderTree() {
+  $('#techKnow').textContent = fmt(s.res.know);
+  const W = PADX * 2 + ERAS.length * (NW + CG) - CG, H = PADY + 7 * (NH + RG) + 10;
+  let svg = '', nodes = '', heads = '';
+  ERAS.forEach((e, i) => {
+    const n = S.eraTechCount(s, i), need = ERAS[i + 1]?.need.techs;
+    heads += `<div class="eh${i === s.era ? ' cur' : i > s.era ? ' fut' : ''}" style="left:${PADX + i * (NW + CG)}px;width:${NW}px">${e.icon} ${e.name}${need ? `<small>${Math.min(n, need)}/${need}</small>` : ''}</div>`;
+  });
+  for (const t of Object.values(TECHS)) {
+    const p = nodePos(t), st = S.techState(s, t.id), cost = S.techCost(s, t.id);
+    for (const r of t.req || []) {
+      const q = nodePos(TECHS[r]), x1 = q.x + NW, y1 = q.y + NH / 2, x2 = p.x, y2 = p.y + NH / 2, mx = (x1 + x2) / 2;
+      svg += `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" class="${s.techs[r] ? (st === 'done' ? 'done' : 'on') : ''}"/>`;
+    }
+    if (t.excl && t.id < t.excl) {
+      const q = nodePos(TECHS[t.excl]), y1 = Math.min(p.y, q.y) + NH, y2 = Math.max(p.y, q.y);
+      svg += `<path d="M${p.x + NW / 2},${y1} L${p.x + NW / 2},${y2}" class="excl"/>`;
+      nodes += `<div class="or" style="left:${p.x + NW / 2 - 13}px;top:${(y1 + y2) / 2 - 11}px">⚖️</div>`;
+    }
+    const unl = Object.values(B).filter((d) => d.tech === t.id).map((d) => `<span class="u${d.cat === 'wonder' ? ' w' : ''}" title="${d.name}">${d.icon}</span>`).join('');
+    const can = st === 'ok' && s.res.know >= cost;
+    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span><span class="tc">${st === 'done' ? '✔' : st === 'excl' ? '✖' : `💡${fmt(cost)}`}</span><span class="un">${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
+  }
+  setHTML($('#tree'), `<div class="tw" style="width:${W}px;height:${H}px">${heads}<svg width="${W}" height="${H}">${svg}</svg>${nodes}</div>`);
+}
+function openTech() {
+  $('#tech').hidden = false;
+  renderTree();
+  const cur = $('#tree .eh.cur');
+  if (cur) $('#tree').scrollLeft = cur.offsetLeft - 80;
+}
+
+// ---------- モーダル ----------
+function showPending() {
+  const v = S.pendingView(s);
+  $('#modal').hidden = !v;
+  if (!v) return;
+  let h = '';
+  if (v.type === 'perk') {
+    h = `<div class="mh"><span class="big">${v.icon}</span></div><div class="opts">` + v.options.map((o, i) => `<button class="perkcard r${o.r}" data-opt="${i}"><span class="big">${o.icon}</span><b>${o.label}</b><span class="rar">${RARITY[o.r].name}</span><div class="ks">${chipsHTML(o.chips)}</div></button>`).join('') + '</div>';
+  } else if (v.type === 'event') {
+    h = `<div class="mh${v.bad ? ' bad' : ''}"><span class="big">${v.icon}</span><b>${v.title}</b></div><div class="opts">` + v.options.map((o, i) => `<button class="opt${o.can ? '' : ' na'}" data-opt="${i}"><span class="big">${o.icon}</span>${o.give ? `<span class="give">${o.give}</span>` : ''}${o.get ? `<span class="get">${o.get}</span>` : ''}</button>`).join('') + '</div>';
+  } else {
+    h = `<div class="mh ${v.ok ? 'good' : 'bad'}"><span class="big">${v.icon}</span><b>${v.title}</b></div><div class="res ${v.ok ? 'ok' : 'ng'}"><span class="big">${v.ok ? '✔' : '✖'}</span><span>${v.stat} ${fmt(v.val)} / ${fmt(v.need)}</span></div><div class="ks ctr">${chipsHTML(v.loss, v.ok ? 'plus' : 'minus')}</div><div class="opts"><button class="opt" data-opt="0">OK</button></div>`;
+  }
+  const key = JSON.stringify(s.pend[0]) + s.pend.length;
+  if ($('#modalBox').dataset.key !== key) {
+    $('#modalBox').dataset.key = key;
+    $('#modalBox').innerHTML = h;
+    if (v.type === 'crisis') (v.ok ? sfx.good : sfx.warn)();
+    else if (v.type === 'perk') sfx.good();
+    else sfx.click();
+  }
+}
+
+function showEnd() {
+  const sc = S.score(s), win = s.over === 'win';
+  if (!s.scored) {
+    s.scored = true;
+    meta.lp += sc.lp; meta.runs++; meta.best = Math.max(meta.best, sc.total);
+    if (win) meta.wins++;
+    writeJSON(META, meta);
+    localStorage.removeItem(SAVE);
+  }
+  $('#modal').hidden = false;
+  $('#modalBox').dataset.key = 'end';
+  $('#modalBox').innerHTML = `<div class="mh ${win ? 'good' : 'bad'}"><span class="huge">${win ? '🚀' : '💀'}</span><b>${ERAS[s.era].icon} ${ERAS[s.era].name} · ${S.yearText(s.year)}</b></div>
+    <div class="ks ctr">${sc.parts.map((p) => `<span class="k">${p.icon} ${fmt(p.v)}</span>`).join('')}</div>
+    <div class="score">${fmt(sc.total)}<small>🏆 ${fmt(meta.best)}</small></div>
+    <div class="lp">⭐ +${sc.lp}</div>
+    <div class="opts"><button class="opt" data-end="1">↻</button></div>`;
+  (win ? sfx.era : sfx.warn)();
+}
+
+function showMenu() {
+  $('#modal').hidden = false;
+  $('#modalBox').dataset.key = 'menu';
+  $('#modalBox').innerHTML = `<div class="mh"><b>#${s.seed}</b><span>${LEADERS[s.leader].icon} ${DIFFS[s.diff].icon}</span></div>
+    <div class="keys"><span>🖱️ ⬅ ✥</span><span>🖱️ ➡ ⟳</span><span>🖱️ ◎ 🔍</span><span>⌨️ WASD ✥</span><span>␣ ⏸</span></div>
+    <div class="opts"><button class="opt" data-menu="resume">▶</button><button class="opt danger" data-menu="quit">🏳️</button></div>`;
+}
+
+// ---------- タイトル ----------
+function renderTitle() {
+  setHTML($('#meta'), `<span class="chip">⭐<b>${meta.lp}</b></span><span class="chip">🏆<b>${fmt(meta.best)}</b></span><span class="chip">🚀<b>${meta.wins}</b></span>`);
+  setHTML($('#leaders'), Object.values(LEADERS).map((l) => {
+    const own = meta.unlocked.includes(l.id);
+    const chips = [...S.fxChips(l.fx), ...Object.keys(l.start).map((k) => `${RES[k].icon}+${l.start[k]}`), ...(l.perk ? ['🎁'] : [])];
+    return `<button class="leader${meta.leader === l.id ? ' on' : ''}${own ? '' : ' locked' + (meta.lp >= l.cost ? ' buy' : '')}" data-leader="${l.id}"><span class="big">${l.icon}</span><b>${l.name}</b><div class="ks">${chipsHTML(chips)}</div>${own ? '' : `<span class="lock">🔒 ⭐${l.cost}</span>`}</button>`;
+  }).join(''));
+  setHTML($('#diffs'), DIFFS.map((d, i) => `<button data-diff="${i}" class="${meta.diff === i ? 'on' : ''}">${d.icon} ${d.name}<small>×${d.score}</small></button>`).join(''));
+  const sv = readJSON(SAVE), bc = $('#btnContinue');
+  bc.hidden = !(sv && sv.v === 3 && !sv.over);
+  if (!bc.hidden) bc.querySelector('span').textContent = `${ERAS[sv.era].icon} ${S.yearText(sv.year)}`;
+}
+function toTitle() {
+  s = null; ending = false;
+  $('#hud').hidden = true; $('#modal').hidden = true; $('#tech').hidden = true;
+  $('#title').hidden = false;
+  renderTitle();
+}
+function startGame(state) {
+  s = state;
+  S.recalc(s);
+  lastSeq = s.seq; tool = null; sel = null; acc = 0; speed = 1; ending = false;
+  view.setState(s);
+  view.setGhost(null); view.showSites([]); view.setHover(null);
+  $('#title').hidden = true; $('#hud').hidden = false;
+  setSpeed(1);
+  renderAll();
+  showPending();
+}
+
+// ---------- 操作 ----------
+function setSpeed(v) {
+  speed = v;
+  for (const b of document.querySelectorAll('#speed button')) b.classList.toggle('on', +b.dataset.sp === v);
+}
+function setTool(t) {
+  tool = tool === t ? null : t;
+  sel = null;
+  view.setGhost(B[tool] ? tool : null);
+  view.setHover(null);
+  $('#tip').hidden = true;
+  document.body.dataset.tool = tool || '';
+  refreshSites();
+  renderBar(); renderInfo();
+}
+function refreshSites() {
+  const list = [];
+  if (tool === 'plant') {
+    // 候補は多すぎるので光らせない
+  } else if (B[tool] && (B[tool].need != null || B[tool].adj || tool === 'farm')) {
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+      const c = S.canPlace(s, tool, x, y);
+      if (c.ok || c.why === 'cost') list.push({ x, y, m: c.m });
+    }
+  }
+  view.showSites(list);
+}
+function after(ok) {
+  (ok ? sfx.build : sfx.bad)();
+  view.sync(s);
+  renderAll(); toasts(); showPending();
+  if (tool) refreshSites();
+  save();
+}
+function save() { if (s && !s.over) writeJSON(SAVE, s); }
+
+function onTile(x, y) {
+  const i = y * s.w + x;
+  if (B[tool]) {
+    const c = S.place(s, tool, x, y);
+    after(c.ok);
+    if (c.ok && B[tool].unique) setTool(tool);
+    return;
+  }
+  if (tool === 'plant') return after(S.plant(s, x, y));
+  if (tool === 'demolish') { const ok = S.demolish(s, x, y); if (ok) sfx.boom(); view.sync(s); renderAll(); save(); return; }
+  if (s.feat[i] === FEAT.RUINS && S.inTerr(s, x, y)) { S.explore(s, x, y); sfx.good(); return after(true); }
+  sel = s.b[i] ? { x, y } : null;
+  if (sel) sfx.click();
+  renderInfo();
+}
+
+function onHover(x, y, px, py) {
+  const tip = $('#tip');
+  if (x == null) { view.setHover(null); tip.hidden = true; return; }
+  const i = y * s.w + x;
+  let txt = '';
+  if (B[tool]) {
+    const c = S.canPlace(s, tool, x, y), d = B[tool];
+    view.setHover(x, y, c.ok ? 'ok' : 'bad');
+    if (c.ok) txt = c.m > 1.001 ? `×${c.m.toFixed(2)}` : '';
+    else txt = { terr: '🚩', tile: '🚫', unique: '✔', lock: '🔒', need: `📍${TERRAIN_ICON[d.need]}`, cost: Object.keys(S.costOf(s, tool)).filter((k) => s.res[k] < S.costOf(s, tool)[k]).map((k) => RES[k].icon).join('') }[c.why];
+    tip.className = c.ok ? 'ok' : 'bad';
+  } else if (tool === 'plant') {
+    view.setHover(x, y, S.canPlant(s, x, y) ? 'ok' : 'bad');
+  } else if (tool === 'demolish') {
+    const b = s.b[i];
+    view.setHover(x, y, b && !B[b.id].fixed ? 'bad' : 'sel');
+  } else if (s.b[i] || (s.feat[i] === FEAT.RUINS && S.inTerr(s, x, y))) {
+    view.setHover(x, y, 'sel');
+    txt = s.b[i] ? '' : '🏺';
+    tip.className = 'ok';
+  } else view.setHover(null);
+  tip.hidden = !txt;
+  if (txt) { tip.textContent = txt; tip.style.left = px + 16 + 'px'; tip.style.top = py + 14 + 'px'; }
+}
+
+{
+  const cv = $('#view');
+  let down = null;
+  cv.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button }; });
+  cv.addEventListener('pointermove', (e) => {
+    if (!s || e.pointerType !== 'mouse' || e.buttons) return;
+    const p = view.pick(e.clientX, e.clientY);
+    onHover(p?.x, p?.y, e.clientX, e.clientY);
+  });
+  cv.addEventListener('pointerleave', () => s && onHover(null));
+  cv.addEventListener('pointerup', (e) => {
+    if (!s || !down || s.over) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), b = down.b;
+    down = null;
+    if (moved > 7) return;
+    if (b === 2) { if (tool) setTool(tool); sel = null; renderInfo(); return; }
+    if (b !== 0) return;
+    const p = view.pick(e.clientX, e.clientY);
+    if (p) { onTile(p.x, p.y); if (e.pointerType === 'mouse') onHover(p.x, p.y, e.clientX, e.clientY); }
+  });
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, [data-perk]');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.leader) {
+    const l = LEADERS[d.leader];
+    if (!meta.unlocked.includes(l.id)) {
+      if (meta.lp < l.cost) return sfx.bad();
+      meta.lp -= l.cost; meta.unlocked.push(l.id); sfx.tech();
+    } else sfx.click();
+    meta.leader = l.id;
+    writeJSON(META, meta);
+    return renderTitle();
+  }
+  if (d.diff) { meta.diff = +d.diff; writeJSON(META, meta); sfx.click(); return renderTitle(); }
+  if (t.id === 'btnStart') { sfx.era(); return startGame(S.newGame({ leader: meta.leader, diff: meta.diff })); }
+  if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.click(); startGame(sv); } return; }
+  if (!s) return;
+  if (d.sp) { sfx.click(); return setSpeed(+d.sp); }
+  if (d.cat) { cat = d.cat; sfx.click(); return renderBar(); }
+  if (d.b) { sfx.click(); return setTool(d.b); }
+  if (d.tool) { sfx.click(); return setTool(d.tool); }
+  if (t.id === 'btnTech') { sfx.click(); return openTech(); }
+  if ('close' in d) { t.closest('.overlay').hidden = true; return; }
+  if (d.tech) {
+    if (S.research(s, d.tech)) { sfx.tech(); view.sync(s); renderAll(); toasts(); save(); }
+    else sfx.bad();
+    return;
+  }
+  if (t.id === 'btnEra') {
+    if (s.era < ERAS.length - 1) {
+      if (S.advance(s)) { sfx.era(); after(true); } else sfx.bad();
+    } else if (S.launch(s)) {
+      sfx.era(); ending = true; setTool(null); renderAll();
+      view.launchRocket(() => showEnd());
+    } else sfx.bad();
+    return;
+  }
+  if (d.opt) { if (S.choose(s, +d.opt)) { sfx.click(); view.sync(s); renderAll(); toasts(); showPending(); save(); } else sfx.bad(); return; }
+  if (d.end) return toTitle();
+  if (t.id === 'btnMenu') return showMenu();
+  if (d.menu === 'resume') { $('#modal').hidden = true; return; }
+  if (d.menu === 'quit') { s.over = s.over || 'lose'; return showEnd(); }
+  if (t.id === 'btnSound') { meta.sound = !meta.sound; writeJSON(META, meta); t.textContent = meta.sound ? '🔊' : '🔇'; return; }
+  if (d.act && sel) {
+    if (d.act === 'close') sel = null;
+    else if (d.act === 'up') return after(S.upgrade(s, sel.x, sel.y));
+    else if (d.act === 'upall') return after(S.upgradeAll(s, s.b[sel.y * s.w + sel.x].id) > 0);
+    else if (d.act === 'demolish') { S.demolish(s, sel.x, sel.y); sfx.boom(); sel = null; view.sync(s); renderAll(); save(); }
+    renderInfo();
+  }
+});
+
+// 建物カード（ホバー）と特性のチップ表示
+$('#builds').addEventListener('pointerover', (e) => { const b = e.target.closest('[data-b]'); if (b && hoverCard !== b.dataset.b) { hoverCard = b.dataset.b; renderCard(); } });
+$('#builds').addEventListener('pointerleave', () => { hoverCard = null; renderCard(); });
+$('#perks').addEventListener('pointerover', (e) => {
+  const p = e.target.closest('[data-perk]'), tip = $('#tip');
+  if (!p) return;
+  const r = p.getBoundingClientRect();
+  tip.className = 'ok'; tip.hidden = false;
+  tip.textContent = `${PERKS[p.dataset.perk].name}  ${S.fxChips(PERKS[p.dataset.perk].fx).join(' ')}`;
+  tip.style.left = r.right + 8 + 'px'; tip.style.top = r.top + 'px';
+});
+$('#perks').addEventListener('pointerleave', () => { $('#tip').hidden = true; });
+
+addEventListener('keydown', (e) => {
+  if (!s) return;
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); setSpeed(speed ? 0 : 1); }
+  else if (k === '1') setSpeed(1);
+  else if (k === '2') setSpeed(3);
+  else if (k === '3') setSpeed(8);
+  else if (k === 'escape') { if (!$('#tech').hidden) $('#tech').hidden = true; else if (tool) setTool(tool); else { sel = null; renderInfo(); } }
+  else if (k === 't') { if ($('#tech').hidden) openTech(); else $('#tech').hidden = true; }
+  else keys.add(k);
+});
+addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+addEventListener('beforeunload', save);
+
+// ---------- ループ ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (s) {
+    const paused = !$('#modal').hidden || !$('#tech').hidden || ending;
+    if (!s.over && !paused && speed > 0) {
+      acc += dt * speed;
+      let n = 0;
+      while (acc >= 1 && n < 10) {
+        S.tick(s); acc -= 1; n++;
+        if (s.pend.length || s.over) { acc = 0; break; }
+      }
+      if (n) {
+        view.sync(s);
+        renderAll(); toasts(); showPending();
+        if (tool && s.tick % 3 === 0) refreshSites();
+        if (s.tick % 10 < n) save();
+        if (s.over === 'lose') showEnd();
+      }
+    }
+    const px = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+    const pz = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+    if (px || pz) view.pan(px * dt * 60, pz * dt * 60);
+  }
+  view.update(dt, s && !s.over && $('#modal').hidden ? speed : 0.3);
+  requestAnimationFrame(frame);
+}
+
+// タイトル背景用のデモ地形
+view.setState(S.newGame({ seed: 20261216 }));
+$('#btnSound').textContent = meta.sound ? '🔊' : '🔇';
+renderTitle();
+requestAnimationFrame(frame);
+
+// デバッグ用フック
+window.__game = { get s() { return s; }, S, view, startGame };

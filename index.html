@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>文明クロニクル</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏕️</text></svg>">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <header id="top">
+    <button id="eraChip" class="chip era"></button>
+    <div id="res" class="row"></div>
+    <div id="stats" class="row"></div>
+  </header>
+  <div id="ctl">
+    <div id="speed" class="seg">
+      <button data-sp="0">⏸</button><button data-sp="1">▶</button><button data-sp="3">▶▶</button><button data-sp="8">▶▶▶</button>
+    </div>
+    <button id="btnSound" class="ibtn">🔊</button>
+    <button id="btnMenu" class="ibtn">☰</button>
+  </div>
+
+  <div id="crisis" hidden></div>
+  <div id="toasts"></div>
+
+  <aside id="side">
+    <button id="btnTech" class="big"><span>🔬</span><i id="techBadge" hidden></i></button>
+    <button id="btnEra" class="big next"></button>
+    <div id="perks"></div>
+  </aside>
+
+  <div id="info" hidden></div>
+  <div id="tip" hidden></div>
+
+  <footer id="bar">
+    <div id="tools">
+      <button data-tool="plant" class="tool">🌱<small></small></button>
+      <button data-tool="demolish" class="tool">🧨</button>
+    </div>
+    <div id="cats"></div>
+    <div id="builds"></div>
+  </footer>
+  <div id="card" hidden></div>
+</div>
+
+<div id="tech" class="overlay" hidden>
+  <div class="ohead"><span class="chip">💡 <b id="techKnow"></b></span><button class="ibtn" data-close>✕</button></div>
+  <div id="tree"></div>
+</div>
+
+<div id="modal" class="overlay center" hidden><div id="modalBox"></div></div>
+
+<div id="title" class="overlay center">
+  <div id="titleBox">
+    <h1>文明クロニクル</h1>
+    <div id="meta" class="row"></div>
+    <div id="leaders"></div>
+    <div id="diffs" class="seg"></div>
+    <div class="row" id="startRow">
+      <button id="btnContinue" class="cta ghost" hidden>▶ <span></span></button>
+      <button id="btnStart" class="cta">▶</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

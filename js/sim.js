@@ -1,0 +1,701 @@
+// シミュレーション本体（DOM非依存）
+import {
+  RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, RARITY,
+  LEADERS, DIFFS, CRISES, STAT_ICON,
+} from './data.js';
+
+const rnd = Math.random;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+
+function mulberry(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- マップ生成 ----------
+function noiseField(r, w, h, step) {
+  const gw = Math.ceil(w / step) + 2, gh = Math.ceil(h / step) + 2;
+  const g = Array.from({ length: gw * gh }, () => r());
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const fx = x / step, fy = y / step, ix = Math.floor(fx), iy = Math.floor(fy);
+    let tx = fx - ix, ty = fy - iy;
+    tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty);
+    const a = g[iy * gw + ix], b = g[iy * gw + ix + 1], c = g[(iy + 1) * gw + ix], d = g[(iy + 1) * gw + ix + 1];
+    out[y * w + x] = a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+  }
+  return out;
+}
+
+function genMap(seed) {
+  const w = MAP_W, h = MAP_H, n = w * h, r = mulberry(seed);
+  const n1 = noiseField(r, w, h, 8), n2 = noiseField(r, w, h, 3.5), m1 = noiseField(r, w, h, 6), m2 = noiseField(r, w, h, 2.5);
+  const elev = new Array(n), moist = new Array(n);
+  const cx0 = (w - 1) / 2, cy0 = (h - 1) / 2;
+  for (let i = 0; i < n; i++) {
+    const x = i % w, y = (i / w) | 0;
+    const d = Math.hypot((x - cx0) / cx0, (y - cy0) / cy0);
+    // 中心付近は平地寄り、端は海か山になりやすい
+    elev[i] = 0.65 * n1[i] + 0.35 * n2[i] + (d < 0.25 ? 0 : (n1[i] - 0.5) * d * 0.6);
+    moist[i] = 0.6 * m1[i] + 0.4 * m2[i];
+  }
+  const se = [...elev].sort((a, b) => a - b);
+  const wl = se[Math.floor(n * 0.14)], ml = se[Math.floor(n * 0.88)];
+  const land = [];
+  for (let i = 0; i < n; i++) if (elev[i] > wl && elev[i] < ml) land.push(moist[i]);
+  land.sort((a, b) => a - b);
+  const fl = land[Math.floor(land.length * 0.68)];
+  const terrain = new Array(n), feat = new Array(n).fill(0), hgt = new Array(n);
+  for (let i = 0; i < n; i++) {
+    terrain[i] = elev[i] <= wl ? T.WATER : elev[i] >= ml ? T.MOUNTAIN : moist[i] >= fl ? T.FOREST : T.GRASS;
+    hgt[i] = Math.round(((elev[i] - wl) / (ml - wl)) * 100) / 100; // 0=水面 1=山のふもと
+  }
+  // 中心：マップ中央に近い草原
+  let best = -1, bd = 1e9;
+  for (let i = 0; i < n; i++) {
+    if (terrain[i] !== T.GRASS) continue;
+    const x = i % w, y = (i / w) | 0;
+    const d = Math.hypot(x - cx0, y - cy0);
+    if (d < bd) { bd = d; best = i; }
+  }
+  const cx = best % w, cy = (best / w) | 0;
+  // 開始地点の近くに森・水・山を保証
+  const ensure = (type, dx, dy) => {
+    for (let i = 0; i < n; i++) { const x = i % w, y = (i / w) | 0; if (terrain[i] === type && Math.hypot(x - cx, y - cy) < 5) return; }
+    for (let k = 0; k < 3; k++) {
+      const x = clamp(cx + dx + (k % 2), 0, w - 1), y = clamp(cy + dy + (k >> 1), 0, h - 1);
+      terrain[y * w + x] = type;
+      hgt[y * w + x] = type === T.WATER ? -0.1 : type === T.MOUNTAIN ? 1.1 : hgt[y * w + x];
+    }
+  };
+  ensure(T.FOREST, -3, -2); ensure(T.WATER, 3, 2); ensure(T.MOUNTAIN, -3, 3);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const i = (cy + dy) * w + cx + dx;
+    if (terrain[i] !== T.GRASS) { terrain[i] = T.GRASS; hgt[i] = clamp(hgt[i], 0.2, 0.8); }
+  }
+  // 特殊タイル
+  for (let i = 0; i < n; i++) {
+    const x = i % w, y = (i / w) | 0, d = Math.hypot(x - cx, y - cy);
+    if (terrain[i] === T.GRASS && d > 2 && m2[i] > 0.7) feat[i] = FEAT.FERTILE;
+    if (terrain[i] === T.MOUNTAIN && r() < 0.22) feat[i] = FEAT.ORE;
+  }
+  let ruins = 0, guard = 0;
+  while (ruins < 9 && guard++ < 4000) {
+    const i = Math.floor(r() * n), x = i % w, y = (i / w) | 0, d = Math.hypot(x - cx, y - cy);
+    if (terrain[i] === T.GRASS && feat[i] === 0 && d > 5 + ruins * 1.6 && d < 9 + ruins * 2.2) { feat[i] = FEAT.RUINS; ruins++; }
+  }
+  return { w, h, terrain, feat, hgt, cx, cy };
+}
+
+// ---------- 効果（fx）の合成 ----------
+const ADD_KEYS = ['happy', 'defAdd', 'terr', 'pollAdd', 'tax'];
+function emptyFx() {
+  return { mult: {}, res: {}, happy: 0, housing: 1, defense: 1, defAdd: 0, growth: 1, cost: 1, tech: 1, terr: 0, poll: 1, pollAdd: 0, power: 1, adj: 1, all: 1, wonder: 1, guard: 1, tax: 0 };
+}
+function addFx(a, f) {
+  if (!f) return;
+  for (const k in f) {
+    if (k === 'mult' || k === 'res') for (const j in f[k]) a[k][j] = (a[k][j] || 1) * f[k][j];
+    else if (ADD_KEYS.includes(k)) a[k] += f[k];
+    else a[k] *= f[k];
+  }
+}
+const pct = (m) => (m >= 1 ? '+' : '') + Math.round((m - 1) * 100) + '%';
+/** 効果をアイコン付きの短い表記にする */
+export function fxChips(f) {
+  const out = [];
+  if (!f) return out;
+  for (const k in f.mult || {}) {
+    const ic = k.startsWith('cat:') ? CATS[k.slice(4)].icon : B[k].icon;
+    out.push(ic + pct(f.mult[k]));
+  }
+  for (const k in f.res || {}) out.push(RES[k].icon + pct(f.res[k]));
+  if (f.all) out.push('📦' + pct(f.all));
+  if (f.happy) out.push('😊' + (f.happy > 0 ? '+' : '') + f.happy);
+  if (f.housing) out.push('🏠' + pct(f.housing));
+  if (f.defense) out.push('🛡️' + pct(f.defense));
+  if (f.defAdd) out.push('🛡️+' + f.defAdd);
+  if (f.growth) out.push('👶' + pct(f.growth));
+  if (f.cost) out.push('🔨' + pct(f.cost));
+  if (f.tech) out.push('🔬' + pct(f.tech));
+  if (f.wonder) out.push('🏆' + pct(f.wonder));
+  if (f.terr) out.push('🚩+' + f.terr);
+  if (f.poll) out.push('☁️' + pct(f.poll));
+  if (f.pollAdd) out.push('☁️+' + f.pollAdd);
+  if (f.power) out.push('⚡' + pct(f.power));
+  if (f.adj) out.push('📐' + pct(f.adj));
+  if (f.guard) out.push('💀' + pct(f.guard));
+  if (f.tax) out.push('👥→💰');
+  return out;
+}
+export function costChips(cost) {
+  return Object.keys(cost).map((k) => ({ k, icon: RES[k].icon, n: cost[k] }));
+}
+
+// ---------- ゲーム開始 ----------
+export function newGame(opt = {}) {
+  const seed = opt.seed ?? Math.floor(rnd() * 1e9);
+  const m = genMap(seed);
+  const leader = LEADERS[opt.leader] ? opt.leader : 'chief';
+  const s = {
+    v: 3, seed, diff: opt.diff ?? 1, leader,
+    w: m.w, h: m.h, terrain: m.terrain, feat: m.feat, hgt: m.hgt, cx: m.cx, cy: m.cy,
+    b: new Array(m.w * m.h).fill(null), mapVer: 0,
+    res: { food: 60, wood: 50, stone: 10, metal: 0, gold: 0, know: 8 },
+    rate: { food: 0, wood: 0, stone: 0, metal: 0, gold: 0, know: 0 },
+    pop: 5, growth: 0, era: 0, techs: {}, perks: [], year: ERAS[0].year, tick: 0,
+    mods: [], nextEvent: 70, crises: [{ i: 0, at: CRISES[0].delay }], crisesWon: 0, crisesLost: 0,
+    pend: [], log: [], seq: 0, over: null, peak: 5, ruins: 0,
+  };
+  for (const k in LEADERS[leader].start) s.res[k] += LEADERS[leader].start[k];
+  s.b[s.cy * s.w + s.cx] = { id: 'center' };
+  if (LEADERS[leader].perk) s.pend.push({ type: 'perk', opts: rollPerks(s) });
+  recalc(s);
+  return s;
+}
+
+export function log(s, icon, msg, kind = '') {
+  s.log.push({ n: ++s.seq, t: s.tick, icon, msg, kind });
+  if (s.log.length > 40) s.log.shift();
+}
+
+// ---------- 領土・隣接 ----------
+export const terrR = (s) => 6 + s.era * 2 + (s.fx ? s.fx.terr : 0);
+export function inTerr(s, x, y) {
+  return Math.hypot(x - s.cx, y - s.cy) <= terrR(s) + 0.01;
+}
+function eachAdj(s, x, y, fn) {
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue;
+    const nx = x + dx, ny = y + dy;
+    if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
+    fn(ny * s.w + nx);
+  }
+}
+/** 立地の評価: ok=隣接条件を満たす, m=隣接倍率 */
+export function siteInfo(s, def, x, y) {
+  let need = 0, bonus = 0, ore = 0;
+  eachAdj(s, x, y, (i) => {
+    const t = s.terrain[i], nb = s.b[i];
+    if (def.need != null && t === def.need) need++;
+    if (def.adj) {
+      const a = def.adj;
+      if (a.t != null ? t === a.t && !nb : nb && (a.b ? nb.id === a.b : B[nb.id].cat === a.cat)) bonus++;
+    }
+    if (def.id === 'mine' && s.feat[i] === FEAT.ORE) ore++;
+  });
+  let m = 1;
+  if (def.adj) m += Math.min(def.adj.max, def.adj.per * bonus) * (s.fx ? s.fx.adj : 1);
+  if (ore) m += Math.min(1, ore * 0.5);
+  if ((def.id === 'farm' || def.id === 'gatherer') && s.feat[y * s.w + x] === FEAT.FERTILE) m += 0.5;
+  return { ok: def.need == null || need > 0, m };
+}
+
+// ---------- 集計 ----------
+export function recalc(s) {
+  const fx = emptyFx();
+  addFx(fx, LEADERS[s.leader].fx);
+  for (const id in s.techs) addFx(fx, TECHS[id].fx);
+  for (const id of s.perks) addFx(fx, PERKS[id].fx);
+  const counts = {};
+  for (let i = 0; i < s.b.length; i++) {
+    const b = s.b[i];
+    if (!b) continue;
+    counts[b.id] = (counts[b.id] || 0) + 1;
+    addFx(fx, B[b.id].fx);
+  }
+  s.fx = fx;
+  let housing = 0, jobs = 0, powerS = 0, powerD = 0;
+  for (let i = 0; i < s.b.length; i++) {
+    const b = s.b[i];
+    if (!b) continue;
+    const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
+    b.ok = si.ok; b.m = si.m;
+    housing += def.housing || 0;
+    jobs += def.workers || 0;
+    if (def.power < 0) powerD -= def.power;
+  }
+  const wr = jobs ? Math.min(1, s.pop / jobs) : 1;
+  for (const b of s.b) {
+    if (!b) continue;
+    const def = B[b.id];
+    if (def.power > 0) powerS += def.power * wr * fx.power * multOf(fx, def) * (b.cr ?? 1);
+  }
+  const pr = powerD ? Math.min(1, powerS / powerD) : 1;
+  let amenity = 0, defense = 0, poll = 0, hospitals = 0;
+  for (const b of s.b) {
+    if (!b) continue;
+    const def = B[b.id];
+    b.e0 = (b.ok ? 1 : 0) * (def.workers ? wr : 1) * (def.power < 0 ? pr : 1);
+    b.eff = b.e0 * (def.cons ? b.cr ?? 1 : 1);
+    amenity += (def.happy || 0) * b.eff * (def.id === 'temple' ? fx.mult.temple || 1 : 1);
+    defense += (def.defense || 0) * b.eff;
+    if (def.pollution) poll += def.pollution > 0 ? def.pollution * b.eff : def.pollution;
+    if (def.id === 'hospital' && b.eff > 0.5) hospitals++;
+  }
+  housing = Math.floor(housing * fx.housing);
+  defense = Math.floor(defense * fx.defense + fx.defAdd);
+  poll = Math.max(0, Math.round((poll * fx.poll + fx.pollAdd) * 10) / 10);
+  const pop = Math.max(1, s.pop);
+  let happy = 30 + 50 * Math.min(1.2, amenity / (pop * 0.5)) - Math.min(40, (poll / pop) * 40) + fx.happy;
+  if (s.starving) happy -= 30;
+  if (s.pop > housing) happy -= 15;
+  for (const m of s.mods) if (m.k === 'happy') happy += m.add;
+  happy = Math.round(clamp(happy, 0, 100));
+  s.st = { housing, jobs, powerS: Math.round(powerS), powerD, wr, pr, amenity, defense, poll, happy, hospitals, counts };
+  return s.st;
+}
+const multOf = (fx, def) => (fx.mult[def.id] || 1) * (fx.mult['cat:' + def.cat] || 1);
+function modOf(s, r) {
+  let m = 1;
+  for (const x of s.mods) if (x.k === r || x.k === 'all') m *= x.m;
+  return m;
+}
+export function addMod(s, mod, dur) {
+  s.mods.push({ ...mod, until: s.tick + dur });
+}
+
+/** 建物1つの現在の産出（表示用） */
+export function outputOf(s, b) {
+  const def = B[b.id], out = {};
+  if (!def.prod) return out;
+  const hm = 0.7 + 0.4 * (s.st.happy / 100);
+  const m = b.eff * b.m * multOf(s.fx, def) * s.fx.all * hm;
+  for (const r in def.prod) out[r] = def.prod[r] * m * (s.fx.res[r] || 1) * modOf(s, r);
+  return out;
+}
+
+// ---------- コスト ----------
+export function costOf(s, id) {
+  const def = B[id], out = {};
+  const m = s.fx.cost * (def.cat === 'wonder' ? s.fx.wonder : 1);
+  for (const k in def.cost) out[k] = Math.max(1, Math.round(def.cost[k] * m));
+  return out;
+}
+export const techCost = (s, id) => Math.round(TECHS[id].cost * s.fx.tech * DIFFS[s.diff].tech);
+export function canAfford(s, cost) {
+  for (const k in cost) if (s.res[k] < cost[k]) return false;
+  return true;
+}
+function pay(s, cost) { for (const k in cost) s.res[k] -= cost[k]; }
+
+// ---------- 建設 ----------
+export const unlocked = (s, id) => !B[id].fixed && (!B[id].tech || !!s.techs[B[id].tech]);
+/** why: 'terr' 'tile' 'need' 'unique' 'cost' 'lock' */
+export function canPlace(s, id, x, y) {
+  const def = B[id];
+  if (!def || !unlocked(s, id)) return { ok: false, why: 'lock' };
+  if (x < 0 || y < 0 || x >= s.w || y >= s.h) return { ok: false, why: 'tile' };
+  const i = y * s.w + x, t = s.terrain[i];
+  if (!inTerr(s, x, y)) return { ok: false, why: 'terr' };
+  if (s.b[i] || t === T.WATER || t === T.MOUNTAIN || s.feat[i] === FEAT.RUINS) return { ok: false, why: 'tile' };
+  if (def.unique && s.st.counts[id]) return { ok: false, why: 'unique' };
+  const si = siteInfo(s, def, x, y);
+  if (!si.ok) return { ok: false, why: 'need', m: si.m };
+  if (!canAfford(s, costOf(s, id))) return { ok: false, why: 'cost', m: si.m };
+  return { ok: true, m: si.m };
+}
+export function place(s, id, x, y) {
+  const c = canPlace(s, id, x, y);
+  if (!c.ok) return c;
+  const i = y * s.w + x;
+  pay(s, costOf(s, id));
+  if (s.terrain[i] === T.FOREST) { s.terrain[i] = T.GRASS; s.res.wood += 15; s.mapVer++; }
+  if (s.feat[i] === FEAT.FERTILE) { if (id !== 'farm' && id !== 'gatherer') s.feat[i] = 0; s.mapVer++; }
+  s.b[i] = { id };
+  if (B[id].cat === 'wonder') log(s, B[id].icon, B[id].name, 'good');
+  recalc(s);
+  return c;
+}
+export const PLANT_COST = { food: 15 };
+/** 植林: 空いた草原を森にする */
+export function canPlant(s, x, y) {
+  if (x < 0 || y < 0 || x >= s.w || y >= s.h) return false;
+  const i = y * s.w + x;
+  return inTerr(s, x, y) && !s.b[i] && s.terrain[i] === T.GRASS && s.feat[i] !== FEAT.RUINS && canAfford(s, PLANT_COST);
+}
+export function plant(s, x, y) {
+  if (!canPlant(s, x, y)) return false;
+  pay(s, PLANT_COST);
+  const i = y * s.w + x;
+  s.terrain[i] = T.FOREST; s.feat[i] = 0; s.mapVer++;
+  recalc(s);
+  return true;
+}
+export function demolish(s, x, y) {
+  const i = y * s.w + x, b = s.b[i];
+  if (!b || B[b.id].fixed) return false;
+  const c = costOf(s, b.id);
+  for (const k in c) s.res[k] += Math.floor(c[k] * 0.3);
+  s.b[i] = null;
+  if (s.feat[i] === FEAT.FERTILE) s.mapVer++;
+  recalc(s);
+  return true;
+}
+export function upgradeInfo(s, x, y) {
+  const b = s.b[y * s.w + x];
+  if (!b) return null;
+  const to = B[b.id].up;
+  if (!to || !unlocked(s, to)) return null;
+  const cost = costOf(s, to);
+  return { to, cost, ok: canAfford(s, cost) };
+}
+export function upgrade(s, x, y) {
+  const u = upgradeInfo(s, x, y);
+  if (!u || !u.ok) return false;
+  pay(s, u.cost);
+  s.b[y * s.w + x] = { id: u.to };
+  recalc(s);
+  return true;
+}
+export function upgradeAll(s, id) {
+  let n = 0;
+  for (let i = 0; i < s.b.length; i++) if (s.b[i] && s.b[i].id === id && upgrade(s, i % s.w, (i / s.w) | 0)) n++;
+  return n;
+}
+
+// ---------- 研究 ----------
+/** 'done' | 'ok' | 'excl'（二者択一で封鎖）| 'era'（未来の時代）| 'req'（前提不足） */
+export function techState(s, id) {
+  const t = TECHS[id];
+  if (s.techs[id]) return 'done';
+  if (t.excl && s.techs[t.excl]) return 'excl';
+  if (t.era > s.era) return 'era';
+  if (t.req && !t.req.every((r) => s.techs[r])) return 'req';
+  return 'ok';
+}
+export function research(s, id) {
+  if (techState(s, id) !== 'ok') return false;
+  const c = techCost(s, id);
+  if (s.res.know < c) return false;
+  s.res.know -= c;
+  s.techs[id] = 1;
+  log(s, TECHS[id].icon, TECHS[id].name, 'tech');
+  recalc(s);
+  return true;
+}
+export const eraTechCount = (s, era) => Object.keys(s.techs).filter((id) => TECHS[id].era === era).length;
+
+// ---------- 時代 ----------
+export function advanceInfo(s) {
+  if (s.era >= ERAS.length - 1) return null;
+  const need = ERAS[s.era + 1].need;
+  const checks = [
+    { icon: '👥', have: s.pop, need: need.pop },
+    { icon: '🔬', have: eraTechCount(s, s.era), need: need.techs },
+  ];
+  for (const k in need.cost) checks.push({ icon: RES[k].icon, have: Math.floor(s.res[k]), need: need.cost[k] });
+  for (const c of checks) c.ok = c.have >= c.need;
+  return { next: s.era + 1, checks, ok: checks.every((c) => c.ok) };
+}
+export function advance(s) {
+  const a = advanceInfo(s);
+  if (!a || !a.ok) return false;
+  pay(s, ERAS[a.next].need.cost);
+  s.era = a.next;
+  s.year = Math.max(s.year, ERAS[s.era].year);
+  log(s, ERAS[s.era].icon, ERAS[s.era].name, 'era');
+  if (CRISES[s.era]) s.crises.push({ i: s.era, at: s.tick + CRISES[s.era].delay });
+  s.pend.push({ type: 'perk', opts: rollPerks(s) });
+  recalc(s);
+  return true;
+}
+export function launchInfo(s) {
+  if (s.era < ERAS.length - 1) return null;
+  const checks = [{ icon: B.spacecenter.icon, have: s.st.counts.spacecenter ? 1 : 0, need: 1 }];
+  for (const t of SHIP.techs) checks.push({ icon: TECHS[t].icon, have: s.techs[t] ? 1 : 0, need: 1 });
+  for (const k in SHIP.cost) checks.push({ icon: RES[k].icon, have: Math.floor(s.res[k]), need: SHIP.cost[k] });
+  for (const c of checks) c.ok = c.have >= c.need;
+  return { checks, ok: checks.every((c) => c.ok) };
+}
+export function launch(s) {
+  const l = launchInfo(s);
+  if (!l || !l.ok || s.over) return false;
+  pay(s, SHIP.cost);
+  s.over = 'win';
+  log(s, '🚀', SHIP.name, 'era');
+  return true;
+}
+
+// ---------- 特性 ----------
+function rollPerks(s, n = 3) {
+  const pool = Object.keys(PERKS).filter((id) => !s.perks.includes(id));
+  const out = [];
+  while (out.length < n && pool.length) {
+    let tot = 0;
+    for (const id of pool) tot += RARITY[PERKS[id].r].w;
+    let x = rnd() * tot, k = 0;
+    for (; k < pool.length - 1; k++) { x -= RARITY[PERKS[pool[k]].r].w; if (x <= 0) break; }
+    out.push(pool.splice(k, 1)[0]);
+  }
+  return out;
+}
+
+// ---------- 遺跡 ----------
+export function explore(s, x, y) {
+  const i = y * s.w + x;
+  if (s.feat[i] !== FEAT.RUINS || !inTerr(s, x, y)) return false;
+  s.feat[i] = 0; s.mapVer++; s.ruins++;
+  const k = (s.era + 1) * (s.era + 1), r = rnd();
+  if (r < 0.2) { s.pend.push({ type: 'perk', opts: rollPerks(s) }); log(s, '🏺', '遺物', 'good'); }
+  else if (r < 0.5) { const a = 25 * k; s.res.know += a; log(s, '🏺', `💡+${a}`, 'good'); }
+  else if (r < 0.75) { const a = 40 * k; s.res.wood += a; s.res.stone += a; log(s, '🏺', `🪵+${a} 🪨+${a}`, 'good'); }
+  else { const a = 60 * k; s.res.food += a; if (s.era > 0) s.res.gold += a / 2; log(s, '🏺', `🍖+${a}` + (s.era > 0 ? ` 💰+${a / 2}` : ''), 'good'); }
+  return true;
+}
+
+// ---------- 災厄 ----------
+export function crisisInfo(s) {
+  const c = s.crises[0];
+  if (!c) return null;
+  const def = CRISES[c.i], d = DIFFS[s.diff].crisis;
+  let need, val;
+  switch (def.stat) {
+    case 'food': need = Math.ceil((def.base + def.per * s.pop) * d); val = Math.floor(s.res.food); break;
+    case 'defense': need = Math.ceil(def.base * d); val = s.st.defense; break;
+    case 'happy': need = Math.round(def.base + (d - 1) * 20); val = s.st.happy; break;
+    case 'gold': need = Math.ceil(def.base * d); val = Math.floor(s.res.gold); break;
+    case 'hospital': need = Math.max(1, Math.ceil(s.pop * def.per * d)); val = s.st.hospitals; break;
+    case 'clean': need = Math.round(def.base / d); val = s.st.poll; break;
+  }
+  const ok = def.stat === 'clean' ? val <= need : val >= need;
+  return { def, icon: STAT_ICON[def.stat], need, val, ok, left: Math.max(0, c.at - s.tick), total: def.delay, less: def.stat === 'clean' };
+}
+function losePop(s, frac) {
+  const n = Math.min(s.pop - 1, Math.max(1, Math.round(s.pop * frac * s.fx.guard)));
+  s.pop -= n;
+  return n;
+}
+function resolveCrisis(s) {
+  const ci = crisisInfo(s), def = ci.def;
+  s.crises.shift();
+  const res = { type: 'crisis', i: CRISES.indexOf(def), ok: ci.ok, val: ci.val, need: ci.need, loss: [] };
+  if (ci.ok) {
+    s.crisesWon++;
+    const a = 30 * (s.era + 1) * (s.era + 1);
+    s.res.know += a; res.loss.push(`💡+${a}`);
+    log(s, def.icon, def.name + ' ✔', 'good');
+  } else {
+    s.crisesLost++;
+    const f = def.fail;
+    if (f.pop) res.loss.push(`👥-${losePop(s, f.pop)}`);
+    if (f.loot) for (const k of ['food', 'wood', 'stone', 'gold']) { const a = Math.floor(s.res[k] * f.loot * s.fx.guard); s.res[k] -= a; if (a) res.loss.push(`${RES[k].icon}-${a}`); }
+    if (f.goldLoss) { const a = Math.floor(s.res.gold * f.goldLoss * s.fx.guard); s.res.gold -= a; res.loss.push(`💰-${a}`); }
+    if (f.sad) { addMod(s, { k: 'happy', add: -f.sad, icon: def.icon }, 90); res.loss.push(`😊-${f.sad}`); }
+    if (f.famine) { addMod(s, { k: 'food', m: 0.5, icon: def.icon }, 120); res.loss.push('🍖-50%'); }
+    log(s, def.icon, def.name + ' ✖', 'bad');
+  }
+  s.pend.push(res);
+}
+
+// ---------- イベント ----------
+const k2 = (s) => (s.era + 1) * (s.era + 1);
+const EVENTS = [
+  { id: 'harvest', icon: '🌞', name: '豊作', w: 3, auto(s) { const a = Math.round(20 + s.pop * 1.5); s.res.food += a; return `🍖+${a}`; } },
+  { id: 'vein', icon: '💎', name: '鉱脈', w: 2, min: 1, auto(s) { const a = 15 * k2(s); s.res.metal += a; s.res.stone += a; return `⚙️+${a} 🪨+${a}`; } },
+  { id: 'fire', icon: '🔥', name: '火事', w: 2, min: 1, max: 5, bad: 1, auto(s) { const a = Math.floor(s.res.wood * 0.15 * s.fx.guard); s.res.wood -= a; return `🪵-${a}`; } },
+  { id: 'merchant', icon: '🐫', name: '商人', w: 3, min: 1, opts(s) {
+    const f = Math.round(s.pop * 2), g = Math.round(s.pop * 0.8 * s.era), w = Math.round(g * 1.5);
+    return [
+      { icon: '🍖', give: `🍖-${f}`, get: `💰+${g}`, can: s.res.food >= f, run() { s.res.food -= f; s.res.gold += g; } },
+      { icon: '🪵', give: `💰-${g}`, get: `🪵+${w} 🪨+${w}`, can: s.res.gold >= g, run() { s.res.gold -= g; s.res.wood += w; s.res.stone += w; } },
+      { icon: '👋', get: '', can: true, run() {} },
+    ];
+  } },
+  { id: 'cave', icon: '🕳️', name: '洞窟', w: 2, max: 3, opts(s) {
+    const a = 12 * k2(s);
+    return [
+      { icon: '🔦', get: `65% 💡+${a}`, give: '35% 👥-2', can: true, run() { if (rnd() < 0.65) { s.res.know += a; return `💡+${a}`; } s.pop = Math.max(1, s.pop - 2); return '👥-2'; } },
+      { icon: '👋', get: '', can: true, run() {} },
+    ];
+  } },
+  { id: 'wanderers', icon: '🧳', name: '流れ者', w: 3, opts(s) {
+    const n = Math.ceil(s.pop * 0.12) + 1, f = n * 6;
+    return [
+      { icon: '🤝', give: `🍖-${f}`, get: `👥+${n}`, can: s.res.food >= f, run() { s.res.food -= f; s.pop += n; } },
+      { icon: '👋', get: '', can: true, run() {} },
+    ];
+  } },
+  { id: 'drought', icon: '🏜️', name: '干ばつ', w: 2, max: 5, bad: 1, opts(s) {
+    const f = Math.round(s.pop * 3);
+    return [
+      { icon: '🧺', give: `🍖-${f}`, get: '', can: s.res.food >= f, run() { s.res.food -= f; } },
+      { icon: '⏳', give: '🍖-40% ⏱30', get: '', can: true, run() { addMod(s, { k: 'food', m: 0.6, icon: '🏜️' }, 30); } },
+    ];
+  } },
+  { id: 'raid', icon: '🐺', name: '襲撃', w: 3, max: 3, after: 150, bad: 1, opts(s) {
+    const need = Math.ceil((Math.ceil(s.pop * 0.12) + s.era * 4) * DIFFS[s.diff].crisis), g = Math.round(s.pop * (s.era ? 1.5 : 3));
+    const k = s.era ? 'gold' : 'food', win = s.st.defense >= need;
+    return [
+      { icon: '⚔️', get: `🛡️${s.st.defense}/${need}`, give: win ? '' : '👥-5% 📦-20%', can: true, run() {
+        if (win) { s.res[k] += g; return `${RES[k].icon}+${g}`; }
+        for (const r of ['food', 'wood', 'gold']) s.res[r] -= Math.floor(s.res[r] * 0.2 * s.fx.guard);
+        return `👥-${losePop(s, 0.05)} 📦-20%`;
+      } },
+      { icon: '🎁', give: `${RES[k].icon}-${g}`, get: '', can: s.res[k] >= g, run() { s.res[k] -= g; } },
+    ];
+  } },
+  { id: 'plague', icon: '🤒', name: '疫病', w: 2, min: 1, bad: 1,
+    skip: (s) => s.st.hospitals > 0,
+    opts(s) {
+      return [
+        { icon: '🚪', give: '📦-30% ⏱25', get: '', can: true, run() { addMod(s, { k: 'all', m: 0.7, icon: '🤒' }, 25); } },
+        { icon: '🙏', give: '👥-8%', get: '', can: true, run() { return `👥-${losePop(s, 0.08)}`; } },
+      ];
+    } },
+  { id: 'genius', icon: '✨', name: '天才', w: 2, opts(s) {
+    const a = 15 * k2(s);
+    return [
+      { icon: '📖', get: `💡+${a}`, can: true, run() { s.res.know += a; } },
+      { icon: '🔧', get: `🪵+${a * 2} 🪨+${a * 2}`, can: true, run() { s.res.wood += a * 2; s.res.stone += a * 2; } },
+      { icon: '🎨', get: '😊+10 ⏱60', can: true, run() { addMod(s, { k: 'happy', add: 10, icon: '🎨' }, 60); } },
+    ];
+  } },
+  { id: 'festival', icon: '🎉', name: '祭り', w: 2, opts(s) {
+    const f = Math.round(s.pop * 2);
+    return [
+      { icon: '🍻', give: `🍖-${f}`, get: '😊+12 ⏱60', can: s.res.food >= f, run() { s.res.food -= f; addMod(s, { k: 'happy', add: 12, icon: '🎉' }, 60); } },
+      { icon: '👋', get: '', can: true, run() {} },
+    ];
+  } },
+  { id: 'inventor', icon: '🧑‍🔬', name: '発明家', w: 2, min: 3, opts(s) {
+    const g = 40 * k2(s);
+    return [
+      { icon: '💰', give: `💰-${g}`, get: `💡+${g * 2}`, can: s.res.gold >= g, run() { s.res.gold -= g; s.res.know += g * 2; } },
+      { icon: '👋', get: '', can: true, run() {} },
+    ];
+  } },
+  { id: 'relic', icon: '🏺', name: '遺物', w: 0.6, min: 1, auto(s) { s.pend.push({ type: 'perk', opts: rollPerks(s) }); return ''; } },
+];
+const EV = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
+
+function fireEvent(s) {
+  const pool = EVENTS.filter((e) => (e.min ?? 0) <= s.era && (e.max ?? 9) >= s.era && (e.after ?? 0) <= s.tick && !(e.skip && e.skip(s)) && e.id !== s.lastEvent);
+  let tot = 0;
+  for (const e of pool) tot += e.w;
+  let x = rnd() * tot, ev = pool[0];
+  for (const e of pool) { x -= e.w; if (x <= 0) { ev = e; break; } }
+  s.lastEvent = ev.id;
+  if (ev.auto) log(s, ev.icon, `${ev.name} ${ev.auto(s)}`, ev.bad ? 'bad' : 'good');
+  else s.pend.push({ type: 'event', id: ev.id });
+}
+
+/** 表示用: 現在の選択待ち */
+export function pendingView(s) {
+  const p = s.pend[0];
+  if (!p) return null;
+  if (p.type === 'perk') {
+    return { type: 'perk', icon: '🎁', title: '', options: p.opts.map((id) => ({ icon: PERKS[id].icon, label: PERKS[id].name, chips: fxChips(PERKS[id].fx), r: PERKS[id].r, can: true })) };
+  }
+  if (p.type === 'event') {
+    const e = EV[p.id];
+    return { type: 'event', icon: e.icon, title: e.name, bad: e.bad, options: e.opts(s).map((o) => ({ icon: o.icon, give: o.give, get: o.get, can: o.can })) };
+  }
+  const c = CRISES[p.i];
+  return { type: 'crisis', icon: c.icon, title: c.name, ok: p.ok, stat: STAT_ICON[c.stat], val: p.val, need: p.need, loss: p.loss, options: [{ icon: p.ok ? '✔' : '✖', can: true }] };
+}
+export function choose(s, idx) {
+  const p = s.pend[0];
+  if (!p) return false;
+  if (p.type === 'perk') {
+    const id = p.opts[idx];
+    if (!id) return false;
+    s.perks.push(id);
+    log(s, PERKS[id].icon, PERKS[id].name, 'good');
+  } else if (p.type === 'event') {
+    const e = EV[p.id], o = e.opts(s)[idx];
+    if (!o || !o.can) return false;
+    const r = o.run();
+    const txt = r || [o.give, o.get].filter(Boolean).join(' → ');
+    if (txt) log(s, e.icon, `${e.name} ${txt}`, e.bad ? 'bad' : '');
+  }
+  s.pend.shift();
+  recalc(s);
+  return true;
+}
+
+// ---------- 1ティック ----------
+export function tick(s) {
+  if (s.over || s.pend.length) return;
+  const st = recalc(s), fx = s.fx;
+  const before = { ...s.res };
+  const hm = 0.7 + 0.4 * (st.happy / 100);
+  const demand = {}, cons = [];
+  for (const b of s.b) {
+    if (!b) continue;
+    const def = B[b.id];
+    if (!def.prod && !def.cons) continue;
+    if (def.cons) { cons.push(b); for (const r in def.cons) demand[r] = (demand[r] || 0) + def.cons[r] * b.e0; continue; }
+    const m = b.e0 * b.m * multOf(fx, def) * fx.all * hm;
+    for (const r in def.prod) s.res[r] += def.prod[r] * m * (fx.res[r] || 1) * modOf(s, r);
+  }
+  if (fx.tax) s.res.gold += s.pop * 0.008 * Math.max(1, s.era) * (fx.res.gold || 1);
+  const ratio = {};
+  for (const r in demand) ratio[r] = demand[r] > 0 ? Math.min(1, Math.max(0, s.res[r]) / demand[r]) : 1;
+  for (const b of cons) {
+    const def = B[b.id];
+    let cr = 1;
+    for (const r in def.cons) cr = Math.min(cr, ratio[r]);
+    b.cr = cr;
+    for (const r in def.cons) s.res[r] -= def.cons[r] * b.e0 * cr;
+    if (def.prod) {
+      const m = b.e0 * cr * b.m * multOf(fx, def) * fx.all * hm;
+      for (const r in def.prod) s.res[r] += def.prod[r] * m * (fx.res[r] || 1) * modOf(s, r);
+    }
+  }
+  // 食料消費
+  s.res.food -= s.pop * 0.15;
+  s.starving = s.res.food < 0;
+  if (s.starving) {
+    s.res.food = 0;
+    if (rnd() < 0.35) s.pop -= Math.max(1, Math.ceil(s.pop * 0.01));
+  }
+  for (const r of RES_KEYS) { if (s.res[r] < 0) s.res[r] = 0; s.rate[r] = s.res[r] - before[r]; }
+  // 人口
+  if (!s.starving) {
+    if (st.happy < 25) { if (rnd() < 0.3) s.pop -= Math.max(1, Math.ceil(s.pop * 0.01)); }
+    else if (s.pop < st.housing) {
+      s.growth += clamp(s.pop * 0.006, 0.05, 1.5) * (st.happy / 70) * fx.growth;
+      if (s.growth >= 1) { const n = Math.min(Math.floor(s.growth), st.housing - s.pop); s.pop += n; s.growth -= Math.floor(s.growth); }
+    } else if (s.pop > st.housing) {
+      s.growth -= 0.08;
+      if (s.growth <= -1) { s.pop--; s.growth = 0; }
+    }
+  }
+  s.peak = Math.max(s.peak, s.pop);
+  // 効果の期限
+  s.mods = s.mods.filter((m) => m.until > s.tick);
+  // 災厄・イベント
+  if (s.crises[0] && s.tick >= s.crises[0].at) resolveCrisis(s);
+  else if (s.tick >= s.nextEvent) { fireEvent(s); s.nextEvent = s.tick + 70 + Math.floor(rnd() * 60); }
+  s.year += ERAS[s.era].rate;
+  s.tick++;
+  if (s.pop <= 2) { s.pop = Math.max(0, s.pop); s.over = 'lose'; log(s, '💀', '', 'bad'); }
+}
+
+// ---------- スコア ----------
+export function score(s) {
+  const wonders = Object.keys(s.st.counts).filter((id) => B[id].cat === 'wonder').length;
+  const parts = [
+    { icon: '👥', v: s.peak * 2 },
+    { icon: '🔬', v: Object.keys(s.techs).length * 30 },
+    { icon: ERAS[s.era].icon, v: s.era * 200 },
+    { icon: '🏆', v: wonders * 150 },
+    { icon: '⚔️', v: s.crisesWon * 120 },
+  ];
+  if (s.over === 'win') parts.push({ icon: '🚀', v: 2000 + Math.max(0, 4000 - s.tick) });
+  const sum = parts.reduce((a, p) => a + p.v, 0);
+  const total = Math.round(sum * DIFFS[s.diff].score);
+  return { parts, total, lp: Math.floor(total / 150) };
+}
+
+export function yearText(y) {
+  y = Math.round(y);
+  return y < 0 ? `BC ${-y}` : `AD ${y}`;
+}
