@@ -153,6 +153,7 @@ function drawMini(now) {
   const dot = (x, y, c, r) => { g.fillStyle = c; g.beginPath(); g.arc(x * k, y * k, r, 0, 6.3); g.fill(); };
   for (const u of s.units || []) if (!u.down) dot(u.x, u.y, u.type === 'hero' ? '#ffd166' : '#5dff8a', u.type === 'hero' ? 4.5 : 3.5);
   for (const f of s.foes || []) dot(f.x, f.y, '#ff4040', 3.5);
+  if (Math.floor(now / 300) % 2) for (let i = 0; i < s.b.length; i++) if (s.b[i]?.fire) dot((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, '#ffb020', 4);
   const r = Bt.raidInfo(s);
   if (r && !r.live && Math.floor(now / 400) % 2) dot(r.x + 0.5, r.y + 0.5, '#ff4040', 6);
   // いま見ている場所
@@ -230,7 +231,7 @@ function warEvents() {
     else if (e.t === 'end') view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 9, 8, 3);
     else if (e.t === 'ambush') { sfx.good(); sfx.horn(); tell('ambush'); }
     else if (e.t === 'loot') sfx.coin();
-    else if (e.t === 'fire') { const now = performance.now(); if (now - (warEvents.fireAt || 0) > 1500) { warEvents.fireAt = now; sfx.warn(); sfx.crackle(); } tell('fire'); view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 6, 12, 2); }
+    else if (e.t === 'fire') { const now = performance.now(); if (now - (warEvents.fireAt || 0) > 1500) { warEvents.fireAt = now; sfx.firebell(); sfx.crackle(); } tell('fire'); view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 6, 12, 2); }
     else if (e.t === 'doused') sfx.good();
   }
   if (razed) { view.sync(s); renderAll(); if (tool) refreshSites(); }
