@@ -1494,5 +1494,49 @@
   "rmsDb": -14.4,
   "note": "three soft rising tones with an airy brush (catalog-designed)",
   "gain": 0.52
+ },
+ "district": {
+  "files": [
+   "district.m4a"
+  ],
+  "lumina": [
+   "brick-stacked-into-a-wall",
+   "coins-swept-into-a-purse",
+   "coin-pickup-chime"
+  ],
+  "sec": 1.283,
+  "peakDb": -2.7,
+  "rmsDb": -21.8,
+  "note": "bricks set twice, coins swept into a purse, small coin chime",
+  "gain": 1.23
+ },
+ "ore_find": {
+  "files": [
+   "ore_find.m4a"
+  ],
+  "lumina": [
+   "rock-pile-impact",
+   "crystal-pickup-tick"
+  ],
+  "sec": 0.78,
+  "peakDb": -2.9,
+  "rmsDb": -26.6,
+  "note": "small rock fall then two crystal ticks",
+  "gain": 1.25
+ },
+ "silt": {
+  "files": [
+   "silt.m4a"
+  ],
+  "lumina": [
+   "eddy-in-a-rocky-culvert-water-receding",
+   "dibber-hole",
+   "hand-pat-soil"
+  ],
+  "sec": 2.196,
+  "peakDb": -2.9,
+  "rmsDb": -21.3,
+  "note": "water receding, then a hole dibbed and soil patted",
+  "gain": 1.16
  }
 }
