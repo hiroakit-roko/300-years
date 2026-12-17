@@ -341,6 +341,15 @@ export const TECHS = {
 };
 
 // 特性（時代が進むたびに3択）  r: 0=並 1=希少 2=伝説 3=呪い
+// 置き方の決まり（特性）：短い表記
+export const RULES = {
+  hermit: '🌲のとなり＋🛣️なし ×1.3',
+  terrace: '🌾 ⛰️のとなり ×1.5',
+  hearth: '🔥から2マス ×1.15',
+  waterfront: '🏠 💧のとなり ×1.3',
+  compact: 'となり4軒〜 ×1.2／0軒 ×0.9',
+  caravan: '🛣️の効き目2倍／🛣️なし ×0.85',
+};
 export const PERKS = {
   bounty: { name: '豊穣', icon: '🌽', r: 0, fx: { mult: { 'cat:food': 1.2 } } },
   lumber: { name: '木こり', icon: '🪓', r: 0, fx: { res: { wood: 1.3 } } },
@@ -377,6 +386,13 @@ export const PERKS = {
   forbidden: { name: '禁断の知', icon: '👁️', r: 3, fx: { res: { know: 1.6 }, growth: 0.6 } },
   hoard: { name: '強欲', icon: '🐉', r: 3, fx: { res: { gold: 1.3, stone: 1.3 }, cost: 1.15 } },
   spartan: { name: '質実剛健', icon: '🏋️', r: 3, fx: { all: 1.15, happy: -8 } },
+  // 置き方の決まりを変える特性（fx.rule。効き方は sim.js の siteInfo）
+  hermit: { name: '森の民', icon: '🌲', r: 1, fx: { rule: { hermit: 1 } } },
+  terrace: { name: '棚田', icon: '⛰️', r: 1, fx: { rule: { terrace: 1 } } },
+  hearth: { name: '炉端', icon: '🔥', r: 1, fx: { rule: { hearth: 1 } } },
+  waterfront: { name: '水辺の都', icon: '🌊', r: 2, fx: { rule: { waterfront: 1 } } },
+  compact: { name: '寄り合い', icon: '🏘️', r: 2, fx: { rule: { compact: 1 } } },
+  caravan: { name: '街道筋', icon: '🐫', r: 2, fx: { rule: { caravan: 1 } } },
   // 文明の型（古代到達時に3択）
   maritime: { name: '海洋文明', icon: '⚓', r: 4, fx: { mult: { fisher: 2.2, port: 2, farm: 0.75 } } },
   industrial: { name: '工業文明', icon: '⚙️', r: 4, fx: { mult: { 'cat:material': 1.6, factory: 1.6 }, poll: 1.5 } },

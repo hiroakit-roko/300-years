@@ -1,7 +1,7 @@
 // シミュレーション本体（DOM非依存）
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, RARITY,
-  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS , ERA_PTS, TECH_RES } from './data.js';
+  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, RULES, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS , ERA_PTS, TECH_RES } from './data.js';
 
 const rnd = Math.random;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -114,12 +114,13 @@ function genMap(seed) {
 // ---------- 効果（fx）の合成 ----------
 const ADD_KEYS = ['happy', 'defAdd', 'terr', 'pollAdd', 'tax'];
 function emptyFx() {
-  return { mult: {}, res: {}, happy: 0, housing: 1, defense: 1, defAdd: 0, growth: 1, cost: 1, tech: 1, terr: 0, poll: 1, pollAdd: 0, power: 1, adj: 1, all: 1, wonder: 1, guard: 1, tax: 0 };
+  return { rule: {}, mult: {}, res: {}, happy: 0, housing: 1, defense: 1, defAdd: 0, growth: 1, cost: 1, tech: 1, terr: 0, poll: 1, pollAdd: 0, power: 1, adj: 1, all: 1, wonder: 1, guard: 1, tax: 0 };
 }
 function addFx(a, f) {
   if (!f) return;
   for (const k in f) {
-    if (k === 'mult' || k === 'res') for (const j in f[k]) a[k][j] = (a[k][j] || 1) * f[k][j];
+    if (k === 'rule') Object.assign(a.rule, f.rule);
+    else if (k === 'mult' || k === 'res') for (const j in f[k]) a[k][j] = (a[k][j] || 1) * f[k][j];
     else if (ADD_KEYS.includes(k)) a[k] += f[k];
     else a[k] *= f[k];
   }
@@ -133,6 +134,7 @@ export function fxChips(f) {
     const ic = k.startsWith('cat:') ? CATS[k.slice(4)].icon : B[k].icon;
     out.push(ic + pct(f.mult[k]));
   }
+  for (const k in f.rule || {}) out.push(RULES[k]);
   for (const k in f.res || {}) out.push(RES[k].icon + pct(f.res[k]));
   if (f.all) out.push('📦' + pct(f.all));
   if (f.happy) out.push('😊' + (f.happy > 0 ? '+' : '') + f.happy);
@@ -317,10 +319,13 @@ export function roadLinked(s, x, y) {
 const usesRoad = (def) => !def.road && !def.wall && !def.tw && !def.fixed && (def.prod || def.housing || def.store);
 export const heroOf = (s) => (s.units || []).find((u) => u.type === 'hero' && !u.down);
 export const season = (s) => Math.floor(s.tick / SEASON_TICKS) % 4;
+const nearB = (s, x, y, id, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.b[ny * s.w + nx]?.id === id && Math.hypot(dx, dy) <= r + 0.3) return true; } return false; };
 export function siteInfo(s, def, x, y) {
-  let need = 0, bonus = 0, ore = 0;
+  let need = 0, bonus = 0, ore = 0, nF = 0, nM = 0, nW = 0, nB = 0;
   eachAdj(s, x, y, (i) => {
     const t = s.terrain[i], nb = s.b[i];
+    if (t === T.FOREST && !nb) nF++; else if (t === T.MOUNTAIN) nM++; else if (t === T.WATER && !nb) nW++;
+    if (nb && !B[nb.id].road && !B[nb.id].wall) nB++;
     if (def.need != null && t === def.need) need++;
     if (def.adj) {
       const a = def.adj;
@@ -336,7 +341,17 @@ export function siteInfo(s, def, x, y) {
   if (def.id === 'farm' || def.id === 'gatherer') m *= SEASONS[season(s)].food;
   const rd = usesRoad(def) && roadLinked(s, x, y);
   const rdd = rd ? roadDist(s, x, y) : -1;
-  if (rd) m *= 1 + roadBonus(rdd);   // 集落や市場・倉庫から道で近いほど効く
+  const R = (s.fx && s.fx.rule) || {};
+  if (rd) m *= 1 + roadBonus(rdd) * (R.caravan ? 2 : 1);   // 集落や市場・倉庫から道で近いほど効く
+  /* 置き方の決まりを変える特性 */
+  if (usesRoad(def)) {
+    if (R.caravan && !rd) m *= 0.85;
+    if (R.hermit && !rd && nF > 0) m *= 1.3;
+    if (R.terrace && def.id === 'farm' && nM > 0) m *= 1.5;
+    if (R.hearth && nearB(s, x, y, 'campfire', 2)) m *= 1.15;
+    if (R.waterfront && def.housing && nW > 0) m *= 1.3;
+    if (R.compact) m *= nB >= 4 ? 1.2 : nB === 0 ? 0.9 : 1;
+  }
   const h = heroOf(s);
   const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
   if (led) m *= 1.25;
