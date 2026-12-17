@@ -520,3 +520,12 @@ body.cine #dis { display: none; }
 #btnNarr small { position: absolute; left: -5px; bottom: -5px; font-size: 13px; line-height: 1; filter: drop-shadow(0 1px 2px #000); }
 
 #unit .pt.foe { background: rgba(255, 80, 70, 0.16); border-color: #ff6b5a66; }
+
+/* 寿命で払う研究 */
+.tn .tc .burn { font-style: normal; margin-left: 4px; color: #ff9a8a; font-size: 10px; }
+.tn .tc .burn.go { margin: 0; font-size: 11.5px; font-weight: 800; color: #fff; background: #c2412f; border-radius: 6px; padding: 1px 5px; animation: burnPulse 0.7s ease-in-out infinite alternate; }
+@keyframes burnPulse { from { box-shadow: 0 0 0 #ff5a4a00; } to { box-shadow: 0 0 10px #ff5a4acc; } }
+#eraChip.burnt { animation: burnt 2.6s ease-out; position: relative; }
+#eraChip.burnt::after { content: attr(data-burn); position: absolute; left: 50%; top: 100%; transform: translateX(-50%); color: #ff8a7a; font-weight: 800; font-size: 15px; text-shadow: 0 1px 4px #000; animation: burnDrop 2.6s ease-out forwards; pointer-events: none; white-space: nowrap; }
+@keyframes burnt { 0%, 30% { box-shadow: 0 0 0 2px #ff5a4a, 0 0 22px #ff5a4a; } 100% { box-shadow: none; } }
+@keyframes burnDrop { 0% { opacity: 0; transform: translate(-50%, -6px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 26px); } }

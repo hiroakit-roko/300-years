@@ -119,6 +119,9 @@ function renderRaid() {
   const kinds = [...new Set(s.foes.map((f) => f.type))].slice(0, 3).map((k) => FOES[k].icon).join('');
   setHTML(el, `<span class="ic">${r.camps.length ? '☠️' : '⚔️'}</span>${r.camps.length ? `<b>×${r.camps.length}</b>` : ''}${r.near ? `<span class="hpbar"><i style="width:${Math.round(100 * r.near.hp / r.near.max)}%"></i></span><span>${'▲'.repeat(Math.min(3, Math.ceil(Bt.campLv(s, r.near) / 2)))}</span>` : ''}${r.foes ? `<span>${kinds}×${r.foes}</span>` : ''}`);
 }
+let burnArm = null;   /* 寿命で払う確認中の技術 */
+/** 残りの年が減ったことを、上の帯で見せる */
+function flashLife(y) { const el = $('#eraChip'); el.classList.remove('burnt'); void el.offsetWidth; el.classList.add('burnt'); el.dataset.burn = `-${y}年`; setTimeout(() => el.classList.remove('burnt'), 2600); }
 function renderArmy() {
   const hero = s.units.find((u) => u.type === 'hero'), n = Bt.army(s).length;
   setHTML($('#army'), `<button class="ub${selU.includes(hero.uid) ? ' on' : ''}${hero.down ? ' down' : ''}" data-unit="hero" data-tip="hero">🧑‍🔬<i style="width:${Math.round((hero.hp / Bt.unitMaxHp(s, hero)) * 100)}%"></i></button>`
@@ -582,7 +585,7 @@ function renderTree() {
     }
     const unl = Object.values(B).filter((d) => d.tech === t.id).map((d) => `<span class="u${d.cat === 'wonder' ? ' w' : ''}" title="${d.name}">${d.icon}</span>`).join('');
     const rc = S.techRes(s, t.id), can = st === 'ok' && s.res.know >= cost && S.canAfford(s, rc);
-    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span><span class="tc">${st === 'done' ? '✔' : st === 'excl' ? '✖' : `💡${fmt(cost)}`}</span>${st === 'done' || st === 'excl' ? '' : `<span class="rc">${costHTML(rc)}<i>🔬+${S.techPts(t.id)}</i></span>`}<span class="un">${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
+    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span><span class="tc">${st === 'done' ? '✔' : st === 'excl' ? '✖' : burnArm === t.id && S.canBurn(s, t.id) ? `<em class="burn go">⏳-${S.burnYears(s, t.id)}年 ?</em>` : `💡${fmt(cost)}${S.canBurn(s, t.id) ? `<em class="burn">⏳${S.burnYears(s, t.id)}</em>` : ''}`}</span>${st === 'done' || st === 'excl' ? '' : `<span class="rc">${costHTML(rc)}<i>🔬+${S.techPts(t.id)}</i></span>`}<span class="un">${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
   }
   setHTML($('#tree'), `<div class="tw" style="width:${W}px;height:${H}px">${heads}<svg width="${W}" height="${H}">${svg}</svg>${nodes}</div>`);
 }
@@ -1064,7 +1067,13 @@ document.addEventListener('click', (e) => {
     if (touchTap && armedTech !== d.tech) { armedTech = d.tech; sfx.click(); for (const n of document.querySelectorAll('#tree .tn.armed')) n.classList.toggle('armed', false); t.classList.add('armed'); return showHint(t); }
     armedTech = null; $('#hint').hidden = true;
     const era0 = s.era;
-    if (S.research(s, d.tech)) { sfx.tech(); const up = s.era > era0; view.sync(s); renderAll(); toasts(); save(); showLore(d.tech, up ? () => { $('#tech').hidden = true; celebrateEra(); } : null); }
+    /* 知識が足りないとき：もう一度押すと、寿命で払って研究する */
+    let burned = 0;
+    if (S.canBurn(s, d.tech) && burnArm !== d.tech) { burnArm = d.tech; armedTech = d.tech; sfx.click(); return renderTree(); }
+    if (S.canBurn(s, d.tech) && burnArm === d.tech) burned = S.burnYears(s, d.tech);
+    burnArm = null;
+    if (burned) { sfx.bad(); flashLife(burned); }
+    if (S.research(s, d.tech, !!burned)) { sfx.tech(); const up = s.era > era0; view.sync(s); renderAll(); toasts(); save(); showLore(d.tech, up ? () => { $('#tech').hidden = true; celebrateEra(); } : null); }
     else sfx.bad();
     return;
   }
@@ -1197,7 +1206,7 @@ function techHint(id) {
   return h;
 }
 function hintText(key) {
-  if (key.startsWith('tech:')) return techHint(key.slice(5));
+  if (key.startsWith('tech:')) return techHint(key.slice(5)) + (S.canBurn(s, key.slice(5)) ? `<p class="ng">⏳ 知識が足りない。2回押すと、寿命 ${S.burnYears(s, key.slice(5))} 年で払って研究する。</p>` : '');
   if (key.startsWith('cat:')) { const c = key.slice(4), m = s.work?.[c] ?? 1, list = Object.values(B).filter((d) => d.cat === c && !d.site && S.unlocked(s, d.id)).map((d) => d.icon).slice(0, 12).join(' '); return `<b>${CATS[c].icon} ${CATS[c].name}</b><p>${CATS[c].tip}</p>${list ? `<p>${list}</p>` : ''}${m !== 1 ? `<p class="ng">${m ? '⏩ 残業中（働き手2倍・産出1.5倍）' : '⏸ 止めている'}</p>` : ''}`; }
   if (key === 'workmode') return '<b>👷 働き方</b><p>この分野の建物の働き方。⏸ 止める（働き手を使わない）／▶ ふつう／⏩ 残業（働き手2倍で産出1.5倍）。働き手が足りないときは、止める分野を選ぶ。</p>';
   if (key === 'narr') return `<b>🎙️ 朗読中：${voice.nowId ? TECHS[voice.nowId].name : ''}</b><p>${voice.queue.length ? `このあと ${voice.queue.map((q) => TECHS[q].name).join('、')}。` : ''}押すと、いまの朗読をやめて次へ進む。</p>`;

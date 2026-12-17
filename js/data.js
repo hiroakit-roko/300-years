@@ -42,7 +42,7 @@ export const TECH_RES = [
   { gold: 0.5, stone: 0.3 },
   { gold: 0.5, stone: 0.3 },
 ];
-export const LIFE = { years: 300, ticksPerYear: 7 };
+export const LIFE = { years: 300, ticksPerYear: 7, burn: 15 };   /* burn：知識が足りない技術を、寿命で払うときの年数（丸ごと足りないとき） */
 // 物語（短く、事実だけ）
 export const STORY = {
   intro: [

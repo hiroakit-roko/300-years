@@ -633,9 +633,22 @@ export function techState(s, id) {
   if (t.req && !t.req.every((r) => s.techs[r])) return 'req';
   return 'ok';
 }
-export function research(s, id) {
+/** 知識が足りない技術を寿命で払うなら、何年かかるか（足りていれば 0） */
+export function burnYears(s, id) {
+  const c = techCost(s, id), miss = c - s.res.know;
+  return miss <= 0 ? 0 : Math.max(1, Math.ceil((LIFE.burn * miss) / c));
+}
+/** 寿命で払って研究できるか */
+export const canBurn = (s, id) => techState(s, id) === 'ok' && burnYears(s, id) > 0 && canAfford(s, techRes(s, id)) && yearsLeft(s) > burnYears(s, id) + 1;
+export function research(s, id, burn) {
   if (techState(s, id) !== 'ok') return false;
   const c = techCost(s, id), rc = techRes(s, id);
+  if (burn) {   /* 命を削る：足りない知識のぶん、残りの年が減る */
+    if (!canBurn(s, id)) return false;
+    const y = burnYears(s, id);
+    s.burn = (s.burn || 0) + y; s.burnN = (s.burnN || 0) + 1; s.res.know = c;
+    log(s, '⏳', `-${y}年`, 'bad');
+  }
   if (s.res.know < c || !canAfford(s, rc)) return false;
   s.res.know -= c; pay(s, rc);
   s.techs[id] = 1;
@@ -1057,7 +1070,7 @@ export function score(s) {
 }
 
 /** 主人公が過ごした年数 */
-export const age = (s) => s.tick / LIFE.ticksPerYear;
+export const age = (s) => s.tick / LIFE.ticksPerYear + (s.burn || 0);   /* 寿命で払った年も歳に数える */
 export const yearsLeft = (s) => Math.max(0, Math.ceil(LIFE.years - age(s)));
 export function yearText(y) {
   y = Math.round(y);
