@@ -543,7 +543,7 @@ export class View {
     p.visible = true;
     if (m.id === 'center') p.position.set(m.g.position.x - 0.5, (m.g.userData.height || 1.6) + 0.1, m.g.position.z - 0.5);   /* 集落は 2×2 で背が高い：真ん中のてっぺんから */
     else p.position.set(m.g.position.x, 0.7, m.g.position.z);
-    p.userData.age = 0;
+    p.userData.age = 0; p.userData.y0 = p.position.y;
     this.pops.push(p);
   }
 
@@ -1232,7 +1232,7 @@ export class View {
       p.userData.age += dt;
       const k = p.userData.age / 1.3;
       if (k >= 1) { p.visible = false; this.pops.splice(i, 1); this.popPool.push(p); continue; }
-      p.position.y = 0.7 + k * 0.7;
+      p.position.y = (p.userData.y0 ?? 0.7) + k * 0.7;
       p.scale.setScalar(0.3 * Math.min(1, k * 6));
       p.material.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
     }
