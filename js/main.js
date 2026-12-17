@@ -563,7 +563,7 @@ function showMenu() {
   $('#modal').hidden = false;
   $('#modalBox').dataset.key = 'menu';
   $('#modalBox').innerHTML = `<div class="mh"><b>#${s.seed}</b><span>${LEADERS[s.leader].icon} ${DIFFS[s.diff].icon}</span></div>
-    <div class="keys"><span>🖱️ ⬅ ✥</span><span>🖱️ ➡ ⟳</span><span>🖱️ ◎ 🔍</span><span>⌨️ WASD ✥</span><span>␣ ⏸</span></div>
+    <div class="keys"><span>🖱️ 画面の端 / WASD ✥</span><span>🖱️ 左ドラッグ ⚔️を囲む</span><span>🖱️ 右クリック ⚔️を動かす</span><span>🖱️ 右ドラッグ ⟳</span><span>🖱️ ホイール 🔍</span><span>␣ ⏸</span></div>
     <div class="opts"><button class="opt" data-menu="resume">▶</button><button class="opt danger" data-menu="quit">🏳️</button></div>`;
 }
 
