@@ -10,6 +10,7 @@ import { createActor2, createHeroScene2, createHeroKeepsake2 } from './life2.js'
 import { createActor3 } from './life3.js';   /* Astra 6.3 作：乗り物・船・鳥・飛行機 */
 import { createParade2 } from './people4.js';   /* Astra 6.3 作：行列と職人 */
 const parade2 = (id) => createParade2(id) || createParade(id);
+import { createHeroWalk3, createHeroScene3 } from './hero3.js';
 const actor = (id) => createActor2(id) || createActor3(id) || createActor(id);
 
 const rnd = Math.random;
@@ -195,7 +196,7 @@ export class Ambient {
     if (hero) {
       // 主人公：歩くときは歩行モデル、立ち止まると手帳を出して見回す
       const g = new THREE.Group();
-      a.walk = a.obj; a.pose = (createHeroScene2() || createScene('hero'));
+      a.walk = createHeroWalk3(s.era || 0) || a.obj; a.pose = (createHeroScene3(s.era || 0) || createHeroScene2() || createScene('hero'));
       g.add(a.walk, a.pose);
       a.obj = g;
     }

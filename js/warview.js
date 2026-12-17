@@ -8,7 +8,8 @@ import { createWar3 } from './war3.js';   /* Astra 6.3 作：丸みと等身の�
 import { createActor2, createHeroScene2, createHeroKeepsake2 } from './life2.js';   /* Astra 6.3 作：等身と丸みのある住民・動物・主人公 */
 import { createActor3 } from './life3.js';   /* Astra 6.3 作：乗り物・船・鳥・飛行機 */
 const actor = (id) => createActor2(id) || createActor3(id) || createActor(id);
-const heroKeep = (id) => createHeroKeepsake2(id) || createKeepsake(id);
+import { createHeroWalk3, createHeroScene3, createHeroKeepsake3 } from './hero3.js';   /* Astra 6.3 作：時代ごとに老いていく主人公 */
+const heroKeep = (id, era = 0) => createHeroKeepsake3(id, era) || createHeroKeepsake2(id) || createKeepsake(id);
 
 const createWar = (id) => createWar3(id) || (WAR2[id] ? createWar2(id) : createWar1(id));
 import { createCamp, createCampRuin } from './camps.js';
@@ -93,15 +94,15 @@ export class WarView {
     let obj;
     if (o.type === 'hero') {
       obj = new THREE.Group();
-      const walk = actor('scientist'), pose = (createHeroScene2() || createScene('hero'));
+      const era = this.era || 0, walk = createHeroWalk3(era) || actor('scientist'), pose = (createHeroScene3(era) || createHeroScene2() || createScene('hero'));
       walk.scale.setScalar(1.15); pose.scale.setScalar(1.05);
       const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), new THREE.MeshBasicMaterial({ color: '#ffd166' }));
       mark.position.y = 0.3;
       // 家族を思う姿：夜は写真、昼に長く立ち止まると石板の絵か、遠くを眺める
-      const keep = { photo: heroKeep('hero_photo'), sketch: heroKeep('hero_sketch'), wave: heroKeep('hero_wave') };
+      const keep = { photo: heroKeep('hero_photo', era), sketch: heroKeep('hero_sketch', era), wave: heroKeep('hero_wave', era) };
       for (const k of Object.values(keep)) { k.scale.setScalar(1.05); k.visible = false; }
       obj.add(walk, pose, mark, ...Object.values(keep));
-      obj.userData = { walk, pose, mark, keep, still: 0, esc: [], escType: null };
+      obj.userData = { walk, pose, mark, keep, still: 0, esc: [], escType: null, era };
     } else obj = createWar(o.type);
     const sc = SC * (BIG[o.type] ? BIG[o.type] / 1.3 : 1);
     obj.scale.setScalar(sc);
@@ -112,7 +113,8 @@ export class WarView {
   #syncList(list, foe, s, ox, oz, dt, sel, seen) {
     for (const o of list) {
       let e = this.ents.get(o.uid);
-      if (e && e.type !== o.type) { this.g.remove(e.obj, e.base); e.bar.dispose(this.g); e = null; }
+      /* 時代が進んだら、主人公を年を重ねた姿に作り替える */
+      if (e && (e.type !== o.type || (o.type === 'hero' && e.obj.userData.era !== (this.era || 0)))) { this.g.remove(e.obj, e.base); e.bar.dispose(this.g); e = null; }
       if (!e) { e = this.#make(o, foe); e.born = this.t; this.ents.set(o.uid, e); }
       seen.add(o.uid);
       const obj = e.obj, x = o.x + ox, z = o.y + oz;
@@ -244,6 +246,7 @@ export class WarView {
     if (!s || !s.units) return;
     this.t += dt;
     { const v = this.view, d = v.camera.position.distanceTo(v.controls.target); this.zf = Math.max(1, Math.min(1.7, d / 11)); }
+    this.era = s.era || 0;
     this.hero = s.units.find((u) => u.type === 'hero' && !u.down) || null;
     this.#puffStep(dt);
     // 選んだ兵が狙っている的に、赤い輪を出す
