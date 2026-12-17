@@ -80,6 +80,8 @@ const START = {
     return { x: s.cx + 0.5 + Math.cos(a) * R, y: s.cy + 0.5 + Math.sin(a) * R, vx: -Math.cos(a) * 0.12, vy: -Math.sin(a) * 0.12, r: 4, life: 28, hitAt: 0 };
   },
 };
+/** 建てる場所の危なさ（表示用）：洪水で浸かるマスか（1=水辺の隣, 2=その外） */
+export function floodRisk(s, def, x, y) { return def.bridge || def.road || def.need === T.WATER || s.terrain[y * s.w + x] === T.WATER ? 0 : waterNear(s, x, y, 2); }
 /** いま起こせる災害と重み */
 function pool(s) {
   const se = season(s), w = { quake: 2, meteor: 0.7 + s.era * 0.1 };
