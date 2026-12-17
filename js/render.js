@@ -753,6 +753,7 @@ export class View {
   }
   /** 夜の灯り：建物ごとに光の粒を置く（時代で色が変わる） */
   #glow(s) {
+    this.glowBase ||= new Float32Array(1800); this.glowTh ||= new Float32Array(600); this.glowN = -1;
     const n = Math.min(this.models.size, 600), pos = this.glow.geometry.attributes.position, col = this.glow.geometry.attributes.color, c = new THREE.Color();
     let k = 0;
     for (const [i, m] of this.models) {
@@ -761,11 +762,12 @@ export class View {
       if (def.road || def.wall || (s.b[i] && s.b[i].nowire) || (def.power < 0 && !(s.st.powerS > 0))) continue;   /* 電気の届かない建物は灯らない */
       pos.setXYZ(k, x + 0.5 + this.ox + (h2(x, y) - 0.5) * 0.3, 0.16 + Math.min(0.5, def.era * 0.07), y + 0.5 + this.oz + (h2(y, x) - 0.5) * 0.3);
       c.set(def.era <= 3 ? '#ff9a3c' : def.era <= 5 ? '#ffd58a' : '#9fd8ff');
-      col.setXYZ(k, c.r, c.g, c.b);
+      /* 灯りは一斉にではなく、建物ごとにずれて灯る（家は早め、仕事場は遅め） */
+      this.glowBase[k * 3] = c.r; this.glowBase[k * 3 + 1] = c.g; this.glowBase[k * 3 + 2] = c.b; this.glowTh[k] = 0.12 + h2(x * 3 + 1, y * 5 + 2) * 0.5 + (def.cat === 'house' ? 0 : 0.14);
       k++;
     }
-    this.glow.geometry.setDrawRange(0, k);
-    pos.needsUpdate = col.needsUpdate = true;
+    this.glow.geometry.setDrawRange(0, k); this.glowK = k;
+    pos.needsUpdate = true;
   }
   /** 眺めるモード：カメラがゆっくり回りながら、主人公・祭り・街角を順に映す */
   /** 眺めるモード中、出来事の起きた場所へカメラを向ける。a は {x, z}（動くものでもよい）。pri が今より低ければ無視 */
@@ -1092,7 +1094,10 @@ export class View {
         this.mist.visible = true;
       } else if (this.mist) { this.mist.visible = false; this.mistOn = false; }
     }
-    this.glow.material.opacity = night * (0.85 + Math.sin(t * 2.3) * 0.04);
+    this.glow.material.opacity = Math.min(1, night * 4) * (0.85 + Math.sin(t * 2.3) * 0.04);
+    if (this.glowBase && Math.abs(night - this.glowN) > 0.008) { this.glowN = night; const col = this.glow.geometry.attributes.color, gb = this.glowBase;
+      for (let k = 0; k < (this.glowK || 0); k++) { const v = Math.max(0, Math.min(1, (night - this.glowTh[k]) / 0.1)); col.setXYZ(k, gb[k * 3] * v, gb[k * 3 + 1] * v, gb[k * 3 + 2] * v); }
+      col.needsUpdate = true; }
     if (this.marks) for (const m of this.marks.values()) { m.age += dt; m.g.userData.animate?.(t, Math.min(1, m.age / 0.9)); }
     sky.lerp(C('#7d8894'), (this.wetK || 0) * 0.55 * (1 - night * 0.6));
     this.scene.background.copy(sky);
