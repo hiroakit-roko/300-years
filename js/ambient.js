@@ -77,6 +77,28 @@ export class Ambient {
     return route;
   }
   /** 祝いの行列：いちばん遠い道から集落まで、神輿や楽隊がゆっくり練り歩く */
+  /** 日暮れ：鳥の群れが V 字で街の上を渡っていく（n 羽。渡りきると消える） */
+  flock(s, n = 7) {
+    if (this.list.some((a) => a.flock && !a.dead)) return 0;
+    const ang = rnd() * 6.28, dx = Math.sin(ang), dz = Math.cos(ang), alt = 2.6 + rnd() * 0.8, sp = 1.25;
+    // 集落の上を通る線の、手前 16 マスから出す
+    const x0 = s.cx + 0.5 - dx * 16 + (rnd() - 0.5) * 4, z0 = s.cy + 0.5 - dz * 16 + (rnd() - 0.5) * 4;
+    let made = 0;
+    for (let k = 0; k < n; k++) {
+      const len = this.list.length;
+      this.#spawn(s, 'air');
+      const a = this.list[len];
+      if (!a) continue;
+      if (a.id !== 'bird') { this.g.remove(a.obj); a.id = 'bird'; a.obj = createActor('bird'); a.obj.scale.setScalar(0.01); this.g.add(a.obj); }
+      // V 字：先頭の後ろへ、左右交互に下がって並ぶ
+      const row = Math.ceil(k / 2), side = k % 2 ? 1 : -1;
+      a.dx = dx; a.dz = dz; a.rot = ang; a.speed = sp; a.alt = alt + row * 0.04; a.ph = k * 0.7;
+      a.x = x0 - dx * row * 0.55 + dz * side * row * 0.4; a.z = z0 - dz * row * 0.55 - dx * side * row * 0.4;
+      a.flock = true; a.until = this.t + 34; a.sc = (a.sc || 1) * 2.2;
+      made++;
+    }
+    return made;
+  }
   parade(s) {
     const c = this.cen;
     if (!c || c.roads.length < 4) return 0;
