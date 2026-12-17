@@ -1261,7 +1261,7 @@ export class View {
       }
     }
     this.war.night = this.night || 0;
-    this.ambient.update(dt, sp, this.s, this.ox, this.oz, this.night || 0);
+    this.ambient.update(dt, sp, this.s, this.ox, this.oz, this.night || 0, this.wxKind !== 'snow' ? this.wetK || 0 : 0);
     this.stage.update(dt, sp, this.s, this.ox, this.oz, this.night);
     if (this.s) { this.fogT = (this.fogT || 0) - dt; if (this.fogT <= 0) { this.fogT = 0.15; Fog.update(this.s); } this.fogv.update(dt, this.s, this.ox, this.oz); }
     this.cachev.update(dt, this.s, this.ox, this.oz);

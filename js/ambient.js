@@ -49,14 +49,14 @@ export class Ambient {
     const blds = [], farms = [], water = [], wild = [], roads = [];
     for (let i = 0; i < s.b.length; i++) {
       const x = i % s.w, y = (i / s.w) | 0, t = s.terrain[i];
-      if (s.b[i]) { if (B[s.b[i].id].road) roads.push(i); else if (!B[s.b[i].id].wall) blds.push(i); if (s.b[i].id === 'farm') farms.push(i); }
+      if (s.b[i]) { if (B[s.b[i].id].road) roads.push(i); else if (!B[s.b[i].id].wall && !B[s.b[i].id].canal) blds.push(i);   /* 水路のふちは歩かせない */ if (s.b[i].id === 'farm') farms.push(i); }
       else if (t === T.WATER) water.push(i);
       else if (t !== T.MOUNTAIN && Math.hypot(x - s.cx, y - s.cy) < 6 + s.era * 2 + 5) wild.push(i);
     }
     this.cen = { blds, farms, water, wild, roads };
     const k = this.k, era = s.era;
     /* 夜は人通りが減る：歩く人は3分の1、荷車は半分以下、畑は無人 */
-    const nt = Math.max(0, Math.min(1, ((this.night || 0) - 0.25) / 0.5)), dayP = 1 - 0.66 * nt, dayL = 1 - 0.6 * nt, dayF = 1 - nt;
+    const nt = Math.max(0, Math.min(1, ((this.night || 0) - 0.25) / 0.5)), rn = Math.max(0, Math.min(1, ((this.rain || 0) - 0.4) / 0.4)), dayP = (1 - 0.66 * nt) * (1 - 0.5 * rn),   /* 雨の日は半分が軒先へ */ dayL = 1 - 0.6 * nt, dayF = 1 - nt;
     return {
       person: blds.length > 1 ? Math.round(Math.min(64, Math.max(3, s.pop / 4)) * k * dayP) : 0,
       land: era >= 1 && blds.length >= 8 ? Math.round(Math.min(18, blds.length / 10 + roads.length / 8) * k * dayL) : 0,
@@ -326,8 +326,8 @@ export class Ambient {
     for (const a of this.list) { if (a.dead || a.slot !== 'person' || a.hero || a.parade || a.flee > this.t) continue; const d = Math.hypot(a.x - x, a.z - z); if (d > r || n >= 8) continue; n++; a.cheer = this.t + sec + Math.random(); const an = Math.atan2(a.z - z, a.x - x); a.tx = x + Math.cos(an) * 0.75; a.tz = z + Math.sin(an) * 0.75; a.go = true; a.road = false; a.pref = null; }
     return n;
   }
-  update(dt, sp, s, ox, oz, night = 0) {
-    this.night = night;
+  update(dt, sp, s, ox, oz, night = 0, rain = 0) {
+    this.night = night; this.rain = rain;
     if (!s || !s.st) return;
     this.t += dt;
     this.acc += dt;
@@ -345,7 +345,7 @@ export class Ambient {
         const tile = Math.floor(a.z) * s.w + Math.floor(a.x);
         if (a.dead || a.hero) continue;
         if (a.until) { if (this.t > a.until) a.dead = this.t; continue; }
-        if (s.era > m.eraMax + (a.slot === 'person' ? 1 : 0) || (have[a.slot] || 0) > want[a.slot] + (this.night > 0.4 ? 0 : 2) && rnd() < (this.night > 0.4 ? 0.35 : 0.2)) { a.dead = this.t; have[a.slot]--; }
+        if (s.era > m.eraMax + (a.slot === 'person' ? 1 : 0) || (have[a.slot] || 0) > want[a.slot] + (this.night > 0.4 || this.rain > 0.6 ? 0 : 2) && rnd() < (this.night > 0.4 ? 0.35 : 0.2)) { a.dead = this.t; have[a.slot]--; }
         else if ((a.slot === 'animal' && s.b[tile]) || (a.slot === 'farm' && (!s.b[a.home] || s.b[a.home].id !== 'farm')) || (a.slot === 'water' && s.terrain[tile] !== T.WATER)) a.dead = this.t;
       }
     }
@@ -383,7 +383,7 @@ export class Ambient {
         a.wait -= dt * Math.max(mv, 0.2);
         if (a.wait <= 0 && mv > 0) this.#think(s, a);
       } else {
-        const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = a.speed * dt * mv * (a.flee > this.t ? 2.8 : 1);
+        const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = a.speed * dt * mv * (a.flee > this.t ? 2.8 : a.slot === 'person' && !a.hero && this.rain > 0.6 ? 1.6 : 1);   /* 雨の中は小走り */
         if (d <= step || d < 1e-4) {
           a.x = a.tx; a.z = a.tz;
           if (a.road) {
