@@ -117,9 +117,14 @@ export class Stage {
     }
     if (party || happy) { put('festival', free, party ? 3 : 1, { life: party ? this.party : 40 }); put('parade', free, party ? 3 : 1, { life: party ? this.party : 40 }); }
     // 街の情景：街になった建物（b.dist）のとなりの空き地に、その街らしい人々を出す（昼だけ・街の種類ごとに2つまで）
-    if (night < 0.3) { const near = { know: [], gold: [], craft: [] };
-      for (const i of free) { const x = i % s.w, y = (i / s.w) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const d = s.b[ny * s.w + nx]?.dist; if (d && near[d.k]) { near[d.k].push(i); break; } } }
-      for (const id in DISTRICT_SCENES) { const k = DISTRICT_SCENES[id].district; if (near[k]?.length) put(id, near[k], 2, { life: 35 + rnd() * 25, sc: 1.3 }); } }
+    if (night < 0.3) { const near = { know: [[], [], []], gold: [[], [], []], craft: [[], [], []] };
+      /* 見やすい順：道に面した空き地 → 建物の手前（カメラ側）→ そのほかのとなり */
+      for (const i of free) { const x = i % s.w, y = (i / s.w) | 0; let k = null, front = false, road = false;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (!b) continue;
+          if (b.id === 'road') { if (Math.abs(dx) + Math.abs(dy) === 1) road = true; continue; }
+          if (b.dist && near[b.dist.k] && (!k || k === b.dist.k)) { k = b.dist.k; if (dy < 0) front = true; } }
+        if (k) near[k][road ? 0 : front ? 1 : 2].push(i); }
+      for (const id in DISTRICT_SCENES) { const n3 = near[DISTRICT_SCENES[id].district], pool = n3 && (n3[0].length ? n3[0] : n3[1].length ? n3[1] : n3[2]); if (pool?.length) put(id, pool, 2, { life: 35 + rnd() * 25, sc: 1.3 }); } }
     if (markets.length) put('market_stall', free.filter((i) => markets.some((m) => Math.abs((m % s.w) - (i % s.w)) <= 2 && Math.abs(((m / s.w) | 0) - ((i / s.w) | 0)) <= 2)), Math.min(3, markets.length));
     // 季節の情景：その季節のものから、昼に2〜3か所
     if (night < 0.3) { const se = seasonOf(s); for (const id in SEASONAL) if (SEASONAL[id].season === se) put(id, id === 'splash' ? (shore.length ? shore : free) : free, 1, { life: 30 + rnd() * 20 }); }
