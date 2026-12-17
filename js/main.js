@@ -210,7 +210,7 @@ function tell(key) {
 }
 /** battle.js の出来事を、画面と音に反映する */
 let shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false, heatOn = false, heatAt = 0;
-let hayashiAt = 0, hayashiN = 0;
+let hayashiAt = 0, hayashiN = 0, lastHeroPose = null, keepsakeN = 0;
 /** 住みやすさ：領土内の空き地に、家を建てたときの住環境の倍率を色で出す（1秒ごとに更新） */
 function drawHeat(now) {
   if (!heatOn || !s || now < heatAt) return;
@@ -936,6 +936,15 @@ function frame(now) {
     const now = performance.now();
     if (now > drumAt) { drumAt = now + 2000; sfx.drums(); if (s.b.some((b) => b && b.hp != null)) sfx.crackle(); }
   }
+  // 主人公が家族を思う姿になった瞬間：眺めるモードなら寄って映し、小さな音を鳴らす
+  if (s && view.war.heroPose !== lastHeroPose) {
+    const hp = view.war.heroPose; lastHeroPose = hp;
+    if ((hp === 'photo' || hp === 'sketch' || hp === 'wave') && !s.over && $('#modal').hidden) {
+      const h = s.units.find((u) => u.type === 'hero');
+      if (h) view.direct({ x: h.x, z: h.y }, 4.2, 12, 1);
+      sfx.memory(); keepsakeN++;
+    }
+  }
   // 行列が歩いている間は囃子。カメラが近いほど大きい
   if (s && !s.over && speed > 0 && $('#modal').hidden && performance.now() > (hayashiAt || 0)) {
     const pa = view.ambient.list.find((a) => a.parade && !a.dead && a.go);
@@ -969,4 +978,4 @@ renderTitle();
 requestAnimationFrame(frame);
 
 // デバッグ用フック
-window.__game = { get hayashiN() { return hayashiN; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame };
+window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame };

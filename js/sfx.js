@@ -63,6 +63,8 @@ const S = {
   click() { tone(900, { d: 0.035, vol: 0.07, type: 'triangle', rev: 0 }); noise({ d: 0.015, vol: 0.05, f: 4000, rev: 0 }); },
   bad() { tone(150, { d: 0.16, vol: 0.14, type: 'sawtooth', lp: 700, slide: 100, rev: 0.1 }); tone(112, { at: 0.02, d: 0.16, vol: 0.1, type: 'square', lp: 500, rev: 0.1 }); },
   good() { bell(880, 0, 0.1, 0.5); bell(1318, 0.09, 0.1, 0.7); },
+  /** 思い出：オルゴールのような、ごく小さな四つの音 */
+  memory() { [1047, 1319, 1568, 1319].forEach((f, i) => { tone(f, { at: i * 0.42, d: 0.9, a: 0.004, vol: 0.05, type: 'sine', rev: 0.75 }); tone(f * 2, { at: i * 0.42, d: 0.35, a: 0.004, vol: 0.012, type: 'sine', rev: 0.7 }); }); },
   /** 復帰：息を吹き返すように、低い音から三つ上がる */
   revive() { [392, 523, 784].forEach((f, i) => tone(f, { at: i * 0.11, d: 0.32, a: 0.03, vol: 0.085, type: 'triangle', rev: 0.5 })); noise({ at: 0.02, d: 0.5, a: 0.2, vol: 0.03, f: 1800, q: 0.8, slide: 900, rev: 0.4, over: false }); },
   coin() { tone(1568, { d: 0.07, vol: 0.09, type: 'square', lp: 6000 }); tone(2093, { at: 0.06, d: 0.3, vol: 0.09, type: 'square', lp: 6000, rev: 0.5 }); },
