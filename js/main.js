@@ -29,6 +29,10 @@ function districtFx() {
   if (first || !fresh.length) return;
   sfx.play('district', { vol: 0.9, rev: 0.25, gap: 1.5 }); tell('district');
   view.direct({ x: (fresh[0] % s.w) + 0.5, z: ((fresh[0] / s.w) | 0) + 0.5 }, 6, 7, 2);   /* 眺めるモード：できた街を映す */
+  /* 街びらき：街に面した道に、しばらく提灯がともる（祭りの提灯が出ているあいだは出さない） */
+  if (!view.lant) { const isRd = (x, y) => { const q = s.b[y * s.w + x]; return !!q && (B[q.id].road || B[q.id].gate); }, rd = new Map();
+    for (const i of fresh) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = (i % s.w) + dx, y = ((i / s.w) | 0) + dy; if (x >= 0 && y >= 0 && x < s.w && y < s.h && isRd(x, y)) rd.set(x + ',' + y, [x, y]); }
+    if (rd.size) view.lanterns([...rd.values()], 25, isRd); }
   fresh.slice(0, 8).forEach((i, n) => setTimeout(() => { if (!s || !s.b[i] || !s.b[i].dist) return; const k = S.DISTRICT[s.b[i].dist.k]; view.burst(i % s.w, (i / s.w) | 0, 12, k.color); view.popIcon(i, k.icon); }, n * 130));
 }
 const DIS_TIP = { panic: '集落から道で遠い（10マスより先・道なし）商いの建物が、ほとんど稼げなくなる。市場や貯蔵庫の中継は効かない。', tornado: '領土を横切り、通り道の建物を壊す。森は風よけになり、木をなぎ倒すたびに弱まる。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。主人公がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
