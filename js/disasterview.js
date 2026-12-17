@@ -36,7 +36,7 @@ export class DisasterView {
         o.m.position.set(d.x + ox, 0, d.y + oz);
         o.m.userData.animate(t, clamp(d.t / 3) * clamp(left / 3));
       } else if (d.k === 'quake') {
-        if (!o.m) { o.m = add('fissure'); o.m.position.set(d.x + 0.5 + ox, 0.07, d.y + 0.5 + oz); o.m.rotation.y = d.a; o.m.scale.set(1.6 + d.r * 0.2, 1, 1.6 + d.r * 0.2); o.m.traverse((q) => { if (q.material) q.renderOrder = 2; }); }
+        if (!o.m) { o.m = add('fissure'); o.m.position.set(d.x + 0.5 + ox, 0.07, d.y + 0.5 + oz); o.m.rotation.y = d.a; o.m.scale.set(1.2 + d.r * 0.12, 1, 1.2 + d.r * 0.12); o.m.traverse((q) => { if (q.material) q.renderOrder = 2; }); }
         o.m.userData.animate(t, clamp((d.t - 1.2) / 1.6));
       } else if (d.k === 'meteor') {
         if (!d.hit) {
