@@ -197,7 +197,11 @@ function raidArrow() {
   const cx = innerWidth / 2, cy = innerHeight / 2;
   let dx = p.x - cx, dy = p.y - cy;
   if (p.z >= 1) { dx = -dx; dy = -dy; }
-  const k = Math.min((cx - m) / Math.abs(dx || 1e-6), (cy - m - 50) / Math.abs(dy || 1e-6));
+  // 上は資源の帯の下まで（帯の行数が増えても重ねない）
+  const topM = Math.max(m + 50, $('#top').getBoundingClientRect().bottom + 30);
+  // 左は左の列（研究・目標・依頼）の右まで、下はミニマップと建設ボタンの上まで
+  const leftM = Math.max(m, $('#side').getBoundingClientRect().right + 30), botM = innerWidth < 720 ? m + 50 : 150;
+  const k = Math.min((dx < 0 ? cx - leftM : cx - m) / Math.abs(dx || 1e-6), (dy < 0 ? cy - topM : cy - botM) / Math.abs(dy || 1e-6));
   el.style.left = cx + dx * k + 'px'; el.style.top = cy + dy * k + 'px';
   el.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dy, dx)}rad)`;
 }
@@ -361,6 +365,7 @@ function renderInfo() {
   const el = $('#info');
   const b = sel && s.b[sel.y * s.w + sel.x];
   el.hidden = !b;
+  document.body.classList.toggle('infoOpen', !!b);
   // 選んだ塔の射程を地面に出す（建設中のプレビューが優先）
   if (!hoverRange) { if (b && B[b.id].well) view.showRange(sel.x, sel.y, Bt.WELL_R + 0.5, true); else if (b && B[b.id].tw) { const tr = Bt.towerRange(s, B[b.id], sel.x, sel.y); view.showRange(sel.x, sel.y, tr.r, tr.r >= B[b.id].tw.r); } else view.showRange(0, 0, null); }
   if (!b) { sel = null; return; }
@@ -562,6 +567,7 @@ function tutNext() {
   s.tut = s.tut.i + 1 < TUT.length ? { i: s.tut.i + 1 } : null;
 }
 // 上の帯（資源・人口）の下端を CSS に渡す：行が増えても、左の列や通知が下に重ならないようにする
+new ResizeObserver(() => document.body.style.setProperty('--sideB', Math.round($('#side').getBoundingClientRect().bottom + 8) + 'px')).observe($('#side'));
 new ResizeObserver(() => document.body.style.setProperty('--topB', Math.round($('#top').getBoundingClientRect().bottom + 8) + 'px')).observe($('#top'));
 // 物語や選択の画面が開閉したら、チュートリアルの吹き出しをすぐ出し直す（画面の上に重ねない）
 new MutationObserver(() => { if (s) renderCoach(); }).observe($('#modal'), { attributes: true, attributeFilter: ['hidden'] });

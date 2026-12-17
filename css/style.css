@@ -365,3 +365,22 @@ body.cine #btnHeat { display: none; }
   #side { top: max(150px, var(--topB, 150px)); }
   #toasts { top: max(150px, var(--topB, 150px)); }
 }
+
+/* 左の列（研究・目標・依頼）が伸びても、主人公と兵のボタンをその下へ */
+#army { top: max(50%, var(--sideB, 0px)); }
+@media (max-width: 720px) {
+  /* 通知と独白は、左の列の右から */
+  #toasts { left: 100px; }
+  .toast.story { max-width: none; }
+  /* 建物カードを開いている間：カードを吹き出しの上に置き、災厄・襲撃の帯は隠す */
+  body.coaching #info { bottom: calc(128px + var(--coachH, 110px) + 8px); }
+  body.infoOpen #crisis, body.infoOpen #raid { display: none; }
+}
+
+@media (max-width: 720px) {
+  /* 吹き出しが出ている間：主人公と兵のボタンは横並びにし、災厄・襲撃の帯は右へ寄せる（縦の余白が足りないため） */
+  body.coaching #army { flex-direction: row; }
+  body.coaching #crisis, body.coaching #raid { left: auto; right: 10px; transform: none; min-width: 0; max-width: calc(100vw - 130px); }
+}
+
+@media (max-width: 720px) { body.infoOpen #raidArrow { display: none; } }
