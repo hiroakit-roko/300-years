@@ -439,17 +439,24 @@ export function canalNear(s, x, y, r) {
 }
 /** 送電：電気は発電所から GRID_R マス以内か、発電所と道でつながった建物にしか届かない */
 export const GRID_R = 5;
+const GRID = new WeakMap();
+/** 発電所から道づたいに電気が通る道のマス（集落につながっていなくてもよい） */
+function gridMap(s) {
+  const on = new Uint8Array(s.w * s.h), q = [], plants = [], D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const isRoad = (j) => s.b[j] && (B[s.b[j].id].road || B[s.b[j].id].gate || B[s.b[j].id].bridge);
+  const spread = (i) => { const x = i % s.w, y = (i / s.w) | 0; for (const [dx, dy] of D4) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && !on[j] && isRoad(j)) { on[j] = 1; q.push(j); } } };
+  for (let i = 0; i < s.b.length; i++) if (s.b[i] && B[s.b[i].id].power > 0) { plants.push(i); spread(i); }
+  for (let h = 0; h < q.length; h++) spread(q[h]);
+  const g = { on, plants };
+  GRID.set(s, g);
+  return g;
+}
 export function wired(s, x, y) {
-  let any = false, roadPlant = false;
-  for (let i = 0; i < s.b.length; i++) {
-    const b = s.b[i];
-    if (!b || !(B[b.id].power > 0)) continue;
-    any = true;
-    const px = i % s.w, py = (i / s.w) | 0;
-    if (Math.hypot(px - x, py - y) <= GRID_R) return true;
-    if (!roadPlant && roadLinked(s, px, py)) roadPlant = true;
-  }
-  return !any || (roadPlant && roadLinked(s, x, y));
+  const g = GRID.get(s) || gridMap(s);
+  if (!g.plants.length) return true;
+  for (const i of g.plants) if (Math.hypot((i % s.w) - x, ((i / s.w) | 0) - y) <= GRID_R) return true;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && g.on[ny * s.w + nx]) return true; }
+  return false;
 }
 // ---------- 集計 ----------
 export function recalc(s) {
@@ -469,6 +476,7 @@ export function recalc(s) {
   s.claims = claimsOf(s);
   roadMap(s);
   canalFlow(s);
+  gridMap(s);
   let housing = 0, jobs = 0, powerS = 0, powerD = 0;
   for (let i = 0; i < s.b.length; i++) {
     const b = s.b[i];
