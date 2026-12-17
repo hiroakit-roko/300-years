@@ -22,6 +22,7 @@ import { createTownhall } from './townhall.js';
 import { createGarrison } from './garrison.js';
 import { createLevee } from './levee.js';
 import { createCanal } from './canal.js';   /* Astra 6.3 作 */
+import { createLandmark } from './landmark.js';   /* Astra 6.3 作：5 軒の街の端に建つ小さな名所 */
 import { DisasterView } from './disasterview.js';
 import { createOutpost } from './outpost.js';
 import { createMemento } from './memento.js';
@@ -155,6 +156,7 @@ export class View {
     this.world.clear();
     for (const m of this.models.values()) this.bgroup.remove(m.g);
     this.models.clear();
+    if (this.marks) { for (const m of this.marks.values()) this.scene.remove(m.g); this.marks.clear(); }
     this.ambient.reset(); this.stage.reset(); this.war.reset(); this.dis.clear(); this.build.clear(); this.cachev.clear();
     this.terrU.value.set(s.cx + 0.5 + this.ox, s.cy + 0.5 + this.oz, terrR(s));
     this.claimR = [];
@@ -337,8 +339,25 @@ export class View {
   }
 
   /** 建物・地形の差分反映 */
+  /** 名所：5 軒そろった街（+30%）ごとに 1 つ、道に面した端に小さな碑・時計・像が建つ（飾り。効き目はない） */
+  #landmarks(s, instant) {
+    const marks = (this.marks ||= new Map()), want = new Map(), seen = new Set(), D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const big = (j) => s.b[j] && s.b[j].dist && s.b[j].dist.add >= 0.3;
+    for (let i = 0; i < s.b.length; i++) {
+      if (seen.has(i) || !big(i)) continue;
+      const k = s.b[i].dist.k, comp = [i]; seen.add(i);
+      for (let h = 0; h < comp.length; h++) { const c = comp[h], cx = c % s.w, cy = (c / s.w) | 0; for (const [dx, dy] of D4) { const nx = cx + dx, ny = cy + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || seen.has(j) || !big(j) || s.b[j].dist.k !== k) continue; seen.add(j); comp.push(j); } }
+      /* 置き場所：街のいちばん若い番号の建物から順に、道（なければ空き地）に面した辺を探す */
+      let spot = null;
+      for (const pass of [0, 1]) { for (const c of comp) { const cx = c % s.w, cy = (c / s.w) | 0; for (const [dx, dy] of D4) { const nx = cx + dx, ny = cy + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const nb = s.b[j]; if (pass === 0 ? nb && B[nb.id].road : !nb && s.terrain[j] === T.GRASS) { spot = [cx + 0.5 + dx * 0.5 + dy * 0.3, cy + 0.5 + dy * 0.5 + dx * 0.3, c]; break; } } if (spot) break; } if (spot) break; }
+      if (spot) want.set(k + ':' + spot[2], { k, x: spot[0], y: spot[1] });
+    }
+    for (const [key, m] of marks) if (!want.has(key) || want.get(key).x !== m.x || want.get(key).y !== m.y) { this.scene.remove(m.g); marks.delete(key); }
+    for (const [key, w] of want) if (!marks.has(key)) { const g = createLandmark('landmark_' + w.k); g.position.set(w.x + this.ox, 0, w.y + this.oz); g.scale.setScalar(1.5); this.scene.add(g); marks.set(key, { g, x: w.x, y: w.y, age: instant ? 9 : 0 }); if (!instant) this.onLandmark?.(w); }
+  }
   sync(s, instant) {
     this.wind = windOf(s);
+    this.#landmarks(s, instant);
     this.wireTiles = gridTiles(s).slice(0, 600);
     { const m4 = new THREE.Matrix4(), col = new THREE.Color(); let n = 0;
       for (let i = 0; i < s.b.length && n < 400; i++) { const b = s.b[i]; if (!b || !b.dist) continue; m4.makeTranslation((i % s.w) + 0.5 + this.ox, 0, ((i / s.w) | 0) + 0.5 + this.oz); this.pave.setMatrixAt(n, m4); this.pave.setColorAt(n, col.set(DISTRICT[b.dist.k].color)); n++; }
@@ -1053,6 +1072,7 @@ export class View {
       } else if (this.mist) { this.mist.visible = false; this.mistOn = false; }
     }
     this.glow.material.opacity = night * (0.85 + Math.sin(t * 2.3) * 0.04);
+    if (this.marks) for (const m of this.marks.values()) { m.age += dt; m.g.userData.animate?.(t, Math.min(1, m.age / 0.9)); }
     sky.lerp(C('#7d8894'), (this.wetK || 0) * 0.55 * (1 - night * 0.6));
     this.scene.background.copy(sky);
     this.scene.fog.color.copy(sky);

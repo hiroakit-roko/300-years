@@ -3,6 +3,8 @@
 const BASE = 'voice/';
 const QUIET = 0.25;   // 朗読のあいだの、一言と独白の音量（朗読はそのまま）
 /** 一言の台本。ファイル名は「組_番号」（例：hero_select_0） */
+/** 選んだときの一言を言い直さない時間（ミリ秒）。主人公と部隊は別々に数える */
+export const SELECT_GAP = 12000;
 export const LINES = {
   hero_select: ['さて、何をしようか。', '次の一手は……', '聞いているよ。', 'どこへ行こうか。', '考えがある。', 'うん、行けるよ。'],
   hero_move: ['わかった、向かおう。', '行ってみよう。', 'そこだね。', '足もとに気をつけて。'],
@@ -27,6 +29,8 @@ class Voice {
   say(group, chance = 1) {
     const now = performance.now(), list = LINES[group];
     if (!this.on || !list || now - this.last < 2200 || Math.random() > chance) return false;
+    /* 選んだときの一言は、続けて選び直しても一定時間は言い直さない */
+    if (group.endsWith('_select') && now - ((this.at ||= {})[group] || -1e9) < SELECT_GAP) return false;
     let i = Math.floor(Math.random() * list.length);
     if (list.length > 1 && i === this.prev[group]) i = (i + 1) % list.length;
     const name = `${group}_${i}`;
@@ -36,7 +40,7 @@ class Voice {
     const back = () => { if (this.line === a) this.line = null; };
     a.addEventListener('ended', back); a.addEventListener('error', back);
     a.play().catch(back);
-    this.prev[group] = i; this.last = now; return true;
+    this.prev[group] = i; this.last = now; (this.at ||= {})[group] = now; return true;
   }
   /** 物語の一文（主人公の独白）。名前で指定して鳴らす。朗読の最中は、こちらを小さくして重ねる */
   tell(name) {

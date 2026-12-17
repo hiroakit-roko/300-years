@@ -52,6 +52,8 @@ const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); 
 
 const meta = Object.assign({ lp: 0, unlocked: ['chief'], best: 0, runs: 0, wins: 0, leader: 'chief', diff: 1, sound: true, tut: true }, readJSON(META) || {});
 const view = new View($('#view'));
+/* 名所が建った：粉と音 */
+view.onLandmark = (w) => { view.burst(Math.floor(w.x), Math.floor(w.y), 14, S.DISTRICT[w.k].color); sfx.play('build_done', { vol: 0.7, rev: 0.25, gap: 1 }); tell('landmark'); };
 view.onFirework = () => sfx.firework();
 view.onThunder = (far) => { sfx.thunder?.(far); if (s && !s.over && speed > 0 && far < 0.3 && Math.random() < 0.3) { const hit = Bt.strike(s); if (hit >= 0) { view.bolt((hit % s.w) + 0.5, ((hit / s.w) | 0) + 0.5); view.shake(0.4); } } };
 view.onRainbow = () => { if (s && !s.over) { sfx.rainbow?.(); tell('rainbow'); } };
