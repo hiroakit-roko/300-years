@@ -1046,7 +1046,10 @@ export class View {
       this.rain.position.set(tg.x, 0, tg.z); this.snow.position.set(tg.x, 0, tg.z);
       this.rain.material.opacity = this.wetK * 0.5; this.snow.material.opacity = this.wetK * 0.95;
     }
-    if (this.memObjs) for (const g of this.memObjs.values()) { g.userData.animate?.(this.t || performance.now() / 1000); const k = g.userData.grow = Math.min(1, (g.userData.grow || 0) + dt * 1.6); g.scale.setScalar(g.userData.sc * (0.3 + 0.7 * k * (2 - k))); }
+    if (this.memObjs) for (const g of this.memObjs.values()) {
+      // 屋根のついた石板の灯り：夜ほど明るい光の輪
+      if (g.userData.st === 2 && !g.userData.halo) { const h = g.userData.halo = new THREE.Mesh(this.memHaloGeo ||= new THREE.SphereGeometry(0.045, 24, 16), new THREE.MeshBasicMaterial({ color: '#ffa94d', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); h.position.set(0.009, 0.02, 0.051); const h2 = new THREE.Mesh(this.memHaloGeo, h.material); h2.scale.setScalar(0.55); h.add(h2); g.add(h); }
+      if (g.userData.halo) { g.userData.halo.visible = g.userData.st === 2; g.userData.halo.material.opacity = (0.03 + 0.17 * (this.night || 0)) * (0.85 + 0.15 * Math.sin((this.t || 0) * 7 + g.position.x)); } g.userData.animate?.(this.t || performance.now() / 1000); const k = g.userData.grow = Math.min(1, (g.userData.grow || 0) + dt * 1.6); g.scale.setScalar(g.userData.sc * (0.3 + 0.7 * k * (2 - k))); }
     if (this.lant) {
       const L = this.lant; L.age += dt; L.life -= dt;
       // 立ち上がり、最後の3秒で縮んで片付く。夜ほど明るく、ゆらゆら瞬く

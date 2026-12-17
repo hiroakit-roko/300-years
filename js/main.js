@@ -486,6 +486,8 @@ function showEnd() {
   // 時代ごとの自己最速（到達した年）と比べる。記録の更新は一度だけ
   const prevBest = (s.recBase ||= [...(meta.eraAt || [])]);
   const end = win ? { ...STORY.win, text: (STORY.winBy.find(([y]) => S.age(s) < y) || [0, STORY.win.text])[1] } : { img: `img/era-${s.era}.jpg`, text: s.over === 'time' ? STORY.time[s.era] : STORY.lose };
+  // 寿命が尽きた結末：花のついた石板が残っていれば、一文そえる
+  if (s.over === 'time' && (s.mementos || []).some((m) => memStage(m) > 0)) end.text += ' ' + STORY.timeSlab;
   if (!s.scored) {
     s.scored = true;
     meta.lp += sc.lp; meta.runs++; meta.best = Math.max(meta.best, sc.total);
