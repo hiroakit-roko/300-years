@@ -409,4 +409,4 @@ body.flashing #top, body.flashing #side, body.flashing #toasts, body.flashing #a
 #dis .ic { font-size: 20px; }
 body.cine #dis { display: none; }
 
-@media (max-width: 720px) { #dis { top: max(150px, var(--topB, 150px)); left: 76px; } #dis button { padding: 4px 10px 4px 7px; font-size: 12px; } }
+@media (max-width: 720px) { #dis { top: 44%; left: auto; right: 8px; align-items: flex-end; } #dis button { padding: 4px 10px 4px 7px; font-size: 12px; } }

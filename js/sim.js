@@ -335,7 +335,8 @@ export function recalc(s) {
     const b = s.b[i];
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
-    b.ok = si.ok && inTerr(s, i % s.w, (i / s.w) | 0) && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.led = si.led;
+    if (inTerr(s, i % s.w, (i / s.w) | 0)) delete b.out; else b.out = 1;
+    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.led = si.led;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
     if (def.power < 0) powerD -= def.power;
