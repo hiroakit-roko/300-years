@@ -121,9 +121,12 @@ export class Stage {
     this.acc += dt * Math.max(mv, 0.2);
     if (this.party > 0) this.party -= dt * Math.max(mv, 0.3);
     if (this.acc > 2.5) { this.acc = 0; this.#plan(s, night); }
+    const hero = s.units?.find((u) => u.type === 'hero' && !u.down);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const a = this.list[i], o = a.obj;
       if (a.key === 'fire' && !a.dead && !s.b[a.fireAt]?.fire) a.until = Math.min(a.until, this.t + 1.2);
+      // 主人公の立ち位置に重なる情景は、場所をゆずって片付ける（工事・消火・行列の見物は除く）
+      if (!a.dead && !a.key && hero && Math.hypot(a.x - hero.x, a.z - hero.y) < 0.75) a.until = Math.min(a.until, this.t);
       // 場所に建物が建った・時間切れ・時代遅れになったら片付ける
       if (!a.dead && (this.t > a.until || (a.key !== 'build' && a.tile != null && a.id !== 'dance_fire' && s.b[a.tile]) || (a.id === 'dance_fire' && !s.b[a.tile]) || s.era > SCENES[a.id].eraMax || (SCENES[a.id].season != null && SCENES[a.id].season !== seasonOf(s)))) a.dead = this.t;
       if (a.dead) {
