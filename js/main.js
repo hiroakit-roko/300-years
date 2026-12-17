@@ -136,7 +136,7 @@ function selectUnits(uids, add) {
 }
 function moveUnits(pt) {
   const en = view.war.pickEnemy(s, pt.x, pt.y);
-  if (en) { if (Bt.attack(s, selU, en)) { sfx.move(); tell('attack'); } return; }
+  if (en) { if (Bt.attack(s, selU, en)) { if (!sfx.play('order_attack', { vol: 0.5, gap: 0.5, rev: 0.15 })) sfx.move(); } return; }
   if (!Bt.order(s, selU, pt.x, pt.y)) return;
   view.war.flag(pt.x, pt.y, view.ox, view.oz);
   sfx.move();
@@ -234,6 +234,8 @@ function tell(key) {
   S.log(s, '🧑‍🔬', STORY.first[key], 'story');
 }
 /** battle.js の出来事を、画面と音に反映する */
+/* 建設現場の音：時代ごとの道具（音がまだ無い鍵は金づちで代える） */
+const BUILD_SND = [['hammer'], ['hammer', 'build_chisel'], ['hammer', 'build_chisel', 'build_rope'], ['hammer', 'build_chisel', 'build_rope'], ['hammer', 'build_steam', 'build_rivet'], ['build_rivet', 'build_ratchet', 'hammer'], ['build_ratchet', 'build_servo', 'build_rivet'], ['build_servo', 'build_servo', 'build_ratchet']];
 let buildSndAt = 0, hammerAt = 0, shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false, heatOn = false, heatAt = 0;
 let hayashiAt = 0, hayashiN = 0, lastHeroPose = null, keepsakeN = 0, memKey = '';
 // 描き終えた石板はその場に残る（最大3つ。建物や道の上には残さない）。年が経つと、住民が花を供え、屋根をかける
@@ -319,7 +321,7 @@ function builtEvents() {
     const x = i % s.w, y = (i / s.w) | 0, d = B[id];
     view.burst(x, y, d.cat === 'wonder' ? 30 : 14);
     view.build.leave(s, x, y, d.cat === 'wonder' ? 3 : S.buildTime(s, id) > 12 ? 2 : 1);
-    if (performance.now() - builtAt > 250) { builtAt = performance.now(); sfx.build(d.cat); }
+    if (performance.now() - builtAt > 250) { builtAt = performance.now(); sfx.build(d.cat); sfx.play('build_done', { vol: 0.5, rev: 0.2 }); }
     if (d.cat === 'wonder') { view.fireworks(6); view.direct({ x: x + 0.5, z: y + 0.5 }, 6, 8, 2); }
   }
   view.sync(s); renderAll(); if (tool) refreshSites();
@@ -330,7 +332,7 @@ function foundEvents() {
   for (const e of Fog.found.splice(0)) {
     const camp = e.t === 'camp';
     S.log(s, camp ? '☠️' : '🏛️', camp ? '敵の拠点を見つけた' : '遺跡を見つけた', camp ? 'bad' : 'good');
-    if (camp) sfx.bad(); else sfx.quest();
+    if (camp) sfx.bad(); else if (!sfx.play('discover', { vol: 0.7, rev: 0.3 })) sfx.quest();
     view.burst(e.x, e.y, 22, camp ? '#ff6a5a' : '#ffe9a8');
     pings.push({ x: e.x + 0.5, y: e.y + 0.5, at: performance.now(), c: camp ? '#ff5a4a' : '#ffe08a' });
     renderSide();
@@ -1239,7 +1241,7 @@ function frame(now) {
   if (s && !$('#hud').hidden) {
     /* 直している建物があれば、金づちの音（多いほど頻繁に） */
     { const nb = s.b.reduce((n, q) => n + (q && q.id === 'site' && !(q.walk > 0) ? 1 : 0), 0);   /* 建設中の敷地からも金づちの音 */
-      if (nb && speed > 0 && !s.over && $('#modal').hidden && performance.now() > buildSndAt) { buildSndAt = performance.now() + (700 + Math.random() * 1300) / Math.min(3, nb); sfx.play('hammer', { vol: 0.26, rev: 0.25, jit: 0.15, pan: Math.random() * 1.2 - 0.6 }); } }
+      if (nb && speed > 0 && !s.over && $('#modal').hidden && performance.now() > buildSndAt) { buildSndAt = performance.now() + (700 + Math.random() * 1300) / Math.min(3, nb); const kinds = BUILD_SND[Math.min(BUILD_SND.length - 1, s.era)], key = kinds[(Math.random() * kinds.length) | 0], o = { vol: 0.26, rev: 0.25, jit: 0.15, pan: Math.random() * 1.2 - 0.6 }; if (!sfx.play(key, o)) sfx.play('hammer', o); } }
     if (view.war.scaf.size && speed > 0 && !s.over && $('#modal').hidden && performance.now() > hammerAt) { hammerAt = performance.now() + (900 + Math.random() * 1600) / Math.min(3, view.war.scaf.size); sfx.play('hammer', { vol: 0.3, rev: 0.25, jit: 0.12, pan: Math.random() * 1.2 - 0.6 }); if (Math.random() < 0.35) sfx.play('hammer', { vol: 0.24, at: 0.18, rev: 0.25, jit: 0.12 }); }
     sfx.ambient({ camps: (s.camps || []).length, dis: disNear(), rain: !!s.rainy, fire: s.b.some((b) => b && b.fire), era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;

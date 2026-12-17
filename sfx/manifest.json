@@ -1369,5 +1369,130 @@
   "rmsDb": -16.3,
   "note": "geese honking, moderately distant",
   "gain": 0.65
+ },
+ "build_chisel": {
+  "files": [
+   "build_chisel-1.m4a",
+   "build_chisel-2.m4a",
+   "build_chisel-3.m4a"
+  ],
+  "lumina": [
+   "wrought-iron-hook-against-stone",
+   "chisel-tapping-soft-wood"
+  ],
+  "sec": 0.572,
+  "peakDb": -2.4,
+  "rmsDb": -21.9,
+  "note": "iron tool tapping stone / chisel taps on wood",
+  "gain": 1.24
+ },
+ "build_rope": {
+  "files": [
+   "build_rope-1.m4a",
+   "build_rope-2.m4a",
+   "build_rope-3.m4a"
+  ],
+  "lumina": [
+   "dry-rope-drawn-over-a-beam",
+   "barn-timber-creak",
+   "chain-pulled-slowly-through-a-ring"
+  ],
+  "sec": 1.15,
+  "peakDb": -2.8,
+  "rmsDb": -25.4,
+  "note": "dry rope over a beam / timber creak / chain through a ring",
+  "gain": 1.25
+ },
+ "build_steam": {
+  "files": [
+   "build_steam-1.m4a",
+   "build_steam-2.m4a"
+  ],
+  "lumina": [
+   "truck-air-brake-release",
+   "heavy-truck-pneumatic-brake-seat"
+  ],
+  "sec": 1.099,
+  "peakDb": -2.7,
+  "rmsDb": -22.1,
+  "note": "short pneumatic air release hiss",
+  "gain": 1.25
+ },
+ "build_rivet": {
+  "files": [
+   "build_rivet-1.m4a",
+   "build_rivet-2.m4a",
+   "build_rivet-3.m4a"
+  ],
+  "lumina": [
+   "blacksmith-anvil-strike"
+  ],
+  "sec": 0.636,
+  "peakDb": -2.1,
+  "rmsDb": -23.3,
+  "note": "close dry hammer-on-anvil strikes",
+  "gain": 1.25
+ },
+ "build_ratchet": {
+  "files": [
+   "build_ratchet-1.m4a",
+   "build_ratchet-2.m4a"
+  ],
+  "lumina": [
+   "ratchet-at-workbench-short-tightening-stroke",
+   "ratchet-at-workbench-loose-return-stroke"
+  ],
+  "sec": 0.844,
+  "peakDb": -2.9,
+  "rmsDb": -24.2,
+  "note": "hand ratchet strokes (offered in place of a power drill)",
+  "gain": 1.25
+ },
+ "build_servo": {
+  "files": [
+   "build_servo-1.m4a",
+   "build_servo-2.m4a",
+   "build_servo-3.m4a"
+  ],
+  "lumina": [
+   "soft-servo-work-arm-connects",
+   "robot-motor-stall",
+   "drone-landing-gear-deploy"
+  ],
+  "sec": 1.035,
+  "peakDb": -2.8,
+  "rmsDb": -17.7,
+  "note": "soft servo whirr / small robot motor / gear deploy",
+  "gain": 0.77
+ },
+ "build_done": {
+  "files": [
+   "build_done.m4a"
+  ],
+  "lumina": [
+   "recording:isolated-hardwood-basketball",
+   "recording:heavy-metal-door-slam",
+   "rock-pile-impact",
+   "loose-plank-lowered-onto-beam",
+   "dust-fallout"
+  ],
+  "sec": 0.941,
+  "peakDb": -3.4,
+  "rmsDb": -26.7,
+  "note": "heavy block set down with plank knock and light dust",
+  "gain": 1.25
+ },
+ "discover": {
+  "files": [
+   "discover.m4a"
+  ],
+  "lumina": [
+   "data-visualization-rising-accent"
+  ],
+  "sec": 1.033,
+  "peakDb": -2.9,
+  "rmsDb": -14.4,
+  "note": "three soft rising tones with an airy brush (catalog-designed)",
+  "gain": 0.52
  }
 }
