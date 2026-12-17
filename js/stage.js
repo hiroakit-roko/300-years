@@ -36,6 +36,19 @@ export class Stage {
     this.list.push(a);
     return a;
   }
+  /** 行列の見物人：通り道の縁（道が続いていない側）に、道の方を向いて立たせる。1マスおき・左右交互に最大 max 組 */
+  watchers(tiles, isRoad, sec = 40, max = 8) {
+    for (const a of this.list) if (a.key === 'parade' && !a.dead) a.until = this.t;
+    let n = 0;
+    tiles.forEach(([x, y], k) => {
+      if (n >= max || k % 2) return;
+      const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => !isRoad(x + dx, y + dy));
+      if (!sides.length) return;
+      const [dx, dy] = sides[(k >> 1) % sides.length];
+      if (this.#add('gawk', x + 0.5 + dx * 0.37, y + 0.5 + dy * 0.37, { life: sec, rot: Math.atan2(-dx, -dy), sc: 0.85, key: 'parade' })) n++;
+    });
+    return n;
+  }
   /** 火事：燃えている建物のとなりの空き地に、消火する人々と野次馬を出す。火が消えたら片付く */
   fire(s, x, y) {
     const at = y * s.w + x;
