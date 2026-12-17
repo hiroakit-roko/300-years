@@ -153,6 +153,7 @@ export class Stage {
       this.#add(id, (i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, { tile: i, ...opt });
     };
     const happy = s.st.happy >= 75, party = this.party > 0;
+    if (this.rain > 0.5 && !party) return;   /* 雨の日は外の遊びや集まりを出さない */
     // 焚き火の踊り：夜か祝い事のとき、焚き火のタイルの上で輪になる
     if (ok('dance_fire') && (night > 0.3 || party)) {
       for (const i of fires) if (!used.has(i) && have('dance_fire') < 3) { used.add(i); this.#add('dance_fire', (i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, { tile: i, life: 25 + rnd() * 15, sc: 1.1 }); }
@@ -177,8 +178,9 @@ export class Stage {
     else put('stargazer', free, 2);
   }
 
-  update(dt, sp, s, ox, oz, night = 0) {
+  update(dt, sp, s, ox, oz, night = 0, rain = 0) {
     if (!s || !s.st) return;
+    this.rain = rain;
     const mv = Math.min(sp, 3);
     this.t += dt;
     this.acc += dt * Math.max(mv, 0.2);
@@ -189,6 +191,8 @@ export class Stage {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const a = this.list[i], o = a.obj;
       if (a.key === 'fire' && !a.dead && !s.b[a.fireAt]?.fire) a.until = Math.min(a.until, this.t + 1.2);
+      /* 雨が降りだしたら、外の遊びや集まりは少しずつ引き上げる */
+      if (!a.dead && !a.key && rain > 0.5 && !(this.party > 0) && a.until > this.t + 6) a.until = this.t + 1 + (i % 5);
       // 主人公の立ち位置に重なる情景は、場所をゆずって片付ける（工事・消火・行列の見物は除く）
       if (!a.dead && !a.key && hero && Math.hypot(a.x - hero.x, a.z - hero.y) < 0.75) a.until = Math.min(a.until, this.t);
       // 場所に建物が建った・時間切れ・時代遅れになったら片付ける
