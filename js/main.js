@@ -670,6 +670,10 @@ function refreshSites() {
     }
   }
   view.showSites(list);
+  /* 建物を持っている間、洪水で浸かる空きマスに青い枠を出す */
+  const risk = [];
+  if (B[tool] && !B[tool].wall) for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { if (!s.b[y * s.w + x] && S.inTerr(s, x, y) && Dz.floodRisk(s, B[tool], x, y) && S.canPlace(s, tool, x, y).why !== 'tile') risk.push([x, y]); }
+  view.showRisk(risk);
 }
 function after(ok, snd = 'build', arg) {
   (ok ? sfx[snd] : sfx.bad)(arg);

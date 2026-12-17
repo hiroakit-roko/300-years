@@ -420,6 +420,9 @@ export class View {
     this.ghost = null;
     this.sites = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.42, depthWrite: false }), 1400);
     this.sites.count = 0;
+    /* 洪水で浸かるマスの印（建てる道具を持っている間だけ） */
+    this.risk = new THREE.InstancedMesh(new THREE.RingGeometry(0.3, 0.42, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#58b7ff', transparent: true, opacity: 0.75, depthWrite: false }), 600);
+    this.risk.count = 0; this.risk.renderOrder = 3; this.risk.frustumCulled = false; this.risk.position.y = 0.045; this.scene.add(this.risk);
     // 住環境の影響表示（範囲の枠と、影響を受ける住居のマーカー）
     // 住みやすさの色分け（空き地1マスに1枚）
     this.heat = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.68, depthWrite: false }), 4096);
@@ -852,6 +855,12 @@ export class View {
       this.auraBox.material.color.set(box.good ? '#7dff9a' : '#ff8a5a');
       this.auraFill.material.color.set(box.good ? '#7dff9a' : '#ff8a5a');
     }
+  }
+  showRisk(list) {
+    const m4 = new THREE.Matrix4();
+    this.risk.count = Math.min(list.length, 600);
+    list.slice(0, 600).forEach((t, k) => { m4.makeTranslation(t[0] + 0.5 + this.ox, 0, t[1] + 0.5 + this.oz); this.risk.setMatrixAt(k, m4); });
+    this.risk.instanceMatrix.needsUpdate = true;
   }
   showSites(list) {
     const m4 = new THREE.Matrix4(), col = new THREE.Color();
