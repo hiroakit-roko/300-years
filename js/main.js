@@ -317,6 +317,7 @@ function builtEvents() {
   for (const [i, id] of s.built.splice(0)) {
     const x = i % s.w, y = (i / s.w) | 0, d = B[id];
     view.burst(x, y, d.cat === 'wonder' ? 30 : 14);
+    view.build.leave(s, x, y, d.cat === 'wonder' ? 3 : S.buildTime(s, id) > 12 ? 2 : 1);
     if (performance.now() - builtAt > 250) { builtAt = performance.now(); sfx.build(d.cat); }
     if (d.cat === 'wonder') { view.fireworks(6); view.direct({ x: x + 0.5, z: y + 0.5 }, 6, 8, 2); }
   }

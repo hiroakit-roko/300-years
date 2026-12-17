@@ -6,7 +6,14 @@ export const eraKind = (era) => (era < 1 ? 'primitive' : era < 2 ? 'classical' :
 
 export class BuildView {
   constructor(scene) { this.g = new THREE.Group(); scene.add(this.g); this.crews = new Map(); this.t = 0; }
-  clear() { for (const c of this.crews.values()) for (const m of c.men) this.g.remove(m); this.crews.clear(); }
+  clear() { for (const c of this.crews.values()) for (const m of c.men) this.g.remove(m); this.crews.clear(); for (const c of this.back || []) for (const m of c.men) this.g.remove(m); this.back = []; }
+  /** 建ち上がったあと、職人が集落へ歩いて帰る */
+  leave(s, x, y, n = 1) {
+    this.back ||= []; if (this.back.length > 8) return;
+    const kind = 'builder_' + eraKind(s.era), men = [];
+    for (let k = 0; k < n; k++) { const m = createBuilder(kind); m.scale.setScalar(1.9); this.g.add(m); men.push(m); }
+    this.back.push({ men, f: 0, x, y });
+  }
   update(dt, s, ox, oz) {
     this.t += dt;
     if (!s) return;
@@ -31,6 +38,12 @@ export class BuildView {
         m.rotation.y = Math.atan2(bx - ax, bz - az);
         m.userData.animate(this.t + k * 0.37, f > 0 && f < 1);
       });
+    }
+    for (let n = (this.back ||= []).length - 1; n >= 0; n--) {
+      const c = this.back[n], ax = c.x + 0.5, az = c.y + 0.5, bx = s.cx + 0.5, bz = s.cy + 0.9, len = Math.hypot(bx - ax, bz - az) || 1;
+      c.f += (dt * 1.5) / len;
+      c.men.forEach((m, k) => { const f = Math.max(0, Math.min(1, c.f - (k * 0.45) / len)); m.position.set(ax + (bx - ax) * f + ox, 0, az + (bz - az) * f + oz); m.rotation.y = Math.atan2(bx - ax, bz - az); m.userData.animate(this.t + k * 0.37, f > 0 && f < 1); });
+      if (c.f - (c.men.length * 0.45) / len >= 1) { for (const m of c.men) this.g.remove(m); this.back.splice(n, 1); }
     }
     for (const [i, c] of this.crews) if (!seen.has(i)) { for (const m of c.men) this.g.remove(m); this.crews.delete(i); }
   }
