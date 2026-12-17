@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { SCENES as BASE, createScene as baseScene } from './scenes.js';
 import { SEASONAL, createSeasonal } from './seasonal.js';
 import { FIRESCENES, createFireScene } from './firescene.js';
+import { CHEERS, createCheer } from './cheer.js';
 import { SEASON_TICKS } from './data.js';
 // 季節の情景も同じ仕組みで扱う
-const SCENES = { ...BASE, ...SEASONAL, ...FIRESCENES };
-const createScene = (id) => (FIRESCENES[id] ? createFireScene(id) : SEASONAL[id] ? createSeasonal(id) : baseScene(id));
+const SCENES = { ...BASE, ...SEASONAL, ...FIRESCENES, ...CHEERS };
+const createScene = (id) => (CHEERS[id] ? createCheer(id) : FIRESCENES[id] ? createFireScene(id) : SEASONAL[id] ? createSeasonal(id) : baseScene(id));
 const seasonOf = (s) => Math.floor(s.tick / SEASON_TICKS) % 4;
 import { TERRAIN as T, FEAT } from './data.js';
 import { inTerr } from './sim.js';
@@ -45,7 +46,7 @@ export class Stage {
       const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => !isRoad(x + dx, y + dy));
       if (!sides.length) return;
       const [dx, dy] = sides[(k >> 1) % sides.length];
-      if (this.#add('gawk', x + 0.5 + dx * 0.37, y + 0.5 + dy * 0.37, { life: sec, rot: Math.atan2(-dx, -dy), sc: 0.85, key: 'parade' })) n++;
+      if (this.#add(pick(['cheer_pair', 'cheer_family', 'cheer_kids', 'cheer_pair', 'gawk']), x + 0.5 + dx * 0.37, y + 0.5 + dy * 0.37, { life: sec, rot: Math.atan2(-dx, -dy), sc: 1.25, key: 'parade' })) n++;
     });
     return n;
   }
