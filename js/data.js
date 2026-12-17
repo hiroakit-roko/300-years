@@ -141,7 +141,7 @@ export const UNITS = {
   warrior: { name: '戦士', icon: '🪓', hp: 55, dmg: 6, r: 0.5, cd: 0.8, sp: 1.2, cost: { food: 30 }, keep: { food: 0.15 } },
   spearman: { name: '槍兵', icon: '🛡️', hp: 90, dmg: 11, r: 0.6, cd: 0.8, sp: 1.2, cost: { food: 50, stone: 10 }, keep: { food: 0.2 } },
   knight: { name: '騎士', icon: '⚔️', hp: 260, dmg: 28, r: 0.6, cd: 0.8, sp: 1.3, cost: { food: 80, stone: 40, gold: 30 }, keep: { food: 0.3, gold: 0.1 } },
-  musketeer: { name: '銃兵', icon: '🔫', hp: 300, dmg: 60, r: 2.2, cd: 1.6, sp: 1.2, shot: 'bullet', cost: { food: 100, stone: 60, gold: 80 }, keep: { food: 0.3, gold: 0.3 } },
+  musketeer: { name: '銃兵', icon: '🔫', hp: 340, dmg: 66, r: 2.2, cd: 1.4, sp: 1.2, shot: 'bullet', cost: { food: 100, stone: 60, gold: 80 }, keep: { food: 0.3, gold: 0.3 } },
   rifleman: { name: '小銃兵', icon: '🪖', hp: 700, dmg: 90, r: 2.6, cd: 0.6, sp: 1.4, shot: 'bullet', cost: { food: 150, stone: 150, gold: 250 }, keep: { food: 0.4, gold: 0.8 } },
   tank: { name: '戦車', icon: '🚜', hp: 3000, dmg: 500, r: 3, cd: 1.8, sp: 1.8, shot: 'ball', cost: { stone: 800, gold: 1200 }, keep: { gold: 3 } },
   // 兵の小屋から出る、時代ごとの兵（war2.js の模型）
@@ -165,18 +165,18 @@ export const FOES = {
   raider_spear: { name: '襲撃兵', icon: '🗡️', hp: 100, dmg: 13, bd: 16, r: 0.6, cd: 0.9, sp: 0.9 },
   horseman: { name: '騎馬賊', icon: '🏇', hp: 240, dmg: 30, bd: 30, r: 0.6, cd: 0.8, sp: 1.7 },
   ram: { name: '破城槌', icon: '🪵', hp: 900, dmg: 5, bd: 220, r: 0.7, cd: 1.6, sp: 0.6 },
-  brigand: { name: '山賊', icon: '🏴‍☠️', hp: 450, dmg: 55, bd: 90, r: 2, cd: 1.4, sp: 1, shot: 'bullet' },
-  rebel: { name: '武装兵', icon: '🚀', hp: 900, dmg: 110, bd: 300, r: 2.4, cd: 1.5, sp: 1.1, shot: 'rocket' },
-  armored: { name: '装甲車', icon: '🚙', hp: 4200, dmg: 260, bd: 500, r: 2.6, cd: 0.6, sp: 1.6, shot: 'bullet' },
-  drone: { name: 'ドローン', icon: '🛸', hp: 2600, dmg: 300, bd: 700, r: 2.2, cd: 0.7, sp: 2, shot: 'bullet', fly: true },
-  warmech: { name: '機動兵器', icon: '👾', hp: 16000, dmg: 900, bd: 2500, r: 3, cd: 1.1, sp: 1.1, shot: 'laser' },
+  brigand: { name: '山賊', icon: '🏴‍☠️', hp: 400, dmg: 46, bd: 90, r: 2, cd: 1.4, sp: 1, shot: 'bullet' },
+  rebel: { name: '武装兵', icon: '🚀', hp: 700, dmg: 70, bd: 300, r: 2.4, cd: 1.5, sp: 1.1, shot: 'rocket' },
+  armored: { name: '装甲車', icon: '🚙', hp: 1900, dmg: 75, bd: 500, r: 2.6, cd: 0.6, sp: 1.6, shot: 'bullet' },
+  drone: { name: 'ドローン', icon: '🛸', hp: 1800, dmg: 150, bd: 700, r: 2.2, cd: 0.7, sp: 2, shot: 'bullet', fly: true },
+  warmech: { name: '機動兵器', icon: '👾', hp: 10000, dmg: 600, bd: 2500, r: 3, cd: 1.1, sp: 1.1, shot: 'laser' },
 };
 export const FOES_OF_ERA = [['wolf', 'raider'], ['raider', 'raider_spear'], ['raider_spear', 'horseman', 'ram'], ['horseman', 'brigand', 'ram'], ['brigand', 'brigand', 'ram'], ['rebel', 'armored'], ['armored', 'drone'], ['drone', 'warmech']];
 // 侵攻の間隔（秒）と、最初の侵攻まで
 export const RAID = { first: 170, every: [150, 210], warn: 45 };
 // 敵の拠点：first 最初にできるまで / every 次ができるまで / max 時代ごとの同時数 / wave 敵を送り出す間隔
 // squad [基本, 拠点の強さ1段あたり, 時代1つあたり] / grow 強さが1段上がる秒数 / alive 拠点1つが同時に出しておける敵の数
-export const CAMP = { first: 120, every: [70, 110], max: [1, 1, 2, 2, 2, 3, 3, 3], tier: [0, 1, 2, 2, 3, 3, 4, 4], wave: 32, squad: [1.3, 0.7, 0.35], grow: 110, maxLv: 5, alive: 12, hp: 240, gold: 22, guardEvery: 14, lootCd: 2.4, lootKill: 3 };
+export const CAMP = { first: 120, every: [70, 110], max: [1, 1, 2, 2, 2, 3, 3, 3], tier: [0, 1, 2, 2, 3, 3, 4, 4], wave: 32, squad: [1.3, 0.45, 0.35], lvHp: 0.08, grow: 110, maxLv: 5, alive: 12, hp: 240, gold: 22, guardEvery: 14, lootCd: 2.4, lootKill: 3 };
 // 数値の説明（カーソルを合わせると出る）
 // 季節：35秒（5年）ごとに移る。畑と採集の産出が変わる
 export const SEASONS = [
@@ -200,7 +200,7 @@ export const TIPS = {
   army: 'いま動ける兵の数 / 兵の小屋の数。⚔️ の兵の小屋を1つ建てると兵が1体つき、倒れても30秒ほどで小屋から戻る（焚き火・神殿・病院が2マス以内なら半分）。主人公の部隊は兵の数に入らない。兵を選び、敵や敵の拠点を右クリックすると攻撃する。',
   life: '主人公の残り寿命。0になる前に時空船を飛ばす。⏱ は次の時代の自己最速までの年数（過ぎると ▼）。',
 };
-export const SHIP = { name: '時空船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 20000, stone: 5000, know: 30000 }, time: 45, techs: ['rocketry', 'lifesupport'] };
+export const SHIP = { name: '時空船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 15000, stone: 5000, know: 16000 }, time: 45, techs: ['rocketry', 'lifesupport'] };
 
 export const WORK_ORDER = ['site', 'food', 'army', 'infra', 'logi', 'material', 'economy', 'culture', 'wonder', 'house'];
 export const CATS = {
@@ -219,6 +219,7 @@ const T = TERRAIN;
 // adj: 隣接ボーナス {t:地形}|{b:建物}|{cat:カテゴリ} per=1つあたり max=上限 / need: 隣接必須の地形
 export const BUILDINGS = {
   center: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, cost: {}, housing: 9, happy: 5, defense: 2, prod: { food: 0.5, wood: 0.2, know: 0.25 } },
+  plaza: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, part: true, cost: {}, hp: 99999 },   /* 集落の残り3マス（集落は 2×2） */
 
   tent: { name: 'テント', icon: '⛺', cat: 'house', era: 0, cost: { wood: 10 }, housing: 4, up: 'hut' },
   hut: { name: '家', icon: '🛖', cat: 'house', era: 1, tech: 'building', cost: { wood: 25, stone: 10 }, housing: 8, up: 'stonehouse' },
@@ -236,11 +237,11 @@ export const BUILDINGS = {
   quarry: { name: '石切り場', icon: '⛏️', cat: 'material', era: 0, tech: 'tools', cost: { wood: 25 }, workers: 3, prod: { stone: 0.8 }, need: T.MOUNTAIN },
 
   campfire: { name: '焚き火', icon: '🔥', cat: 'culture', era: 0, tech: 'fire', cost: { wood: 15 }, happy: 8, defense: 1, prod: { know: 0.3 }, max: 5 },
-  temple: { name: '神殿', icon: '🏛️', cat: 'culture', era: 1, tech: 'building', cost: { stone: 60, wood: 30 }, workers: 1, happy: 20, prod: { know: 0.2 } },
+  temple: { name: '神殿', icon: '🏛️', cat: 'culture', era: 1, tech: 'building', cost: { stone: 60, wood: 30 }, workers: 1, happy: 20, prod: { know: 0.9 } },
   university: { name: '大学', icon: '🎓', cat: 'culture', era: 3, tech: 'printing', cost: { stone: 200, gold: 150 }, workers: 8, prod: { know: 5 }, cons: { gold: 0.5 }, adj: { b: 'scribe', per: 0.2, max: 0.6 } },
   hospital: { name: '病院', icon: '🏥', noFest: true, cat: 'culture', era: 5, tech: 'medicine', cost: { stone: 600, gold: 600 }, workers: 12, power: -5, happy: 60 },
   park: { name: '公園', icon: '🌳', cat: 'culture', era: 5, tech: 'sanitation', cost: { wood: 200, gold: 200 }, happy: 25, pollution: -6 },
-  lab: { name: '研究所', icon: '🔬', cat: 'culture', era: 5, tech: 'science', cost: { stone: 700, gold: 800 }, workers: 16, power: -8, prod: { know: 25 }, cons: { gold: 2 }, adj: { b: 'university', per: 0.3, max: 0.6 } },
+  lab: { name: '研究所', icon: '🔬', cat: 'culture', era: 5, tech: 'science', cost: { stone: 700, gold: 800 }, workers: 16, power: -8, prod: { know: 50 }, cons: { gold: 2 }, adj: { b: 'university', per: 0.3, max: 0.6 } },
 
   market: { name: '市場', icon: '🏪', cat: 'economy', era: 1, tech: 'currency', cost: { wood: 60, stone: 40 }, workers: 2, prod: { gold: 0.8 }, adj: { cat: 'house', per: 0.1, max: 0.8 } },
   bank: { name: '銀行', icon: '🏦', cat: 'economy', era: 3, tech: 'banking', cost: { stone: 200, gold: 200 }, workers: 6, prod: { gold: 4 }, adj: { b: 'market', per: 0.2, max: 0.6 } },
@@ -326,9 +327,9 @@ export const TECHS = {
   computer: { name: '計算機', icon: '🖥️', era: 6, row: 2, cost: 14000, req: ['science'], fx: { mult: { factory: 1.5 } } },
   internet: { name: 'ネット', icon: '🌐', era: 6, row: 3, cost: 18000, req: ['computer'], fx: { res: { know: 1.5, gold: 1.25 } } },
 
-  rocketry: { name: 'ロケット', icon: '🚀', era: 7, row: 2, cost: 40000, req: ['computer'] },
-  fusion: { name: '核融合', icon: '⚛️', era: 7, row: 1, cost: 45000, req: ['science'] },
-  lifesupport: { name: '生命維持', icon: '🫧', era: 7, row: 3, cost: 40000, req: ['medicine'] },
+  rocketry: { name: 'ロケット', icon: '🚀', era: 7, row: 2, cost: 24000, req: ['computer'] },
+  fusion: { name: '核融合', icon: '⚛️', era: 7, row: 1, cost: 28000, req: ['science'] },
+  lifesupport: { name: '生命維持', icon: '🫧', era: 7, row: 3, cost: 24000, req: ['medicine'] },
 };
 
 // 特性（時代が進むたびに3択）  r: 0=並 1=希少 2=伝説 3=呪い

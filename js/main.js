@@ -12,7 +12,7 @@ import { voice } from './voice.js';
 import { TECH_LORE } from './lore.js';
 
 const $ = (q) => document.querySelector(q);
-const SAVE = 'y300.save.v2', META = 'civchron.meta';
+const SAVE = 'y300.save.v3', META = 'civchron.meta';
 const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 容量不足などは無視 */ } };
 
@@ -126,12 +126,23 @@ function renderArmy() {
   selU = list.map((u) => u.uid);
   view.selUnits = selU;
   el.hidden = !list.length;
-  if (!list.length) return;
+  if (!list.length) { document.body.classList.remove('unitOpen'); return; }
   const groups = {};
   for (const u of list) (groups[u.type] ||= []).push(u);
-  setHTML(el, `<div class="hd"><b>${list.length === 1 ? UNITS[list[0].type].name : `${list.length} 体`}</b><button class="ibtn sm${list.every((u) => u.explore) ? ' on' : ''}" data-unit="explore" data-tip="explore">🧭</button><button class="ibtn sm" data-unit="none">✕</button></div><div class="ks">`
-    + Object.entries(groups).map(([t, g]) => `<span class="k">${UNITS[t].icon}${g.length > 1 ? `×${g.length}` : ''} ❤️${fmt(g.reduce((a, u) => a + Math.max(0, u.hp), 0))}</span>`).join('')
-    + `</div><p class="tipline">${matchMedia('(pointer: coarse)').matches ? '地面をタップで移動、敵や敵の拠点をタップで攻撃' : '右クリックで移動。敵や敵の拠点を右クリックで攻撃'}</p>`);
+  const one = list.length === 1 ? list[0] : null, hpNow = list.reduce((x, u) => x + Math.max(0, u.hp), 0), hpMax = list.reduce((x, u) => x + Bt.unitMaxHp(s, u), 0);
+  const chips = [];
+  if (one) {
+    const hero1 = one.type === 'hero', df = hero1 ? Bt.tribeOf(s) : UNITS[one.type], dmg = hero1 ? df.dmg * Bt.BAND : Bt.unitDmg(s, one.type);
+    chips.push(`❤️${fmt(Math.max(0, one.hp))}/${fmt(hpMax)}`, `⚔️${fmt(dmg)}`, df.r > 1 ? `🎯${df.r.toFixed(1)}` : '🗡️近接', `👟${(hero1 ? Math.max(UNITS.hero.sp, df.sp) : df.sp).toFixed(1)}`);
+    if (!hero1 && Bt.vet(s, one.type) > 1) chips.push(`🎖️×${Bt.vet(s, one.type).toFixed(1)}`);
+    if (one.home != null && s.b[one.home]) chips.push(`${B[s.b[one.home].id].icon} ${B[s.b[one.home].id].name}`);
+    chips.push(one.down ? '💫 倒れている' : one.explore ? '🧭 探索中' : one.act === 'attack' && !(one.drill > 0) ? '⚔️ 戦闘中' : one.act === 'walk' && one.path ? '🚶 移動中' : one.drill > 0 ? '🎯 稽古' : '⛺ 待機');
+  } else for (const [t, g] of Object.entries(groups)) chips.push(`${UNITS[t].icon}${g.length > 1 ? `×${g.length}` : ''} ❤️${fmt(g.reduce((x, u) => x + Math.max(0, u.hp), 0))}`);
+  const touch = matchMedia('(pointer: coarse)').matches;
+  setHTML(el, `<div class="pt">${one ? UNITS[one.type].icon : '⚔️'}</div><div class="bd"><div class="hd"><b>${one ? UNITS[one.type].name : `${list.length} 体`}</b><small>${touch ? '地面をタップで移動・敵をタップで攻撃' : '右クリックで移動・攻撃'}</small></div>`
+    + `<div class="eff"><i style="width:${Math.round((hpNow / Math.max(1, hpMax)) * 100)}%" class="${hpNow < hpMax * 0.35 ? 'low' : ''}"></i></div><div class="ks">${chips.map((c) => `<span class="k">${c}</span>`).join('')}</div></div>`
+    + `<div class="acts"><button class="${list.every((u) => u.explore) ? 'on' : ''}" data-unit="explore" data-tip="explore">🧭<em>探索</em></button>${list.some((u) => u.home != null) ? '<button data-unit="home" data-tip="unithome">🏠<em>小屋へ</em></button>' : ''}<button class="ibtn sm x" data-unit="none">✕</button></div>`);
+  document.body.classList.toggle('unitOpen', true);
 }
 function selectUnits(uids, add) {
   selU = add ? [...new Set([...selU, ...uids])] : uids;
@@ -472,7 +483,7 @@ function renderInfo() {
   if (!b) { sel = null; return; }
   const d = B[b.id], out = S.outputOf(s, b), up = S.upgradeInfo(s, sel.x, sel.y);
   const chips = [];
-  { const g = Bt.garrisonOf(s, sel.y * s.w + sel.x); if (g) chips.push(g.unit ? `${UNITS[g.type].icon} ${UNITS[g.type].name} ❤️${Math.ceil(g.unit.hp)}/${UNITS[g.type].hp}` : `${UNITS[g.type].icon} ${UNITS[g.type].name} ⏳${g.wait || 1}`); if (g && Bt.restNear(s, sel.x, sel.y)) chips.push('🔥⏳½'); }
+  { const g = Bt.garrisonOf(s, sel.y * s.w + sel.x); if (g) chips.push(g.unit ? `${UNITS[g.type].icon} ${UNITS[g.type].name} ❤️${Math.ceil(g.unit.hp)}/${Bt.unitMaxHp(s, g.unit)}` : `${UNITS[g.type].icon} ${UNITS[g.type].name} ⏳${g.wait || 1}`); if (g && Bt.restNear(s, sel.x, sel.y)) chips.push('🔥⏳½'); }
   { const si = S.siteInfoOf(b); if (si) chips.push(`${B[si.of].icon} ${B[si.of].name}`, si.wait ? '💤 順番待ち' : si.walking ? '🚶 向かっている' : `🔨 ${Math.round(si.p * 100)}%`, `⏳${si.left}`, `👷 ${S.crewBusy(s)}/${S.crewCap(s)}`); }
   for (const r in out) chips.push(`${RES[r].icon}+${fmtRate(out[r])}`);
   if (d.housing) chips.push(`🏠${d.housing}`);
@@ -481,17 +492,18 @@ function renderInfo() {
   if (d.power > 0) chips.push(`⚡+${d.power}`);
   chips.push(...S.fxChips(d.fx));
   const same = s.st.counts[b.id] || 0;
-  let h = `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><button class="ibtn sm" data-act="close">✕</button></div>`;
+  /* 下の帯：左に絵、中に名前と数字、右に操作 */
+  let h = `<div class="pt">${d.icon}</div><div class="bd"><div class="hd"><b>${d.name}</b><small>${ERAS[d.era].icon} ${CATS[d.cat]?.icon || ''}</small></div>`;
   if (d.workers || d.need != null || d.power < 0 || d.cons) h += `<div class="eff"><i style="width:${Math.round(b.eff * 100)}%" class="${b.eff < 0.5 ? 'low' : ''}"></i></div>`;
-  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}${(d.cat === 'house' || festive(d)) && onRoute(sel.x, sel.y) ? `<span class="k plus" data-tip="parade">🏮${festive(d) ? '+2' : ''}</span>` : ''}${d.cat === 'house' && nearSlab(sel.x, sel.y) ? '<span class="k plus" data-tip="slab">🖼️</span>' : ''}${Bt.fireRisk(s, d, sel.x, sel.y) ? `<span class="k minus" data-tip="fire">🔥${Bt.fireRisk(s, d, sel.x, sel.y)}</span>` : ''}${b.rd ? `<span class="k plus" data-tip="road">🛣️+${Math.round(15 * s.st.flow)}%</span>` : ''}${d.tw ? (() => { const tr = Bt.towerRange(s, d, sel.x, sel.y); return `<span class="k ${tr.r > d.tw.r ? 'plus' : tr.r < d.tw.r ? 'minus' : ''}" data-tip="range">🎯${tr.r.toFixed(1)}${tr.mt ? ' ⛰️' : ''}${tr.fo ? ' 🌲' : ''}</span>`; })() : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div><div class="acts">`;
+  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}${(d.cat === 'house' || festive(d)) && onRoute(sel.x, sel.y) ? `<span class="k plus" data-tip="parade">🏮${festive(d) ? '+2' : ''}</span>` : ''}${d.cat === 'house' && nearSlab(sel.x, sel.y) ? '<span class="k plus" data-tip="slab">🖼️</span>' : ''}${Bt.fireRisk(s, d, sel.x, sel.y) ? `<span class="k minus" data-tip="fire">🔥${Bt.fireRisk(s, d, sel.x, sel.y)}</span>` : ''}${b.rd ? `<span class="k plus" data-tip="road">🛣️+${Math.round(15 * s.st.flow)}%</span>` : ''}${d.tw ? (() => { const tr = Bt.towerRange(s, d, sel.x, sel.y); return `<span class="k ${tr.r > d.tw.r ? 'plus' : tr.r < d.tw.r ? 'minus' : ''}" data-tip="range">🎯${tr.r.toFixed(1)}${tr.mt ? ' ⛰️' : ''}${tr.fo ? ' 🌲' : ''}</span>`; })() : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div></div><div class="acts">`;
   if (up) {
-    h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<span class="cost">${costHTML(up.cost)}${workHTML(up.work)}</span></button>`;
-    if (same > 1) h += `<button data-act="upall" class="${up.ok ? '' : 'na'}">⬆×${same}</button>`;
+    h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<em>${B[up.to].name}へ改築</em><span class="cost">${costHTML(up.cost)}${workHTML(up.work)}</span></button>`;
+    if (same > 1) h += `<button data-act="upall" class="${up.ok ? '' : 'na'}">⬆×${same}<em>まとめて</em></button>`;
   }
-  if (d.gar && Bt.garrisonOf(s, sel.y * s.w + sel.x)?.unit) h += `<button data-act="gounit" data-tip="gounit">${UNITS[d.gar].icon}</button>`;
-  if (b.id === 'site' && b.wait) h += '<button data-act="rush" data-tip="rush">⏫</button>';
-  if (!d.fixed) h += '<button data-act="demolish" class="danger">🧨</button>';
-  setHTML(el, h + '</div>');
+  if (d.gar && Bt.garrisonOf(s, sel.y * s.w + sel.x)?.unit) h += `<button data-act="gounit" data-tip="gounit">${UNITS[d.gar].icon}<em>兵を選ぶ</em></button>`;
+  if (b.id === 'site' && b.wait) h += '<button data-act="rush" data-tip="rush">⏫<em>先に建てる</em></button>';
+  if (!d.fixed) h += '<button data-act="demolish" class="danger">🧨<em>撤去</em></button>';
+  setHTML(el, h + '<button class="ibtn sm x" data-act="close">✕</button></div>');
 }
 
 function renderAll() {
@@ -570,7 +582,9 @@ function showLore(id, after) {
   loreAfter = after || null;
   const unl = Object.values(B).filter((d) => d.tech === id), fx = fxWords(t.fx);
   const got = [...unl.map((d) => `<span class="chip">🔓 ${d.icon} ${d.name}</span>`), ...fx.map((w) => `<span class="chip">${w}</span>`)].join('');
-  setHTML($('#loreBox'), `<div class="lrays"></div><div class="lring"><span>${t.icon}</span></div><div class="lera">${ERAS[t.era].icon} ${ERAS[t.era].name}</div><h2>${t.name}</h2><div class="lwhen">${L.when}</div><p class="ltext">${L.text}</p>${got ? `<div class="lgot">${got}</div>` : ''}<div class="lrow"><button class="cta" data-lore="ok">▶</button></div>`);
+  /* 上に絵（その技術の場面）、絵の下端に名前。絵が無ければ時代の絵 */
+  const sparks = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37 + 11) % 100}%;animation-delay:${(i * 0.37) % 3}s;animation-duration:${3 + (i % 4) * 0.7}s"></i>`).join('');
+  setHTML($('#loreBox'), `<div class="lart"><img src="img/tech/${id}.jpg" alt="" onerror="this.onerror=null;this.src='img/era-${t.era}.jpg'"><div class="lflash"></div><div class="lsparks">${sparks}</div><div class="lcap"><div class="lring"><span>${t.icon}</span></div><div class="lttl"><div class="lera"><b>発明</b>${ERAS[t.era].icon} ${ERAS[t.era].name}</div><h2>${t.name}</h2></div><div class="lwhen">${L.when}</div></div></div><div class="lbody"><p class="ltext">${L.text}</p>${got ? `<div class="lgot">${got}</div>` : ''}<div class="lrow"><button class="cta" data-lore="ok">▶</button></div></div>`);
   $('#lore').hidden = false;
   voice.narrate(id);
 }
@@ -800,7 +814,7 @@ function onTile(x, y) {
   if (tool === 'plant') return after(S.plant(s, x, y), 'plant');
   if (tool === 'demolish') { const ok = S.demolish(s, x, y); if (ok) { sfx.boom(); view.burst(x, y, 20, '#8a8478'); } view.sync(s); renderAll(); save(); return; }
   if (s.feat[i] === FEAT.RUINS && S.inTerr(s, x, y)) { S.explore(s, x, y); view.burst(x, y, 16, '#ffe9a8'); return after(true, 'quest'); }
-  sel = s.b[i] ? { x, y } : null;
+  sel = s.b[i] ? (B[s.b[i].id].part ? { x: s.cx, y: s.cy } : { x, y }) : null;   /* 集落の端をクリックしても集落を選ぶ */
   if (sel) sfx.click();
   renderInfo();
 }
@@ -1007,7 +1021,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.click(); startGame(sv); } return; }
   if (!s) return;
   if (d.sp) { sfx.click(); return setSpeed(+d.sp); }
-  if (d.cat) { cat = d.cat; sfx.click(); return renderBar(); }
+  if (d.cat) { cat = d.cat; sfx.click(); if (sel || selU.length) { sel = null; selU = []; renderArmy(); renderInfo(); } return renderBar(); }
   if (d.work) { S.setWork(s, cat, +d.work); sfx.click(); view.sync(s); renderAll(); return save(); }
   if (d.b) { sfx.click(); return setTool(d.b); }
   if (d.tool) { sfx.click(); return setTool(d.tool); }
@@ -1038,6 +1052,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'raid') { const r = Bt.raidInfo(s); if (r) view.focus(r.x + 0.5, r.y + 0.5); return sfx.click(); }
   if (d.unit) {
     if (d.unit === 'none') return selectUnits([]);
+    if (d.unit === 'home') { for (const u of s.units.filter((q) => selU.includes(q.uid) && q.home != null)) Bt.order(s, [u.uid], (u.home % s.w) + 0.5, ((u.home / s.w) | 0) + 1.05); sfx.move(); return renderArmy(); }
     if (d.unit === 'explore') { const on = !s.units.filter((u) => selU.includes(u.uid)).every((u) => u.explore); Bt.explore(s, selU, on); sfx.move(); if (on) { tell('explore'); if (heroSel()) voice.say('hero_explore'); } return renderArmy(); }
     const ids = d.unit === 'hero' ? [s.units.find((u) => u.type === 'hero').uid] : Bt.army(s).map((u) => u.uid);
     const all = ids.length && ids.every((i) => selU.includes(i));
@@ -1155,6 +1170,7 @@ function hintText(key) {
   if (key.startsWith('cat:')) { const c = key.slice(4), m = s.work?.[c] ?? 1, list = Object.values(B).filter((d) => d.cat === c && !d.site && S.unlocked(s, d.id)).map((d) => d.icon).slice(0, 12).join(' '); return `<b>${CATS[c].icon} ${CATS[c].name}</b><p>${CATS[c].tip}</p>${list ? `<p>${list}</p>` : ''}${m !== 1 ? `<p class="ng">${m ? '⏩ 残業中（働き手2倍・産出1.5倍）' : '⏸ 止めている'}</p>` : ''}`; }
   if (key === 'workmode') return '<b>👷 働き方</b><p>この分野の建物の働き方。⏸ 止める（働き手を使わない）／▶ ふつう／⏩ 残業（働き手2倍で産出1.5倍）。働き手が足りないときは、止める分野を選ぶ。</p>';
   if (key === 'narr') return `<b>🎙️ 朗読中：${voice.nowId ? TECHS[voice.nowId].name : ''}</b><p>${voice.queue.length ? `このあと ${voice.queue.map((q) => TECHS[q].name).join('、')}。` : ''}押すと、いまの朗読をやめて次へ進む。</p>`;
+  if (key === 'unithome') return '<b>小屋へ戻る</b><p>選んだ兵を、それぞれの小屋の前へ戻す。</p>';
   if (key === 'gounit') return '<b>この小屋の兵を選ぶ</b><p>選んだあと、地面を右クリックで移動、敵を右クリックで攻撃。</p>';
   if (key === 'rush') return '<b>⏫ 先に建てる</b><p>この敷地を順番の先頭にする。職人の組がふさがっていれば、いちばん後に始めた敷地と入れ替わる（そちらは進みを残して待つ）。</p>';
   if (key === 'explore') return '<b>🧭 自動探索</b><p>いちばん近いまだ見ていない場所へ、自分で歩き続ける。敵に会うと戦う。体力が半分を切るか、行ける場所がなくなると集落へ戻る。地面を右クリックすると止まる。</p>';

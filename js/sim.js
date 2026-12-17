@@ -173,6 +173,8 @@ export function newGame(opt = {}) {
   };
   for (const k in LEADERS[leader].start) s.res[k] += LEADERS[leader].start[k];
   s.b[s.cy * s.w + s.cx] = { id: 'center' };
+  /* 集落は 2×2 マス：(cx,cy) が右下。残りの3マスは草地にして埋める */
+  for (const [dx, dy] of [[-1, 0], [0, -1], [-1, -1]]) { const j = (s.cy + dy) * s.w + s.cx + dx; s.terrain[j] = T.GRASS; s.feat[j] = FEAT.NONE; if (s.hgt) s.hgt[j] = s.hgt[s.cy * s.w + s.cx]; s.b[j] = { id: 'plaza' }; }
   if (LEADERS[leader].perk) s.pend.push({ type: 'perk', opts: rollPerks(s) });
   recalc(s);
   return s;

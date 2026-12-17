@@ -355,14 +355,16 @@ export class View {
       }
       if (b && (!m || key !== m.key)) {
         const def0 = B[b.id];
-        let g = def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
+        let g = def0.part ? new THREE.Group() : def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
         if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
+        /* 集落は 2×2 マス：右下のマスを基準に、左上へ半マスずらして大きく置く */
+        if (b.id === 'center') { const inner = g; inner.scale.setScalar(1.85); inner.position.set(-0.5, 0, -0.5); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
         walls = walls || !!(def0.wall || def0.tw);
         const x = i % s.w, y = (i / s.w) | 0;
         g.position.set(x + 0.5 + this.ox, 0, y + 0.5 + this.oz);
         const def = B[b.id];
         if (def.bridge) g.rotation.y = this.#bridgeDir(s, x, y);
-        else if (def.road || def.wall || def.tw) g.rotation.y = 0;
+        else if (def.road || def.wall || def.tw || def.fixed) g.rotation.y = 0;
         else if (!def.need && def.cat !== 'wonder') g.rotation.y = Math.floor(h2(x, y) * 4) * Math.PI / 2;
         else if (def.need != null) g.rotation.y = this.#faceTerrain(s, x, y, def.need);
         this.#snowify(g);

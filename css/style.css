@@ -440,22 +440,71 @@ body.cine #dis { display: none; }
 /* スマホ幅：建物のカードが高くなったら、危機の帯をその上へ逃がす（--lowB は main.js が入れる） */
 @media (max-width: 720px) { body:not(.coaching) #crisis { bottom: max(205px, var(--lowB, 0px)); } }
 /* ---- 技術の発明の窓 ---- */
-#loreBox { position: relative; overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #2a3350 0%, #151a2a 55%, #10131d 100%); border: 1px solid #7db7ff66; border-radius: 22px; padding: 26px 26px 20px; max-width: 560px; width: 100%; text-align: center; box-shadow: 0 24px 70px #000c, 0 0 0 1px #0006 inset; animation: pop 0.3s; }
-#loreBox > * { position: relative; }
-#loreBox .lrays { position: absolute; left: 50%; top: 74px; width: 620px; height: 620px; margin: -310px 0 0 -310px; background: repeating-conic-gradient(from 0deg, #ffd16622 0deg 6deg, transparent 6deg 18deg); border-radius: 50%; -webkit-mask: radial-gradient(circle, #000 0%, transparent 62%); mask: radial-gradient(circle, #000 0%, transparent 62%); animation: lspin 40s linear infinite; pointer-events: none; }
-#loreBox .lring { width: 96px; height: 96px; margin: 0 auto 10px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #3b4770, #1b2136); border: 2px solid var(--gold); box-shadow: 0 0 34px #ffd16655, 0 0 0 6px #ffd16618; animation: lpop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
-#loreBox .lring span { font-size: 50px; line-height: 1; }
-#loreBox .lera { font-size: 12px; color: var(--dim); animation: lup 0.5s 0.25s both; }
-#loreBox h2 { margin: 2px 0 4px; font-size: 30px; letter-spacing: 0.08em; animation: lup 0.5s 0.3s both; }
-#loreBox .lwhen { display: inline-block; padding: 3px 12px; border-radius: 999px; border: 1px solid #ffd16666; color: var(--gold); font-size: 13px; font-variant-numeric: tabular-nums; animation: lup 0.5s 0.45s both; }
-#loreBox .ltext { margin: 14px auto 12px; max-width: 30em; font-size: 15px; line-height: 1.85; text-align: left; color: #dfe6f5; animation: lup 0.7s 0.7s both; }
-#loreBox .lgot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 14px; animation: lup 0.5s 1s both; }
-#loreBox .lrow { display: flex; justify-content: center; animation: lup 0.5s 1.15s both; }
+#lore { background: radial-gradient(90% 70% at 50% 40%, #0b1020cc 0%, #05070df2 100%); backdrop-filter: blur(6px); }
+#lore::before { content: ''; position: absolute; left: 50%; top: 42%; width: 1500px; height: 1500px; margin: -750px 0 0 -750px; background: repeating-conic-gradient(from 0deg, #ffd1661c 0deg 5deg, transparent 5deg 15deg); border-radius: 50%; -webkit-mask: radial-gradient(circle, #000 0%, transparent 60%); mask: radial-gradient(circle, #000 0%, transparent 60%); animation: lspin 60s linear infinite; pointer-events: none; }
+#loreBox { position: relative; overflow: hidden; background: linear-gradient(180deg, #1a2036 0%, #11141f 100%); border: 1px solid #ffd16677; border-radius: 20px; padding: 0; max-width: 720px; width: 100%; box-shadow: 0 30px 90px #000d, 0 0 60px #ffd16626, 0 0 0 1px #0008 inset; animation: lboxin 0.6s cubic-bezier(0.2, 1.1, 0.3, 1) both; }
+#loreBox .lart { position: relative; aspect-ratio: 16 / 8.2; overflow: hidden; background: #0c0f18; }
+#loreBox .lart img { width: 100%; height: 100%; object-fit: cover; display: block; animation: lken 26s ease-out both; }
+#loreBox .lart::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #0000 45%, #11141fe6 88%, #11141f 100%), radial-gradient(120% 90% at 50% 30%, #0000 55%, #0009 100%); pointer-events: none; }
+#loreBox .lflash { position: absolute; inset: 0; background: #fff8e0; animation: lflash 1.1s ease-out both; pointer-events: none; z-index: 2; }
+#loreBox .lsparks { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+#loreBox .lsparks i { position: absolute; bottom: -6px; width: 4px; height: 4px; border-radius: 50%; background: #ffe6a0; box-shadow: 0 0 8px 2px #ffd16699; opacity: 0; animation: lspark 3.4s linear infinite; }
+#loreBox .lcap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; align-items: flex-end; gap: 14px; padding: 0 22px 12px; text-align: left; }
+#loreBox .lring { flex: none; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #3b4770, #1b2136); border: 2px solid var(--gold); box-shadow: 0 0 34px #ffd16677, 0 0 0 5px #ffd1661f; animation: lpop 0.7s 0.25s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+#loreBox .lring span { font-size: 40px; line-height: 1; }
+#loreBox .lttl { flex: 1; min-width: 0; }
+#loreBox .lera { font-size: 12px; color: #d8dff0; animation: lup 0.5s 0.45s both; text-shadow: 0 1px 4px #000; }
+#loreBox .lera b { display: inline-block; margin-right: 8px; padding: 1px 9px; border-radius: 999px; background: var(--gold); color: #2a2000; font-size: 11px; letter-spacing: 0.2em; text-shadow: none; }
+#loreBox h2 { margin: 2px 0 0; font-size: 38px; line-height: 1.15; letter-spacing: 0.1em; color: #fff6dc; text-shadow: 0 2px 12px #000, 0 0 26px #ffd16655; animation: lup 0.6s 0.55s both; }
+#loreBox .lwhen { flex: none; margin-bottom: 8px; padding: 4px 12px; border-radius: 999px; border: 1px solid #ffd16688; background: #0b0e17b3; color: var(--gold); font-size: 13px; font-variant-numeric: tabular-nums; animation: lup 0.5s 0.75s both; white-space: nowrap; }
+#loreBox .lbody { padding: 12px 24px 18px; }
+#loreBox .ltext { margin: 0 0 12px; font-size: 15px; line-height: 1.85; text-align: left; color: #dfe6f5; animation: lup 0.7s 0.95s both; }
+#loreBox .lgot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; margin-bottom: 14px; animation: lup 0.5s 1.2s both; }
+#loreBox .lrow { display: flex; justify-content: center; animation: lup 0.5s 1.35s both; }
 #loreBox .cta { min-width: 120px; }
+@keyframes lboxin { from { transform: scale(0.9) translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes lken { from { transform: scale(1.16) translateY(-2%); } to { transform: scale(1.02); } }
+@keyframes lflash { from { opacity: 0.95; } to { opacity: 0; } }
+@keyframes lspark { 0% { transform: translateY(0) scale(0.6); opacity: 0; } 15% { opacity: 0.9; } 100% { transform: translateY(-260px) scale(1.1); opacity: 0; } }
 @keyframes lspin { to { transform: rotate(360deg); } }
 @keyframes lpop { from { transform: scale(0.3); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes lup { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 /* 朗読中の印（押すと次へ） */
 #btnNarr { position: relative; border-color: #b9a2ff; animation: pulse 1.6s infinite; }
 #btnNarr[data-n]:not([data-n=""])::after { content: attr(data-n); position: absolute; right: -4px; top: -4px; min-width: 16px; height: 16px; border-radius: 8px; background: #b9a2ff; color: #111; font-size: 10px; line-height: 16px; font-weight: 700; }
-@media (max-width: 720px) { #loreBox { padding: 18px 16px 14px; } #loreBox .lring { width: 76px; height: 76px; } #loreBox .lring span { font-size: 40px; } #loreBox h2 { font-size: 24px; } #loreBox .ltext { font-size: 14px; line-height: 1.75; } }
+@media (max-width: 720px) { #loreBox .lart { aspect-ratio: 16 / 10; } #loreBox .lcap { padding: 0 12px 8px; gap: 9px; flex-wrap: wrap; } #loreBox .lring { width: 54px; height: 54px; } #loreBox .lring span { font-size: 28px; } #loreBox h2 { font-size: 26px; } #loreBox .lwhen { margin: 0 0 2px 63px; font-size: 12px; } #loreBox .lbody { padding: 8px 14px 14px; } #loreBox .ltext { font-size: 14px; line-height: 1.75; } }
+
+/* ---------- 選んだ建物・ユニットの帯（下に横長で出す） ---------- */
+#info, #unit { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; border-color: #ffffff3a; }
+#unit { border-color: #7dd3ff88; }
+#info .pt, #unit .pt { width: 58px; height: 58px; border-radius: 12px; display: grid; place-items: center; font-size: 34px; background: linear-gradient(160deg, #ffffff1f, #ffffff08); border: 1px solid #ffffff2a; }
+#info .bd, #unit .bd { min-width: 0; }
+#info .hd, #unit .hd { justify-content: flex-start; margin-bottom: 5px; }
+#info .hd b, #unit .hd b { font-size: 15px; }
+#info .hd small, #unit .hd small { color: var(--dim, #b8c0d0); font-size: 11px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#info .eff, #unit .eff { height: 6px; margin-bottom: 6px; max-width: 320px; }
+#info .acts, #unit .acts { margin-top: 0; align-items: stretch; flex-wrap: wrap; justify-content: flex-end; }
+#info .acts button:not(.x), #unit .acts button:not(.x) { flex-direction: column; gap: 2px; min-width: 62px; padding: 6px 8px; font-size: 18px; line-height: 1.1; justify-content: center; }
+#info .acts em, #unit .acts em { font-style: normal; font-size: 10.5px; opacity: 0.9; white-space: nowrap; }
+#info .acts .cost, #unit .acts .cost { font-size: 10.5px; margin: 0; }
+#info .acts .danger { margin-left: 0; border-color: #ff8a8a66; }
+#info .acts .x, #unit .acts .x { align-self: flex-start; margin-left: 2px; }
+#unit .acts button.on { background: #2f6f4a; border-color: #6fd08c; }
+@media (min-width: 721px) {
+  #info, #unit { left: 196px; right: 128px; top: auto; bottom: 10px; width: auto; max-width: 780px; transform: none; }
+  body.infoOpen #builds, body.unitOpen #builds { visibility: hidden; }
+  body.infoOpen #card, body.unitOpen #card { display: none; }
+  body.coaching #info { bottom: 10px; }
+}
+@media (max-width: 720px) {
+  #info, #unit { left: 8px; right: 8px; top: auto; width: auto; bottom: calc(8px + env(safe-area-inset-bottom)); padding: 8px 10px; gap: 8px; grid-template-columns: auto minmax(0, 1fr); }
+  /* 狭い画面では、選んでいるあいだ下の建設メニューをしまう */
+  body.infoOpen #bar, body.unitOpen #bar { visibility: hidden; }
+  body.infoOpen #card, body.unitOpen #card { display: none; }
+  body.coaching #info { bottom: calc(8px + env(safe-area-inset-bottom)); }
+  #info .pt, #unit .pt { width: 44px; height: 44px; font-size: 26px; }
+  #info .acts, #unit .acts { grid-column: 1 / -1; justify-content: flex-start; }
+  #info .acts .x, #unit .acts .x { margin-left: auto; }
+  #info .hd small, #unit .hd small { display: none; }
+  body.unitOpen #crisis, body.unitOpen #raid { display: none; }
+}

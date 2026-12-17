@@ -28,7 +28,17 @@ export const TRIBE = 3;
 export const BAND = 2;
 export const tribeOf = (s) => UNITS[UNIT_OF_ERA[s.era]];
 const bandDef = (s) => { const t = tribeOf(s); return { ...UNITS.hero, dmg: t.dmg * BAND, r: t.r, cd: t.cd, shot: t.shot, sp: Math.max(UNITS.hero.sp, t.sp) }; };
-export const unitMaxHp = (s, u) => (u.type === 'hero' ? heroHp(s.era) + tribeOf(s).hp * BAND : UNITS[u.type].hp);
+/** 古い時代の兵は、時代が進むごとに鍛え直されて強くなる（新しい時代の兵には及ばない） */
+export const VET = 1.6;
+let UNIT_ERA = null;
+export function vet(s, type) {
+  if (type === 'hero') return 1;
+  if (!UNIT_ERA) { UNIT_ERA = {}; for (const k in B) { const d = B[k]; if (d.gar && !(UNIT_ERA[d.gar] <= d.era)) UNIT_ERA[d.gar] = d.era; } }
+  return Math.pow(VET, Math.max(0, s.era - (UNIT_ERA[type] ?? s.era)));
+}
+export const unitMaxHp = (s, u) => (u.type === 'hero' ? heroHp(s.era) + tribeOf(s).hp * BAND : Math.round(UNITS[u.type].hp * vet(s, u.type)));
+/** 兵の攻撃力（古い時代の兵の鍛え直しを含む） */
+export const unitDmg = (s, type) => UNITS[type].dmg * vet(s, type);
 export const bldMaxHp = (def) => def.hp || 60 * (def.era + 1) * (def.era + 1);
 const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.MOUNTAIN && (s.terrain[y * s.w + x] !== T.WATER || !!(s.b[y * s.w + x] && B[s.b[y * s.w + x].id].bridge));
 const onRoad = (s, x, y) => { const b = s.b[Math.floor(y) * s.w + Math.floor(x)]; return b && B[b.id].road; };
@@ -85,10 +95,10 @@ function garrisons(s) {
     const b = s.b[i]; if (!b) continue;
     const d = B[b.id]; if (!d.gar) continue;
     const u = at.get(i);
-    if (u) { at.delete(i); if (u.type !== d.gar) { u.type = d.gar; u.hp = UNITS[d.gar].hp; } continue; }
+    if (u) { at.delete(i); if (u.type !== d.gar) { u.type = d.gar; u.hp = unitMaxHp(s, u); } continue; }
     if (b.rt > 0) { b.rt -= 1; if (b.rt > 0) continue; }
     const x = i % s.w, y = (i / s.w) | 0, first = b.rt === undefined;
-    s.units.push({ uid: s.uid++, type: d.gar, x: x + 0.5, y: y + 1.05, hp: UNITS[d.gar].hp, home: i });
+    s.units.push({ uid: s.uid++, type: d.gar, x: x + 0.5, y: y + 1.05, hp: unitMaxHp(s, { type: d.gar }), home: i });
     b.rt = 0; changed = true; events.push({ t: 'muster', x, y, type: d.gar, first });
   }
   for (const u of at.values()) { u.dead = true; changed = true; }   /* 小屋が壊れた・撤去された */
@@ -253,7 +263,7 @@ function spawnFoe(s, c, lv, slow) {
   let id = kinds[Math.floor(rnd() * kinds.length)];
   if (id === 'ram' && (lv < 2 || s.foes.filter((f) => f.type === 'ram').length >= 2)) id = kinds[0];
   if (!s.raid.n && !lv && s.era === 0) id = kinds[0];   // 最初の拠点は狼だけ
-  const def = FOES[id], k = 1 + lv * 0.12 + s.raid.n * 0.03;
+  const def = FOES[id], k = 1 + lv * CAMP.lvHp + Math.min(6, s.raid.n) * 0.03;
   s.foes.push({ uid: s.uid++, type: id, camp: c.uid, x: c.x + 0.5 + (rnd() - 0.5) * 0.9, y: c.y + 0.5 + (rnd() - 0.5) * 0.9, hp: def.hp * k, max: def.hp * k, cd: rnd() + (slow || 0), lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 });
 }
 function camps(s, dt) {
@@ -403,6 +413,7 @@ function fires(s, dt) {
   }
 }
 export function hurtBld(s, i, dmg, burn) {
+  if (s.b[i] && B[s.b[i].id].part) i = s.cy * s.w + s.cx;   /* 集落の端を叩かれたら、集落そのものが傷む */
   const b = s.b[i];
   if (!b) return;
   const def = B[b.id];
@@ -473,7 +484,7 @@ export function step(s, dt) {
 
   // 主人公と兵
   for (const u of s.units) {
-    const def = u.type === 'hero' ? bandDef(s) : UNITS[u.type], max = unitMaxHp(s, u);
+    const def = u.type === 'hero' ? bandDef(s) : vet(s, u.type) === 1 ? UNITS[u.type] : { ...UNITS[u.type], dmg: unitDmg(s, u.type) }, max = unitMaxHp(s, u);
     if (u.down) { u.down -= dt; if (u.down <= 0) { u.down = 0; u.hp = max * 0.5; u.x = s.cx + 0.5; u.y = s.cy + 1.45; events.push({ t: 'up', x: u.x, y: u.y }); } continue; }
     if (calm && u.hp < max) u.hp = Math.min(max, u.hp + max * 0.03 * dt);
     /* 衛生兵：まわりの傷ついた味方を治す */
