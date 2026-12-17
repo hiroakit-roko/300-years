@@ -437,3 +437,5 @@ body.cine #dis { display: none; }
 /* 危機の帯：数字が大きくなっても中で折り返さない */
 #crisis { width: max-content; max-width: calc(100vw - 16px); box-sizing: border-box; }
 #crisis .cn > * { white-space: nowrap; }
+/* スマホ幅：建物のカードが高くなったら、危機の帯をその上へ逃がす（--lowB は main.js が入れる） */
+@media (max-width: 720px) { body:not(.coaching) #crisis { bottom: max(205px, var(--lowB, 0px)); } }

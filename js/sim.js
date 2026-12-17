@@ -487,12 +487,15 @@ export function buildTime(s, id) {
 export function dispatch(s, id, x, y) {
   let from = [s.cx, s.cy], bd = Math.hypot(x - s.cx, y - s.cy);
   for (const c of s.claims || []) { const d = Math.hypot(x - c[0], y - c[1]); if (d < bd) { bd = d; from = [c[0], c[1]]; } }
+  for (const c of lodges(s)) { const d = Math.hypot(x - c[0], y - c[1]); if (d < bd) { bd = d; from = c; } }
   const road = roadLinked(s, x, y);
   return { from, road: !!road, walk: bd / (BUILDER_SPEED * (road ? 1.6 : 1)) };
 }
 /** 建設を1秒ぶん進める。建ち上がった敷地は s.built に [タイル番号, 建物ID] を積む（画面と音のため） */
 /** 同時に動ける職人の組の数：時代と開拓地で増える。超えた敷地は順番待ち */
-export const crewCap = (s) => 2 + s.era + (s.claims ? s.claims.length : 0);
+/** 建ち上がっている職人小屋の位置 */
+export function lodges(s) { const out = []; for (let i = 0; i < s.b.length; i++) if (s.b[i] && s.b[i].id === 'lodge') out.push([i % s.w, (i / s.w) | 0]); return out; }
+export const crewCap = (s) => 2 + s.era + (s.claims ? s.claims.length : 0) + lodges(s).length;
 /** 待っている敷地を列の先頭へ。組がふさがっていれば、いちばん後に始めた敷地と入れ替える（進みは残る） */
 export function rushSite(s, x, y) {
   const b = s.b[y * s.w + x];

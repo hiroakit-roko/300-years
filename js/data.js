@@ -88,6 +88,7 @@ export const STORY = {
     built: '図面はない。それでも彼らは建てた。陽菜の積み木を思い出す。',
     cache: '誰かが置いていった物資だ。ありがたく使わせてもらう。',
     queue: '職人の手が足りない。どれを先に建てるか、決めるのは私だ。',
+    lodge: '職人の小屋ができた。教えた道具を、彼らはもう自分で直している。',
     explore: '地図のない土地だ。歩いて確かめるしかない。',
     found_ruin: '遺跡だ。私たちより前に、ここに誰かがいた。',
     found_camp: '敵の拠点を見つけた。あれを壊さないかぎり、襲撃は終わらない。',
@@ -267,8 +268,9 @@ export const BUILDINGS = {
   outpost: { name: '開拓地', icon: '🚩', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 40, food: 30 }, workers: 2, hp: 260, claim: 4, keep: { food: 0.2 }, tip: 'まわり4マスを領土にする。領土の中にしか建てられないので、端に置いて外へ広げる。壊されると領土が縮み、領土の外に残った建物は止まる。時代+2か所まで。' },
   levee: { name: '堤防', icon: '🧱', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 12, stone: 6 }, levee: true, hp: 300, tip: 'となりの8マスを洪水から守る。水辺に沿って並べると、内側を広く守れる。堤防そのものは水に浸からない。' },
   shelter: { name: '避難所', icon: '⛑️', cat: 'logi', era: 0, tech: 'fire', cost: { wood: 30, stone: 20 }, workers: 1, shelter: 3, hp: 500, tip: 'まわり3マスの家は、竜巻・地震・隕石で人を失わない（建物は壊れる）。災害のとき、近くの人はここへ走る。' },
+  lodge: { name: '職人小屋', icon: '🛠️', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 45, stone: 15 }, workers: 2, lodge: 1, hp: 300, tip: '職人の組が1つ増え、同時に建てられる数が1つ増える。職人はここからも出るので、建てたい場所の近くに置くと早く着く。' },
   /* 建設中の敷地：職人が集落から歩いて来て建てる。建ち上がると of の建物に置き換わる */
-  site: { name: '建設中', icon: '🏗️', cat: 'site', era: 0, workers: 1, hp: 120, site: true, tip: '職人が集落の中心か、近い開拓地から来て建てている。遠いほど着くのに時間がかかり、道でつながっていれば1.6倍速く着く。働き手が足りないと遅くなる。同時に動ける職人の組は 2＋時代＋開拓地の数で、超えた敷地は置いた順に待つ（💤）。' },
+  site: { name: '建設中', icon: '🏗️', cat: 'site', era: 0, workers: 1, hp: 120, site: true, tip: '職人が集落の中心か、近い開拓地から来て建てている。遠いほど着くのに時間がかかり、道でつながっていれば1.6倍速く着く。働き手が足りないと遅くなる。同時に動ける職人の組は 2＋時代＋開拓地＋🛠️職人小屋の数で、超えた敷地は置いた順に待つ（💤）。' },
   storehouse: { name: '貯蔵庫', icon: '📦', cat: 'logi', era: 0, workers: 1, cost: { wood: 25 }, store: 250, up: 'warehouse', tip: '資源の上限を増やす。上限を超えた分は捨てられる。' },
   warehouse: { name: '倉庫', icon: '🏚️', cat: 'logi', era: 2, tech: 'guilds', workers: 2, cost: { wood: 120, stone: 80 }, store: 1500, keep: { gold: 0.1 }, up: 'depot', tip: '資源の上限を増やす。' },
   depot: { name: '物流倉庫', icon: '🏗️', cat: 'logi', era: 4, tech: 'steam', cost: { stone: 300, metal: 200 }, store: 8000, keep: { gold: 0.5 }, up: 'vault', tip: '資源の上限を増やす。' },

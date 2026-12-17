@@ -66,6 +66,7 @@ function defChips(def) {
   /* 弱い災害：青い枠のマスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
   if (!def.road && !def.bridge && !def.site && def.cost) out.push(`⏳${S.buildTime(s, def.id)}`);   /* 建てるのにかかる秒数（職人が歩く時間は別） */
   if (def.shelter) out.push(`⛑️${def.shelter}`);
+  if (def.lodge) out.push(`🛠️+${def.lodge}`);
   if (def.levee) out.push('<span class="rk"><i></i>✖</span>');
   else if (!def.road && !def.bridge && !def.wall && def.need == null && !def.water) out.push('<span class="rk"><i></i>🌊</span>');
   if (def.id === 'farm' || def.id === 'gatherer' || def.id === 'mill') out.push('<span class="rk"><i class="no"></i>🏜️</span>');
@@ -321,7 +322,7 @@ function builtEvents() {
   for (const [i, id] of s.built.splice(0)) {
     const x = i % s.w, y = (i / s.w) | 0, d = B[id];
     view.burst(x, y, d.cat === 'wonder' ? 30 : 14);
-    tell(d.shelter ? 'shelter' : 'built');
+    tell(d.shelter ? 'shelter' : d.lodge ? 'lodge' : 'built');
     if (!d.wall && !d.levee) setTimeout(() => view.ambient.cheerAt(x + 0.5, y + 0.5, d.cat === 'wonder' ? 6 : 3.5, d.cat === 'wonder' ? 7 : 3.5), 500);   /* 画面の作り直しのあとで */
     view.build.leave(s, x, y, d.cat === 'wonder' ? 3 : S.buildTime(s, id) > 12 ? 2 : 1);
     if (performance.now() - builtAt > 250) { builtAt = performance.now(); sfx.build(d.cat); sfx.play('build_done', { vol: 0.5, rev: 0.2 }); }
@@ -1287,3 +1288,10 @@ requestAnimationFrame(frame);
 
 // デバッグ用フック
 window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, nearSlab: (x, y) => nearSlab(x, y), get hover() { return lastHov; }, get visitN() { return visitN; }, get dayCues() { return dayCues; }, set cueAt(v) { cueAt = v; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame };
+
+/* 下のカード（建物の説明・選んだ建物）の上端を CSS へ渡す：スマホ幅で危機の帯が重ならないように */
+{ const els = [$('#card'), $('#info')].filter(Boolean);
+  const put = () => { let top = innerHeight; for (const e of els) { if (e.hidden || !e.offsetHeight) continue; top = Math.min(top, e.getBoundingClientRect().top); } document.body.style.setProperty('--lowB', (top < innerHeight ? Math.round(innerHeight - top + 8) : 0) + 'px'); };
+  const ro = new ResizeObserver(put), mo = new MutationObserver(put);
+  for (const e of els) { ro.observe(e); mo.observe(e, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); }
+  addEventListener('resize', put); put(); }
