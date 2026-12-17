@@ -715,6 +715,7 @@ function parade() {
   }
   return n;
 }
+let flashT = 0;
 function eraFlash() {
   const f = $('#flash'), e = ERAS[s.era];
   // 到達した年と、自己最速との差
@@ -725,7 +726,9 @@ function eraFlash() {
   if (s.era < ERAS.length - 1) new Image().src = `img/era-${s.era + 1}.jpg`;
   f.hidden = false;
   f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
-  setTimeout(() => { f.hidden = true; }, 3600);
+  // 時代の絵と名前が出ている間は、下の表示を薄くして文字を重ねない
+  document.body.classList.add('flashing');
+  clearTimeout(flashT); flashT = setTimeout(() => { f.hidden = true; document.body.classList.remove('flashing'); }, 3600);
 }
 // 道・家・祭りの場を建てるあいだ、行列の通り道を地面に示す
 function routeHint() {
