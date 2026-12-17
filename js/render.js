@@ -1186,6 +1186,7 @@ export class View {
     this.stage.update(dt, sp, this.s, this.ox, this.oz, this.night);
     this.war.update(dt, sp, this.s, this.ox, this.oz, this.selUnits);
     this.dis.update(dt * (sp > 0 ? 1 : 0), this.s, this.ox, this.oz);
+    { const dg = []; for (const d of (this.s && this.s.dis) || []) { if (d.k === 'tornado' && d.t > d.warn - 2) dg.push([d.x, d.y, 3.2]); else if (d.k === 'meteor' && !d.hit) dg.push([d.x + 0.5, d.y + 0.5, 3]); else if (d.k === 'quake' && d.t < 5) dg.push([d.x + 0.5, d.y + 0.5, d.r * 0.5]); } this.ambient.dangers = dg.length ? dg : null; }
     for (const m of this.models.values()) if (m.anim) m.g.userData.animate(t);
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i];

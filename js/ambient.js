@@ -343,6 +343,17 @@ export class Ambient {
         else if (o.scale.x !== a.sc) o.scale.setScalar(a.sc);
       }
       let y = 0;
+      // 危ないもの（竜巻・落ちてくる隕石・地震）が近いと、反対へ走って逃げる
+      if (this.dangers && !a.dead && !a.hero && (a.slot === 'person' || a.slot === 'land' || a.slot === 'animal')) {
+        for (const [qx, qz, qr] of this.dangers) {
+          const ex = a.x - qx, ez = a.z - qz, ed = Math.hypot(ex, ez);
+          if (ed > qr) continue;
+          const k = 2.2 / Math.max(ed, 0.05);
+          a.tx = Math.max(1, Math.min(s.w - 1, Math.round(a.x + ex * k))); a.tz = Math.max(1, Math.min(s.h - 1, Math.round(a.z + ez * k)));
+          a.go = true; a.road = false; a.pref = null; a.flee = this.t + 1.2;
+          break;
+        }
+      }
       if (a.slot === 'air') {
         a.x += a.dx * a.speed * dt * Math.max(mv, 0.3); a.z += a.dz * a.speed * dt * Math.max(mv, 0.3);
         y = a.alt + Math.sin(this.t * 0.6 + a.ph) * 0.25;
@@ -351,7 +362,7 @@ export class Ambient {
         a.wait -= dt * Math.max(mv, 0.2);
         if (a.wait <= 0 && mv > 0) this.#think(s, a);
       } else {
-        const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = a.speed * dt * mv;
+        const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = a.speed * dt * mv * (a.flee > this.t ? 2.8 : 1);
         if (d <= step || d < 1e-4) {
           a.x = a.tx; a.z = a.tz;
           if (a.road) {
