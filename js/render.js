@@ -981,6 +981,12 @@ export class View {
     this.time += dt;
     const t = this.time, s = this.s;
     if (this.cine && s) this.#cinema(dt);
+    /* 風のすじ：領土の上を、風下へ白いすじが流れる（風向きが目で分かる） */
+    if (s && this.wind && this.parts.length < 220 && Math.random() < dt * 6) {
+      const R = terrR(s) + 2, a0 = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * R;
+      this.#emit(new THREE.Vector3(s.cx + 0.5 + this.ox + Math.cos(a0) * rr - this.wind[0] * 2, 0.5 + Math.random() * 0.9, s.cy + 0.5 + this.oz + Math.sin(a0) * rr - this.wind[1] * 2), '#ffffff', 0.09, 0, 2.4, 0);
+      const u = this.parts[this.parts.length - 1].userData; u.wind = 2.3; u.streak = 1;
+    }
     this.controls.update();
     const tg = this.controls.target;
     if (s) { tg.x = Math.max(this.ox, Math.min(-this.ox, tg.x)); tg.z = Math.max(this.oz, Math.min(-this.oz, tg.z)); tg.y = 0; }
@@ -1093,6 +1099,8 @@ export class View {
         u.vy -= 0.75 * dt;
         p.scale.setScalar(u.size * (0.75 + 0.25 * Math.sin(t * 14 + i)));
         p.material.opacity = Math.min(1, (1 - k) * 3) * 0.95;
+      } else if (u.streak) {
+        p.scale.setScalar(u.size); p.material.opacity = Math.sin(k * Math.PI) * 0.3;
       } else {
         p.scale.setScalar(u.size * (0.6 + k * 1.8));
         p.material.opacity = (1 - k) * 0.55;
