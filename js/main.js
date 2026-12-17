@@ -609,14 +609,25 @@ function flashTip(txt, x, y) {
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => { tip.hidden = true; }, 1100);
 }
+// 行列の先頭が集落に着いたら、花火と大きな歓声、集落の上に紙吹雪
+function paradeArrive(a) {
+  if (!s || s.over || a !== view.ambient.lastParade) return;
+  view.fireworks(6);
+  sfx.cheer(1); setTimeout(() => sfx.cheer(1), 700);
+  for (const w of [0, 500, 1000, 1500]) setTimeout(() => s && view.cheer(s.cx, s.cy, 22), w);
+  view.stage.celebrate(20);
+  paradeArrived++;
+}
+let paradeArrived = 0;
 // 祝いの行列。沿道の家が多いほど、しばらく幸福が上がる
 function parade() {
   const n = view.ambient.parade(s);
   if (!n) return 0;
+  view.ambient.onArrive = paradeArrive;
   view.direct(view.ambient.lastParade, 5.5, 22, 1);
   // 通り道に提灯。行列が歩き終えるころまで（道が長いほど長く）
   const rt = view.ambient.lastRoute || [];
-  const rxy = rt.map((i) => [i % s.w, (i / s.w) | 0]), rsec = Math.min(90, 20 + rt.length * 5.5);
+  const rxy = rt.map((i) => [i % s.w, (i / s.w) | 0]), rsec = Math.min(240, 20 + rt.length * 5.5);
   const isRd = (x, y) => { const q = s.b[y * s.w + x]; return !!q && (B[q.id].road || B[q.id].gate || (x === s.cx && y === s.cy)); };
   view.lanterns(rxy, rsec, isRd);
   view.stage.watchers(rxy, isRd, rsec);
@@ -947,4 +958,4 @@ renderTitle();
 requestAnimationFrame(frame);
 
 // デバッグ用フック
-window.__game = { get hayashiN() { return hayashiN; }, get s() { return s; }, S, view, startGame };
+window.__game = { get hayashiN() { return hayashiN; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame };

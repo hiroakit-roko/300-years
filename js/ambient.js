@@ -97,7 +97,7 @@ export class Ambient {
       this.g.remove(a.obj);
       a.obj = createParade(id); a.obj.scale.setScalar(0.01); this.g.add(a.obj);
       a.parade = id; a.speed = 0.2; a.sc = 1.25;
-      a.road = true; a.rt = far; a.prev = null; a.off = 0; a.go = false; a.wait = k * 2.6; a.until = this.t + 90;
+      a.road = true; a.rt = far; a.prev = null; a.off = 0; a.go = false; a.wait = k * 2.6; a.until = this.t + 40 + route.length * 6;   // 道の長さぶん歩ききれるだけ
       a.x = (far % s.w) + 0.5; a.z = ((far / s.w) | 0) + 0.5;
       if (!made) this.lastParade = a;
       made++;
@@ -233,7 +233,7 @@ export class Ambient {
     const fwd = opts.filter((o) => o[2] !== a.prev);
     // 隊商は道のりで集落に近づく道を選び、着いたら荷を下ろして待つ
     const cd = a.until && this.#roadDist(s);
-    if (cd && cd[a.rt] === 1) { a.until = Math.min(a.until, this.t + 8); return false; }
+    if (cd && cd[a.rt] === 1) { a.until = Math.min(a.until, this.t + 8); if (a.parade && !a.arrived) { a.arrived = true; this.onArrive?.(a); } return false; }
     const o = (cd && opts.filter((q) => cd[q[2]] > 0).sort((p, q) => cd[p[2]] - cd[q[2]])[0]) || (a.pref && fwd.find((q) => q[0] === a.pref[0] && q[1] === a.pref[1] && rnd() < 0.7)) || (fwd.length ? pick(fwd) : opts[0]);
     a.pref = o; a.prev = a.rt; a.rt = o[2];
     const side = a.slot === 'land' ? 0.2 : 0.36;
