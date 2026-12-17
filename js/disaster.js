@@ -1,5 +1,5 @@
 // 災害：選択肢はなく、場所で被害が決まる（DOM 非依存。状態は s.dis に持つ。モデルは calamity.js）
-//   竜巻   領土を横切り、通り道の建物を壊す
+//   竜巻   領土を横切り、通り道の建物を壊す。森を通るたびに弱まる（5マスほどで消える）
 //   地震   震源のまわりの建物が、近いほど大きく傷む
 //   洪水   水辺から2マスまでが水に浸かり、建物が止まって傷む（橋・漁場・港は平気）
 //   隕石   落ちたマスの建物は消え、まわりは傷んで燃える
@@ -137,7 +137,14 @@ const STEP = {
     d.hitAt -= dt;
     if (d.hitAt > 0) return;
     d.hitAt = 0.5;
-    if (hurtAround(s, d.x, d.y, 1.15, 0.2, 0.5)) events.push({ t: 'hit', k: 'tornado', x: d.x, y: d.y });
+    // 森は風よけになる：木をなぎ倒すたびに弱まり、力が尽きると消える
+    { const fx = Math.floor(d.x), fy = Math.floor(d.y), fi = fy * s.w + fx;
+      if (fx >= 0 && fy >= 0 && fx < s.w && fy < s.h && s.terrain[fi] === T.FOREST && !s.b[fi] && inTerr(s, fx, fy)) {   /* 領土の中の森だけが風よけになる */
+        s.terrain[fi] = T.GRASS; s.mapVer++; d.pow = (d.pow ?? 1) - 0.14; d.felled = (d.felled || 0) + 1;
+        events.push({ t: 'fell', k: 'tornado', x: fx, y: fy });
+        if (d.pow <= 0.3) d.life = Math.min(d.life, d.t + 3);
+      } }
+    if (hurtAround(s, d.x, d.y, 1.15, 0.2 * (d.pow ?? 1), 0.5)) events.push({ t: 'hit', k: 'tornado', x: d.x, y: d.y });
     for (const u of s.units || []) if (!u.down && Math.hypot(u.x - d.x, u.y - d.y) < 1.1) hurtUnit(s, u, (u.max || 60) * 0.08 + 6 * (s.era + 1));
     const cx = Math.floor(d.x), cy = Math.floor(d.y), b = tileB(s, cx, cy);
     if (isHouse(b) && rnd() < 0.25) losePop(s, 1);

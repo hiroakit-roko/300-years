@@ -40,7 +40,7 @@ export class DisasterView {
       if (d.k === 'tornado') {
         o.m ||= add('tornado');
         o.m.position.set(d.x + ox, 0, d.y + oz);
-        o.m.userData.animate(t, clamp(d.t / d.warn) * clamp(left / 3));
+        o.m.userData.animate(t, clamp(d.t / d.warn) * clamp(left / 3) * (0.55 + 0.45 * (d.pow ?? 1)));
       } else if (d.k === 'blizzard') {
         o.m ||= add('blizzard');
         o.m.position.set(d.x + ox, 0, d.y + oz);

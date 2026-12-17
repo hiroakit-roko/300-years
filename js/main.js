@@ -3,7 +3,7 @@ import * as S from './sim.js';
 import { RES, RES_KEYS, ERAS, CATS, BUILDINGS as B, TECHS, PERKS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, TIPS, UNIT_CAP, SEASONS, ERA_PTS } from './data.js';
 import * as Bt from './battle.js';
 import * as Dz from './disaster.js';
-const DIS_TIP = { tornado: '領土を横切り、通り道の建物を壊す。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。主人公がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
+const DIS_TIP = { tornado: '領土を横切り、通り道の建物を壊す。森は風よけになり、木をなぎ倒すたびに弱まる。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。主人公がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
 import { View } from './render.js';
 import { music } from './music.js';
 import { sfx } from './sfx.js';
@@ -309,7 +309,8 @@ function disEvents() {
       if (e.k === 'quake') { view.shake(e.big ? 1.6 : 0.8); view.burst(e.x, e.y, e.big ? 40 : 16, '#a89878'); }
       else if (e.k === 'meteor') { view.shake(2); view.flash = 1; view.burst(e.x, e.y, 60, '#ffb060'); view.burst(e.x, e.y, 40, '#5a4a40'); renderDis(); }
       else if (e.k === 'tornado') view.burst(e.x - 0.5, e.y - 0.5, 10, '#b9a88a');
-    } else if (e.t === 'cured') view.burst(e.x, e.y, 8, '#9be28a');
+    } else if (e.t === 'fell') { view.sync(s); view.burst(e.x, e.y, 14, '#5c8a4a'); sfx.disHit('tornado'); }
+    else if (e.t === 'cured') view.burst(e.x, e.y, 8, '#9be28a');
   }
 }
 /** 続いている災害の札（押すとその場所へ） */
