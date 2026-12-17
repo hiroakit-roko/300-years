@@ -150,6 +150,8 @@ export class WarView {
           if ((this.night || 0) > 0.5) show = u.keep.photo;
           else if (u.still > 14) show = u.keep[u.dayPose ||= s.told?.photo && Math.random() < 0.5 ? 'sketch' : 'wave'];   // 石板の絵は、写真を一度見たあとから
         }
+        /* 赤いリボンの子が手を振っているあいだ：立ち止まっていれば、顔を上げて手を振り返す */
+        if (!moving && !o.down && this.t < (this.waveBack || 0)) show = u.keep.wave;
         u.walk.visible = moving;
         for (const q of [u.pose, ...Object.values(u.keep)]) q.visible = !moving && q === show;
         this.heroPose = moving ? 'walk' : show === u.pose ? 'note' : Object.keys(u.keep).find((k) => u.keep[k] === show);
