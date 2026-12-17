@@ -840,6 +840,19 @@ export class View {
     for (const [x, y, hit] of tiles || []) { if (n >= 360) break; ps.set(x + 0.5 + this.ox, hit ? 0.9 : 0.08, y + 0.5 + this.oz); sc.setScalar(hit ? 2.2 : 1); m4.compose(ps, qt, sc); this.foeMark.setMatrixAt(n++, m4); }
     this.foeMark.count = n; this.foeMark.instanceMatrix.needsUpdate = true;
   }
+  /** 置く前の道すじ：職人が出る場所（from）から置く場所まで、地面に点線を引く。from が null で消す */
+  showCrewLine(from, x, y) {
+    if (!this.crewLine) {
+      const N = 40, geo = new THREE.CircleGeometry(0.1, 10).rotateX(-Math.PI / 2);
+      this.crewLine = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffb020', transparent: true, opacity: 0.95, depthWrite: false, depthTest: false }), N);
+      this.crewLine.renderOrder = 30; this.crewLine.frustumCulled = false; this.crewLineM = new THREE.Matrix4(); this.scene.add(this.crewLine);
+    }
+    const L = this.crewLine; L.visible = !!from; if (!from) return;
+    const ax = from[0] + 0.5 + this.ox, az = from[1] + 0.5 + this.oz, bx = x + 0.5 + this.ox, bz = y + 0.5 + this.oz, len = Math.hypot(bx - ax, bz - az);
+    const n = Math.min(40, Math.max(0, Math.round(len / 0.32) - 1));
+    for (let i = 0; i < n; i++) { const k = (i + 1) / (n + 1); L.setMatrixAt(i, this.crewLineM.makeTranslation(ax + (bx - ax) * k, 0.09, az + (bz - az) * k)); }
+    L.count = n; L.instanceMatrix.needsUpdate = true;
+  }
   showRange(x, y, r, good = true) {
     this.rangeRing.visible = r != null;
     if (r == null) return;
