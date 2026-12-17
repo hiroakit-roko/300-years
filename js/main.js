@@ -848,6 +848,8 @@ document.addEventListener('click', (e) => {
   if (t.id === 'quest') { if (d.tool && tool !== d.tool) { cat = B[d.tool].cat; sfx.click(); setTool(d.tool); } return; }
   if ('close' in d) { t.closest('.overlay').hidden = true; return; }
   if (d.tech) {
+    if (touchTap && armedTech !== d.tech) { armedTech = d.tech; sfx.click(); for (const n of document.querySelectorAll('#tree .tn.armed')) n.classList.toggle('armed', false); t.classList.add('armed'); return showHint(t); }
+    armedTech = null; $('#hint').hidden = true;
     if (S.research(s, d.tech)) { sfx.tech(); view.sync(s); renderAll(); toasts(); save(); }
     else sfx.bad();
     return;
@@ -1000,14 +1002,20 @@ if (key === 'raid') return '<b>☠️ 敵の拠点</b><p>壊すまで敵を送�
 document.addEventListener('pointerover', (e) => {
   const el = e.target.closest?.('[data-tip]'), hint = $('#hint');
   if (!el || !s || e.pointerType === 'touch') { hint.hidden = true; return; }
-  const h = hintText(el.dataset.tip);
+  showHint(el);
+});
+function showHint(el) {
+  const hint = $('#hint'), h = hintText(el.dataset.tip);
   hint.hidden = !h;
   if (!h) return;
   hint.innerHTML = h;
   const r = el.getBoundingClientRect();
   hint.style.left = Math.max(8, Math.min(innerWidth - hint.offsetWidth - 8, r.left + r.width / 2 - hint.offsetWidth / 2)) + 'px';
   if (r.top > innerHeight / 2) { hint.style.top = ''; hint.style.bottom = innerHeight - r.top + 8 + 'px'; } else { hint.style.bottom = ''; hint.style.top = r.bottom + 8 + 'px'; }
-});
+}
+// 指で触ったかどうか（技術ツリーは、指なら1回目で説明・2回目で研究）
+let touchTap = false, armedTech = null;
+addEventListener('pointerdown', (e) => { touchTap = e.pointerType === 'touch'; if (!e.target.closest?.('[data-tech]')) { armedTech = null; if (touchTap) $('#hint').hidden = true; } }, true);
 addEventListener('keydown', (e) => {
   if (!s || s.over || $('#hud').hidden || e.target.tagName === 'INPUT') return;
   const k = e.key.toLowerCase();

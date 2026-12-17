@@ -391,4 +391,6 @@ body.flashing #top, body.flashing #side, body.flashing #toasts, body.flashing #a
 
 /* 敵の拠点の帯：いちばん近い拠点の耐久 */
 #raid .hpbar { display: inline-block; width: 54px; height: 6px; border-radius: 3px; background: rgba(0,0,0,0.45); overflow: hidden; vertical-align: middle; }
+/* 指で1回触って説明を出している技術 */
+#tree .tn.armed { outline: 2px solid #ffd166; outline-offset: 2px; }
 #raid .hpbar i { display: block; height: 100%; background: #ff5a5a; }
