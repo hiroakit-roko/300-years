@@ -1582,5 +1582,19 @@
   "rmsDb": -29.6,
   "note": "two metal ricochets in quick succession: shots from two towers crossing on one target",
   "gain": 1.25
+ },
+ "crossfire_arrow": {
+  "files": [
+   "crossfire_arrow.m4a"
+  ],
+  "lumina": [
+   "staff-sweep",
+   "hatchet-greenwood"
+  ],
+  "sec": 0.397,
+  "peakDb": -3.3,
+  "rmsDb": -21.8,
+  "note": "two arrows whistle in from different sides and one thuds into wood",
+  "gain": 1.23
  }
 }
