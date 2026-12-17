@@ -31,7 +31,7 @@ export class BuildView {
       }
       const want = 1 - Math.max(0, b.walk) / b.walk0;
       c.f += (want - c.f) * Math.min(1, dt * 1.2);
-      const ax = s.cx + 0.5, az = s.cy + 0.9, bx = c.x + 0.5, bz = c.y + 0.5, len = Math.hypot(bx - ax, bz - az) || 1;
+      const fr = b.from || [s.cx, s.cy], ax = fr[0] + 0.5, az = fr[1] + 0.9, bx = c.x + 0.5, bz = c.y + 0.5, len = Math.hypot(bx - ax, bz - az) || 1;
       c.men.forEach((m, k) => {
         const f = Math.max(0, Math.min(1, c.f - (k * 0.45) / len)), side = (k % 2 ? 0.16 : -0.16) * (k ? 1 : 0);
         m.position.set(ax + (bx - ax) * f + ((bz - az) / len) * side + ox, 0, az + (bz - az) * f - ((bx - ax) / len) * side + oz);

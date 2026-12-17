@@ -472,7 +472,7 @@ export function place(s, id, x, y) {
   if (s.feat[i] === FEAT.FERTILE) { if (id !== 'farm' && id !== 'gatherer') s.feat[i] = 0; s.mapVer++; }
   // すぐには建たない：職人が集落の中心から歩いて来て、時間をかけて建てる（道・橋・柵はその場で）
   if (s.instant || B[id].road || B[id].bridge) { s.b[i] = { id }; if (B[id].cat === 'wonder') log(s, B[id].icon, B[id].name, 'good'); }
-  else { const walk = Math.hypot(x - s.cx, y - s.cy) / BUILDER_SPEED; s.b[i] = { id: 'site', of: id, t: 0, need: buildTime(s, id), walk, walk0: walk }; }
+  else { const d = dispatch(s, id, x, y); s.b[i] = { id: 'site', of: id, t: 0, need: buildTime(s, id), walk: d.walk, walk0: d.walk, from: d.from }; }
   recalc(s);
   return c;
 }
@@ -482,6 +482,13 @@ export function buildTime(s, id) {
   const c = costOf(s, id); let sum = 0;
   for (const k in c) sum += c[k];
   return Math.round(Math.min(70, (B[id].wall ? 3 : 5) + Math.sqrt(sum) * 0.9) * (B[id].cat === 'wonder' ? 1.5 : 1));
+}
+/** 職人の出どころと着くまでの秒数：集落の中心か、建ち上がった開拓地のうち近いほうから出る。道でつながった敷地へは1.6倍速い */
+export function dispatch(s, id, x, y) {
+  let from = [s.cx, s.cy], bd = Math.hypot(x - s.cx, y - s.cy);
+  for (const c of s.claims || []) { const d = Math.hypot(x - c[0], y - c[1]); if (d < bd) { bd = d; from = [c[0], c[1]]; } }
+  const road = roadLinked(s, x, y);
+  return { from, road: !!road, walk: bd / (BUILDER_SPEED * (road ? 1.6 : 1)) };
 }
 /** 建設を1秒ぶん進める。建ち上がった敷地は s.built に [タイル番号, 建物ID] を積む（画面と音のため） */
 function buildStep(s) {
