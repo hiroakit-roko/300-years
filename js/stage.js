@@ -1,6 +1,7 @@
 // 街の情景：その場で演技する小さな場面（建設現場・踊り・祭り・露店など）を出し入れする（モデルは scenes.js）
 import * as THREE from 'three';
 import { SCENES as BASE, createScene as baseScene } from './scenes.js';
+import { createScene2 } from './scenes2.js';   /* Astra 6.3 作：等身のある人で作り直した情景 */
 import { SEASONAL, createSeasonal } from './seasonal.js';
 import { FIRESCENES, createFireScene } from './firescene.js';
 import { CHEERS, createCheer } from './cheer.js';
@@ -8,7 +9,7 @@ import { VISITS, createVisit } from './visit.js';
 import { SEASON_TICKS } from './data.js';
 // 季節の情景も同じ仕組みで扱う
 const SCENES = { ...BASE, ...SEASONAL, ...FIRESCENES, ...CHEERS, ...VISITS };
-const createScene = (id) => (VISITS[id] ? createVisit(id) : CHEERS[id] ? createCheer(id) : FIRESCENES[id] ? createFireScene(id) : SEASONAL[id] ? createSeasonal(id) : baseScene(id));
+const createScene = (id) => (VISITS[id] ? createVisit(id) : CHEERS[id] ? createCheer(id) : FIRESCENES[id] ? createFireScene(id) : SEASONAL[id] ? createSeasonal(id) : createScene2(id) || baseScene(id));
 const seasonOf = (s) => Math.floor(s.tick / SEASON_TICKS) % 4;
 import { TERRAIN as T, FEAT } from './data.js';
 import { inTerr } from './sim.js';
