@@ -258,7 +258,7 @@ function syncSlabs() {
   memKey = key;
   view.mementos(L.map((m, i) => ({ x: m.x, y: m.y, st: st[i] })));
   // 手が入った瞬間（花が供えられた、屋根がかかった）は小さく知らせる
-  L.forEach((m, i) => { if (st[i] > (m.seen || 0)) { m.seen = st[i]; S.log(s, '🖼️', `${st[i] === 2 ? '🛖' : '🌼'} 🏠${slabHomes(m)} 😊+${slabJoy(m)}`, 'good'); sfx.memory(); view.burst(m.x, m.y, 10, '#ffd9a0'); view.direct({ x: m.x, z: m.y }, 4.6, 12, 1); tell(st[i] === 2 ? 'slabRoof' : 'slab'); } });
+  L.forEach((m, i) => { if (st[i] > (m.seen || 0)) { m.seen = st[i]; S.log(s, '🖼️', `${st[i] === 2 ? '🛖' : '🌼'} 🏠${slabHomes(m)} 😊+${slabJoy(m)}`, 'good'); sfx.memory(); view.burst(m.x, m.y, 10, '#ffd9a0'); view.direct({ x: m.x, z: m.y }, 4.6, 12, 2); tell(st[i] === 2 ? 'slabRoof' : 'slab'); } });
 }
 /** 住みやすさ：領土内の空き地に、家を建てたときの住環境の倍率を色で出す（1秒ごとに更新） */
 function drawHeat(now) {
