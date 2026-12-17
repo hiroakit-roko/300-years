@@ -5,6 +5,10 @@ import { WAR2, createWar2 } from './war2.js';
 /** 兵の模型：新しい兵（war2.js）と、もとからの兵・敵（war.js） */
 import { createWar3 } from './war3.js';   /* Astra 6.3 作：丸みと等身のある作り直し */
 /* 兵・敵・動物・乗り物は新しい模型（war3）。無いものだけ前の模型を使う */
+import { createActor2, createHeroScene2, createHeroKeepsake2 } from './life2.js';   /* Astra 6.3 作：等身と丸みのある住民・動物・主人公 */
+const actor = (id) => createActor2(id) || createActor(id);
+const heroKeep = (id) => createHeroKeepsake2(id) || createKeepsake(id);
+
 const createWar = (id) => createWar3(id) || (WAR2[id] ? createWar2(id) : createWar1(id));
 import { createCamp, createCampRuin } from './camps.js';
 import { createScaffold } from './scaffold.js';
@@ -88,12 +92,12 @@ export class WarView {
     let obj;
     if (o.type === 'hero') {
       obj = new THREE.Group();
-      const walk = createActor('scientist'), pose = createScene('hero');
+      const walk = actor('scientist'), pose = (createHeroScene2() || createScene('hero'));
       walk.scale.setScalar(1.15); pose.scale.setScalar(1.05);
       const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), new THREE.MeshBasicMaterial({ color: '#ffd166' }));
       mark.position.y = 0.3;
       // 家族を思う姿：夜は写真、昼に長く立ち止まると石板の絵か、遠くを眺める
-      const keep = { photo: createKeepsake('hero_photo'), sketch: createKeepsake('hero_sketch'), wave: createKeepsake('hero_wave') };
+      const keep = { photo: heroKeep('hero_photo'), sketch: heroKeep('hero_sketch'), wave: heroKeep('hero_wave') };
       for (const k of Object.values(keep)) { k.scale.setScalar(1.05); k.visible = false; }
       obj.add(walk, pose, mark, ...Object.values(keep));
       obj.userData = { walk, pose, mark, keep, still: 0, esc: [], escType: null };

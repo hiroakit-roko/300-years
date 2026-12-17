@@ -6,6 +6,9 @@ import { PARADES, createParade } from './parade.js';
 import { TERRAIN as T, BUILDINGS as B } from './data.js';
 import { inTerr } from './sim.js';
 
+import { createActor2, createHeroScene2, createHeroKeepsake2 } from './life2.js';   /* Astra 6.3 作：等身と丸みのある住民・動物・主人公 */
+const actor = (id) => createActor2(id) || createActor(id);
+
 const rnd = Math.random;
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 const WATER_Y = -0.085;
@@ -89,7 +92,7 @@ export class Ambient {
       this.#spawn(s, 'air');
       const a = this.list[len];
       if (!a) continue;
-      if (a.id !== 'bird') { this.g.remove(a.obj); a.id = 'bird'; a.obj = createActor('bird'); a.obj.scale.setScalar(0.01); this.g.add(a.obj); }
+      if (a.id !== 'bird') { this.g.remove(a.obj); a.id = 'bird'; a.obj = actor('bird'); a.obj.scale.setScalar(0.01); this.g.add(a.obj); }
       // V 字：先頭の後ろへ、左右交互に下がって並ぶ
       const row = Math.ceil(k / 2), side = k % 2 ? 1 : -1;
       a.dx = dx; a.dz = dz; a.rot = ang; a.speed = sp; a.alt = alt + row * 0.04; a.ph = k * 0.7;
@@ -185,11 +188,11 @@ export class Ambient {
     if (!id) return;
     a.id = id;
     a.speed = (ACTORS[id].speed || 0.4) * (0.85 + rnd() * 0.3);
-    a.obj = createActor(id);
+    a.obj = actor(id);
     if (hero) {
       // 主人公：歩くときは歩行モデル、立ち止まると手帳を出して見回す
       const g = new THREE.Group();
-      a.walk = a.obj; a.pose = createScene('hero');
+      a.walk = a.obj; a.pose = (createHeroScene2() || createScene('hero'));
       g.add(a.walk, a.pose);
       a.obj = g;
     }
