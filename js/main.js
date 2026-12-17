@@ -232,16 +232,27 @@ function slabVisit() {
   const m = L[Math.floor(Math.random() * L.length)], dx = s.cx + 0.5 - m.x, dy = s.cy + 0.5 - m.y, d = Math.hypot(dx, dy) || 1;
   if (view.stage.visit(m.x, m.y, dx / d, dy / d)) visitN++;
 }
+// 石板の近く（2.5マス以内）の家。花のついた石板は、近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）
+const SLAB_R = 2.5;
+const nearSlab = (x, y) => (s.mementos || []).some((m) => Math.hypot(m.x - x - 0.5, m.y - y - 0.5) <= SLAB_R);
+function slabHomes(m) { let n = 0; for (let i = 0; i < s.b.length; i++) if (s.b[i] && B[s.b[i].id]?.cat === 'house' && Math.hypot(m.x - (i % s.w) - 0.5, m.y - ((i / s.w) | 0) - 0.5) <= SLAB_R) n++; return n; }
+const slabJoy = (m) => Math.min(memStage(m) * 2, Math.ceil(slabHomes(m) / 2));
+let slabTick = -1;
 function syncSlabs() {
   if (!s) return;
   const L = s.mementos ||= [];
+  if (s.tick !== slabTick) {
+    slabTick = s.tick;
+    const add = L.reduce((a, m) => a + slabJoy(m), 0), cur = s.mods.find((q) => q.src === 'slab');
+    if (cur) { cur.add = add; cur.until = add ? s.tick + 4 : 0; } else if (add) s.mods.push({ k: 'happy', add, until: s.tick + 4, src: 'slab', icon: '🖼️' });
+  }
   for (let i = L.length - 1; i >= 0; i--) if (s.b[Math.floor(L[i].y) * s.w + Math.floor(L[i].x)]) L.splice(i, 1);
   const st = L.map(memStage), key = L.map((m, i) => m.x + ',' + m.y + ':' + st[i]).join('|');
   if (key === memKey) return;
   memKey = key;
   view.mementos(L.map((m, i) => ({ x: m.x, y: m.y, st: st[i] })));
   // 手が入った瞬間（花が供えられた、屋根がかかった）は小さく知らせる
-  L.forEach((m, i) => { if (st[i] > (m.seen || 0)) { m.seen = st[i]; S.log(s, '🪨', st[i] === 2 ? '🛖' : '🌼', 'good'); sfx.memory(); view.burst(m.x, m.y, 10, '#ffd9a0'); } });
+  L.forEach((m, i) => { if (st[i] > (m.seen || 0)) { m.seen = st[i]; S.log(s, '🖼️', `${st[i] === 2 ? '🛖' : '🌼'} 🏠${slabHomes(m)} 😊+${slabJoy(m)}`, 'good'); sfx.memory(); view.burst(m.x, m.y, 10, '#ffd9a0'); } });
 }
 /** 住みやすさ：領土内の空き地に、家を建てたときの住環境の倍率を色で出す（1秒ごとに更新） */
 function drawHeat(now) {
@@ -358,7 +369,7 @@ function renderInfo() {
   const same = s.st.counts[b.id] || 0;
   let h = `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><button class="ibtn sm" data-act="close">✕</button></div>`;
   if (d.workers || d.need != null || d.power < 0 || d.cons) h += `<div class="eff"><i style="width:${Math.round(b.eff * 100)}%" class="${b.eff < 0.5 ? 'low' : ''}"></i></div>`;
-  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}${(d.cat === 'house' || festive(d)) && onRoute(sel.x, sel.y) ? `<span class="k plus" data-tip="parade">🏮${festive(d) ? '+2' : ''}</span>` : ''}${Bt.fireRisk(s, d, sel.x, sel.y) ? `<span class="k minus" data-tip="fire">🔥${Bt.fireRisk(s, d, sel.x, sel.y)}</span>` : ''}${b.rd ? `<span class="k plus" data-tip="road">🛣️+${Math.round(15 * s.st.flow)}%</span>` : ''}${d.tw ? (() => { const tr = Bt.towerRange(s, d, sel.x, sel.y); return `<span class="k ${tr.r > d.tw.r ? 'plus' : tr.r < d.tw.r ? 'minus' : ''}" data-tip="range">🎯${tr.r.toFixed(1)}${tr.mt ? ' ⛰️' : ''}${tr.fo ? ' 🌲' : ''}</span>`; })() : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div><div class="acts">`;
+  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}${(d.cat === 'house' || festive(d)) && onRoute(sel.x, sel.y) ? `<span class="k plus" data-tip="parade">🏮${festive(d) ? '+2' : ''}</span>` : ''}${d.cat === 'house' && nearSlab(sel.x, sel.y) ? '<span class="k plus" data-tip="slab">🖼️</span>' : ''}${Bt.fireRisk(s, d, sel.x, sel.y) ? `<span class="k minus" data-tip="fire">🔥${Bt.fireRisk(s, d, sel.x, sel.y)}</span>` : ''}${b.rd ? `<span class="k plus" data-tip="road">🛣️+${Math.round(15 * s.st.flow)}%</span>` : ''}${d.tw ? (() => { const tr = Bt.towerRange(s, d, sel.x, sel.y); return `<span class="k ${tr.r > d.tw.r ? 'plus' : tr.r < d.tw.r ? 'minus' : ''}" data-tip="range">🎯${tr.r.toFixed(1)}${tr.mt ? ' ⛰️' : ''}${tr.fo ? ' 🌲' : ''}</span>`; })() : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div><div class="acts">`;
   if (up) {
     h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<span class="cost">${costHTML(up.cost)}</span></button>`;
     if (same > 1) h += `<button data-act="upall" class="${up.ok ? '' : 'na'}">⬆×${same}</button>`;
@@ -722,6 +733,7 @@ function onHover(x, y, px, py) {
     if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) txt += ` 🔥${fr}`; else if (!d.well && !d.road && !d.wall && !d.tw && Bt.watered(s, x, y)) txt += ' 💧'; }
     // 行列の通り道に面した家
     if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) txt += festive(d) ? ' 🏮+2' : ' 🏮';
+    if (c.ok && d.cat === 'house' && nearSlab(x, y)) txt += ' 🖼️';
     tip.className = c.ok ? 'ok' : 'bad';
   } else if (tool === 'plant') {
     view.setHover(x, y, S.canPlant(s, x, y) ? 'ok' : 'bad');
@@ -900,6 +912,7 @@ function hintText(key) {
   if (key === 'train') return '<b>訓練</b><p>兵を1体雇う。時代が進むと装備が自動で新しくなる。維持に食料や金がかかる。</p>';
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
   if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
+  if (key === 'slab') return '<b>🖼️ 石板のそば</b><p>主人公が描き残した石板。12年で花、40年で屋根がつく。近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）。建物を上に建てると失われる。</p>';
   if (key === 'parade') return '<b>🏮 沿道</b><p>祝いの行列が前を通る。収穫祭と時代が進んだとき、沿道の家2軒につき幸福+1、焚き火・神殿・劇場・公園・大聖堂は1軒で+2（合わせて最大+15）。行列は集落からいちばん遠い道の端から来る。</p>';
   if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+25%。</p>';
   if (key === 'season') { const q = SEASONS[S.season(s)]; return `<b>${q.icon} ${q.name}</b><p>${TIPS.season}</p>`; }
