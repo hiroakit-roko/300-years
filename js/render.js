@@ -948,8 +948,9 @@ export class View {
     this.sun.position.set(tg.x + Math.sin(az) * 30, elev * 38 + 6, tg.z + Math.cos(az) * 24 + 8);
     this.sun.target.position.copy(tg);
     this.sun.color.set('#fff3dc').lerp(C('#ffb070'), low * 0.8).lerp(C('#b4c8ff'), night);
-    this.sun.intensity = lerp(2.7, 1.35, night) * (1 - low * 0.3) * (1 - (this.wetK || 0) * 0.35);
-    this.hemi.intensity = lerp(0.95, 0.75, night);
+    this.gloom = (this.gloom || 0) + ((this.gloomTo || 0) - (this.gloom || 0)) * Math.min(1, dt * 0.6);
+    this.sun.intensity = lerp(2.7, 1.35, night) * (1 - low * 0.3) * (1 - (this.wetK || 0) * 0.35) * (1 - this.gloom);
+    this.hemi.intensity = lerp(0.95, 0.75, night) * (1 - this.gloom * 0.5);
     // 雷：雨の強いあいだ、ときどき空が光り、少し遅れて雷鳴
     if (this.weather === 'rain' && this.wetK > 0.7 && s && speed > 0) {
       this.boltIn = (this.boltIn ?? 6 + Math.random() * 10) - dt;

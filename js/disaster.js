@@ -59,8 +59,10 @@ const START = {
     return tiles.length ? { x: wx, y: wy, tiles, life: 30, rise: 0 } : null;
   },
   meteor(s) {
-    const a = rnd() * 6.283, d = rnd() * terrR(s) * 0.85;
-    return { x: Math.round(s.cx + Math.cos(a) * d), y: Math.round(s.cy + Math.sin(a) * d), fall: 2.4, life: 2.4 + 60, a: rnd() * 6.283 };
+    // 水や山の上には落とさない
+    let x = s.cx, y = s.cy;
+    for (let n = 0; n < 30; n++) { const a = rnd() * 6.283, d = rnd() * terrR(s) * 0.85; x = Math.round(s.cx + Math.cos(a) * d); y = Math.round(s.cy + Math.sin(a) * d); const tt = s.terrain[y * s.w + x]; if (tt !== T.WATER && tt !== T.MOUNTAIN && (x !== s.cx || y !== s.cy)) break; }
+    return { x, y, fall: 2.4, life: 2.4 + 60, a: rnd() * 6.283 };
   },
   plague(s) {
     const c = [];

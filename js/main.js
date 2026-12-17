@@ -299,7 +299,7 @@ function disEvents() {
     else if (e.t === 'hit') {
       sfx.disHit(e.k, e.big);
       if (e.k === 'quake') { view.shake(e.big ? 1.6 : 0.8); view.burst(e.x, e.y, e.big ? 40 : 16, '#a89878'); }
-      else if (e.k === 'meteor') { view.shake(2); view.burst(e.x, e.y, 60, '#ffb060'); view.burst(e.x, e.y, 40, '#5a4a40'); renderDis(); }
+      else if (e.k === 'meteor') { view.shake(2); view.flash = 1; view.burst(e.x, e.y, 60, '#ffb060'); view.burst(e.x, e.y, 40, '#5a4a40'); renderDis(); }
       else if (e.k === 'tornado') view.burst(e.x - 0.5, e.y - 0.5, 10, '#b9a88a');
     } else if (e.t === 'cured') view.burst(e.x, e.y, 8, '#9be28a');
   }
@@ -1167,7 +1167,10 @@ function frame(now) {
   if (s && !$('#hud').hidden) {
     sfx.ambient({ dis: disNear(), rain: !!s.rainy, fire: s.b.some((b) => b && b.fire), era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
-    view.setWeather(cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.winter ? 'snow' : view.autoWeather);
+    /* 災害は空模様も変える：竜巻・洪水は嵐、吹雪は雪、干ばつの間は降らない。竜巻と吹雪は空が暗くなる */
+    const dk = new Set((s.dis || []).map((d) => d.k));
+    view.gloomTo = dk.has('tornado') ? 0.45 : dk.has('blizzard') ? 0.35 : dk.has('flood') ? 0.25 : 0;
+    view.setWeather(dk.has('blizzard') ? 'snow' : dk.has('tornado') || dk.has('flood') ? 'rain' : dk.has('drought') ? null : cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.winter ? 'snow' : view.autoWeather);
     s.rainy = view.weather === 'rain' && view.wetK > 0.5;
     if (S.season(s) !== lastSeason) { if (lastSeason >= 0) { S.log(s, SEASONS[S.season(s)].icon, SEASONS[S.season(s)].name); sfx.season?.(S.season(s)); } lastSeason = S.season(s); if (lastSeason === 3) tell('winter'); else if (lastSeason === 0 && s.tick > 100) tell('spring'); }
   }
