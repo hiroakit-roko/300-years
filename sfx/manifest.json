@@ -544,14 +544,14 @@
   "files": [
    "horn.m4a"
   ],
-  "sec": 2.195,
+  "sec": 1.904,
   "lumina": [
-   "custom:horn"
+   "recording:heavy-truck-horn"
   ],
-  "note": "low war horn call",
-  "peakDb": -2.9,
-  "rmsDb": -14,
-  "gain": 0.5
+  "note": "low war-horn call (recorded truck horn slowed to 0.27x)",
+  "peakDb": -3,
+  "rmsDb": -18.5,
+  "gain": 0.84
  },
  "drums": {
   "files": [
@@ -593,15 +593,16 @@
    "arrow-2.m4a",
    "arrow-3.m4a"
   ],
-  "sec": 0.252,
+  "sec": 0.243,
   "lumina": [
-   "custom:twang",
+   "recording:hatchet-greenwood",
+   "recording:wooden-chest-shut",
    "staff-sweep"
   ],
-  "note": "bowstring twang with whoosh",
-  "peakDb": -3,
-  "rmsDb": -18.4,
-  "gain": 0.83
+  "note": "wooden bow knock with fast whoosh",
+  "peakDb": -2.2,
+  "rmsDb": -22.6,
+  "gain": 1.25
  },
  "gun": {
   "files": [
@@ -722,16 +723,16 @@
   "files": [
    "camp_spawn.m4a"
   ],
-  "sec": 1.624,
+  "sec": 1.505,
   "lumina": [
    "recording:heavy-metal-door-slam",
    "recording:isolated-hardwood-basketball",
-   "custom:hornFar"
+   "recording:heavy-truck-horn"
   ],
-  "note": "two deep recorded drum hits with faint distant (synth) horn",
+  "note": "two deep recorded drum hits with faint distant horn (slowed truck horn)",
   "peakDb": -2.9,
-  "rmsDb": -19,
-  "gain": 0.89
+  "rmsDb": -18.8,
+  "gain": 0.87
  },
  "camp_destroyed": {
   "files": [
