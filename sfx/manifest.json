@@ -1286,5 +1286,88 @@
    0.3,
    9.3
   ]
+ },
+ "owl": {
+  "files": [
+   "owl-1.m4a",
+   "owl-2.m4a",
+   "owl-3.m4a"
+  ],
+  "lumina": [
+   "recording:natural-owl"
+  ],
+  "sec": 1.243,
+  "peakDb": -2.8,
+  "rmsDb": -15.4,
+  "note": "tawny owl hoot, slightly distant",
+  "gain": 0.59
+ },
+ "wolf_howl": {
+  "files": [
+   "wolf_howl-1.m4a",
+   "wolf_howl-2.m4a"
+  ],
+  "lumina": [
+   "recording:natural-wolf"
+  ],
+  "sec": 3.099,
+  "peakDb": -3,
+  "rmsDb": -18.9,
+  "note": "distant wolf howl",
+  "gain": 0.88
+ },
+ "wolf_pack": {
+  "files": [
+   "wolf_pack.m4a"
+  ],
+  "lumina": [
+   "recording:natural-wolf"
+  ],
+  "sec": 3.368,
+  "peakDb": -2.8,
+  "rmsDb": -16.8,
+  "note": "several overlapping distant wolf howls",
+  "gain": 0.69
+ },
+ "crow_far": {
+  "files": [
+   "crow_far.m4a"
+  ],
+  "lumina": [
+   "crows-circling-above-a-clearing"
+  ],
+  "sec": 1.86,
+  "peakDb": -3.1,
+  "rmsDb": -18.9,
+  "note": "distant crows circling",
+  "gain": 0.88
+ },
+ "moo": {
+  "files": [
+   "moo-1.m4a",
+   "moo-2.m4a"
+  ],
+  "lumina": [
+   "recording:cow-moo",
+   "recording:field-farm-cow"
+  ],
+  "sec": 2.034,
+  "peakDb": -2.9,
+  "rmsDb": -15.1,
+  "note": "cow moo at natural pitch, moderately distant",
+  "gain": 0.57
+ },
+ "goose": {
+  "files": [
+   "goose.m4a"
+  ],
+  "lumina": [
+   "geese-warning-flock"
+  ],
+  "sec": 1.678,
+  "peakDb": -2.9,
+  "rmsDb": -16.3,
+  "note": "geese honking, moderately distant",
+  "gain": 0.65
  }
 }

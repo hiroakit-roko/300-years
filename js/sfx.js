@@ -136,7 +136,8 @@ const S = {
   disHit(k, big) { ({ tornado: () => play('collapse', { vol: 0.8, rev: 0.25, gap: 0.35 }), quake: () => { play('quake_hit', { vol: big ? 1 : 0.6, rev: 0.35 }); play('crack', { vol: 0.9, at: 0.25, rev: 0.3 }); if (big) play('collapse', { vol: 0.7, at: 0.6, rev: 0.3 }); }, meteor: () => play('meteor_hit', { vol: 1, rev: 0.45 }), plague: () => play('crows', { vol: 0.5, rev: 0.4, gap: 2 }) })[k]?.(); },
   disEnd(k) { if (k === 'plague') play('plague_bell', { vol: 0.5, rate: 1.3, rev: 0.5 }); play('disaster_over', { vol: 0.8, rev: 0.3 }); },
   campSpawn: P('camp_spawn', { vol: 0.9, rev: 0.4, jit: 0 }),
-  campDown: P('camp_destroyed', { vol: 1, rev: 0.3, jit: 0 }),
+  campDown() { play('camp_destroyed', { vol: 1, rev: 0.3, jit: 0 }); play('crow_far', { vol: 0.5, at: 1.6, rev: 0.5 }); },
+  wolfPack: P('wolf_pack', { vol: 0.7, rev: 0.6, at: 0.9 }),
   /** 攻撃の音。kind: melee / arrow / bolt / bullet / ball / rocket / laser、bld なら建物を叩く音 */
   shot(kind, bld) {
     if (bld && kind === 'melee') return void play('hit_building', { vol: 0.6, gap: 0.12, jit: 0.1 });
@@ -156,7 +157,8 @@ const chirp = one('chirp', 0.3), cricket = one('cricket', 0.22), cicada = one('c
 const suzu = one('cricket', 0.2, { rate: 1.25 });
 const bark = one('bark', 0.25), hammer = one('hammer', 0.25), rooster = one('rooster', 0.3), chime = one('windchime', 0.28);
 const honk = one('honk', 0.18), bikebell = one('bikebell', 0.25), blip = one('blip', 0.2);
-const LIFE_SOUNDS = { bark, hammer, rooster, chime, honk, bikebell, blip };
+const moo = one('moo', 0.22, { rev: 0.35 }), goose = one('goose', 0.2, { rev: 0.35 }), owl = one('owl', 0.3, { rev: 0.5 }), howl = one('wolf_howl', 0.3, { rev: 0.6 });
+const LIFE_SOUNDS = { bark, hammer, rooster, chime, honk, bikebell, blip, moo, goose };
 
 // 地の音：録音のループを鳴らしっぱなしにして、音量だけを状況に合わせて動かす
 function bed(key) {
@@ -170,7 +172,7 @@ function bed(key) {
   return { g, k: m.gain ?? 1 };
 }
 const BEDS = ['amb_wind', 'amb_winter', 'amb_rain', 'amb_night', 'amb_fire', 'amb_city', 'amb_market', 'amb_tornado', 'amb_quake', 'amb_flood', 'amb_blizzard', 'amb_drought'];
-function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, near = 0, rain = false, fire = false, dis = {} } = {}) {
+function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, near = 0, rain = false, fire = false, dis = {}, camps = 0 } = {}) {
   if (!ok()) return;
   if (!amb) {
     // 人のざわめき（録音の素材が無いので、声の帯域のノイズを話す速さで揺らして作る）
@@ -206,14 +208,14 @@ function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, ne
   if (active && near > 0.45 && pop >= 8 && night < 0.3 && t > amb.life) {
     amb.life = t + 5 + Math.random() * 9;
     const r = Math.random();
-    const pick = era >= 5 ? (r < 0.3 ? 'honk' : r < 0.55 ? 'bikebell' : r < 0.75 && era >= 6 ? 'blip' : r < 0.9 ? 'bark' : 'hammer') : r < 0.4 ? 'hammer' : r < 0.7 ? 'bark' : era >= 2 ? 'chime' : 'rooster';
+    const pick = era >= 5 ? (r < 0.3 ? 'honk' : r < 0.55 ? 'bikebell' : r < 0.75 && era >= 6 ? 'blip' : r < 0.9 ? 'bark' : 'hammer') : r < 0.35 ? 'hammer' : r < 0.6 ? 'bark' : r < 0.72 ? 'moo' : r < 0.78 ? 'goose' : era >= 2 ? 'chime' : 'rooster';
     LIFE_SOUNDS[pick](); amb.heard[pick] = (amb.heard[pick] || 0) + 1;
   }
   if (!active || t < amb.next) return;
   amb.next = t + 0.8 + Math.random() * 3.5;
   const wild = Math.random() < 1 - urban * 0.7;
   if (winter) { if (Math.random() < 0.45) gust(); }                             // 冬は鳥も虫も静か
-  else if (night > 0.5) { if (Math.random() < 0.3) (season === 2 ? suzu : cricket)(); }   // 夜は虫のループが主役。ときどき近くで鳴く
+  else if (night > 0.5) { const r = Math.random(); if (camps && r < 0.12) { howl(); amb.next += 3; } else if (r < 0.3 && wild) { owl(); amb.next += 1.5; } else if (r < 0.55) (season === 2 ? suzu : cricket)(); }   // 夜は虫のループが主役。ときどき近くで鳴く
   else if (season === 1 && wild && Math.random() < 0.5) { cicada(); amb.next += 1.5; }
   else if (wild && !rain) { chirp(); if (season === 0 && Math.random() < 0.6) setTimeout(() => ok() && chirp(), 350); }  // 春は鳥がにぎやか
 }

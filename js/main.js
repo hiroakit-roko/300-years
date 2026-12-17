@@ -317,7 +317,7 @@ function warEvents() {
     if (e.t === 'shot') { const now = performance.now(); if (now - shotAt > 70) { shotAt = now; sfx.shot(e.kind, e.bld); } }
     else if (e.t === 'die') sfx.fall(e.foe);
     else if (e.t === 'raze') { razed = true; sfx.boom(); view.shake(0.5); }
-    else if (e.t === 'camp') { sfx.campSpawn(); view.shake(0.25); }
+    else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
     else if (e.t === 'wave') { if (!e.guard) sfx.horn(); }
     else if (e.t === 'campDown') { sfx.campDown(); view.shake(0.7); view.fireworks(4); view.stage.celebrate(20); tell('raid'); for (const w of [0, 200, 420]) setTimeout(() => view.burst(e.x, e.y, 16, '#ffb14a'), w); }
     else if (e.t === 'start') { sfx.warn(); music.battle?.(true); }
@@ -1171,7 +1171,7 @@ function frame(now) {
   }
   if (s && !s.raid?.live && !s.over && speed > 0 && $('#modal').hidden && performance.now() > drumAt && s.b.some((b) => b && b.fire)) { drumAt = performance.now() + 1100; sfx.crackle(); }
   if (s && !$('#hud').hidden) {
-    sfx.ambient({ dis: disNear(), rain: !!s.rainy, fire: s.b.some((b) => b && b.fire), era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
+    sfx.ambient({ camps: (s.camps || []).length, dis: disNear(), rain: !!s.rainy, fire: s.b.some((b) => b && b.fire), era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
     /* 災害は空模様も変える：竜巻・洪水は嵐、吹雪は雪、干ばつの間は降らない。竜巻と吹雪は空が暗くなる */
     const dk = new Set((s.dis || []).map((d) => d.k));
