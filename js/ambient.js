@@ -326,6 +326,15 @@ export class Ambient {
     for (const a of this.list) { if (a.dead || a.slot !== 'person' || a.hero || a.parade || a.flee > this.t) continue; const d = Math.hypot(a.x - x, a.z - z); if (d > r || n >= 8) continue; n++; a.cheer = this.t + sec + Math.random(); const an = Math.atan2(a.z - z, a.x - x); a.tx = x + Math.cos(an) * 0.75; a.tz = z + Math.sin(an) * 0.75; a.go = true; a.road = false; a.pref = null; }
     return n;
   }
+  /** 夜と雨：いちばん近い家（なければ建物）の戸口へ歩いて帰らせる。8マス以内に無ければ false */
+  #goHome(s, a) {
+    let best = -1, bd = 8;
+    for (const i of this.cen.blds) { const b = s.b[i]; if (!b || !B[b.id].housing) continue; const d = Math.hypot((i % s.w) + 0.5 - a.x, ((i / s.w) | 0) + 0.5 - a.z); if (d < bd) { bd = d; best = i; } }
+    if (best < 0) return false;
+    a.tx = (best % s.w) + 0.5; a.tz = ((best / s.w) | 0) + 0.5; a.go = true; a.road = false; a.homing = true; a.wait = 0;
+    a.until = this.t + 30;   /* 着かないまま時間が過ぎたら片付ける */
+    return true;
+  }
   update(dt, sp, s, ox, oz, night = 0, rain = 0) {
     this.night = night; this.rain = rain;
     if (!s || !s.st) return;
@@ -334,7 +343,7 @@ export class Ambient {
     if (this.acc > 0.7) {
       this.acc = 0;
       const want = this.#census(s), have = {};
-      for (const a of this.list) have[a.slot] = (have[a.slot] || 0) + 1;
+      for (const a of this.list) if (!a.homing) have[a.slot] = (have[a.slot] || 0) + 1;   /* 帰る途中の人は数えない */
       for (const slot in want) {
         let n = Math.min(3, want[slot] - (have[slot] || 0));
         while (n-- > 0) this.#spawn(s, slot);
@@ -345,7 +354,7 @@ export class Ambient {
         const tile = Math.floor(a.z) * s.w + Math.floor(a.x);
         if (a.dead || a.hero) continue;
         if (a.until) { if (this.t > a.until) a.dead = this.t; continue; }
-        if (s.era > m.eraMax + (a.slot === 'person' ? 1 : 0) || (have[a.slot] || 0) > want[a.slot] + (this.night > 0.4 || this.rain > 0.6 ? 0 : 2) && rnd() < (this.night > 0.4 ? 0.35 : 0.2)) { a.dead = this.t; have[a.slot]--; }
+        if (s.era > m.eraMax + (a.slot === 'person' ? 1 : 0) || (have[a.slot] || 0) > want[a.slot] + (this.night > 0.4 || this.rain > 0.6 ? 0 : 2) && rnd() < (this.night > 0.4 ? 0.35 : 0.2)) { have[a.slot]--; if (!(a.slot === 'person' && (this.night > 0.4 || this.rain > 0.6) && this.#goHome(s, a))) a.dead = this.t; }
         else if ((a.slot === 'animal' && s.b[tile]) || (a.slot === 'farm' && (!s.b[a.home] || s.b[a.home].id !== 'farm')) || (a.slot === 'water' && s.terrain[tile] !== T.WATER)) a.dead = this.t;
       }
     }
@@ -386,6 +395,7 @@ export class Ambient {
         const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = a.speed * dt * mv * (a.flee > this.t ? 2.8 : a.slot === 'person' && !a.hero && this.rain > 0.6 ? 1.6 : 1);   /* 雨の中は小走り */
         if (d <= step || d < 1e-4) {
           a.x = a.tx; a.z = a.tz;
+          if (a.homing) { a.dead = this.t; continue; }   /* 家に着いた：戸口で消える */
           if (a.road) {
             if (rnd() < (a.slot === 'land' ? 0.04 : 0.12) || !s.b[a.rt] || !this.#nextRoad(s, a)) { a.go = false; a.wait = 1 + rnd() * 3; }
           } else if (a.slot === 'person' || a.slot === 'land') {
