@@ -232,7 +232,7 @@ function tell(key) {
   S.log(s, '🧑‍🔬', STORY.first[key], 'story');
 }
 /** battle.js の出来事を、画面と音に反映する */
-let hammerAt = 0, shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false, heatOn = false, heatAt = 0;
+let buildSndAt = 0, hammerAt = 0, shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false, heatOn = false, heatAt = 0;
 let hayashiAt = 0, hayashiN = 0, lastHeroPose = null, keepsakeN = 0, memKey = '';
 // 描き終えた石板はその場に残る（最大3つ。建物や道の上には残さない）。年が経つと、住民が花を供え、屋根をかける
 const MEM_YEARS = [12, 40];
@@ -1221,6 +1221,8 @@ function frame(now) {
   if (s && !s.raid?.live && !s.over && speed > 0 && $('#modal').hidden && performance.now() > drumAt && s.b.some((b) => b && b.fire)) { drumAt = performance.now() + 1100; sfx.crackle(); }
   if (s && !$('#hud').hidden) {
     /* 直している建物があれば、金づちの音（多いほど頻繁に） */
+    { const nb = s.b.reduce((n, q) => n + (q && q.id === 'site' && !(q.walk > 0) ? 1 : 0), 0);   /* 建設中の敷地からも金づちの音 */
+      if (nb && speed > 0 && !s.over && $('#modal').hidden && performance.now() > buildSndAt) { buildSndAt = performance.now() + (700 + Math.random() * 1300) / Math.min(3, nb); sfx.play('hammer', { vol: 0.26, rev: 0.25, jit: 0.15, pan: Math.random() * 1.2 - 0.6 }); } }
     if (view.war.scaf.size && speed > 0 && !s.over && $('#modal').hidden && performance.now() > hammerAt) { hammerAt = performance.now() + (900 + Math.random() * 1600) / Math.min(3, view.war.scaf.size); sfx.play('hammer', { vol: 0.3, rev: 0.25, jit: 0.12, pan: Math.random() * 1.2 - 0.6 }); if (Math.random() < 0.35) sfx.play('hammer', { vol: 0.24, at: 0.18, rev: 0.25, jit: 0.12 }); }
     sfx.ambient({ camps: (s.camps || []).length, dis: disNear(), rain: !!s.rainy, fire: s.b.some((b) => b && b.fire), era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
