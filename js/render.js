@@ -577,6 +577,15 @@ export class View {
       this.#emit(p, color, 0.22 + Math.random() * 0.2, 0.25 + Math.random() * 0.5, 0.7 + Math.random() * 0.6, 0.3);
     }
   }
+  /** 屋根の上に舞う紙吹雪（小さく、色とりどり。煙に見えない大きさ） */
+  cheer(x, y, n = 9) {
+    const p = new THREE.Vector3(), cols = ['#ff5d73', '#ffd166', '#ffffff', '#7bdff2', '#ff9ecb', '#9be564'];
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * 0.22;
+      p.set(x + 0.5 + this.ox + Math.cos(a) * r, 0.38 + Math.random() * 0.18, y + 0.5 + this.oz + Math.sin(a) * r);
+      this.#emit(p, cols[(Math.random() * cols.length) | 0], 0.045 + Math.random() * 0.03, 0.35 + Math.random() * 0.45, 0.9 + Math.random() * 0.7, 0.12);
+    }
+  }
   /** 花火を n 発、少しずつずらして上げる */
   fireworks(n = 6) {
     for (let i = 0; i < n; i++) this.fwQueue.push(this.time + i * 0.35 + Math.random() * 0.25);

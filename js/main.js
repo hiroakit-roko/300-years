@@ -619,7 +619,7 @@ function parade() {
     s.mods.push({ k: 'happy', add, until: s.tick + 60 });
     S.log(s, '🏮', `🏠${seen.size} 😊+${add}`, 'good');
     let k = 0;
-    for (const j of seen) setTimeout(() => view.burst(j % s.w, (j / s.w) | 0, 6, '#ffb347'), 300 + 250 * k++);
+    for (const j of seen) setTimeout(() => view.cheer(j % s.w, (j / s.w) | 0), 300 + 250 * k++);
   }
   return n;
 }
