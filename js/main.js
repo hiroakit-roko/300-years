@@ -325,7 +325,7 @@ function renderInfo() {
   const same = s.st.counts[b.id] || 0;
   let h = `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><button class="ibtn sm" data-act="close">✕</button></div>`;
   if (d.workers || d.need != null || d.power < 0 || d.cons) h += `<div class="eff"><i style="width:${Math.round(b.eff * 100)}%" class="${b.eff < 0.5 ? 'low' : ''}"></i></div>`;
-  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}${d.cat === 'house' && onRoute(sel.x, sel.y) ? '<span class="k plus" data-tip="parade">🏮</span>' : ''}${Bt.fireRisk(s, d, sel.x, sel.y) ? `<span class="k minus" data-tip="fire">🔥${Bt.fireRisk(s, d, sel.x, sel.y)}</span>` : ''}${b.rd ? `<span class="k plus" data-tip="road">🛣️+${Math.round(15 * s.st.flow)}%</span>` : ''}${d.tw ? (() => { const tr = Bt.towerRange(s, d, sel.x, sel.y); return `<span class="k ${tr.r > d.tw.r ? 'plus' : tr.r < d.tw.r ? 'minus' : ''}" data-tip="range">🎯${tr.r.toFixed(1)}${tr.mt ? ' ⛰️' : ''}${tr.fo ? ' 🌲' : ''}</span>`; })() : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div><div class="acts">`;
+  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}${(d.cat === 'house' || festive(d)) && onRoute(sel.x, sel.y) ? `<span class="k plus" data-tip="parade">🏮${festive(d) ? '+2' : ''}</span>` : ''}${Bt.fireRisk(s, d, sel.x, sel.y) ? `<span class="k minus" data-tip="fire">🔥${Bt.fireRisk(s, d, sel.x, sel.y)}</span>` : ''}${b.rd ? `<span class="k plus" data-tip="road">🛣️+${Math.round(15 * s.st.flow)}%</span>` : ''}${d.tw ? (() => { const tr = Bt.towerRange(s, d, sel.x, sel.y); return `<span class="k ${tr.r > d.tw.r ? 'plus' : tr.r < d.tw.r ? 'minus' : ''}" data-tip="range">🎯${tr.r.toFixed(1)}${tr.mt ? ' ⛰️' : ''}${tr.fo ? ' 🌲' : ''}</span>`; })() : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div><div class="acts">`;
   if (up) {
     h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<span class="cost">${costHTML(up.cost)}</span></button>`;
     if (same > 1) h += `<button data-act="upall" class="${up.ok ? '' : 'na'}">⬆×${same}</button>`;
@@ -632,20 +632,21 @@ function parade() {
   view.lanterns(rxy, rsec, isRd);
   view.stage.watchers(rxy, isRd, rsec);
   setTimeout(() => { if (s && !s.over) tell('parade'); }, 9000);   // 収穫祭の独白と重ならないよう、少しあとで
-  const seen = new Set();
+  const seen = new Set(), fun = new Set();   // 沿道の家と、祭りの場（幸福を生む文化の建物）
   for (const i of view.ambient.lastRoute || []) {
     const x = i % s.w, y = (i / s.w) | 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const j = (y + dy) * s.w + x + dx;
       if (s.b[j] && B[s.b[j].id].cat === 'house') seen.add(j);
+      else if (s.b[j] && festive(B[s.b[j].id])) fun.add(j);
     }
   }
-  const add = Math.min(10, Math.ceil(seen.size / 2));
+  const add = Math.min(15, Math.ceil(seen.size / 2) + fun.size * 2);
   if (add) {
     s.mods.push({ k: 'happy', add, until: s.tick + 60 });
-    S.log(s, '🏮', `🏠${seen.size} 😊+${add}`, 'good');
+    S.log(s, '🏮', `🏠${seen.size}${fun.size ? ` 🎭${fun.size}` : ''} 😊+${add}`, 'good');
     let k = 0;
-    for (const j of seen) { const at = 300 + 250 * k++; for (const w of [0, 900, 1800]) setTimeout(() => view.cheer(j % s.w, (j / s.w) | 0), at + w); }
+    for (const j of [...seen, ...fun]) { const at = 300 + 250 * k++; for (const w of [0, 900, 1800]) setTimeout(() => view.cheer(j % s.w, (j / s.w) | 0), at + w); }
   }
   return n;
 }
@@ -680,7 +681,7 @@ function onHover(x, y, px, py) {
     else txt = whyText(c, tool);
     if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) txt += ` 🔥${fr}`; else if (!d.well && !d.road && !d.wall && !d.tw && Bt.watered(s, x, y)) txt += ' 💧'; }
     // 行列の通り道に面した家
-    if (c.ok && d.cat === 'house' && onRoute(x, y)) txt += ' 🏮';
+    if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) txt += festive(d) ? ' 🏮+2' : ' 🏮';
     tip.className = c.ok ? 'ok' : 'bad';
   } else if (tool === 'plant') {
     view.setHover(x, y, S.canPlant(s, x, y) ? 'ok' : 'bad');
@@ -844,6 +845,8 @@ function popIcons(n) {
 }
 
 // ---------- 説明（カーソルを合わせると出る） ----------
+// 祭りの場になる建物：幸福を生む文化の建物（焚き火・神殿・劇場・公園など）
+const festive = (d) => d.cat === 'culture' && d.happy > 0;
 // 行列の通り道（いちばん遠い道の端から集落まで）に面しているか
 const onRoute = (x, y) => view.ambient.route(s).some((r) => Math.abs((r % s.w) - x) + Math.abs(((r / s.w) | 0) - y) === 1);
 function hintText(key) {
@@ -857,7 +860,7 @@ function hintText(key) {
   if (key === 'train') return '<b>訓練</b><p>兵を1体雇う。時代が進むと装備が自動で新しくなる。維持に食料や金がかかる。</p>';
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
   if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
-  if (key === 'parade') return '<b>🏮 沿道</b><p>祝いの行列が前を通る。収穫祭と時代が進んだとき、沿道の家2軒につき幸福+1（最大+10）。行列は集落からいちばん遠い道の端から来る。</p>';
+  if (key === 'parade') return '<b>🏮 沿道</b><p>祝いの行列が前を通る。収穫祭と時代が進んだとき、沿道の家2軒につき幸福+1、焚き火・神殿・劇場・公園など幸福を生む文化の建物は1軒で+2（合わせて最大+15）。行列は集落からいちばん遠い道の端から来る。</p>';
   if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+25%。</p>';
   if (key === 'season') { const q = SEASONS[S.season(s)]; return `<b>${q.icon} ${q.name}</b><p>${TIPS.season}</p>`; }
   if (key === 'range') return `<b>🎯 射程</b><p>${TIPS.range}</p>`;
