@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASONS, SEASON_TICKS } from './data.js';
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
+const DARK_WINDOW = WINDOW_MAT.clone(); DARK_WINDOW.emissiveIntensity = 0; DARK_WINDOW.color.set('#1b2634');   /* 停電した建物の窓 */
 import { terrR, inTerr, windOf, DISTRICT, gridTiles } from './sim.js';
 import { Ambient } from './ambient.js';
 import { Stage } from './stage.js';
@@ -399,6 +400,8 @@ export class View {
     // 稼働していない建物にアイコン
     for (const [i, m] of this.models) {
       const b = s.b[i], def = B[m.id];
+      /* 電気の届かない建物は、夜になっても窓が灯らない */
+      { const dark = !!b.nowire; if (!!m.dark !== dark) { m.dark = dark; const from = dark ? WINDOW_MAT : DARK_WINDOW, to = dark ? DARK_WINDOW : WINDOW_MAT; m.g.traverse((o) => { if (o.material === from) o.material = to; else if (Array.isArray(o.material)) o.material = o.material.map((q) => (q === from ? to : q)); }); } }
       let why = null;
       if (b.out || b.flood || b.dry || b.cold || b.panic || b.nowire) why = b.out ? '🚫' : b.flood ? '🌊' : b.dry ? '🏜️' : b.panic ? '📉' : b.nowire ? '🔌' : '❄️';
       else if (b.id === 'site' && b.wait) why = '💤';   /* 職人の順番待ち */   /* 領土の外・災害で止まっている */
