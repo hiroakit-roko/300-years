@@ -493,6 +493,17 @@ export function dispatch(s, id, x, y) {
 /** 建設を1秒ぶん進める。建ち上がった敷地は s.built に [タイル番号, 建物ID] を積む（画面と音のため） */
 /** 同時に動ける職人の組の数：時代と開拓地で増える。超えた敷地は順番待ち */
 export const crewCap = (s) => 2 + s.era + (s.claims ? s.claims.length : 0);
+/** 待っている敷地を列の先頭へ。組がふさがっていれば、いちばん後に始めた敷地と入れ替える（進みは残る） */
+export function rushSite(s, x, y) {
+  const b = s.b[y * s.w + x];
+  if (!b || b.id !== 'site' || !b.wait) return false;
+  b.n = (s.siteLo = (s.siteLo || 0) - 1);
+  if (crewBusy(s) >= crewCap(s)) {
+    const act = s.b.filter((o) => o && o.id === 'site' && !o.wait).sort((p, q) => (q.n || 0) - (p.n || 0))[0];
+    if (act) { act.wait = 1; act.walk = act.walk0 || 0; delete b.wait; }
+  } else delete b.wait;
+  return true;
+}
 export const crewBusy = (s) => s.b.reduce((n, b) => n + (b && b.id === 'site' && !b.wait ? 1 : 0), 0);
 function buildStep(s) {
   const rate = s.st?.wrc?.site ?? 1;

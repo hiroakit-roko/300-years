@@ -481,6 +481,7 @@ function renderInfo() {
     const t = Bt.trainInfo(s);
     h += `<button data-act="train" class="${t.ok ? '' : 'na'}" data-tip="train">${t.def.icon} ${t.def.name}<small>${t.n}/${t.cap}</small><span class="cost">${costHTML(t.def.cost)}${workHTML(1)}${trainHungry(t) ? '<b class="ng">⚠️🍖</b>' : ''}</span></button>`;
   }
+  if (b.id === 'site' && b.wait) h += '<button data-act="rush" data-tip="rush">⏫</button>';
   if (!d.fixed) h += '<button data-act="demolish" class="danger">🧨</button>';
   setHTML(el, h + '</div>');
 }
@@ -1019,6 +1020,7 @@ document.addEventListener('click', (e) => {
     else if (d.act === 'train') { const hungry = trainHungry(Bt.trainInfo(s)); const ok = Bt.train(s, sel.x, sel.y); if (ok && hungry && (s.hungryAt ?? -99) < s.tick - 60) { s.hungryAt = s.tick; S.log(s, '⚠️', '食料が尽きそうだ。尽きると人が減る', 'bad'); } return after(ok, 'train'); }
     else if (d.act === 'up') { const ok = S.upgrade(s, sel.x, sel.y); if (ok) view.burst(sel.x, sel.y, 12); return after(ok, 'upgrade'); }
     else if (d.act === 'upall') return after(S.upgradeAll(s, s.b[sel.y * s.w + sel.x].id) > 0, 'upgrade');
+    else if (d.act === 'rush') { if (S.rushSite(s, sel.x, sel.y)) { sfx.move(); view.sync(s); renderAll(); save(); } }
     else if (d.act === 'demolish') { S.demolish(s, sel.x, sel.y); sfx.boom(); view.burst(sel.x, sel.y, 20, '#8a8478'); sel = null; view.sync(s); renderAll(); save(); }
     renderInfo();
   }
@@ -1118,6 +1120,7 @@ function hintText(key) {
   if (key.startsWith('tech:')) return techHint(key.slice(5));
   if (key.startsWith('cat:')) { const c = key.slice(4), m = s.work?.[c] ?? 1, list = Object.values(B).filter((d) => d.cat === c && !d.site && S.unlocked(s, d.id)).map((d) => d.icon).slice(0, 12).join(' '); return `<b>${CATS[c].icon} ${CATS[c].name}</b><p>${CATS[c].tip}</p>${list ? `<p>${list}</p>` : ''}${m !== 1 ? `<p class="ng">${m ? '⏩ 残業中（働き手2倍・産出1.5倍）' : '⏸ 止めている'}</p>` : ''}`; }
   if (key === 'workmode') return '<b>👷 働き方</b><p>この分野の建物の働き方。⏸ 止める（働き手を使わない）／▶ ふつう／⏩ 残業（働き手2倍で産出1.5倍）。働き手が足りないときは、止める分野を選ぶ。</p>';
+  if (key === 'rush') return '<b>⏫ 先に建てる</b><p>この敷地を順番の先頭にする。職人の組がふさがっていれば、いちばん後に始めた敷地と入れ替わる（そちらは進みを残して待つ）。</p>';
   if (key === 'explore') return '<b>🧭 自動探索</b><p>いちばん近いまだ見ていない場所へ、自分で歩き続ける。敵に会うと戦う。体力が半分を切るか、行ける場所がなくなると集落へ戻る。地面を右クリックすると止まる。</p>';
   if (key === 'tool:plant') return `<b>🌱 植林</b><p>空いた草地を森にする（🍖${S.PLANT_COST.food}）。森は木材の採れる場所になり、竜巻を弱める。塔のまわりの森は射程を縮める。</p>`;
   if (key === 'tool:demolish') return '<b>🧨 撤去</b><p>建物を壊して空き地に戻す。費用の3割が戻る（建設中なら8割）。</p>';
