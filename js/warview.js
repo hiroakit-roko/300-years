@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createWar } from './war.js';
 import { createScene } from './scenes.js';
 import { createActor } from './life.js';
+import { createKeepsake } from './keepsake.js';
 import { BUILDINGS as B, UNITS, FOES } from './data.js';
 import { unitMaxHp, bldMaxHp, raidInfo } from './battle.js';
 
@@ -65,8 +66,11 @@ export class WarView {
       walk.scale.setScalar(1.15); pose.scale.setScalar(1.05);
       const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), new THREE.MeshBasicMaterial({ color: '#ffd166' }));
       mark.position.y = 0.3;
-      obj.add(walk, pose, mark);
-      obj.userData = { walk, pose, mark };
+      // 家族を思う姿：夜は写真、昼に長く立ち止まると石板の絵か、遠くを眺める
+      const keep = { photo: createKeepsake('hero_photo'), sketch: createKeepsake('hero_sketch'), wave: createKeepsake('hero_wave') };
+      for (const k of Object.values(keep)) { k.scale.setScalar(1.05); k.visible = false; }
+      obj.add(walk, pose, mark, ...Object.values(keep));
+      obj.userData = { walk, pose, mark, keep, still: 0 };
     } else obj = createWar(o.type);
     const sc = SC * (BIG[o.type] ? BIG[o.type] / 1.3 : 1);
     obj.scale.setScalar(sc);
@@ -89,8 +93,18 @@ export class WarView {
       const act = o.down ? 'idle' : o.act || 'idle';
       if (o.type === 'hero') {
         const u = obj.userData, moving = act === 'walk';
-        u.walk.visible = moving; u.pose.visible = !moving;
-        (moving ? u.walk : u.pose).userData.animate(this.t, true);
+        // 立ち止まって 6 秒で、夜は写真を見つめる。昼は 14 秒で絵か遠望（立ち止まるたびにどちらか）。侵攻中や倒れている間は出さない
+        if (moving || o.down || s.raid?.live) { u.still = 0; u.dayPose = null; } else u.still += dt;
+        let show = u.pose;
+        if (u.still > 6) {
+          if ((this.night || 0) > 0.5) show = u.keep.photo;
+          else if (u.still > 14) show = u.keep[u.dayPose ||= Math.random() < 0.5 ? 'sketch' : 'wave'];
+        }
+        u.walk.visible = moving;
+        for (const q of [u.pose, ...Object.values(u.keep)]) q.visible = !moving && q === show;
+        this.heroPose = moving ? 'walk' : show === u.pose ? 'note' : Object.keys(u.keep).find((k) => u.keep[k] === show);
+        this.heroObj = obj;
+        (moving ? u.walk : show).userData.animate(this.t, true);
         u.mark.position.y = 0.3 + Math.sin(this.t * 3) * 0.02; u.mark.rotation.y = this.t * 2;
         obj.rotation.x = o.down ? -Math.PI / 2 : 0;
         obj.position.y = o.down ? 0.04 : 0;

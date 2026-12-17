@@ -1064,6 +1064,7 @@ export class View {
         this.drift.material.opacity = this.driftK * (fly ? 0.7 + Math.sin(t * 3) * 0.3 : 1);
       }
     }
+    this.war.night = this.night || 0;
     this.ambient.update(dt, sp, this.s, this.ox, this.oz);
     this.stage.update(dt, sp, this.s, this.ox, this.oz, this.night);
     this.war.update(dt, sp, this.s, this.ox, this.oz, this.selUnits);
