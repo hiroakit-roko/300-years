@@ -386,6 +386,9 @@ export function audience(s, x, y) {
 }
 /** 水路沿いの家：水の流れる水路のとなりの家は、住める人数 +15% */
 export const CANAL_HOME = 0.15;
+export const CANAL_CRAFT = 0.15;
+/** 水路の水を使い、下流を濁らせる建物：工業の建物（木を切るだけの伐採所は除く） */
+export const usesCanal = (def) => !!def && def.id !== 'woodcutter' && districtKey(def) === 'craft';
 /** 獲物の取り合い：狩猟小屋・漁場は、2 マス以内に同じ建物があるほど獲れる量が減る（1 軒ごとに ×0.8、下限 ×0.5） */
 export const CROWD = { ids: ['hunter', 'fisher'], r: 2, per: 0.8, min: 0.5 };
 export function crowdOf(s, def, x, y) {
@@ -395,12 +398,12 @@ export function crowdOf(s, def, x, y) {
   return { n, mult: Math.max(CROWD.min, CROWD.per ** n) };
 }
 export function siteInfo(s, def, x, y) {
-  let need = 0, bonus = 0, ore = 0, nF = 0, nM = 0, nW = 0, nB = 0, nC = 0;
+  let need = 0, bonus = 0, ore = 0, nF = 0, nM = 0, nW = 0, nB = 0, nC = 0, nCw = 0;
   eachAdj(s, x, y, (i) => {
     const t = s.terrain[i], nb = s.b[i];
     if (t === T.FOREST && !nb) nF++; else if (t === T.MOUNTAIN) nM++; else if (t === T.WATER && !nb) nW++;
     if (nb && !B[nb.id].road && !B[nb.id].wall && !B[nb.id].canal) nB++;
-    if (nb && nb.wet) { nW++; nC++; if (def.adj && def.adj.t === T.WATER) bonus++; }   /* 水の流れる水路は水辺と同じ（水辺の都にも効く） */
+    if (nb && nb.wet) { nCw++; if (!nb.dirty) { nW++; nC++; if (def.adj && def.adj.t === T.WATER) bonus++; } }   /* 濁った水は、畑にも家にも効かない */   /* 水の流れる水路は水辺と同じ（水辺の都にも効く） */
     if (def.need != null && t === def.need) need++;
     if (def.adj) {
       const a = def.adj;
@@ -414,6 +417,7 @@ export function siteInfo(s, def, x, y) {
   if ((def.id === 'farm' || def.id === 'gatherer') && s.feat[y * s.w + x] === FEAT.FERTILE) m += 0.5;
   m = isHome(def) ? auraMult(s, def, x, y) : Math.max(0.2, m + auraMult(s, def, x, y) - 1);
   if (nC && isHome(def)) m *= 1 + CANAL_HOME;   /* 水の流れる水路に面した家は、住める人数が増える */
+  if (nCw && usesCanal(def)) m *= 1 + CANAL_CRAFT;   /* 工業は水路の水を使える（そのかわり下流を濁らせる） */
   if (def.id === 'farm' || def.id === 'gatherer') m *= SEASONS[season(s)].food;
   const rd = usesRoad(def) && roadLinked(s, x, y);
   const rdd = rd ? roadDist(s, x, y) : -1;
@@ -451,6 +455,14 @@ export function canalFlow(s) {
     const i = q[h], x = i % s.w, y = (i / s.w) | 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const nb = s.b[j]; if (nb && B[nb.id].canal && !nb.wet) { nb.wet = s.b[i].wet + 1; q.push(j); } }   /* wet = 水源からの段数（流れ込む順に見せる） */
   }
+  /* 濁り：動いている工業の建物（工房・採石場・工場・発電所など）のとなりの水路から、下流（水源から遠い側）へ濁った水が流れる */
+  const dq = [];
+  for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (!b) continue; if (B[b.id].canal) { delete b.dirty; continue; }
+    if (!usesCanal(B[b.id]) || b.site || b.ok === false || b.flood || b.out) continue;
+    eachAdj(s, i % s.w, (i / s.w) | 0, (j) => { const c = s.b[j]; if (c && c.wet && !c.dirty0) { c.dirty0 = 1; dq.push(j); } }); }
+  for (const j of dq) { delete s.b[j].dirty0; s.b[j].dirty = 1; }
+  for (let h = 0; h < dq.length; h++) { const i = dq[h], x = i % s.w, y = (i / s.w) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const nb = s.b[j]; if (nb && nb.wet > s.b[i].wet && !nb.dirty) { nb.dirty = 1; dq.push(j); } } }
 }
 /** (x,y) から r マス以内に水の流れる水路があるか */
 export function canalNear(s, x, y, r) {

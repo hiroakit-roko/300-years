@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASONS, SEASON_TICKS } from './data.js';
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
+const MUD = new THREE.Color(0.36, 0.27, 0.13);   /* 濁った水の色 */
 const DARK_WINDOW = WINDOW_MAT.clone(); DARK_WINDOW.emissiveIntensity = 0; DARK_WINDOW.color.set('#1b2634');   /* 停電した建物の窓 */
 import { terrR, inTerr, windOf, DISTRICT, gridTiles } from './sim.js';
 import { Ambient } from './ambient.js';
@@ -1272,7 +1273,7 @@ export class View {
     if (this.s) { let w = 0; for (const b of this.s.b) if (b && b.id === 'site' && !b.wait) w++; this.busy = (this.busy || 0) + (Math.min(1, w / 2) - (this.busy || 0)) * Math.min(1, dt * 2); }
     for (const [i, m] of this.models) {
       if (m.id === 'site') { const b = this.s && this.s.b[i]; if (b && b.id === 'site') { m.p = (m.p || 0) + (Math.min(1, b.t / b.need) - (m.p || 0)) * Math.min(1, dt * 1.5); m.g.userData.animate(t, m.p); } }
-      else if (B[m.id].canal) { const b = this.s && this.s.b[i], w = !!(b && b.wet); if (m.wet === undefined) m.wet = !!m.g.userData.wet0; if (m.wet !== w) { if (w && m.wetAt == null) m.wetAt = this.time + Math.min(4, (b.wet - 1) * 0.16); if (!w || this.time >= m.wetAt) { m.wet = w; m.wetAt = null; m.g.userData.setWet(w); if (w) this.burst(i % this.s.w, (i / this.s.w) | 0, 6, '#7fd0ff'); } } m.g.userData.animate(t, 1); }
+      else if (B[m.id].canal) { const b = this.s && this.s.b[i], w = !!(b && b.wet); if (m.wet === undefined) m.wet = !!m.g.userData.wet0; if (m.wet !== w) { if (w && m.wetAt == null) m.wetAt = this.time + Math.min(4, (b.wet - 1) * 0.16); if (!w || this.time >= m.wetAt) { m.wet = w; m.wetAt = null; m.g.userData.setWet(w); if (w) this.burst(i % this.s.w, (i / this.s.w) | 0, 6, '#7fd0ff'); } } m.g.userData.animate(t, 1); /* 濁った水は茶色に（描く直前に色を掛ける。水面の明滅は模型の側が毎コマ戻す） */ if (m.pool === undefined) { m.pool = null; m.g.traverse((o) => { if (o.isMesh && o.material && o.material.toneMapped === false) m.pool = o; }); if (m.pool) { const pm = m.pool; pm.onBeforeRender = () => { if (pm.userData.mud && pm.material.color.r > 0.8) pm.material.color.multiply(MUD); }; } } if (m.pool) { const mud = !!(b && b.dirty && m.wet); if (m.pool.userData.mud !== mud) { m.pool.userData.mud = mud; /* 水面の青は頂点の色なので、濁りのあいだは外して一色で塗る */ m.pool.material.vertexColors = !mud; m.pool.material.needsUpdate = true; } } }
       else if (m.anim) { if (B[m.id].hut) { const b = this.s && this.s.b[i]; m.rdy = (m.rdy ?? 1) + ((b && b.rt > 0 ? 0 : 1) - (m.rdy ?? 1)) * Math.min(1, dt * 2); m.g.userData.animate(t, m.rdy); } else m.g.userData.animate(t, m.id === 'center' ? 1 : m.id === 'lodge' ? (this.busy || 0) : this.alarm); }
     }
     this.build.update(dt * (sp > 0 ? Math.min(sp, 3) : 0), this.s, this.ox, this.oz);
