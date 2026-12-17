@@ -1,6 +1,7 @@
 // 街の情景：その場で演技する小さな場面（建設現場・踊り・祭り・露店など）を出し入れする（モデルは scenes.js）
 import * as THREE from 'three';
 import { SCENES as BASE, createScene as baseScene } from './scenes.js';
+import { DISTRICT_SCENES, createDistrictScene } from './scenes4.js';   /* Astra 6.3 作：街の種類ごとの情景 */
 import { createScene3 } from './scenes3.js';   /* Astra 6.3 作：季節・火事・喜ぶ人・来訪者 */
 import { createScene2 } from './scenes2.js';   /* Astra 6.3 作：等身のある人で作り直した情景 */
 import { SEASONAL, createSeasonal } from './seasonal.js';
@@ -9,8 +10,8 @@ import { CHEERS, createCheer } from './cheer.js';
 import { VISITS, createVisit } from './visit.js';
 import { SEASON_TICKS } from './data.js';
 // 季節の情景も同じ仕組みで扱う
-const SCENES = { ...BASE, ...SEASONAL, ...FIRESCENES, ...CHEERS, ...VISITS };
-const createScene = (id) => createScene3(id) || (VISITS[id] ? createVisit(id) : CHEERS[id] ? createCheer(id) : FIRESCENES[id] ? createFireScene(id) : SEASONAL[id] ? createSeasonal(id) : createScene2(id) || baseScene(id));
+const SCENES = { ...BASE, ...SEASONAL, ...FIRESCENES, ...CHEERS, ...VISITS, ...DISTRICT_SCENES };
+const createScene = (id) => (DISTRICT_SCENES[id] ? createDistrictScene(id) : null) || createScene3(id) || (VISITS[id] ? createVisit(id) : CHEERS[id] ? createCheer(id) : FIRESCENES[id] ? createFireScene(id) : SEASONAL[id] ? createSeasonal(id) : createScene2(id) || baseScene(id));
 const seasonOf = (s) => Math.floor(s.tick / SEASON_TICKS) % 4;
 import { TERRAIN as T, FEAT } from './data.js';
 import { inTerr } from './sim.js';
@@ -115,6 +116,10 @@ export class Stage {
       for (const i of fires) if (!used.has(i) && have('dance_fire') < 3) { used.add(i); this.#add('dance_fire', (i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, { tile: i, life: 25 + rnd() * 15, sc: 1.1 }); }
     }
     if (party || happy) { put('festival', free, party ? 3 : 1, { life: party ? this.party : 40 }); put('parade', free, party ? 3 : 1, { life: party ? this.party : 40 }); }
+    // 街の情景：街になった建物（b.dist）のとなりの空き地に、その街らしい人々を出す（昼だけ・街の種類ごとに2つまで）
+    if (night < 0.3) { const near = { know: [], gold: [], craft: [] };
+      for (const i of free) { const x = i % s.w, y = (i / s.w) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const d = s.b[ny * s.w + nx]?.dist; if (d && near[d.k]) { near[d.k].push(i); break; } } }
+      for (const id in DISTRICT_SCENES) { const k = DISTRICT_SCENES[id].district; if (near[k]?.length) put(id, near[k], 2, { life: 35 + rnd() * 25, sc: 1.1 }); } }
     if (markets.length) put('market_stall', free.filter((i) => markets.some((m) => Math.abs((m % s.w) - (i % s.w)) <= 2 && Math.abs(((m / s.w) | 0) - ((i / s.w) | 0)) <= 2)), Math.min(3, markets.length));
     // 季節の情景：その季節のものから、昼に2〜3か所
     if (night < 0.3) { const se = seasonOf(s); for (const id in SEASONAL) if (SEASONAL[id].season === se) put(id, id === 'splash' ? (shore.length ? shore : free) : free, 1, { life: 30 + rnd() * 20 }); }
