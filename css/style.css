@@ -431,3 +431,9 @@ body.cine #dis { display: none; }
   #side { top: max(88px, var(--topB, 88px)); }
   #crisis { top: max(86px, var(--topB, 86px)); }
 }
+/* 物語の吹き出しが中央の危機の帯（PC）や左の列（スマホ）にかからない幅にする */
+@media (min-width: 721px) { .toast.story { max-width: min(320px, calc(50vw - 160px)); } }
+@media (max-width: 720px) { #toasts { left: 124px; } #toasts .toast { max-width: 100%; box-sizing: border-box; } }
+/* 危機の帯：数字が大きくなっても中で折り返さない */
+#crisis { width: max-content; max-width: calc(100vw - 16px); box-sizing: border-box; }
+#crisis .cn > * { white-space: nowrap; }
