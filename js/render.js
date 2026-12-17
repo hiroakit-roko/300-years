@@ -533,6 +533,7 @@ export class View {
     // 住民・動物・乗り物
     this.ambient = new Ambient(this.scene, matchMedia('(pointer: coarse)').matches);
     this.haul = new Haul(this.scene, matchMedia('(pointer: coarse)').matches);
+    this.haul.onDrop = (x, z) => this.burst(Math.floor(x), Math.floor(z), 3, '#e8d2a0');   /* 荷を下ろしたときの小さな土ぼこり */
     this.stage = new Stage(this.scene, matchMedia('(pointer: coarse)').matches);
     this.war = new WarView(this.scene, this);
     this.dis = new DisasterView(this.scene);

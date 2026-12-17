@@ -1,12 +1,25 @@
 // 荷を運ぶ人：生産の建物から、いちばん近い倉庫か集落へ荷を担いで歩き、空手で戻る（見た目だけ。資源の計算は変えない）
 // 模型は porter.js（Astra 6.3 作）
 import * as THREE from 'three';
-import { BUILDINGS as B } from './data.js';
+import { BUILDINGS as B, TERRAIN as T } from './data.js';
 import { createPorter } from './porter.js';
 
 const rnd = Math.random;
 const KIND = (def) => (!def.prod || def.fixed ? null : def.prod.wood ? 'wood' : def.prod.stone ? 'stone' : def.prod.food ? 'food' : def.prod.gold ? 'goods' : null);
 export const HAUL = { max: 14, reach: 10, sc: 1.45, heavy: 0.4, light: 0.62 };
+
+/** 歩ける所だけを通る道筋（マスの列）。建物・水・山は避け、道と橋は通れる。見つからなければ null */
+function route(s, from, to, limit = 260) {
+  const pass = (i) => { const b = s.b[i]; if (b) return !!(B[b.id].road || B[b.id].bridge); const tt = s.terrain[i]; return tt !== T.WATER && tt !== T.MOUNTAIN; };
+  const prev = new Map([[from, -1]]), q = [from];
+  for (let h = 0; h < q.length && h < limit; h++) {
+    const i = q[h], x = i % s.w, y = (i / s.w) | 0;
+    /* 道のマスを先に調べる：同じ歩数なら道を通る */
+    const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [x + dx, y + dy]).filter(([nx, ny]) => nx >= 0 && ny >= 0 && nx < s.w && ny < s.h).map(([nx, ny]) => ny * s.w + nx).sort((a, b2) => (s.b[b2] ? 1 : 0) - (s.b[a] ? 1 : 0));
+    for (const j of nb) { if (prev.has(j)) continue; if (j === to) { const out = [j]; let c = i; while (c !== -1) { out.push(c); c = prev.get(c); } return out.reverse(); } if (!pass(j)) continue; prev.set(j, i); q.push(j); }
+  }
+  return null;
+}
 
 export class Haul {
   constructor(scene, lowEnd) { this.g = new THREE.Group(); scene.add(this.g); this.list = []; this.k = lowEnd ? 0.5 : 1; this.t = 0; this.acc = 0; }
@@ -23,9 +36,12 @@ export class Haul {
       const x = (i % s.w) + 0.5, z = ((i / s.w) | 0) + 0.5; let best = -1, bd = HAUL.reach;
       for (const j of dst) { const d = Math.hypot((j % s.w) + 0.5 - x, ((j / s.w) | 0) + 0.5 - z); if (d < bd) { bd = d; best = j; } }
       if (best < 0 || bd < 1.6) continue;
+      const path = route(s, i, best); if (!path || path.length < 3) continue;
       const obj = createPorter(KIND(B[s.b[i].id]), s.era || 0); if (!obj) return;
       obj.userData.setLoaded?.(true); obj.scale.setScalar(0.01); this.g.add(obj);
-      this.list.push({ obj, from: i, x, z, hx: x, hz: z, tx: (best % s.w) + 0.5, tz: ((best / s.w) | 0) + 0.5, back: false, born: this.t, ph: rnd() * 9 });
+      /* 出発は職場の戸口（道筋の2マス目との境）、終点は倉庫の手前 */
+      const pts = path.map((j) => [(j % s.w) + 0.5, ((j / s.w) | 0) + 0.5]); pts[0] = [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2]; const L = pts.length - 1; pts[L] = [(pts[L][0] + pts[L - 1][0]) / 2, (pts[L][1] + pts[L - 1][1]) / 2];
+      this.list.push({ obj, from: i, x: pts[0][0], z: pts[0][1], pts, at: 1, tx: pts[1][0], tz: pts[1][1], back: false, born: this.t, ph: rnd() * 9 });
       return;
     }
   }
@@ -39,10 +55,11 @@ export class Haul {
       const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = (a.back ? HAUL.light : HAUL.heavy) * dt * mv;
       if (a.dead) { const f = 1 - (this.t - a.dead) / 0.35; if (f <= 0) { this.g.remove(o); this.list.splice(k, 1); continue; } o.scale.setScalar(Math.max(0.01, f) * HAUL.sc); }
       else {
-        if (d <= Math.max(step, 0.3)) {
-          if (a.back) a.dead = this.t;
-          else { a.back = true; a.tx = a.hx; a.tz = a.hz; o.userData.setLoaded?.(false); this.onDrop?.(a.x, a.z); }
-        } else { a.x += dx / d * step; a.z += dz / d * step; o.rotation.y = Math.atan2(dx, dz); }
+        if (d <= Math.max(step, 0.05)) {
+          a.at += a.back ? -1 : 1;
+          if (a.at >= a.pts.length) { a.back = true; a.at = a.pts.length - 2; o.userData.setLoaded?.(false); this.onDrop?.(a.x, a.z); }
+          if (a.at < 0) a.dead = this.t; else { a.tx = a.pts[a.at][0]; a.tz = a.pts[a.at][1]; }
+        } else { a.x += dx / d * step; a.z += dz / d * step; let df = Math.atan2(dx, dz) - o.rotation.y; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI; o.rotation.y += df * Math.min(1, dt * 8 * Math.max(mv, 0.5)); }
         o.scale.setScalar(Math.min(1, Math.max(0.01, (this.t - a.born) / 0.35)) * HAUL.sc);
       }
       o.position.set(a.x + ox, 0, a.z + oz);
