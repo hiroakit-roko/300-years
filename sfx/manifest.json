@@ -1652,5 +1652,31 @@
   "rmsDb": -24.4,
   "note": "a house door closes at dusk (second take: with the latch dropping)",
   "gain": 1.25
+ },
+ "haul_stone": {
+  "files": [
+   "haul_stone.m4a"
+  ],
+  "lumina": [
+   "rock-pile-impact"
+  ],
+  "sec": 0.514,
+  "peakDb": -3,
+  "rmsDb": -30.3,
+  "note": "a carried stone block is set down on the pile",
+  "gain": 1.25
+ },
+ "haul_sack": {
+  "files": [
+   "haul_sack.m4a"
+  ],
+  "lumina": [
+   "grain-sack-set-off-a-shoulder"
+  ],
+  "sec": 0.699,
+  "peakDb": -2.8,
+  "rmsDb": -21.5,
+  "note": "a sack of grain comes off a shoulder onto the ground",
+  "gain": 1.19
  }
 }

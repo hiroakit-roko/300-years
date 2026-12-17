@@ -41,7 +41,7 @@ export class Haul {
       obj.userData.setLoaded?.(true); obj.scale.setScalar(0.01); this.g.add(obj);
       /* 出発は職場の戸口（道筋の2マス目との境）、終点は倉庫の手前 */
       const pts = path.map((j) => [(j % s.w) + 0.5, ((j / s.w) | 0) + 0.5]); pts[0] = [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2]; const L = pts.length - 1; pts[L] = [(pts[L][0] + pts[L - 1][0]) / 2, (pts[L][1] + pts[L - 1][1]) / 2];
-      this.list.push({ obj, from: i, x: pts[0][0], z: pts[0][1], pts, at: 1, tx: pts[1][0], tz: pts[1][1], back: false, born: this.t, ph: rnd() * 9 });
+      this.list.push({ obj, kind: KIND(B[s.b[i].id]), from: i, x: pts[0][0], z: pts[0][1], pts, at: 1, tx: pts[1][0], tz: pts[1][1], back: false, born: this.t, ph: rnd() * 9 });
       return;
     }
   }
@@ -57,7 +57,7 @@ export class Haul {
       else {
         if (d <= Math.max(step, 0.05)) {
           a.at += a.back ? -1 : 1;
-          if (a.at >= a.pts.length) { a.back = true; a.at = a.pts.length - 2; o.userData.setLoaded?.(false); this.onDrop?.(a.x, a.z); }
+          if (a.at >= a.pts.length) { a.back = true; a.at = a.pts.length - 2; o.userData.setLoaded?.(false); this.onDrop?.(a.x, a.z, a.kind); }
           if (a.at < 0) a.dead = this.t; else { a.tx = a.pts[a.at][0]; a.tz = a.pts[a.at][1]; }
         } else { a.x += dx / d * step; a.z += dz / d * step; let df = Math.atan2(dx, dz) - o.rotation.y; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI; o.rotation.y += df * Math.min(1, dt * 8 * Math.max(mv, 0.5)); }
         o.scale.setScalar(Math.min(1, Math.max(0.01, (this.t - a.born) / 0.35)) * HAUL.sc);
