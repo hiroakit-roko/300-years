@@ -176,6 +176,13 @@ function drawMini(now) {
   const r = Bt.raidInfo(s);
   for (const c of s.camps || []) { dot(c.x + 0.5, c.y + 0.5, '#200808', 7); dot(c.x + 0.5, c.y + 0.5, Math.floor(now / 400) % 2 ? '#ff4040' : '#ff9a6a', 5); }
   for (const f of s.foes || []) dot(f.x, f.y, '#ff4040', 2.5);
+  /* 災害：点滅する橙の点（竜巻・吹雪は動く。洪水・干ばつ・疫病はマスごと） */
+  for (const d of Dz.active(s)) {
+    const c = Math.floor(now / 300) % 2 ? '#ffb45a' : '#fff0c8';
+    if (d.tiles) { for (const q of d.tiles) dot(q[0] + 0.5, q[1] + 0.5, d.k === 'flood' ? '#58b7ff' : '#d8b878', 2); }
+    else if (d.sick) { for (const key in d.sick) dot((+key % s.w) + 0.5, ((+key / s.w) | 0) + 0.5, '#c8e060', 3); }
+    else { dot(d.x, d.y, '#3a2410', 7); dot(d.x, d.y, c, 5); }
+  }
   // いま見ている場所
   // 画面の四隅が地面に当たる点を結ぶ（ズームや回転に追従。地平線より上は遠くの点で代用）
   const c = view.pickPoint(innerWidth / 2, innerHeight / 2);
