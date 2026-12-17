@@ -1660,9 +1660,9 @@
   "lumina": [
    "rock-pile-impact"
   ],
-  "sec": 0.514,
-  "peakDb": -3,
-  "rmsDb": -30.3,
+  "sec": 0.672,
+  "peakDb": -3.3,
+  "rmsDb": -29.8,
   "note": "a carried stone block is set down on the pile",
   "gain": 1.25
  },
