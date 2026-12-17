@@ -12,14 +12,15 @@ const wetSeen = new WeakMap();
 function canalFx() {
   let n = 0; for (const b of s.b) if (b && b.wet) n++;
   const was = wetSeen.get(s); wetSeen.set(s, n);
-  if (was != null && n > was) sfx.play('splash', { vol: 0.6, rev: 0.3, gap: 1 });
+  if (was != null && n > was) { sfx.play('splash', { vol: 0.6, rev: 0.3, gap: 1 }); tell('canal'); }
+  if (s.era >= 4 && s.tick % 5 === 0 && s.b.some((b) => b && b.nowire)) tell('nowire');
 }
 function districtFx() {
   let seen = distSeen.get(s); const first = !seen; if (!seen) distSeen.set(s, seen = new Map());
   const fresh = [];
   for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && b.dist) { if ((seen.get(i) || 0) < b.dist.add) fresh.push(i); seen.set(i, b.dist.add); } else if (seen.has(i)) seen.delete(i); }
   if (first || !fresh.length) return;
-  sfx.play('district', { vol: 0.9, rev: 0.25, gap: 1.5 });
+  sfx.play('district', { vol: 0.9, rev: 0.25, gap: 1.5 }); tell('district');
   fresh.slice(0, 8).forEach((i, n) => setTimeout(() => { if (!s || !s.b[i] || !s.b[i].dist) return; const k = S.DISTRICT[s.b[i].dist.k]; view.burst(i % s.w, (i / s.w) | 0, 12, k.color); view.popIcon(i, k.icon); }, n * 130));
 }
 const DIS_TIP = { panic: '集落から道で遠い（10マスより先・道なし）商いの建物が、ほとんど稼げなくなる。市場や貯蔵庫の中継は効かない。', tornado: '領土を横切り、通り道の建物を壊す。森は風よけになり、木をなぎ倒すたびに弱まる。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。主人公がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
@@ -409,7 +410,7 @@ function disEvents() {
       { const d = e.d, mv = e.k === 'tornado' || e.k === 'blizzard', off = mv ? 0 : 0.5;
         view.direct({ get x() { return d.x + off; }, get z() { return d.y + off; } }, e.k === 'tornado' ? 14 : e.k === 'meteor' ? 10 : 8.5, e.k === 'tornado' ? Math.min(40, d.life) : e.k === 'meteor' ? 9 : e.k === 'quake' ? 9 : 14, 4); } if (e.d.x != null && e.k !== 'drought') view.war.flag?.(e.d.x, e.d.y, view.ox, view.oz); }
     else if (e.t === 'end') { if (e.k !== 'meteor') sfx.disEnd(e.k); renderDis(); }
-    else if (e.t === 'scar') { e.tiles.forEach(([tx, ty], n) => setTimeout(() => { view.burst(tx, ty, 14, e.k === 'flood' ? '#8fe07a' : '#ffd27a'); view.popIcon(ty * s.w + tx, e.k === 'flood' ? '🌱' : '⛏️'); }, 500 + n * 180)); setTimeout(() => sfx.play(e.k === 'flood' ? 'silt' : 'ore_find', { vol: 0.8, rev: 0.3 }), 500); }
+    else if (e.t === 'scar') { tell('scar'); e.tiles.forEach(([tx, ty], n) => setTimeout(() => { view.burst(tx, ty, 14, e.k === 'flood' ? '#8fe07a' : '#ffd27a'); view.popIcon(ty * s.w + tx, e.k === 'flood' ? '🌱' : '⛏️'); }, 500 + n * 180)); setTimeout(() => sfx.play(e.k === 'flood' ? 'silt' : 'ore_find', { vol: 0.8, rev: 0.3 }), 500); }
     else if (e.t === 'hit') {
       sfx.disHit(e.k, e.big);
       if (e.k === 'quake') { view.shake(e.big ? 1.6 : 0.8); view.burst(e.x, e.y, e.big ? 40 : 16, '#a89878'); }
