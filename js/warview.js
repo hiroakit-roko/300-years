@@ -265,6 +265,10 @@ export class WarView {
       r.visible = !!u;
       if (u) { r.position.set(u.x + ox, 0.03, u.y + oz); r.scale.setScalar(1 + Math.sin(this.t * 5) * 0.06); }
     });
+    /* 十字砲火で足が止まっている敵：黄色い輪が縮みながら点滅する */
+    { const pin = (s.foes || []).filter((f) => f.pin > 0 && !f.dead && fogVis(s, f.x, f.y)); this.pinRings ||= [];
+      while (this.pinRings.length < Math.min(24, pin.length)) { const r = new THREE.Mesh(this.ringGeo, (this.pinMat ||= new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.95, depthTest: false }))); r.renderOrder = 4; this.g.add(r); this.pinRings.push(r); }
+      this.pinRings.forEach((r, k) => { const f = pin[k]; r.visible = !!f; if (f) { r.position.set(f.x + ox, 0.035, f.y + oz); r.scale.setScalar(1.25 + Math.sin(this.t * 14 + k) * 0.22); } }); }
     /* 大侵攻の入り口：予告のあいだ、赤い輪が脈打つ */
     { const c = s.crises && s.crises[0], gs = (s.horde && s.horde.gates) || (c && c.from) || [];
       this.gateRings ||= [];
