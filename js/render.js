@@ -8,6 +8,7 @@ const DARK_WINDOW = WINDOW_MAT.clone(); DARK_WINDOW.emissiveIntensity = 0; DARK_
 import { terrR, inTerr, windOf, DISTRICT, gridTiles } from './sim.js';
 import { Ambient } from './ambient.js';
 import { Stage } from './stage.js';
+import { Haul } from './haul.js';
 import { WarView } from './warview.js';
 import { createWar } from './war.js';
 import { createExtra } from './extra.js';
@@ -159,7 +160,7 @@ export class View {
     for (const m of this.models.values()) this.bgroup.remove(m.g);
     this.models.clear();
     if (this.marks) { for (const m of this.marks.values()) this.scene.remove(m.g); this.marks.clear(); }
-    this.ambient.reset(); this.stage.reset(); this.war.reset(); this.dis.clear(); this.build.clear(); this.cachev.clear();
+    this.ambient.reset(); this.stage.reset(); this.haul.reset(); this.war.reset(); this.dis.clear(); this.build.clear(); this.cachev.clear();
     this.terrU.value.set(s.cx + 0.5 + this.ox, s.cy + 0.5 + this.oz, terrR(s));
     this.claimR = [];
     this.#buildTerrain(s);
@@ -531,6 +532,7 @@ export class View {
     this.scene.add(this.clouds);
     // 住民・動物・乗り物
     this.ambient = new Ambient(this.scene, matchMedia('(pointer: coarse)').matches);
+    this.haul = new Haul(this.scene, matchMedia('(pointer: coarse)').matches);
     this.stage = new Stage(this.scene, matchMedia('(pointer: coarse)').matches);
     this.war = new WarView(this.scene, this);
     this.dis = new DisasterView(this.scene);
@@ -1272,6 +1274,7 @@ export class View {
     this.war.night = this.night || 0;
     this.ambient.update(dt, sp, this.s, this.ox, this.oz, this.night || 0, this.wxKind !== 'snow' ? this.wetK || 0 : 0);
     this.stage.update(dt, sp, this.s, this.ox, this.oz, this.night);
+    this.haul.update(dt, sp, this.s, this.ox, this.oz, this.night || 0, this.wxKind !== 'snow' ? this.wetK || 0 : 0);
     if (this.s) { this.fogT = (this.fogT || 0) - dt; if (this.fogT <= 0) { this.fogT = 0.15; Fog.update(this.s); } this.fogv.update(dt, this.s, this.ox, this.oz); }
     this.cachev.update(dt, this.s, this.ox, this.oz);
     this.war.update(dt, sp, this.s, this.ox, this.oz, this.selUnits);

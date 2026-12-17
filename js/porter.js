@@ -1,0 +1,615 @@
+// Town miniatures. As in war3.js, +Z is forward and a tile is 1000 model units.
+import * as THREE from 'three';
+
+const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
+export const PORTER_KINDS = ['wood', 'stone', 'food', 'goods'];
+
+const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
+const red=0xe23732, navy=0x233d6c, cyan=0x52f6ff, violet=0x7043a3, plum=0x462f69;
+const oak=0x603a29, wood=0x9f5931, honey=0xd69a55, bone=0xffdfad, bronze=0xbb7639;
+const white=0xfff5dd, gold=0xf4b842, skin=0xefac79, orange=0xff6921;
+const leather=0x432e28, teal=0x168f87;
+const cloth = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03});
+const metal = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.48,metalness:.38});
+// The wagon spokes are single quads, visible from either side of the axle.
+const wheelMetal = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.28,side:THREE.DoubleSide});
+const cache = new Map();
+
+// Bake the cross sections into a single buffer for each independently moving piece.
+// Caps can be omitted where a cuff, joint or another section covers the opening.
+class Part {
+  positions = [];
+  colors = [];
+  color = new THREE.Color();
+
+  face(c,a,b,d,e) {
+    const rgb = this.color.setHex(c).toArray();
+    this.positions.push(...a,...b,...d);
+    this.colors.push(...rgb,...rgb,...rgb);
+    if (e) {
+      this.positions.push(...a,...d,...e);
+      this.colors.push(...rgb,...rgb,...rgb);
+    }
+  }
+
+  loft(c,rings,caps=true,capColor) {
+    const first=rings[0], last=rings.at(-1);
+    const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
+    for(let k=0;k<rings.length-1;k++) {
+      const a=rings[k], b=rings[k+1], n=Math.max(a.length,b.length);
+      for(let i=0;i<n;i++) {
+        const j=(i+1)%n, color=tint(k,i);
+        if(a.length===1) this.face(color,a[0],b[j],b[i]);
+        else if(b.length===1) this.face(color,a[i],a[j],b[0]);
+        else this.face(color,a[i],a[j],b[j],b[i]);
+      }
+    }
+    if(caps && caps!=='end')
+      for(let i=2;i<first.length;i++) this.face(capColor??tint(0,0),first[0],first[i],first[i-1]);
+    if(caps && caps!=='start')
+      for(let i=2;i<last.length;i++) this.face(capColor??tint(rings.length-2,0),last[0],last[i-1],last[i]);
+  }
+
+  // Y sections [height, half width, half depth, forward shift, lateral shift].
+  profile(c,x,z,n,sections,caps=true) {
+    this.loft(c,sections.map(([y,w,d=w,dz=0,dx=0])=>w===0 ? [[x+dx,y,z+dz]] :
+      Array.from({length:n},(_,i)=>{
+        const a=tau*(i+.5)/n;
+        return [x+dx+w*sin(a),y,z+dz+d*cos(a)];
+      })),caps);
+  }
+
+  // Z sections [depth, half width, half height, rise].
+  barrel(c,x,y,n,sections,caps=true) {
+    this.loft(c,sections.map(([z,w,h=w,dy=0])=>w===0 ? [[x,y+dy,z]] :
+      bore(x,y+dy,z,1,n).map(([u,v])=>[x+(u-x)*w,y+dy+(v-y-dy)*h,z])),caps);
+  }
+
+  box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
+    this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
+      v.set(i*w/2,s*h/2,j*d/2).applyEuler(rot);
+      return [x+v.x,y+v.y,z+v.z];
+    })));
+  }
+
+  beam(c,a,b,r,end=r,n=4,caps=true,capColor) {
+    const v = new THREE.Vector3(), dir = new THREE.Vector3().fromArray(b).sub(v.fromArray(a)).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+    const ring = ([x,y,z],radius) => Array.from({length:n},(_,i) => {
+      const angle = (i+.5)*tau/n;
+      v.set(radius*sin(angle),0,radius*cos(angle)).applyQuaternion(q);
+      return [x+v.x,y+v.y,z+v.z];
+    });
+    this.loft(c,[ring(a,r),end ? ring(b,end) : [b]],caps,capColor);
+  }
+
+  // Small painted details on a forward-facing surface.
+  patch(c,x,y,z,w,h) {
+    this.face(c,[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]);
+  }
+
+  diamond(c,x,y,z,w,h) {
+    this.face(c,[x,y-h/2,z],[x+w/2,y,z],[x,y+h/2,z],[x-w/2,y,z]);
+  }
+
+  finish() {
+    if(!this.positions.length) return null;
+    const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
+    g.setAttribute('position',p);
+    g.computeVertexNormals();
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    const {min,max}=g.boundingBox, norm=g.attributes.normal;
+    for(let i=0;i<p.count;i++) {
+      const h=(p.getY(i)-min.y)/(max.y-min.y || 1);
+      const shade=.81+.23*h+.11*norm.getY(i)+.035*norm.getX(i);
+      for(let j=0;j<3;j++) this.colors[3*i+j]*=shade;
+    }
+    g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    return g;
+  }
+}
+
+function bore(x,y,z,r,n) {
+  return Array.from({length:n},(_,i) => {
+    const a = tau*(i+.5)/n;
+    return [x+r*cos(a),y+r*sin(a),z];
+  });
+}
+
+// Working clothes and cadence from life2. Use the same dye on the return trip.
+const outfits = ['caveman','villager_ancient','villager_ancient','farmer','worker','worker','citizen','astronaut'];
+const cadence = [9.36,10.14,10.14,9.1,11.44,11.44,10.92,8.06];
+const dye=[teal,0xb4483b,0x45669f,0xd78a35];
+const fur=[0xad6339,0x72432c,0xcf9358,0x584042];
+const skins=[skin,0x955335,0xc68154,0xf6c59b], hairs=[oak,ink,leather,0xae6b32];
+
+// Hip at 78, knee at 42, ankle at 10. A slight stagger also reads at rest.
+// The boot and the hand are baked into their respective lower limbs in crowds.
+function legs(part,pants,boots,trim,stagger=7) {
+  for(const s of sides) {
+    const name=s<0?'left':'right';
+    const kneeZ=2-s*stagger;
+    const thigh=part(name,s*10,78);
+    thigh.profile(pants,0,0,5,[[-40,7,8,kneeZ,s],[-14,10,10,kneeZ*.3],[4,9,10]],'start');
+    const shin=part(name+'Knee',s,-36,kneeZ,name);
+    shin.profile([boots,boots,trim],0,0,5,
+      [[-42,10,16,4],[-35,9,13,2],[-29,7,8,-2],[3,8,9]]);
+  }
+}
+
+// A cut hairline: high at the brow, low at the nape, with locks over the ears.
+function face(p,complexion,hair,wild=false,hat=false) {
+  p.profile((k,i)=>hat && k && i>=1 && i<=3 ? hair : complexion,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
+  for(const s of sides) {
+    p.diamond(ink,5*s,11,13,4,4);
+    p.face(hair,[5*s-3,14,13],[5*s+3,14,13],[8*s,15.5,11]);
+  }
+  p.beam(complexion,[0,11,11],[0,8,16],2.8,0,4,false);
+  if(hat) return;
+  const ring=(y,w,d)=>Array.from({length:8},(_,i)=>{
+    const a=tau*(i+.5)/8;
+    return [w*sin(a),y??(cos(a)>.5?17:cos(a)>0?10:wild?-4:4),d*cos(a)-1];
+  });
+  p.loft(hair,[ring(null,13,15),ring(20,14,16),ring(26,8,9)],'end');
+  if(wild) p.profile(hair,0,7,5,[[-6,0,0,4],[3,10,8],[7,10,7]],false);
+}
+
+function headwear(p,id,c,complexion,hair) {
+  if(id==='astronaut') {
+    p.profile([iron,white,white,white],0,0,8,[[-10,17],[-5,22],[9,25],[21,20],[26,11]]);
+    p.barrel([iron,bronze,gold],0,7,8,[[8,24,18],[18,23,17],[27,18,13],[31,10,8]],'end');
+    p.patch(white,-6,12,31.2,7,2);
+    return;
+  }
+  const wild=id==='caveman';
+  const bare=wild||id==='villager_ancient'||id==='citizen';
+  face(p,complexion,hair,wild,!bare);
+
+  switch(id) {
+    case 'farmer':
+      p.profile([honey,bone,oak,honey],0,0,8,[[14,44],[17,45],[20,21],[26,19],[33,12]]);
+      break;
+    case 'worker':
+      p.profile([orange,gold,gold],0,3,8,[[14,24,32],[18,25,33],[20,19,22,-3],[30,11,13,-4]]);
+      p.beam(gold,[0,30,-11],[0,29,15],4);
+      break;
+    case 'villager_ancient':
+      p.profile(gold,0,-1,7,[[16,15,17],[19,15,17]],false);
+      break;
+  }
+}
+
+function clothes(p,id,c,shirt) {
+  switch(id) {
+    case 'caveman':
+      p.profile([oak,honey],0,0,7,[[35,26,18],[46,30,20],[54,15,13]],false);
+      for(let i=-2;i<=2;i++) p.beam(i%2?honey:oak,[i*8,39,16-Math.abs(i)*2],[i*9,28+i%2*5,17-Math.abs(i)*2],5,0,3,false);
+      p.diamond(bone,0,41,19,7,13);
+      break;
+    case 'villager_ancient':
+      p.face(bone,[-16,48,14],[-5,34,17],[4,39,17],[-7,52,14]);
+      p.face(bone,[-5,34,17],[10,16,15],[18,21,14],[4,39,17]);
+      p.diamond(gold,-10,46,16,9,10);
+      break;
+    case 'worker': case 'farmer':
+      for(const s of sides) p.beam(bone,[s*15,50,11],[s*9,23,14],3.3,3.3,4,false);
+      p.patch(navy,0,22,15,24,18);
+      p.patch(steel,0,25,15.4,14,2);
+      break;
+    case 'citizen':
+      p.profile(white,0,0,6,[[27,23,17],[33,24,18]],false);
+      p.profile(shirt,0,-12,6,[[35,14,9],[46,21,15],[54,17,11]]);
+      break;
+    case 'astronaut':
+      p.box(steel,0,27,-25,39,52,22);
+      p.box(c,0,33,17,27,16,6);
+      p.patch(silver,-4,34,20.2,12,7);
+      p.profile(c,0,0,7,[[48,21],[53,20]],false);
+      break;
+  }
+}
+
+// A single rigid skin keeps all ten life2 pivots at the cost of one draw.
+// Bake each part in the neutral pose, retaining its own colour gradient.
+function figure(id,v) {
+  const joints=[], offsets={root:new THREE.Vector3()};
+  function part(name,x,y,z=0,parent='root') {
+    offsets[name]=new THREE.Vector3(x,y,z).add(offsets[parent]);
+    const shape=new Part();
+    joints.push({name,x,y,z,parent,shape});
+    return shape;
+  }
+  const wild=id==='caveman', long=id==='villager_ancient', suit=id==='astronaut';
+  const c=dye[v], complexion=skins[v], shirt=wild?fur[v]:suit?white:c;
+  const boots=wild?oak:suit?iron:leather;
+  legs(part,wild?complexion:long||suit?shirt:navy,boots,wild?complexion:boots);
+  const p=part('body',0,78), head=part('head',0,56,2,'body');
+  p.profile([shirt,leather,shirt,shirt,shirt],0,0,6,
+    [[long?-38:-13,long?32:27,long?27:21],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
+  p.patch(gold,0,12,14.4,9,5);
+  p.profile(complexion,0,1,5,[[51,8],[61,8]],false);
+  headwear(head,id,c,complexion,hairs[v]);
+  clothes(p,id,c,shirt);
+  for(const s of sides) {
+    const side=s<0?'L':'R', sleeve=wild?complexion:shirt, hand=suit?ink:complexion;
+    part('arm'+side,25*s,46,0,'body').profile([sleeve,suit?c:sleeve],0,0,5,
+      [[-34,7],[-9,10],[6,8,8,0,-s*3]],'end');
+    // Sibling pivots let the two-bone solver work entirely in torso space.
+    part('wrist'+side,25*s,15,0,'body').profile([hand,hand,wild?oak:sleeve,sleeve],0,0,4,
+      [[-37,4,5],[-30,7,9],[-24,6],[-15,10],[3,9]]);
+  }
+
+  const positions=[], normals=[], colors=[], indices=[], weights=[];
+  const bones=joints.map(({shape,...joint},i)=>{
+    const piece=shape.finish(), {x,y,z}=offsets[joint.name];
+    piece.translate(x,y,z);
+    const {position,normal,color}=piece.attributes;
+    positions.push(...position.array);
+    normals.push(...normal.array);
+    colors.push(...color.array);
+    for(let j=0;j<position.count;j++) {
+      indices.push(i,0,0,0);
+      weights.push(1,0,0,0);
+    }
+    return joint;
+  });
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(indices,4));
+  geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
+  return {geo,bones};
+}
+
+// The cut faces, fruit and coloured seals point up or out towards the town camera.
+function log(p,a,b,r,bark) {
+  p.beam(bark,a,b,r,r*.92,6,true,0xf2bc73);
+}
+
+function fruit(p,x,y,z,r,c) {
+  p.profile(c,x,z,4,[[y-r,0],[y,r,r],[y+r*.86,0]],false);
+}
+function basket(p,x,y,z) {
+  p.profile([0xc98237,honey,oak],x,z,7,[[y-31,17],[y-13,23],[y-4,25],[y,25]]);
+  fruit(p,x-10,y,z-8,13,red);
+  fruit(p,x+9,y+1,z-7,13,0x7fbd38);
+  fruit(p,x-9,y,z+10,12,gold);
+  fruit(p,x+10,y,z+9,13,0xf14927);
+  fruit(p,x,y+8,z,12,orange);
+  p.beam(0x519237,[x,y+12,z],[x-14,y+25,z+4],6,0,4,false);
+  p.beam(0xa6cb36,[x,y+10,z],[x+8,y+29,z-2],6,0,4,false);
+}
+
+function boulder(p,x,y,z,w,h,d) {
+  // Uneven shoulders, a chipped corner and a broad, pale fracture plane.
+  p.profile([0x707988,0x929dac,0xb5bfca],x,z,7,
+    [[y, w*.82,d*.84],[y+6,w,d],[y+h-9,w*.97,d,2,-2],[y+h,w*.73,d*.68,1,3]]);
+  p.face(0xd9dee2,[x-6,y+h+.1,z+6],[x+6,y+h+.1,z+2],[x-9,y+h+.1,z-5]);
+}
+
+// Hand targets are in torso coordinates. A missing target leaves that arm free.
+function carry(p,kind,era) {
+  if(era<2) {
+    if(kind==='wood') {
+      log(p,[25,60,-59],[25,60,53],11,wood);
+      log(p,[45,60,-51],[45,60,60],11,oak);
+      log(p,[35,77,-54],[35,77,48],11,0xb56a35);
+      for(const z of [-31,29])
+        p.barrel(bone,35,66,7,[[z-2,23,22],[z+2,23,22]],false);
+      return {lean:.12,roll:.085,right:[37,47,30]};
+    }
+    if(kind==='stone') {
+      boulder(p,0,8,35,34,42,22);
+      return {lean:-.21,left:[-23,9,42],right:[23,9,42]};
+    }
+    if(kind==='food') {
+      basket(p,29,23,33);
+      return {lean:-.07,roll:.11,right:[34,-6,34],left:[8,15,40]};
+    }
+    // Rolled hides on a dyed cloth bundle.
+    p.profile([plum,violet,plum],0,32,6,[[4,23,15],[11,32,20],[33,32,20],[38,25,15]]);
+    for(const s of sides) {
+      p.beam(s<0?0x995038:honey,[-31,43,32+s*9],[31,43,32+s*9],10,9,6);
+      p.box(bone,s*16,28,32,5,51,38);
+    }
+    p.diamond(gold,0,23,50,13,17);
+    return {lean:-.12,left:[-18,4,38],right:[18,4,38]};
+  }
+  if(kind==='wood') {
+    p.box(oak,0,-10,-38,58,7,41);
+    for(const s of sides) {
+      p.box(wood,20*s,24,-20,7,73,7);
+      p.beam(honey,[18*s,52,-20],[18*s,49,13],4);
+      p.beam(bone,[18*s,49,13],[15*s,8,15],4);
+    }
+    for(let i=0;i<6;i++) {
+      const x=(i%3-1)*18, z=i<3?-33:-50;
+      // Leave clearance for the farmer's brim on the inner row.
+      const top=era===3 && i<3 ? 51+3*i : 58+(i*11)%21;
+      log(p,[x,-7,z],[x+2,top,z-5],10,[oak,wood,0xbe753c][i%3]);
+    }
+    for(const y of [8,43]) p.box(bone,0,y,-41,57,4,44);
+    return {lean:.32,left:[-18,32,16],right:[18,32,16]};
+  }
+  const food=kind==='food';
+  p.beam(wood,[-80,51,-9],[80,51,-9],5,5,5);
+  for(const s of sides) {
+    const x=s*70;
+    if(food) basket(p,x,3,-9);
+    else boulder(p,x,-30,-9,25,36,21);
+    for(const f of sides)
+      p.beam(bone,[x,51,-9],[x,food?-1:-31,-9+f*21],2.7,2.7,3,false);
+    if(!food) p.box(oak,x,-31,-9,31,4,46);
+  }
+  return {lean:.1,left:[-70,24,2],right:[70,24,2]};
+}
+
+// Cart coordinates are relative to the middle of the deck, +Z ahead of the pusher.
+const deckY=50, deckZ=106, radius=23, forkZ=52;
+function axle(x,r,n=8) {
+  return Array.from({length:n},(_,i) => [x,r*cos(tau*i/n),r*sin(tau*i/n)]);
+}
+
+function wheels(p,barrow,early) {
+  if(barrow) {
+    p.loft([steel,ink,steel],[axle(-8,15),axle(-8,radius),axle(8,radius),axle(8,15)]);
+    p.beam(iron,[-16,0,0],[16,0,0],7);
+    return;
+  }
+  p.beam(iron,[-48,0,0],[48,0,0],5,5,4,false);
+  for(const s of sides) {
+    const rim=(x,r)=>{
+      const ring=axle(s*x,r);
+      return s<0?ring.reverse():ring;
+    };
+    p.loft([ink,early?honey:steel],[rim(38,radius),rim(49,radius),rim(49,17)],false);
+    for(let i=0;i<6;i++) {
+      const a=i*PI/3;
+      const spoke=(d,w)=>[s*47,d*cos(a)-s*w*sin(a),d*sin(a)+s*w*cos(a)];
+      p.face(early?wood:iron,spoke(0,-3),spoke(18,-2),spoke(18,2),spoke(0,3));
+    }
+    p.beam(bronze,[s*44,0,0],[s*54,0,0],7,5,3,'end');
+  }
+}
+
+function chassis(p,barrow,era) {
+  const hover=era>=6, early=era<4;
+  p.box(hover?iron:early?oak:steel,0,-5,0,74,10,84);
+  for(const s of sides) {
+    p.beam(early?wood:iron,[s*25,39,-67],[s*25,-6,-31],5,5,4,'start');
+    if(hover) {
+      p.profile([navy,cyan,navy],s*35,0,4,[[-26,10,40],[-11,20,55],[-5,20,55],[-2,13,47]]);
+    } else if(barrow) {
+      p.beam(iron,[s*11,-6,20],[s*11,radius-deckY,forkZ],5);
+      p.box(steel,s*35,10,0,5,26,82,0,0,-s*.21);
+    } else {
+      p.beam(early?oak:iron,[s*30,-7,0],[s*30,radius-deckY,0],8,6,4,false);
+    }
+  }
+  if(barrow) p.box(iron,0,10,40,70,26,5,.19);
+}
+
+// Broad binding strips span the top and both sides of a stack.
+function strap(p,c,z,w,h) {
+  const strip=x=>[[x,0,z-3],[x,h,z-3],[x,h,z+3],[x,0,z+3]];
+  const [a,b,d,e]=strip(w), [f,g,i,j]=strip(-w);
+  p.face(c,a,b,d,e);
+  p.face(c,j,i,g,f);
+  p.face(c,g,i,d,b);
+}
+function freight(p,kind,era) {
+  const hover=era>=6;
+  if(era<4) {
+    // Brass-bound travelling chest.
+    p.box(plum,0,18,0,64,36,68);
+    p.barrel(violet,0,36,8,[[-34,35,15],[34,35,15]]);
+    for(const s of sides) p.box(gold,s*21,25,0,5,51,70);
+    p.box(bronze,0,33,35,13,16,3);
+    p.patch(ink,0,33,37,4,8);
+  } else if(kind==='wood') {
+    if(hover) {
+      for(const z of [-33,33]) p.box(oak,0,4,z,74,8,10);
+      p.box(honey,0,10,0,74,5,86);
+    }
+    const base=hover?12:0, h=hover?19:12;
+    for(let i=0;i<6;i++) {
+      const x=(i%3-1)*22, z=i%2?2:-2;
+      p.box([0xbd713a,honey,wood,0xdc9853,0xb66b33,0xf0b66c][i],x,base+(i<3 ? .5 : 1.5)*h,z,21,h,hover?97:116);
+    }
+    for(const z of [-30,30]) strap(p,hover?iron:leather,z,33,base+2*h+.6);
+  } else if(kind==='stone') {
+    if(hover) {
+      p.box(iron,0,15,0,66,30,74);
+      p.box(steel,0,30,0,71,7,79);
+      for(let i=0;i<6;i++)
+        p.box([0xbac1c6,0x94a1af,0xd4d9de][i%3],
+          21*(i%3-1),41,i<3?-18:18,19,16,34);
+    } else {
+      for(const s of sides) {
+        p.box(0x838f9d,0,11,18*s,61,22,35);
+        p.box(s<0?0xadb6c2:0xc7cdd5,15*s,33,0,29,22,65);
+      }
+    }
+  } else if(kind==='food') {
+    if(hover) {
+      p.box(0x448038,0,16,0,68,32,76);
+      for(const s of sides) p.box(0x95bf3e,0,32,s*37,70,7,5);
+      for(let i=0;i<9;i++)
+        fruit(p,21*(i%3-1),34+i%2*5,23*(Math.floor(i/3)-1),14,
+          [red,gold,0x86c334,orange][i%4]);
+      for(const s of sides) p.beam(0x78b934,[0,40,0],[s*16,61,s*9],9,0,4,false);
+    } else {
+      for(const s of sides) {
+        const x=s*16,z=s*13,h=s<0?49:59;
+        p.profile([s<0?0xe1b053:bone,s<0?honey:0xecd094,0x51832b,gold],x,z,5,
+          [[0,17,22],[22,21,29],[h-6,7,9],[h,6],[h+7,12]],'end');
+        p.diamond(0x548634,x,23,z+24,15,19);
+      }
+    }
+  } else if(hover) {
+    for(const s of sides) {
+      const x=17*s;
+      p.box(s<0?plum:violet,x,26,0,32,52,70);
+      p.box(0x9875ce,x,52,0,33,7,72);
+      p.box(gold,x,54,0,10,5,74);
+      p.patch(white,x,36,35.5,13,10);
+    }
+  } else {
+    p.box(violet,0,22,-19,63,44,38);
+    p.box(gold,0,23,-19,7,45,40);
+    p.profile([wood,iron,honey,iron,wood],0,20,6,
+      [[0,17],[9,21],[14,21],[37,21],[42,21],[49,17]],'end');
+  }
+}
+
+function build(kind,era) {
+  const person=figure(outfits[era],(PORTER_KINDS.indexOf(kind)+era)%4);
+  const load=new Part();
+  if(era<2 || (era<4 && kind!=='goods')) {
+    const pose=carry(load,kind,era);
+    return {person,pose,load:load.finish()};
+  }
+  const barrow=kind==='stone' && era<6;
+  const cart=new Part(), axle=new Part();
+  chassis(cart,barrow,era);
+  if(era<6) wheels(axle,barrow,era<4);
+  freight(load,kind,era);
+  return {person,pose:{lean:era>=6 ? .14 : .24},load:load.finish(),
+    cart:cart.finish(),wheels:axle.finish(),wheelZ:barrow?forkZ:0};
+}
+
+// The same outward elbow pole as life2's hand solver. The centre of the palm
+// is 30 below the elbow. Free arms use the original shoulder and wrist swings.
+const downAxis=new THREE.Vector3(0,-1,0);
+function armSolver(upper,lower,s,grip) {
+  const hand=new THREE.Vector3(), direction=new THREE.Vector3(), bend=new THREE.Vector3();
+  const axis=new THREE.Vector3(), inverse=new THREE.Quaternion();
+  function bone(node,from,to,length) {
+    axis.subVectors(to,from);
+    node.scale.y=axis.length()/length;
+    node.quaternion.setFromUnitVectors(downAxis,axis.normalize());
+  }
+  return function solve(loaded,swing,body,cart) {
+    if(cart) {
+      // Move the grip from the sprung deck back into the leaning torso's space.
+      hand.set(25*s,35,-64).applyQuaternion(cart.quaternion).add(cart.position)
+        .sub(body.position).applyQuaternion(inverse.copy(body.quaternion).invert());
+    } else if(loaded && grip) {
+      hand.fromArray(grip);
+    } else {
+      upper.scale.y=lower.scale.y=1;
+      upper.rotation.set(.06-s*swing,0,s*.1);
+      lower.position.set(0,-31,0).applyQuaternion(upper.quaternion).add(upper.position);
+      lower.quaternion.copy(upper.quaternion);
+      lower.rotateX(-.33+s*.13*swing);
+      return;
+    }
+    direction.subVectors(hand,upper.position);
+    const d=direction.length()*.5;
+    direction.normalize();
+    bend.set(s*.75,-1,-.68);
+    bend.addScaledVector(direction,-bend.dot(direction)).normalize();
+    lower.position.copy(upper.position).addScaledVector(direction,d)
+      .addScaledVector(bend,Math.sqrt(Math.max(0,31*31-d*d)));
+    bone(upper,upper.position,lower.position,31);
+    bone(lower,lower.position,hand,30);
+  };
+}
+
+// Fold the knees under weight while retaining the stagger and foot roll.
+// Project both segments separately to keep the supporting sole at ground level.
+function strideLeg(leg,knee,angle,lift,moving,flex) {
+  const swing=angle+(moving?Math.atan2(knee.position.z-2,36):0);
+  const thigh=swing-.34*lift-flex*.55, shin=thigh+.82*lift+flex;
+  leg.rotation.x=thigh;
+  knee.rotation.x=shin-thigh;
+  const sole=shin>0?4+16*cos(PI/5):-12;
+  const contact=36*cos(thigh)+knee.position.z*sin(thigh)+42*cos(shin)+sole*sin(shin);
+  leg.position.y=contact+(flex?7:5)*lift;
+}
+
+function bind(r,data,model,era) {
+  const {pose,wheelZ}=model;
+  const left=armSolver(r.armL,r.wristL,-1,pose.left);
+  const right=armSolver(r.armR,r.wristR,1,pose.right);
+  const stride=outfits[era]==='villager_ancient' ? .34 : .44;
+  let loaded=true, time=0, walking=false;
+  data.animate=(t,moving)=>{
+    time=t;
+    walking=moving;
+    const phase=t*cadence[era]*(loaded ? .86 : 1);
+    const step=moving?sin(phase):0, lift=moving?cos(phase):0;
+    const reach=step*stride*(loaded ? .67 : 1), flex=loaded ? .43 : 0;
+    strideLeg(r.left,r.leftKnee,-reach,Math.max(0,lift),moving,flex);
+    strideLeg(r.right,r.rightKnee,reach,Math.max(0,-lift),moving,flex);
+    const dip=4*step*step, breath=sin(3*t);
+    r.body.position.y=(loaded?74:78)-dip+1.1*breath;
+    const lean=loaded ? pose.lean+.006*dip : moving ? .085 : 0;
+    const roll=loaded ? pose.roll??0 : 0;
+    r.body.rotation.set(lean+.018*sin(2*t),(loaded?-.06:-.13)*step,
+      roll+.026*step+.016*sin(1.9*t));
+    r.head.rotation.set(.035*cos(2*t)-r.body.rotation.x,
+      .11*step+(moving||loaded ? .08 : .48)*sin(1.47*t)*cos(.58*t),0);
+
+    if(r.cart) {
+      const pitch=moving ? .018*sin(2*phase) : 0;
+      r.cart.rotation.x=pitch;
+      r.cart.position.set(0,deckY+(r.wheels?wheelZ*sin(pitch):3*sin(3.7*t)),deckZ);
+      r.load.position.y=moving ? .85*step*step : 0;
+      if(r.wheels && moving) r.wheels.rotation.x=t*(loaded?290:380)/radius;
+    }
+    const swing=moving?step*(loaded ? .24 : .42):.045*sin(2.2*t);
+    left(loaded,swing,r.body,r.cart);
+    right(loaded,swing,r.body,r.cart);
+  };
+  data.setLoaded=value=>{
+    loaded=!!value;
+    r.load.visible=loaded;
+    data.animate(time,walking);
+  };
+  data.animate(0,false);
+}
+
+export function createPorter(kind,era) {
+  if(!PORTER_KINDS.includes(kind)) return null;
+  era=Math.min(7,Math.max(0,Math.floor(era)||0));
+  const key=kind+era;
+  if(!cache.has(key)) cache.set(key,build(kind,era));
+  const model=cache.get(key);
+  const group=new THREE.Group(), root=new THREE.Group(), r={};
+  const person=new THREE.SkinnedMesh(model.person.geo,cloth);
+  person.name='porter';
+  person.castShadow=true;
+  r.root=person;
+  const bones=model.person.bones.map(({name,x,y,z,parent})=>{
+    const joint=new THREE.Bone();
+    joint.name=name;
+    joint.position.set(x,y,z);
+    r[parent].add(joint);
+    r[name]=joint;
+    return joint;
+  });
+  person.bind(new THREE.Skeleton(bones));
+  root.add(person);
+  root.scale.setScalar(.001);
+  group.add(root);
+  function mesh(name,parent,material) {
+    const node=new THREE.Mesh(model[name],material);
+    node.name=name;
+    node.castShadow=true;
+    parent.add(node);
+    r[name]=node;
+  }
+  if(model.cart) mesh('cart',root,era>=4?metal:cloth);
+  if(model.wheels) {
+    mesh('wheels',root,wheelMetal);
+    r.wheels.position.set(0,radius,deckZ+model.wheelZ);
+  }
+  mesh('load',r.cart||r.body,cloth);
+  bind(r,group.userData,model,era);
+  group.updateMatrixWorld(true);
+  return group;
+}
