@@ -416,6 +416,20 @@ export function siteInfo(s, def, x, y) {
   return { ok: def.need == null || need > 0, m, rd, rdd, led, dist };
 }
 
+/** 送電：電気は発電所から GRID_R マス以内か、発電所と道でつながった建物にしか届かない */
+export const GRID_R = 5;
+export function wired(s, x, y) {
+  let any = false, roadPlant = false;
+  for (let i = 0; i < s.b.length; i++) {
+    const b = s.b[i];
+    if (!b || !(B[b.id].power > 0)) continue;
+    any = true;
+    const px = i % s.w, py = (i / s.w) | 0;
+    if (Math.hypot(px - x, py - y) <= GRID_R) return true;
+    if (!roadPlant && roadLinked(s, px, py)) roadPlant = true;
+  }
+  return !any || (roadPlant && roadLinked(s, x, y));
+}
 // ---------- 集計 ----------
 export function recalc(s) {
   const fx = emptyFx();
@@ -442,7 +456,7 @@ export function recalc(s) {
     b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
-    if (def.power < 0) powerD -= def.power;
+    if (def.power < 0) { if (wired(s, i % s.w, (i / s.w) | 0)) { delete b.nowire; powerD -= def.power; } else b.nowire = 1; }
   }
   // 労働配分: 分野ごとに 0=停止 1=通常 2=残業（人員2倍・産出1.5倍）。食料から順に人を割り当てる
   s.work ||= {};
@@ -470,7 +484,7 @@ export function recalc(s) {
   for (const b of s.b) {
     if (!b) continue;
     const def = B[b.id];
-    b.e0 = (b.ok ? 1 : 0) * wOf(def) * (def.power < 0 ? pr : 1) * (b.dry ? 0.4 : 1) * (b.cold ? 0.3 : 1) * (b.panic ? 0.1 : 1);   /* 干ばつ・吹雪 */
+    b.e0 = (b.ok ? 1 : 0) * wOf(def) * (def.power < 0 ? (b.nowire ? 0 : pr) : 1) * (b.dry ? 0.4 : 1) * (b.cold ? 0.3 : 1) * (b.panic ? 0.1 : 1);   /* 干ばつ・吹雪 */
     b.eff = b.e0 * (def.cons ? b.cr ?? 1 : 1);
     amenity += (def.happy || 0) * b.eff * (def.id === 'temple' ? fx.mult.temple || 1 : 1);
     defense += (def.defense || 0) * b.eff;
