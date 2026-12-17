@@ -510,7 +510,7 @@ function renderInfo() {
   el.hidden = !b;
   document.body.classList.toggle('infoOpen', !!b);
   // 選んだ塔の射程を地面に出す（建設中のプレビューが優先）
-  if (!hoverRange) { if (b && B[b.id].well) view.showRange(sel.x, sel.y, Bt.WELL_R + 0.5, true); else if (b && B[b.id].tw) { const tr = Bt.towerRange(s, B[b.id], sel.x, sel.y); view.showRange(sel.x, sel.y, tr.r, tr.r >= B[b.id].tw.r); } else view.showRange(0, 0, null); }
+  if (!hoverRange) { if (b && B[b.id].well) view.showRange(sel.x, sel.y, Bt.WELL_R + 0.5, true); else if (b && b.id === 'campfire') view.showRange(sel.x, sel.y, Dz.WARM_R + 0.5, true); else if (b && B[b.id].tw) { const tr = Bt.towerRange(s, B[b.id], sel.x, sel.y); view.showRange(sel.x, sel.y, tr.r, tr.r >= B[b.id].tw.r); } else view.showRange(0, 0, null); }
   if (!b) { sel = null; return; }
   const d = B[b.id], out = S.outputOf(s, b), up = S.upgradeInfo(s, sel.x, sel.y);
   const chips = [];
@@ -930,7 +930,7 @@ function onHover(x, y, px, py) {
   routeHint();
   const tip = $('#tip');
   if (x == null || !B[tool]) view.showAura([], null);
-  if (hoverRange && !(x != null && (B[tool]?.tw || B[tool]?.well || B[tool]?.shelter))) { hoverRange = false; view.showRange(0, 0, null); }
+  if (hoverRange && !(x != null && (B[tool]?.tw || B[tool]?.well || B[tool]?.shelter || tool === 'campfire'))) { hoverRange = false; view.showRange(0, 0, null); }
   view.showCrewLine(null);
   if (x == null) { view.setHover(null); tip.hidden = true; return; }
   const i = y * s.w + x;
@@ -942,6 +942,7 @@ function onHover(x, y, px, py) {
     if (d.tw) { const tr = Bt.towerRange(s, d, x, y); view.showAura([], null); view.showRange(x, y, tr.r, tr.r >= d.tw.r); hoverRange = true; }
     else if (d.shelter) { view.showAura([], null); view.showRange(x, y, Dz.SHELTER_R + 0.5, true); hoverRange = true; }
     else if (d.well) { view.showAura([], null); view.showRange(x, y, Bt.WELL_R + 0.5, true); hoverRange = true; }
+    else if (d.id === 'campfire') { view.showRange(x, y, Dz.WARM_R + 0.5, true); hoverRange = true; }   /* 火のそば：吹雪でも凍らない範囲 */
     else view.showAura(au, S.auraOf(d) || d.cat === 'wonder' || (d.housing && !d.fixed) ? { x, y, r: S.AURA_R, good: S.auraOf(d) >= 0 } : null);
     if (c.ok && d.tw) { const tr = Bt.towerRange(s, d, x, y); txt = `🎯${tr.r.toFixed(1)}` + (tr.mt ? ` ⛰️+${(tr.mt * 0.8).toFixed(1)}` : '') + (tr.fo ? ` 🌲-${(tr.fo * 0.3).toFixed(1)}` : ''); }
     else if (c.ok) txt = (Math.abs(c.m - 1) > 0.001 ? `×${c.m.toFixed(2)}` : '') + (au.some((q) => q.d > 0) ? ` ▲${au.filter((q) => q.d > 0).length}` : '') + (au.some((q) => q.d < 0) ? ` ▼${au.filter((q) => q.d < 0).length}` : '');
