@@ -376,6 +376,14 @@ export function districtOf(s, def, x, y) {
   const tier = DISTRICT_AT.find(([n]) => seen.size >= n);
   return tier ? { k, n: seen.size, add: tier[1] } : null;
 }
+/** 獲物の取り合い：狩猟小屋・漁場は、2 マス以内に同じ建物があるほど獲れる量が減る（1 軒ごとに ×0.8、下限 ×0.5） */
+export const CROWD = { ids: ['hunter', 'fisher'], r: 2, per: 0.8, min: 0.5 };
+export function crowdOf(s, def, x, y) {
+  if (!CROWD.ids.includes(def.id)) return { n: 0, mult: 1 };
+  let n = 0;
+  for (let dy = -CROWD.r; dy <= CROWD.r; dy++) for (let dx = -CROWD.r; dx <= CROWD.r; dx++) { if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && b.id === def.id) n++; }
+  return { n, mult: Math.max(CROWD.min, CROWD.per ** n) };
+}
 export function siteInfo(s, def, x, y) {
   let need = 0, bonus = 0, ore = 0, nF = 0, nM = 0, nW = 0, nB = 0;
   eachAdj(s, x, y, (i) => {
@@ -411,6 +419,7 @@ export function siteInfo(s, def, x, y) {
   }
   const dist = districtOf(s, def, x, y);
   if (dist) m *= 1 + dist.add;
+  m *= crowdOf(s, def, x, y).mult;   /* 同じ猟場・漁場を分け合う */
   const h = heroOf(s);
   const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
   if (led) m *= 1.25;
