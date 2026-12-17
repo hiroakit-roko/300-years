@@ -20,7 +20,7 @@ body[data-tool]:not([data-tool=""]) #view { cursor: crosshair; }
 
 /* ---- 上部バー ---- */
 #ctl { position: fixed; top: 8px; right: 10px; display: flex; gap: 6px; z-index: 2; }
-#top { position: fixed; top: 0; left: 0; right: 250px; display: flex; gap: 5px; align-items: center; padding: 8px 10px; flex-wrap: wrap; pointer-events: none; }
+#top { position: fixed; top: 0; left: 0; right: 322px; display: flex; gap: 5px; align-items: center; padding: 8px 10px; flex-wrap: wrap; pointer-events: none; }
 #top > * { pointer-events: auto; }
 .chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 9px; border-radius: 15px; background: var(--bg); backdrop-filter: blur(8px); border: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chip b { font-weight: 650; }
