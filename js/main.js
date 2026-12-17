@@ -101,6 +101,14 @@ function defChips(def) {
   else if (!def.road && !def.bridge && !def.wall && def.need == null && !def.water) out.push('<span class="rk"><i></i>🌊</span>');
   if (def.id === 'farm' || def.id === 'gatherer') out.push('<span class="rk"><i class="no"></i>🏜️</span>');
   if (def.housing && !def.fixed) out.push('<span class="rk">💧✖🤒</span>');
+  /* 置き方で効き目が変わるものの手がかり（くわしくは札の説明と、置くときの印で） */
+  if (def.pollution > 0) out.push('<span class="rk">💨→🏠🌾✖</span>');                    /* 煙は風下の家と食料を悪くする */
+  if (def.power < 0) out.push('<span class="rk">⚡🛣️/⭕5</span>');                          /* 発電所から道づたいか 5 マス以内 */
+  if (def.power > 0) out.push('<span class="rk">⚡→🛣️ ⭕5</span>');
+  { const dk = S.districtKey(def); if (dk) out.push(`<span class="rk">${S.DISTRICT[dk].icon}×3 +15%</span>`); }   /* 3 軒つなぐと街 */
+  if (def.canal) out.push('<span class="rk">🌊→💧→🌾</span>');                              /* 水辺からつなぐ */
+  if (def.tw) out.push('<span class="rk">🧱🎯+</span>');                                     /* 壁のとなりで射程が伸びる */
+  if (def.gar && Bt.roleOf(def.gar) === 'ranged') out.push('<span class="rk">🧱🎯+1</span>');  /* 壁のとなりで物陰から撃つ */
   return out;
 }
 
