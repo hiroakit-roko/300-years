@@ -387,6 +387,18 @@ export function audience(s, x, y) {
 /** 水路沿いの家：水の流れる水路のとなりの家は、住める人数 +15% */
 export const CANAL_HOME = 0.15;
 export const CANAL_CRAFT = 0.15;
+/** 日陰：背の高い建物の北側（画面の奥）は日が当たらない。畑・採集場・公園・低い家は効き目が落ちる */
+export const SHADE = { cut: 0.12, tall: { apartment: 1, factory: 1, coalplant: 1, fusion: 1, depot: 1, spacecenter: 1, tower: 2, castle: 2, cathedral: 2, pyramid: 2 }, low: { farm: 1, gatherer: 1, park: 1, tent: 1, hut: 1, stonehouse: 1 } };
+/** (x,y) が日陰か：南（y+1、高い建物なら y+2 も）に背の高い建物がある */
+export function shadedAt(s, x, y) {
+  for (let d = 1; d <= 2; d++) { const ny = y + d; if (ny >= s.h) break; const b = s.b[ny * s.w + x]; if (b && !b.site && (SHADE.tall[b.id] || 0) >= d) return true; }
+  return false;
+}
+/** 背の高い建物 id を (x,y) に置いたとき、日陰に入る畑・家などの数 */
+export function shadeHits(s, id, x, y) {
+  let n = 0; for (let d = 1; d <= (SHADE.tall[id] || 0); d++) { const ny = y - d; if (ny < 0) break; const b = s.b[ny * s.w + x]; if (b && SHADE.low[b.id]) n++; }
+  return n;
+}
 /** 道の形：辻（3方向以上に分かれる道）に面した店・広場は賑わい、行き止まりの道に面した家・学びの場は静か */
 export const STREET = { busy: 0.15, quiet: 0.1 };
 export const roadDeg = (s, x, y) => { let n = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && (B[b.id].road || b.id === 'plaza' || b.id === 'center')) n++; } return n; };
@@ -431,6 +443,8 @@ export function siteInfo(s, def, x, y) {
   m = isHome(def) ? auraMult(s, def, x, y) : Math.max(0.2, m + auraMult(s, def, x, y) - 1);
   if (nC && isHome(def)) m *= 1 + CANAL_HOME;   /* 水の流れる水路に面した家は、住める人数が増える */
   if (nCw && usesCanal(def)) m *= 1 + CANAL_CRAFT;   /* 工業は水路の水を使える（そのかわり下流を濁らせる） */
+  const shade = !!SHADE.low[def.id] && shadedAt(s, x, y);
+  if (shade) m *= 1 - SHADE.cut;
   const street = streetOf(s, def, x, y);
   if (street) m *= 1 + STREET[street.kind];
   if (def.id === 'farm' || def.id === 'gatherer') m *= SEASONS[season(s)].food;
@@ -453,7 +467,7 @@ export function siteInfo(s, def, x, y) {
   const h = heroOf(s);
   const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
   if (led) m *= 1.25;
-  return { ok: def.need == null || need > 0 || (def.id === 'quarry' && ore > 0), m, rd, rdd, led, dist, street };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
+  return { ok: def.need == null || need > 0 || (def.id === 'quarry' && ore > 0), m, rd, rdd, led, dist, street, shade };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
 }
 
 /** 水路：水辺（か、水の来ている水路）にとなり合う水路に水が流れる。b.wet を付け直す */
@@ -532,7 +546,7 @@ export function recalc(s) {
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
     if (inTerr(s, i % s.w, (i / s.w) | 0)) delete b.out; else b.out = 1;
-    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street;
+    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street; if (si.shade) b.shade = 1; else delete b.shade;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
     if (def.power < 0) { if (wired(s, i % s.w, (i / s.w) | 0)) { delete b.nowire; powerD -= def.power; } else b.nowire = 1; }

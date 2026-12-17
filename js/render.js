@@ -5,7 +5,7 @@ import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASONS, SEASON_TICKS
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
 const MUD = new THREE.Color(0.36, 0.27, 0.13);   /* 濁った水の色 */
 const DARK_WINDOW = WINDOW_MAT.clone(); DARK_WINDOW.emissiveIntensity = 0; DARK_WINDOW.color.set('#1b2634');   /* 停電した建物の窓 */
-import { terrR, inTerr, windOf, DISTRICT, gridTiles } from './sim.js';
+import { terrR, inTerr, windOf, DISTRICT, gridTiles, SHADE } from './sim.js';
 import { Ambient } from './ambient.js';
 import { Stage } from './stage.js';
 import { Haul } from './haul.js';
@@ -362,6 +362,10 @@ export class View {
     this.wind = windOf(s);
     this.#landmarks(s, instant);
     this.wireTiles = gridTiles(s).slice(0, 600);
+    { const m4 = new THREE.Matrix4(), seen = new Set(); let n = 0;
+      for (let i = 0; i < s.b.length && n < 200; i++) { const b = s.b[i], h = b && !b.site ? SHADE.tall[b.id] || 0 : 0; if (!h) continue; const x = i % s.w, y = (i / s.w) | 0;
+        for (let d = 1; d <= h; d++) { const ny = y - d, k = ny * s.w + x; if (ny < 0 || seen.has(k) || s.terrain[k] === T.WATER || s.terrain[k] === T.MOUNTAIN) continue; seen.add(k); m4.makeTranslation(x + 0.5 + this.ox, 0.05, ny + 0.5 + this.oz); this.shd.setMatrixAt(n++, m4); } }
+      this.shd.count = n; this.shd.instanceMatrix.needsUpdate = true; }
     { const m4 = new THREE.Matrix4(), col = new THREE.Color(), seen = new Set(); let n = 0;
       for (let i = 0; i < s.b.length && n < 120; i++) { const st = s.b[i] && s.b[i].street; if (!st) continue; const k = st.at[1] * s.w + st.at[0]; if (seen.has(k)) continue; seen.add(k);
         m4.makeTranslation(st.at[0] + 0.5 + this.ox, 0.075, st.at[1] + 0.5 + this.oz); this.plz.setMatrixAt(n, m4); this.plz.setColorAt(n, col.set(st.kind === 'busy' ? '#ffe2a0' : '#9fe0a0')); n++; }
@@ -433,6 +437,7 @@ export class View {
       if (b.out || b.flood || b.dry || b.cold || b.panic || b.nowire) why = b.out ? '🚫' : b.flood ? '🌊' : b.dry ? '🏜️' : b.panic ? '📉' : b.nowire ? '🔌' : '❄️';
       else if (b.id === 'site' && b.wait) why = '💤';   /* 職人の順番待ち */   /* 領土の外・災害で止まっている */
       else if (b.eff !== undefined && b.eff < 0.5) why = !b.ok ? TERRAIN_ICON[def.need] : def.workers && (s.work?.[def.cat] ?? 1) === 0 ? '⏸' : def.power < 0 && s.st.pr < 0.5 ? '⚡' : def.workers && s.st.wrc[def.cat] < 0.5 ? '👷' : def.cons ? '💰' : null;
+      if (!why && b.shade) why = '🌥️';   /* 背の高い建物の日陰 */
       if (def.part) why = '';   /* 集落の残りのマスには印を出さない */
       if (why !== m.why) {
         m.why = why;
@@ -477,6 +482,9 @@ export class View {
     this.wire = new THREE.InstancedMesh(new THREE.CircleGeometry(0.07, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }), 600);
     this.wire.count = 0; this.wire.renderOrder = 3; this.wire.frustumCulled = false; this.wire.position.y = 0.09; this.scene.add(this.wire); this.wireTiles = [];
     /* 街区の石畳：街になった建物の足もとに色のついた敷石 */
+    /* 日陰のマス：背の高い建物の北側を少し暗くする */
+    this.shd = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0d1830', transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), 200);
+    this.shd.count = 0; this.shd.renderOrder = 2; this.shd.frustumCulled = false; this.scene.add(this.shd);
     /* 道の形の印：賑わう辻には明るい石畳の円、静かな行き止まりには緑の円 */
     this.plz = new THREE.InstancedMesh(new THREE.CircleGeometry(0.36, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), 120);
     this.plz.count = 0; this.plz.renderOrder = 3; this.plz.frustumCulled = false; this.scene.add(this.plz);
