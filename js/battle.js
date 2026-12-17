@@ -723,7 +723,7 @@ export function step(s, dt) {
       else hurtFoe(s, f, def.tw.dmg * k);
       events.push({ t: 'shot', kind: def.tw.shot, x, y, tx: f.x, ty: f.y, h: 0.6, tower: i, fly: f.fly });
       /* 十字砲火：別の塔が続けて同じ敵を撃つと、足が止まる */
-      if (f.twI != null && f.twI !== i && f.twT <= CROSS.within) { if (!(f.pin > 0)) events.push({ t: 'cross', x: f.x, y: f.y }); f.pin = CROSS.hold; }
+      if (f.twI != null && f.twI !== i && f.twT <= CROSS.within) { events.push({ t: 'cross', x: f.x, y: f.y, first: !(f.pin > 0), tw: [f.twI, i] }); f.pin = CROSS.hold; }
       f.twI = i; f.twT = 0;
     }
   } else if (s.tick % 5 === 0) {

@@ -448,7 +448,7 @@ function renderDis() {
 function warEvents() {
   let razed = false;
   for (const e of Bt.events.splice(0)) {
-    if (e.t === 'cross') { view.burst(e.x - 0.5, e.y - 0.5, 8, '#ffe27a'); sfx.play('crossfire', { vol: 0.5, gap: 0.9 }); continue; }
+    if (e.t === 'cross') { view.burst(e.x - 0.5, e.y - 0.5, e.first ? 16 : 7, '#ffe27a'); if (e.first) { for (const i of e.tw) view.popIcon(i, '✖️');   /* 重ねて撃った 2 つの塔に印 */ sfx.play('crossfire', { vol: 0.5, gap: 0.9 }); } continue; }
     if (e.t === 'ember') { view.direct({ x: e.tx + 0.5, z: e.ty + 0.5 }, 6, 6, 2); view.burst(e.x, e.y, 6, '#ff9a3a'); setTimeout(() => view.burst(e.tx, e.ty, 10, '#ffb14a'), 350); sfx.play('crackle', { vol: 0.5, gap: 1.5 }); continue; }
     view.war.event(e, s, view.ox, view.oz);
     if (e.t === 'shot') { const now = performance.now(); if (now - shotAt > 70) { shotAt = now; sfx.shot(e.kind, e.bld); } }
