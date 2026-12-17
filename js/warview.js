@@ -11,6 +11,9 @@ import { unitMaxHp, bldMaxHp } from './battle.js';
 const SC = 2.3;   // 兵の見やすさ（建物の間でも目立つ大きさ）
 const CAMP_ID = ['den', 'warcamp', 'fort', 'outpost', 'hive'], CAMP_SC = 1.7;
 // 敵の拠点の目印：足もとの赤い輪と、遠くからでも見える光の柱
+// 兵と敵の足もとの印（味方は青、主人公は金、敵は赤）。引いた画面でも見分けられる
+const BASE_GEO = new THREE.CircleGeometry(0.2, 20).rotateX(-Math.PI / 2);
+const BASE_MAT = { foe: new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.55, depthWrite: false }), unit: new THREE.MeshBasicMaterial({ color: '#4aa8ff', transparent: true, opacity: 0.55, depthWrite: false }), hero: new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.6, depthWrite: false }) };
 const CAMP_RING = new THREE.RingGeometry(0.78, 0.9, 40).rotateX(-Math.PI / 2);
 const CAMP_BEAM = new THREE.CylinderGeometry(0.05, 0.16, 3.2, 10, 1, true).translate(0, 1.6, 0);
 const BIG = { tank: 1.15, mech: 1.1, ram: 1.15, armored: 1.15, warmech: 1.1, horseman: 1.3 };
@@ -53,7 +56,7 @@ export class WarView {
     this.warn = null; this.banner = null;
   }
   reset() {
-    for (const e of this.ents.values()) { this.g.remove(e.obj); e.bar.dispose(this.g); }
+    for (const e of this.ents.values()) { this.g.remove(e.obj, e.base); e.bar.dispose(this.g); }
     this.ents.clear();
     for (const sh of this.shots) this.g.remove(sh.obj);
     this.shots.length = 0;
@@ -83,12 +86,13 @@ export class WarView {
     const sc = SC * (BIG[o.type] ? BIG[o.type] / 1.3 : 1);
     obj.scale.setScalar(sc);
     this.g.add(obj);
-    return { obj, type: o.type, foe, sc, bar: new Bar(this.g, foe ? '#ff5a5a' : o.type === 'hero' ? '#ffd166' : '#6fd08c'), rot: o.a || 0 };
+    const base = new THREE.Mesh(BASE_GEO, BASE_MAT[foe ? 'foe' : o.type === 'hero' ? 'hero' : 'unit']); base.renderOrder = 2; this.g.add(base);
+    return { obj, base, type: o.type, foe, sc, bar: new Bar(this.g, foe ? '#ff5a5a' : o.type === 'hero' ? '#ffd166' : '#6fd08c'), rot: o.a || 0 };
   }
   #syncList(list, foe, s, ox, oz, dt, sel, seen) {
     for (const o of list) {
       let e = this.ents.get(o.uid);
-      if (e && e.type !== o.type) { this.g.remove(e.obj); e.bar.dispose(this.g); e = null; }
+      if (e && e.type !== o.type) { this.g.remove(e.obj, e.base); e.bar.dispose(this.g); e = null; }
       if (!e) { e = this.#make(o, foe); this.ents.set(o.uid, e); }
       seen.add(o.uid);
       const obj = e.obj, x = o.x + ox, z = o.y + oz;
@@ -98,6 +102,10 @@ export class WarView {
       e.rot += df * Math.min(1, dt * 10);
       obj.position.set(x, 0, z);
       obj.rotation.y = e.rot;
+      /* 引くほど大きく描く（最大1.7倍）。寄ったときは元の大きさ */
+      const zf = this.zf ?? 1;
+      obj.scale.setScalar(e.sc * zf);
+      e.base.position.set(x, FOES[o.type]?.fly ? 0.03 : 0.028, z); e.base.scale.setScalar((BIG[o.type] ? 1.5 : 1) * (0.8 + zf * 0.5)); e.base.visible = !o.down;
       const act = o.down ? 'idle' : o.act || 'idle';
       if (o.type === 'hero') {
         const u = obj.userData, moving = act === 'walk';
@@ -120,7 +128,7 @@ export class WarView {
       // 撃退の直後、兵は跳ねて喜ぶ
       if (this.t < (this.cheerUntil || 0) && !o.down && !foe) obj.position.y = Math.abs(Math.sin(this.t * 9 + o.uid)) * 0.14;
       const max = foe ? o.max : unitMaxHp(s, o), k = o.hp / max;
-      const top = (foe ? (FOES[o.type].fly ? 0.5 : 0.3) : 0.32) * e.sc + (BIG[o.type] ? 0.25 : 0);
+      const top = ((foe ? (FOES[o.type].fly ? 0.5 : 0.3) : 0.32) * e.sc + (BIG[o.type] ? 0.25 : 0)) * zf;
       e.bar.set(x, top, z, k, !o.down && (k < 0.999 || (sel && sel.includes(o.uid))));
     }
   }
@@ -181,10 +189,11 @@ export class WarView {
   update(dt, sp, s, ox, oz, sel) {
     if (!s || !s.units) return;
     this.t += dt;
+    { const v = this.view, d = v.camera.position.distanceTo(v.controls.target); this.zf = Math.max(1, Math.min(1.7, d / 11)); }
     const seen = new Set();
     this.#syncList(s.units, false, s, ox, oz, dt, sel, seen);
     this.#syncList(s.foes, true, s, ox, oz, dt, null, seen);
-    for (const [uid, e] of this.ents) if (!seen.has(uid)) { this.g.remove(e.obj); e.bar.dispose(this.g); this.ents.delete(uid); }
+    for (const [uid, e] of this.ents) if (!seen.has(uid)) { this.g.remove(e.obj, e.base); e.bar.dispose(this.g); this.ents.delete(uid); }
     // 選択の輪
     const n = sel ? sel.length : 0;
     while (this.rings.length < n) { const r = new THREE.Mesh(this.ringGeo, this.ringMat); r.renderOrder = 4; this.g.add(r); this.rings.push(r); }
