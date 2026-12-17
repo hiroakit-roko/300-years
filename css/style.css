@@ -518,3 +518,5 @@ body.cine #dis { display: none; }
 #unit .uc i b.low { background: var(--ng); }
 
 #btnNarr small { position: absolute; left: -5px; bottom: -5px; font-size: 13px; line-height: 1; filter: drop-shadow(0 1px 2px #000); }
+
+#unit .pt.foe { background: rgba(255, 80, 70, 0.16); border-color: #ff6b5a66; }

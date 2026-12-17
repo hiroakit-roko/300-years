@@ -109,6 +109,7 @@ function renderTop() {
 
 // ---------- 侵攻・兵 ----------
 let selU = [];
+let selE = null;   /* 選んだ敵 { foe: uid } か敵の拠点 { camp: uid } */
 function renderRaid() {
   const r = Bt.raidInfo(s), el = $('#raid');
   el.hidden = !r;
@@ -125,6 +126,19 @@ function renderArmy() {
   const el = $('#unit'), list = s.units.filter((u) => selU.includes(u.uid));
   selU = list.map((u) => u.uid);
   view.selUnits = selU;
+  /* 敵や敵の拠点を選んだとき：その相手の情報を同じ帯に出す */
+  if (!list.length && selE) {
+    const f = selE.foe != null ? s.foes.find((q) => q.uid === selE.foe && !q.dead) : null, c = selE.camp != null ? s.camps.find((q) => q.uid === selE.camp && !q.dead) : null;
+    if (!f && !c) selE = null;
+    else {
+      const d = f ? FOES[f.type] : null, hp = Math.max(0, f ? f.hp : c.hp), max = f ? f.max : (c.max || Bt.campMaxHp(s.era)), k = hp / Math.max(1, max);
+      const chips = f ? [`❤️${fmt(hp)}/${fmt(max)}`, `⚔️${fmt(d.dmg)}`, d.r > 1 ? `🎯${d.r.toFixed(1)}` : '🗡️近接', `🏚️${fmt(d.bd)}`, `👟${d.sp.toFixed(1)}`] : [`❤️${fmt(hp)}/${fmt(max)}`, `⭐${Bt.campLv(s, c)}`, `👹${s.foes.filter((q) => q.camp === c.uid && !q.dead).length}`];
+      el.hidden = false;
+      setHTML(el, `<div class="pt foe">${f ? d.icon : '🏴'}</div><div class="bd"><div class="hd"><b>${f ? d.name : '敵の拠点'}</b></div><div class="eff"><i style="width:${Math.round(k * 100)}%" class="low"></i></div><div class="ks">${chips.map((x) => `<span class="k">${x}</span>`).join('')}</div></div><div class="acts"><button class="ibtn sm x" data-unit="none">✕</button></div>`);
+      document.body.classList.add('unitOpen');
+      return;
+    }
+  }
   el.hidden = !list.length;
   if (!list.length) { document.body.classList.remove('unitOpen'); return; }
   const groups = {};
@@ -147,7 +161,7 @@ function renderArmy() {
   document.body.classList.toggle('unitOpen', true);
 }
 function selectUnits(uids, add) {
-  selU = add ? [...new Set([...selU, ...uids])] : uids;
+  selU = add ? [...new Set([...selU, ...uids])] : uids; selE = null;
   if (selU.length) { if (tool) setTool(tool); sel = null; sfx.select(); voice.say(heroSel() ? 'hero_select' : 'army_select'); } else sfx.click();
   renderArmy(); renderInfo(); routeHint();
 }
@@ -741,7 +755,7 @@ function renderCoach() {
 function startGame(state) {
   s = state;
   S.recalc(s);
-  Bt.init(s); Bt.events.length = 0; selU = [];
+  Bt.init(s); Bt.events.length = 0; selU = []; selE = null;
   lastSeq = s.seq; tool = null; sel = null; acc = 0; speed = 1; ending = false;
   view.setState(s);
   view.setGhost(null); view.showSites([]); view.setHover(null); view.setShip(S.shipFrac(s));
@@ -975,7 +989,7 @@ function onHover(x, y, px, py) {
     const pt = view.pickPoint(e.clientX, e.clientY);
     if (b === 2) {
       if (!tool && selU.length && pt) return moveUnits(pt);
-      if (tool) setTool(tool); sel = null; if (selU.length) { selU = []; renderArmy(); } renderInfo(); return;
+      if (tool) setTool(tool); sel = null; if (selU.length || selE) { selU = []; selE = null; renderArmy(); } renderInfo(); return;
     }
     if (b !== 0) return;
     if (!tool && pt) {
@@ -984,6 +998,9 @@ function onHover(x, y, px, py) {
       const ti = Math.floor(pt.y) * s.w + Math.floor(pt.x);
       if (selU.length && (view.war.pickEnemy(s, pt.x, pt.y) || (!s.b[ti] && s.feat[ti] !== FEAT.RUINS))) return moveUnits(pt);
       if (selU.length) { selU = []; renderArmy(); }
+      const en = view.war.pickEnemy(s, pt.x, pt.y);
+      if (en) { selE = en.camp ? { camp: en.camp.uid } : en; sel = null; sfx.click(); renderInfo(); renderArmy(); return; }
+      if (selE) { selE = null; renderArmy(); }
     }
     const p = view.pick(e.clientX, e.clientY);
     if (p) { onTile(p.x, p.y); if (e.pointerType === 'mouse') onHover(p.x, p.y, e.clientX, e.clientY); }
@@ -1250,7 +1267,7 @@ function frame(now) {
       builtEvents();
       foundEvents();
       warEvents();
-      if (!n && (s.foes.length || selU.length)) { renderRaid(); if (performance.now() % 300 < 20) renderArmy(); }
+      if (!n && (s.foes.length || selU.length)) { renderRaid(); if (performance.now() % 300 < 20) renderArmy(); } else if (!n && selE && performance.now() % 300 < 20) renderArmy();
       if (n) {
         view.sync(s);
         view.setShip(S.shipFrac(s));
