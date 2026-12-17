@@ -125,7 +125,7 @@ function renderArmy() {
   if (!list.length) return;
   const groups = {};
   for (const u of list) (groups[u.type] ||= []).push(u);
-  setHTML(el, `<div class="hd"><b>${list.length === 1 ? UNITS[list[0].type].name : `${list.length} 体`}</b><button class="ibtn sm" data-unit="none">✕</button></div><div class="ks">`
+  setHTML(el, `<div class="hd"><b>${list.length === 1 ? UNITS[list[0].type].name : `${list.length} 体`}</b><button class="ibtn sm${list.every((u) => u.explore) ? ' on' : ''}" data-unit="explore" data-tip="explore">🧭</button><button class="ibtn sm" data-unit="none">✕</button></div><div class="ks">`
     + Object.entries(groups).map(([t, g]) => `<span class="k">${UNITS[t].icon}${g.length > 1 ? `×${g.length}` : ''} ❤️${fmt(g.reduce((a, u) => a + Math.max(0, u.hp), 0))}</span>`).join('')
     + `</div><p class="tipline">${matchMedia('(pointer: coarse)').matches ? '地面をタップで移動、敵や敵の拠点をタップで攻撃' : '右クリックで移動。敵や敵の拠点を右クリックで攻撃'}</p>`);
 }
@@ -375,6 +375,7 @@ function warEvents() {
     else if (e.t === 'raze') { razed = true; if (!B[e.id]?.road && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
     else if (e.t === 'wave') { if (!e.guard) sfx.horn(); }
+    else if (e.t === 'exploreEnd') { S.log(s, '🧭', e.why === 'hurt' ? '傷ついたので探索をやめて戻る' : '歩いて行ける場所はすべて見た', e.why === 'hurt' ? 'bad' : 'good'); renderArmy(); }
     else if (e.t === 'cache') { if (!sfx.play('discover', { vol: 0.6, rev: 0.25 })) sfx.good(); view.burst(Math.floor(e.x), Math.floor(e.y), 20, '#ffe08a'); pings.push({ x: e.x, y: e.y, at: performance.now(), c: '#ffe08a' }); tell('cache'); renderTop(); }
     else if (e.t === 'campDown') { sfx.campDown(); view.shake(0.7); view.fireworks(4); view.stage.celebrate(20); tell('raid'); for (const w of [0, 200, 420]) setTimeout(() => view.burst(e.x, e.y, 16, '#ffb14a'), w); }
     else if (e.t === 'start') { sfx.warn(); music.battle?.(true); }
@@ -1002,6 +1003,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'raid') { const r = Bt.raidInfo(s); if (r) view.focus(r.x + 0.5, r.y + 0.5); return sfx.click(); }
   if (d.unit) {
     if (d.unit === 'none') return selectUnits([]);
+    if (d.unit === 'explore') { const on = !s.units.filter((u) => selU.includes(u.uid)).every((u) => u.explore); Bt.explore(s, selU, on); sfx.move(); return renderArmy(); }
     const ids = d.unit === 'hero' ? [s.units.find((u) => u.type === 'hero').uid] : Bt.army(s).map((u) => u.uid);
     const all = ids.length && ids.every((i) => selU.includes(i));
     if (!all && d.unit === 'hero') { const h = s.units.find((u) => u.type === 'hero'); view.focus(h.x, h.y); }
@@ -1116,6 +1118,7 @@ function hintText(key) {
   if (key.startsWith('tech:')) return techHint(key.slice(5));
   if (key.startsWith('cat:')) { const c = key.slice(4), m = s.work?.[c] ?? 1, list = Object.values(B).filter((d) => d.cat === c && !d.site && S.unlocked(s, d.id)).map((d) => d.icon).slice(0, 12).join(' '); return `<b>${CATS[c].icon} ${CATS[c].name}</b><p>${CATS[c].tip}</p>${list ? `<p>${list}</p>` : ''}${m !== 1 ? `<p class="ng">${m ? '⏩ 残業中（働き手2倍・産出1.5倍）' : '⏸ 止めている'}</p>` : ''}`; }
   if (key === 'workmode') return '<b>👷 働き方</b><p>この分野の建物の働き方。⏸ 止める（働き手を使わない）／▶ ふつう／⏩ 残業（働き手2倍で産出1.5倍）。働き手が足りないときは、止める分野を選ぶ。</p>';
+  if (key === 'explore') return '<b>🧭 自動探索</b><p>いちばん近いまだ見ていない場所へ、自分で歩き続ける。敵に会うと戦う。体力が半分を切るか、行ける場所がなくなると集落へ戻る。地面を右クリックすると止まる。</p>';
   if (key === 'tool:plant') return `<b>🌱 植林</b><p>空いた草地を森にする（🍖${S.PLANT_COST.food}）。森は木材の採れる場所になり、竜巻を弱める。塔のまわりの森は射程を縮める。</p>`;
   if (key === 'tool:demolish') return '<b>🧨 撤去</b><p>建物を壊して空き地に戻す。費用の3割が戻る（建設中なら8割）。</p>';
   if (key.startsWith('dis:')) return `<b>${Dz.DIS[key.slice(4)].icon} ${Dz.DIS[key.slice(4)].name}</b><p>${DIS_TIP[key.slice(4)]}</p>`;

@@ -158,9 +158,27 @@ export function order(s, uids, x, y) {
     const ring = Math.ceil(Math.sqrt(k + 1)) - 1, a = k * 2.4;
     const tx = x + Math.cos(a) * ring * 0.32, ty = y + Math.sin(a) * ring * 0.32;
     u.path = findPath(s, u.x, u.y, passable(s, Math.floor(tx), Math.floor(ty)) ? tx : x, passable(s, Math.floor(tx), Math.floor(ty)) ? ty : y);
-    u.hold = false; u.post = null; u.pat = null; u.idle = 0; u.tgt = null;
+    u.hold = false; u.post = null; u.pat = null; u.idle = 0; u.tgt = null; u.explore = false;
   });
   return list.length;
+}
+/** 自動探索の入り切り：いちばん近い未踏の場所へ歩き続ける。体力が半分を切るか、行ける未踏がなくなると集落へ戻ってやめる */
+export function explore(s, uids, on) {
+  const list = s.units.filter((u) => uids.includes(u.uid) && !u.down);
+  for (const u of list) { u.explore = on; u.tgt = null; u.post = null; u.pat = null; if (!on) u.path = null; }
+  return list.length;
+}
+/** いちばん近い、歩いて行ける未踏のマス（なければ null） */
+function nearestUnseen(s, x0, y0) {
+  if (!s.seen) return null;
+  const W = s.w, sx = Math.floor(x0), sy = Math.floor(y0), seenQ = new Uint8Array(W * s.h), q = [sy * W + sx];
+  seenQ[q[0]] = 1;
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % W, y = (i / W) | 0;
+    if (!s.seen[i]) return [x + 0.5, y + 0.5];
+    for (const [dx, dy] of D4) { const nx = x + dx, ny = y + dy, j = ny * W + nx; if (passable(s, nx, ny) && !seenQ[j]) { seenQ[j] = 1; q.push(j); } }
+  }
+  return null;
 }
 /** 攻撃の指示：敵（foe の uid）か敵の拠点（camp）を狙わせる。倒すまで追う */
 export function attack(s, uids, target) {
@@ -458,6 +476,17 @@ export function step(s, dt) {
         if (Math.hypot(gx - u.x, gy - u.y) <= def.r + (tc ? 0.45 : 0)) u.path = null;
         else { u.rp = (u.rp || 0) - dt; if (u.rp <= 0) { u.rp = 0.7; u.path = findPath(s, u.x, u.y, gx, gy); } }
       }
+    }
+    // 自動探索：道がなく、近くに敵もいなければ、次の未踏の場所へ
+    if (u.explore && !u.tgt) {
+      if (u.hp < max * 0.5) { u.explore = false; u.path = findPath(s, u.x, u.y, s.cx + 0.5, s.cy + 1.5); events.push({ t: 'exploreEnd', why: 'hurt' }); }
+      else if (!(u.path && u.path.length) && !nearest(s.foes, u.x, u.y, 3)) {
+        const g = nearestUnseen(s, u.x, u.y);
+        if (g) u.path = findPath(s, u.x, u.y, g[0], g[1]);
+        else { u.explore = false; u.path = findPath(s, u.x, u.y, s.cx + 0.5, s.cy + 1.5); events.push({ t: 'exploreEnd', why: 'done' }); }
+      }
+      /* 歩いている途中でも、敵が近づいたら立ち止まって戦う */
+      if (u.path && u.path.length && nearest(s.foes, u.x, u.y, Math.max(2, def.r + 0.5))) u.path = null;
     }
     if (u.path && u.path.length) {
       u.act = 'walk';

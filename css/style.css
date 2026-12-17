@@ -422,3 +422,7 @@ body.cine #dis { display: none; }
 #modalBox .mdesc { margin: 2px 0 10px; font-size: 13px; line-height: 1.5; opacity: .85; text-align: center; max-width: 420px; }
 #modalBox .opt > b { font-size: 13px; }
 #modalBox .opt small.ng { color: #ff8a7a; font-size: 11px; }
+/* 自動探索のボタン */
+#unit .hd [data-unit="explore"] { margin-left: auto; font-size: 13px; }
+#unit .hd [data-unit="explore"] + [data-unit="none"] { margin-left: 6px; }
+#unit .hd [data-unit="explore"].on { background: #2f6f4a; border-color: #6fd08c; }
