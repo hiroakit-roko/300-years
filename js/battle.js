@@ -1,5 +1,5 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
-import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, DIFFS, RES_KEYS, GAR_RESPAWN } from './data.js';
+import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF } from './data.js';
 import { recalc, log, terrR, inTerr, canAfford, season } from './sim.js';
 
 const rnd = Math.random;
@@ -331,7 +331,10 @@ export function raidInfo(s) {
 }
 
 // ---------- 戦い ----------
+/** 兵の役割（data.js の ROLE）：近接は打たれ強い／騎馬・車両は飛び道具の敵に強い／攻城は拠点に強く、まわりも巻き込む */
+export const roleOf = (type) => ROLE_OF[type] || null;
 export function hurtUnit(s, u, dmg) {
+  if (roleOf(u.type) === 'melee') dmg *= ROLE.melee.guard;
   u.hp -= dmg;
   if (u.hp > 0) return;
   if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '主人公が倒れた', 'bad'); }
@@ -545,7 +548,12 @@ export function step(s, dt) {
     if (u.cd <= 0) {
       u.cd = def.cd;
       const dmg = (u.type === 'hero' ? def.dmg : def.dmg * lead(u.x, u.y)) * weak;   /* 主人公の部隊は、率いている部族が戦う */
-      if (camp) hurtCamp(s, camp, dmg); else hurtFoe(s, f, dmg);
+      const role = roleOf(u.type);
+      if (camp) hurtCamp(s, camp, dmg * (role === 'siege' ? ROLE.siege.camp : 1));
+      else {
+        hurtFoe(s, f, dmg * (role === 'mounted' && FOES[f.type].r > 1 ? ROLE.mounted.vsRanged : 1));
+        if (role === 'siege') { let hit = 0; for (const o of s.foes) if (o !== f && !o.dead && Math.hypot(o.x - f.x, o.y - f.y) < ROLE.siege.blast) { hurtFoe(s, o, dmg * ROLE.siege.splash); hit++; } if (hit) events.push({ t: 'blast', x: f.x, y: f.y }); }
+      }
       events.push({ t: 'shot', kind: def.shot || 'melee', x: u.x, y: u.y, tx: f.x, ty: f.y, h: 0.12, camp: !!camp });
     }
   }

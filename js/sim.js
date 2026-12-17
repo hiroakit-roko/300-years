@@ -210,7 +210,7 @@ function eachAdj(s, x, y, fn) {
 /** 立地の評価: ok=隣接条件を満たす, m=隣接倍率 */
 // ---------- 立地：周囲2マスの施設が、住居の収容力や生産に影響する ----------
 export const AURA_R = 2;
-const NOISY = { quarry: 1, mine: 1, smithy: 1 };
+const NOISY = { quarry: 1 };
 /** +1: 住みやすくする施設（文化・市場・井戸など） / -1: 煙や騒音を出す施設 */
 export const auraOf = (def) => (def.pollution > 0 || NOISY[def.id] ? -1 : def.happy > 0 || def.id === 'market' || def.id === 'well' ? 1 : 0);
 const isHome = (def) => !!def.housing && !def.fixed;

@@ -153,6 +153,14 @@ export const UNITS = {
   missile: { name: 'ミサイル車', icon: '🚀', hp: 4200, dmg: 2600, r: 4.2, cd: 3, sp: 1.2, shot: 'rocket', keep: { gold: 8 } },
   mech: { name: '機動兵', icon: '🤖', hp: 9000, dmg: 900, r: 3.2, cd: 0.9, sp: 2, shot: 'laser', cost: { stone: 2500, gold: 4000 }, keep: { gold: 8 } },
 };
+// 兵の役割：何に強いか。兵の小屋の role と同じ分け方
+export const ROLE = {
+  melee: { icon: '🛡️', name: '近接', guard: 0.75 },                 /* 受ける傷を 3/4 に */
+  ranged: { icon: '🏹', name: '飛び道具' },                          /* 離れて撃つ（壁の内側から届く） */
+  mounted: { icon: '🐎', name: '機動', vsRanged: 1.6 },              /* 飛び道具の敵に 1.6 倍 */
+  siege: { icon: '💥', name: '攻城', camp: 2.5, splash: 0.5, blast: 0.9 },   /* 拠点に 2.5 倍。当たったまわりの敵にも半分 */
+};
+export const ROLE_OF = { warrior: 'melee', spearman: 'melee', swordsman: 'melee', archer: 'ranged', crossbow: 'ranged', musketeer: 'ranged', rifleman: 'ranged', skydrone: 'ranged', knight: 'mounted', tank: 'mounted', mech: 'mounted', cannon: 'siege', missile: 'siege' };
 export const UNIT_OF_ERA = ['warrior', 'spearman', 'knight', 'musketeer', 'musketeer', 'rifleman', 'tank', 'mech'];
 // 兵舎などが養える兵の数
 export const UNIT_CAP = {};   /* 雇う仕組みは廃止。兵は兵の小屋（gar）から出る */
@@ -238,14 +246,14 @@ export const BUILDINGS = {
 
   campfire: { name: '焚き火', icon: '🔥', cat: 'culture', era: 0, tech: 'fire', cost: { wood: 15 }, happy: 8, defense: 1, prod: { know: 0.3 }, max: 5 },
   temple: { name: '神殿', icon: '🏛️', cat: 'culture', era: 1, tech: 'building', cost: { stone: 60, wood: 30 }, workers: 1, happy: 20, prod: { know: 0.9 } },
-  university: { name: '大学', icon: '🎓', cat: 'culture', era: 3, tech: 'printing', cost: { stone: 200, gold: 150 }, workers: 8, prod: { know: 5 }, cons: { gold: 0.5 }, adj: { b: 'scribe', per: 0.2, max: 0.6 } },
+  university: { name: '大学', icon: '🎓', cat: 'culture', era: 3, tech: 'printing', cost: { stone: 200, gold: 150 }, workers: 8, prod: { know: 5 }, cons: { gold: 0.5 }, adj: { b: 'temple', per: 0.2, max: 0.6 } },
   hospital: { name: '病院', icon: '🏥', noFest: true, cat: 'culture', era: 5, tech: 'medicine', cost: { stone: 600, gold: 600 }, workers: 12, power: -5, happy: 60 },
   park: { name: '公園', icon: '🌳', cat: 'culture', era: 5, tech: 'sanitation', cost: { wood: 200, gold: 200 }, happy: 25, pollution: -6 },
   lab: { name: '研究所', icon: '🔬', cat: 'culture', era: 5, tech: 'science', cost: { stone: 700, gold: 800 }, workers: 16, power: -8, prod: { know: 50 }, cons: { gold: 2 }, adj: { b: 'university', per: 0.3, max: 0.6 } },
 
   market: { name: '市場', icon: '🏪', cat: 'economy', era: 1, tech: 'currency', cost: { wood: 60, stone: 40 }, workers: 2, prod: { gold: 0.8 }, adj: { cat: 'house', per: 0.1, max: 0.8 } },
   bank: { name: '銀行', icon: '🏦', cat: 'economy', era: 3, tech: 'banking', cost: { stone: 200, gold: 200 }, workers: 6, prod: { gold: 4 }, adj: { b: 'market', per: 0.2, max: 0.6 } },
-  factory: { name: '工場', icon: '🏭', cat: 'economy', era: 4, tech: 'steam', cost: { stone: 500, gold: 300 }, workers: 20, prod: { gold: 10 }, pollution: 8, adj: { b: 'steelworks', per: 0.25, max: 0.5 } },
+  factory: { name: '工場', icon: '🏭', cat: 'economy', era: 4, tech: 'steam', cost: { stone: 500, gold: 300 }, workers: 20, prod: { gold: 10 }, pollution: 8, adj: { b: 'depot', per: 0.25, max: 0.5 } },
 
   hut_warrior: { name: '戦士の小屋', icon: '🪓', cat: 'army', era: 0, cost: { wood: 20, food: 15 }, hp: 160, gar: 'warrior', role: 'melee', up: 'barracks', hut: true },
   hut_archer: { name: '弓兵の小屋', icon: '🏹', cat: 'army', era: 0, tech: 'hunting', cost: { wood: 35, food: 20 }, hp: 140, gar: 'archer', role: 'ranged', up: 'hut_crossbow', hut: true },
