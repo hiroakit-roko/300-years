@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { SCENES as BASE, createScene as baseScene } from './scenes.js';
 import { DISTRICT_SCENES, createDistrictScene } from './scenes4.js';   /* Astra 6.3 作：街の種類ごとの情景 */
+import { createRibbonChild } from './ribbon.js';   /* Astra 6.3 作：娘と同じ赤いリボンの子 */
 import { createScene3 } from './scenes3.js';   /* Astra 6.3 作：季節・火事・喜ぶ人・来訪者 */
 import { createScene2 } from './scenes2.js';   /* Astra 6.3 作：等身のある人で作り直した情景 */
 import { SEASONAL, createSeasonal } from './seasonal.js';
@@ -31,6 +32,7 @@ export class Stage {
   reset() {
     for (const a of this.list) this.g.remove(a.obj);
     this.list.length = 0; this.acc = 9; this.party = 0;
+    if (this.rib) { this.g.remove(this.rib.obj); this.rib = null; } this.ribIn = undefined;
   }
   #add(id, x, z, opt = {}) {
     if (!SCENES[id]) return null;
@@ -81,6 +83,38 @@ export class Stage {
   /** 祝い事（時代が進んだ・災厄を退けた）: しばらく祭りが増える */
   celebrate(sec = 40) { this.party = Math.max(this.party, sec); this.acc = 9; }
 
+  /** 赤いリボンの子：昼、ときどき主人公のそばへ駆け寄り、手を振って駆けていく（言葉は出さない） */
+  #ribbon(dt, s, hero, ox, oz, night) {
+    let r = this.rib;
+    if (!r) {
+      this.ribIn = (this.ribIn ?? 50 + rnd() * 40) - dt;
+      if (this.ribIn > 0 || !hero || night > 0.3 || s.raid?.live || s.over) return;
+      this.ribIn = 150 + rnd() * 120;
+      /* 手前（カメラ側）から来る：主人公や護衛の陰に入らないように */
+      const a = 0.5 + rnd() * 2.14, x = hero.x + Math.cos(a) * 3, z = hero.y + Math.sin(a) * 3, tx = Math.floor(x), tz = Math.floor(z);
+      if (tx < 0 || tz < 0 || tx >= s.w || tz >= s.h || s.terrain[tz * s.w + tx] !== T.GRASS && !s.b[tz * s.w + tx]) { this.ribIn = 8; return; }
+      const obj = createRibbonChild(s.era || 0); if (!obj) return;
+      obj.scale.setScalar(0.01); this.g.add(obj);
+      r = this.rib = { obj, x, z, st: 'come', t: 0, born: this.t, sc: 1.9 };
+    }
+    const o = r.obj, P = o.userData; r.t += dt;
+    const hx = hero ? hero.x : r.x, hz = hero ? hero.y : r.z, dx = hx - r.x, dz = hz - r.z, d = Math.hypot(dx, dz) || 1;
+    if (r.st === 'come') {
+      if (!hero || d > 7 || r.t > 9 || s.raid?.live) { r.st = 'go'; r.t = 0; r.ax = -dx / d; r.az = -dz / d; }
+      else if (d <= 0.85) { r.st = 'wave'; r.t = 0; P.setPose?.('wave'); this.onRibbon?.(r.x, r.z); }
+      else { r.x += dx / d * dt * 1.5; r.z += dz / d * dt * 1.5; o.rotation.y = Math.atan2(dx, dz); P.setPose?.('run'); }
+    } else if (r.st === 'wave') {
+      o.rotation.y = Math.atan2(dx, dz);
+      if (r.t > 3.2 || d > 2.5) { r.st = 'go'; r.t = 0; const a = Math.atan2(-dz, -dx) + (rnd() - 0.5) * 1.6; r.ax = Math.cos(a); r.az = Math.sin(a); P.setPose?.('run'); }
+    } else {
+      r.x += r.ax * dt * 1.7; r.z += r.az * dt * 1.7; o.rotation.y = Math.atan2(r.ax, r.az);
+      if (r.t > 2.6) { this.g.remove(o); this.rib = null; return; }
+    }
+    const grow = Math.min(1, (this.t - r.born) / 0.4), fade = r.st === 'go' ? Math.max(0.01, Math.min(1, (2.6 - r.t) / 0.4)) : 1;
+    o.scale.setScalar(Math.max(0.01, grow * fade) * r.sc);
+    o.position.set(r.x + ox, 0, r.z + oz);
+    P.animate?.(this.t, r.st !== 'wave');
+  }
   #plan(s, night) {
     // 候補地：領内の、建物に隣接する空き地（草地）。水辺は別に集める
     const free = [], shore = [], fires = [], markets = [];
@@ -143,6 +177,7 @@ export class Stage {
     if (this.party > 0) this.party -= dt * Math.max(mv, 0.3);
     if (this.acc > 2.5) { this.acc = 0; this.#plan(s, night); }
     const hero = s.units?.find((u) => u.type === 'hero' && !u.down);
+    this.#ribbon(dt * Math.max(mv, 0.2), s, hero, ox, oz, night);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const a = this.list[i], o = a.obj;
       if (a.key === 'fire' && !a.dead && !s.b[a.fireAt]?.fire) a.until = Math.min(a.until, this.t + 1.2);

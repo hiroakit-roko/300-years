@@ -1,0 +1,349 @@
+// Hina's ribbon on a town child. Same +Z forward, hip and scale as life2.
+import * as THREE from 'three';
+
+const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
+const ink=0x191d29, navy=0x233d6c, leather=0x432e28, white=0xfff5dd, gold=0xf4b842;
+const hair=0x352838, skin=0xffd19e, red=0xf22032;
+const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03});
+const satin=new THREE.MeshStandardMaterial({
+  vertexColors:true,roughness:.58,emissive:0xff1020,emissiveIntensity:.18,
+});
+const cache=new Map();
+
+// Flat-shaded section helpers from life2. Each section is local to its joint.
+class Part {
+  positions = [];
+  colors = [];
+  color = new THREE.Color();
+
+  face(c,a,b,d,e) {
+    const rgb = this.color.setHex(c).toArray();
+    this.positions.push(...a,...b,...d);
+    this.colors.push(...rgb,...rgb,...rgb);
+    if (e) {
+      this.positions.push(...a,...d,...e);
+      this.colors.push(...rgb,...rgb,...rgb);
+    }
+  }
+
+  loft(c,rings,caps=true) {
+    const first=rings[0], last=rings.at(-1);
+    const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
+    for(let k=0;k<rings.length-1;k++) {
+      const a=rings[k], b=rings[k+1], n=Math.max(a.length,b.length);
+      for(let i=0;i<n;i++) {
+        const j=(i+1)%n, color=tint(k,i);
+        if(a.length===1) this.face(color,a[0],b[j],b[i]);
+        else if(b.length===1) this.face(color,a[i],a[j],b[0]);
+        else this.face(color,a[i],a[j],b[j],b[i]);
+      }
+    }
+    if(caps && caps!=='end')
+      for(let i=2;i<first.length;i++) this.face(tint(0,0),first[0],first[i],first[i-1]);
+    if(caps && caps!=='start')
+      for(let i=2;i<last.length;i++) this.face(tint(rings.length-2,0),last[0],last[i-1],last[i]);
+  }
+
+  // Y sections [height, half width, half depth, forward shift, lateral shift].
+  profile(c,x,z,n,sections,caps=true) {
+    this.loft(c,sections.map(([y,w,d=w,dz=0,dx=0])=>w===0 ? [[x+dx,y,z+dz]] :
+      Array.from({length:n},(_,i)=>{
+        const a=tau*(i+.5)/n;
+        return [x+dx+w*sin(a),y,z+dz+d*cos(a)];
+      })),caps);
+  }
+
+  box(c,x,y,z,w,h,d) {
+    this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) =>
+      [x+i*w/2,y+s*h/2,z+j*d/2])));
+  }
+
+  beam(c,a,b,r,end=r,n=4,caps=true) {
+    const v = new THREE.Vector3(), dir = new THREE.Vector3().fromArray(b).sub(v.fromArray(a)).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+    const ring = ([x,y,z],radius) => Array.from({length:n},(_,i) => {
+      const angle = (i+.5)*tau/n;
+      v.set(radius*sin(angle),0,radius*cos(angle)).applyQuaternion(q);
+      return [x+v.x,y+v.y,z+v.z];
+    });
+    this.loft(c,[ring(a,r),end ? ring(b,end) : [b]],caps);
+  }
+
+  diamond(c,x,y,z,w,h) {
+    this.face(c,[x,y-h/2,z],[x+w/2,y,z],[x,y+h/2,z],[x-w/2,y,z]);
+  }
+
+  finish() {
+    const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
+    g.setAttribute('position',p);
+    g.computeVertexNormals();
+    const norm=g.attributes.normal;
+    const indices=new Uint8Array(4*p.count), weights=new Uint8Array(4*p.count);
+    // Keep life2's local colour gradient even when batching the limbs together.
+    for(const {index,start,end} of this.ranges) {
+      let min=Infinity,max=-Infinity;
+      for(let i=start;i<end;i++) {
+        min=Math.min(min,p.getY(i));
+        max=Math.max(max,p.getY(i));
+      }
+      for(let i=start;i<end;i++) {
+        indices[4*i]=index;
+        weights[4*i]=1;
+        const h=(p.getY(i)-min)/(max-min || 1);
+        const shade=.81+.23*h+.11*norm.getY(i)+.035*norm.getX(i);
+        for(let j=0;j<3;j++) this.colors[3*i+j]*=shade;
+      }
+    }
+    g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    g.setAttribute('skinIndex',new THREE.BufferAttribute(indices,4));
+    g.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));
+    return g;
+  }
+
+  ranges=[];
+  draw(index,paint) {
+    const start=this.positions.length/3;
+    paint(this);
+    this.ranges.push({index,start,end:this.positions.length/3});
+  }
+}
+
+function face(p) {
+  p.profile(skin,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
+  for(const s of sides) {
+    p.diamond(ink,5*s,11,13,4,4);
+    p.face(hair,[5*s-3,14,13],[5*s+3,14,13],[8*s,15.5,11]);
+  }
+  p.beam(skin,[0,11,11],[0,8,16],2.8,0,4,false);
+  p.face(0xb45347,[-2,6,12.8],[0,4.5,12.6],[2,6,12.8]);
+
+  // Straight fringe, with the sides of the bob tucked in under the jaw.
+  const ring=(y,w,d)=>Array.from({length:8},(_,i)=>{
+    const a=tau*(i+.5)/8;
+    return [w*sin(a),cos(a)>.5 ? Math.max(y,17):y,d*cos(a)-1];
+  });
+  p.loft(hair,[ring(-1,13,15),ring(9,15,16),ring(20,14,16),ring(26,8,9)],'end');
+}
+
+// Folded loops and notched ends from the keepsake, in the knot's local axes.
+function loops(p) {
+  for(const s of sides) {
+    const rim=[[s,2,1],[16*s,12,2],[19*s,-5,1],[2*s,-3,1]];
+    if(s>0) rim.reverse();
+    for(let i=0;i<4;i++) {
+      const a=rim[i], b=rim[(i+1)%4];
+      p.face(a[1]+b[1]>6 ? 0xff6860:red,a,b,[13*s,2,8]);
+      p.face(0xd21632,b,a,[13*s,3,-4]);
+    }
+  }
+  p.box(0xff5055,0,0,0,8,8,12);
+}
+
+function tail(p,s) {
+  const tip=[[8*s,-2,0],[13*s,-15,4],[9*s,-12,3],[5*s,-19,4]];
+  if(s>0) tip.reverse();
+  for(let i=0;i<3;i++) {
+    p.face(red,[0,0,0],tip[i],tip[i+1]);
+    p.face(0xd21632,[0,0,0],tip[i+1],tip[i]);
+  }
+}
+
+// Hide, linen, smock, laced bodice, pinafore, two school dresses and a jacket.
+const outfits=[
+  {dress:0xad6339, trim:0xd69a55, sleeve:skin, boots:0x603a29},
+  {dress:0xf3d797, trim:0x168f87, sleeve:0xf3d797, boots:0x915234},
+  {dress:0x397f76, trim:0xffdfa9, sleeve:0x397f76, boots:leather},
+  {dress:0x764878, trim:0xf6c26e, sleeve:white, boots:leather},
+  {dress:0x45669f, trim:white, sleeve:0x45669f, boots:leather},
+  {dress:0xf86d87, trim:white, sleeve:0xf86d87, boots:0x843934},
+  {dress:0x2795a7, trim:0xffd05e, sleeve:white, boots:navy},
+  {dress:0xe5f5ff, trim:0x4ee5ec, sleeve:0xd1e4f6, boots:navy},
+];
+
+function clothes(p,era,{dress,trim}) {
+  const hem=[-16,-23,-26,-26,-24,-20,-18,-11][era];
+  const belt=era<3 ? leather:era===7 ? navy:trim;
+  p.profile([trim,dress,belt,dress,dress,era===0 ? trim:dress],0,0,6,
+    [[hem,30,25],[hem+4,29,24],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
+  p.profile(skin,0,1,5,[[51,8],[61,8]],false);
+  if(era===0) {
+    p.profile([0x73432c,trim],0,0,7,[[36,26,18],[46,30,20],[54,15,13]],false);
+    for(let i=-2;i<=2;i++)
+      p.beam(i%2 ? trim:dress,[i*8,39,16-Math.abs(i)*2],[i*9,27+i%2*5,18-Math.abs(i)*2],5,0,3,false);
+  } else if(era===1) {
+    p.beam(trim,[-15,50,12],[14,14,14],5,4,4,false);
+    p.diamond(gold,-11,45,17,8,9);
+  } else if(era===2 || era===3) {
+    p.profile(trim,0,0,6,[[40,25,18,1],[49,26,16],[54,13,11]],false);
+    p.face(white,[-10,49,15],[0,32,16],[10,49,15]);
+    if(era===2) p.diamond(gold,0,37,17,7,10);
+    else for(const s of sides) p.beam(trim,[s*7,32,16],[-s*6,17,15],2,2,4,false);
+  } else if(era===4) {
+    p.face(white,[-13,hem+4,21.5],[13,hem+4,21.5],[8,10,14.5],[-8,10,14.5]);
+    p.face(white,[-8,14,14],[8,14,14],[10,39,16.5],[-10,39,16.5]);
+    for(const s of sides) p.beam(white,[s*8,37,15],[s*16,51,10],4,4,4,false);
+    p.box(white,0,12,-16,23,6,5);
+  } else if(era<7) {
+    const pack=era===5 ? 0x995334:0xe4a133;
+    p.profile([pack,pack,trim],0,-17,6,[[11,14,8],[16,19,12],[40,19,12],[45,15,9]]);
+    p.box(leather,0,34,-28,6,9,3);
+    for(const s of sides) {
+      p.beam(pack,[s*14,16,11],[s*16,48,12],3,3,4,false);
+      p.beam(pack,[s*16,48,12],[s*14,43,-20],3,3,4,false);
+    }
+    p.face(white,[-6,38,17],[0,48,15],[-15,49,14]);
+    p.face(white,[15,49,14],[0,48,15],[6,38,17]);
+  } else {
+    p.profile([navy,trim],0,0,6,[[41,25,19,1],[47,28,18],[53,18,15]],false);
+    p.beam(navy,[0,14,14],[0,45,17],2,2,4,false);
+    p.diamond(trim,9,32,16,8,10);
+  }
+}
+
+// Rigid skinning keeps all the life2 pivots in two draws. Only the buffers
+// and joint layout are cached. Each child owns her pose and skeleton.
+function build(era) {
+  const figure=new Part(), ribbon=new Part(), joints=[];
+  function joint(name,parent,x,y,z,draw,part=figure) {
+    const index=joints.length;
+    joints.push({name,parent,x,y,z});
+    if(draw) part.draw(index,draw);
+    return index;
+  }
+  const outfit=outfits[era], {sleeve,boots,trim}=outfit;
+  const pants=era<2 ? skin:era===7 ? navy:era>=4 ? white:0x654439;
+  const body=joint('body','root',0,68,0,p=>clothes(p,era,outfit));
+  const hem=joint('hem','body',0,0,0);
+  joint('head','body',0,51,2,face);
+  joint('bow','head',7,26,5,loops,ribbon);
+  joint('hips','root',0,0,0);
+  for(const s of sides) {
+    const leg=s<0 ? 'left':'right', knee=leg+'Knee', kneeZ=2-s*10;
+    joint(leg,'hips',s*10,78,0,p=>{
+      p.profile(pants,0,0,5,[[-40,7,8,kneeZ,s],[-14,8,8,kneeZ*.3],[4,6,6]],'start');
+    });
+    joint(knee,leg,s,-36,kneeZ,p=>{
+      p.profile(pants,0,0,5,[[-34,5.5,6,-1],[3,8,9]]);
+    });
+    joint(leg+'Foot',knee,0,-32,0,p=>{
+      p.profile([boots,boots,era===7 ? trim:boots],0,0,5,
+        [[-10,10,16,4],[-3,9,13,2],[3,7,8,-2],[7,8,9,-1]]);
+    });
+    const arm=s<0 ? 'armL':'armR', wrist=s<0 ? 'wristL':'wristR';
+    joint(arm,'body',25*s,46,0,p=>{
+      p.profile([sleeve,era===3 ? white:sleeve],0,0,5,
+        [[-34,7],[-9,era===3 ? 13:10],[6,8,8,0,-s*3]]);
+    });
+    joint(wrist,arm,0,-31,0,p=>{
+      const long=era===2 || era===4 || era===7;
+      p.profile([skin,skin,long ? trim:skin,long ? sleeve:skin],0,0,4,
+        [[-37,4,5],[-30,7,9],[-24,6],[-15,long ? 10:8],[3,9]]);
+    });
+    joint(s<0 ? 'tailL':'tailR','bow',0,-1,3,p=>tail(p,s),ribbon);
+  }
+  // Let the bottom rings and apron swing clear of the knees, keeping the
+  // waist fixed. The hem and body share an origin.
+  const geo=figure.finish(), {position,skinIndex}=geo.attributes;
+  for(let i=0;i<position.count;i++) {
+    if(skinIndex.getX(i)===body && position.getY(i)<0) skinIndex.setX(i,hem);
+  }
+  return {joints,figure:geo,ribbon:ribbon.finish()};
+}
+
+const legScale=68/78, toe=4+16*cos(PI/5);
+
+// Find the low edge of the pentagonal sole, including when just the toes
+// touch. The top of the thigh slides inside the skirt as the knee folds.
+function stride(leg,knee,foot,swing,lift,hop,tip) {
+  const a=swing-.25*lift, b=a+.94*lift, c=b+tip;
+  leg.rotation.x=a;
+  knee.rotation.x=b-a;
+  foot.rotation.x=tip;
+  const reach=36*cos(a)+knee.position.z*sin(a)+32*cos(b)+10*cos(c)+(c>0 ? toe:-12)*sin(c);
+  leg.position.y=reach+(hop+5*lift)/legScale;
+}
+
+function poseChild(r,pose,t,moving) {
+  const wave=pose==='wave', look=pose==='look', run=!wave && !look && moving;
+  const phase=18*t, step=run ? sin(phase):0, lift=run ? cos(phase):0;
+  // A higher hop on alternate strides gives the run a skipping rhythm.
+  const hop=step*step*(4.5+2.5*step);
+  const tip=wave ? .52+.045*sin(8*t):0;
+  const swing=run ? .46*step-Math.atan2(10,60):0;
+  stride(r.left,r.leftKnee,r.leftFoot,-swing,Math.max(0,lift),hop,tip);
+  stride(r.right,r.rightKnee,r.rightFoot,swing,Math.max(0,-lift),hop,tip);
+  r.body.position.y=wave ? r.left.position.y*legScale:68+hop+1.1*sin(3*t);
+  r.hem.scale.z=run ? 1.38+.14*step*step:1;
+  r.hem.position.z=run ? 5:0;
+  r.body.rotation.set(run ? .085:look ? .06:.018*sin(2*t),-.13*step,
+    wave ? .045+.035*sin(11*t):.026*step+.016*sin(1.9*t));
+  if(wave) {
+    r.head.rotation.set(-.33+.02*cos(5*t),0,-.09);
+    r.armL.rotation.set(.18,0,-2.4+.06*sin(11*t));
+    r.wristL.rotation.set(.12,0,-.78+.48*sin(11*t+.4));
+    r.armR.rotation.set(.12,0,.24+.05*cos(8*t));
+    r.wristR.rotation.set(-.34,0,0);
+  } else if(look) {
+    r.head.rotation.set(-.49+.018*cos(2*t),.045*sin(1.5*t),.12);
+    r.armL.rotation.set(.94,0,-.06);
+    r.armR.rotation.set(.94,0,.06);
+    r.wristL.rotation.set(-.68,0,.84);
+    r.wristR.rotation.set(-.68,0,-.84);
+  } else {
+    const pump=run ? step*.69:.045*sin(2.2*t);
+    r.head.rotation.set(.035*cos(2*t)-r.body.rotation.x,.11*step+(run ? .08:.48)*sin(1.47*t)*cos(.58*t),0);
+    r.armL.rotation.set(.06+pump,0,-.1);
+    r.armR.rotation.set(.06-pump,0,.1);
+    r.wristL.rotation.set(-.33-.13*pump,0,0);
+    r.wristR.rotation.set(-.33+.13*pump,0,0);
+  }
+  const flutter=run ? .34:.045, beat=run ? 2*phase:4*t;
+  r.tailL.rotation.set(-.38+flutter*sin(beat-.9),0,-.08+flutter*.45*sin(beat));
+  r.tailR.rotation.set(-.19+flutter*sin(beat-1.6),0,.08-flutter*.45*sin(beat-.6));
+}
+
+export function createRibbonChild(era) {
+  era=Math.max(0,Math.min(7,Math.trunc(era)||0));
+  if(!cache.has(era)) cache.set(era,build(era));
+  const {joints,figure,ribbon}=cache.get(era);
+  const group=new THREE.Group(), root=new THREE.Group();
+  root.scale.setScalar(.00072);
+  group.add(root);
+
+  // Detached bones stay in model space even when the town turns the group.
+  const r={root:new THREE.Bone()};
+  const bones=joints.map(({name,parent,x,y,z})=>{
+    const bone=new THREE.Bone();
+    bone.name=name;
+    bone.position.set(x,y,z);
+    r[parent].add(bone);
+    r[name]=bone;
+    return bone;
+  });
+  r.head.scale.setScalar(1.26);
+  r.hips.scale.y=legScale;
+  r.bow.scale.setScalar(.32);
+  r.bow.rotation.set(-.69,.18,-.22);
+  const skeleton=new THREE.Skeleton(bones,bones.map(()=>new THREE.Matrix4()));
+  function mesh(name,geo,material) {
+    const m=new THREE.SkinnedMesh(geo,material);
+    m.name=name;
+    m.bindMode=THREE.DetachedBindMode;
+    m.bind(skeleton,new THREE.Matrix4());
+    m.castShadow=true;
+    m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,90,0),135);
+    root.add(m);
+    return m;
+  }
+  const child=mesh('child',figure,cloth), bow=mesh('ribbon',ribbon,satin);
+  group.addEventListener('removed',()=>skeleton.dispose());
+  let pose='run';
+  group.userData.setPose=value=>{ pose=value; };
+  group.userData.animate=(t,moving)=>{
+    poseChild(r,pose,t,moving);
+    r.root.updateMatrixWorld(true);
+    child.boundingBox=bow.boundingBox=null;
+  };
+  group.userData.animate(0,false);
+  return group;
+}
