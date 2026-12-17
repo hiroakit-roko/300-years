@@ -94,6 +94,7 @@ export const STORY = {
     found_camp: '敵の拠点を見つけた。あれを壊さないかぎり、襲撃は終わらない。',
     shelter: '逃げ込む場所を作った。あの朝、研究所にはそれがなかった。',
     down: '倒れても死ねない体らしい。痛みだけは本物だ。',
+    shipraid: '船の火を見て集まってきた。組み上がるまで、宇宙センターに近づけるな。',
     winter: '初めての冬。陽菜は雪が降ると、窓に張りついて離れなかった。',
     caravan: 'よその集落と品物が行き交いはじめた。美咲は市場を歩くのが好きだった。',
     feast: '収穫の祭り。三人で行った秋祭りの屋台を思い出す。',
@@ -208,7 +209,7 @@ export const TIPS = {
   army: 'いま動ける兵の数 / 兵の小屋の数。⚔️ の兵の小屋を1つ建てると兵が1体つき、倒れても30秒ほどで小屋から戻る（焚き火・神殿・病院が2マス以内なら半分）。主人公の部隊は兵の数に入らない。兵を選び、敵や敵の拠点を右クリックすると攻撃する。',
   life: '主人公の残り寿命。0になる前に時空船を飛ばす。⏱ は次の時代の自己最速までの年数（過ぎると ▼）。',
 };
-export const SHIP = { name: '時空船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 15000, stone: 5000, know: 16000 }, time: 45, techs: ['rocketry', 'lifesupport'] };
+export const SHIP = { name: '時空船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 15000, stone: 5000, know: 16000 }, time: 45, techs: ['rocketry', 'lifesupport'], haltR: 3.5, raid: { n: 7, perStage: 3, hp: 1.2 } };   /* raid：組み立てを始めるたびに二方から来る敵の数（1方向あたり） */
 
 export const WORK_ORDER = ['site', 'food', 'army', 'infra', 'logi', 'material', 'economy', 'culture', 'wonder', 'house'];
 export const CATS = {

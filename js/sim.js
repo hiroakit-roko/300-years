@@ -706,6 +706,7 @@ export function launch(s) {
   if (!l || !l.ok || s.over) return false;
   pay(s, SHIP.stage);
   s.ship = { stage: l.stage, prog: 0, building: true };
+  s.shipRaid = { want: true, stage: l.stage };   /* 船を組むたびに、最後の大軍が押し寄せる（出すのは battle.js） */
   log(s, SHIP.stages[l.stage], `${l.stage + 1}/${SHIP.stages.length}`, 'era');
   return true;
 }
@@ -714,6 +715,10 @@ function tickShip(s) {
   const sh = s.ship;
   if (!sh || !sh.building) return;
   const sc = s.b.find((b) => b && b.id === 'spacecenter');
+  /* 宇宙センターのそばに敵がいるあいだは、組み立てが止まる */
+  const si = sc ? s.b.indexOf(sc) : -1, sx = si % s.w + 0.5, sy = ((si / s.w) | 0) + 0.5;
+  sh.halt = !!sc && (s.foes || []).some((f) => !f.dead && !f.rout && Math.hypot(f.x - sx, f.y - sy) < SHIP.haltR);
+  if (sh.halt) return;
   sh.prog = Math.min(1, sh.prog + (sc ? Math.min(1, sc.eff) : 0) / SHIP.time);
   if (sh.prog >= 1) {
     sh.building = false;

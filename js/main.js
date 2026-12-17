@@ -417,7 +417,7 @@ function warEvents() {
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
     else if (e.t === 'wave') { if (!e.guard) sfx.horn(); }
     else if (e.t === 'gates') { sfx.warn(); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 5, 2); }
-    else if (e.t === 'horde') { sfx.horn(); setTimeout(() => sfx.horn(), 700); view.shake?.(0.5); for (const g of e.gates) view.burst(g.x, g.y, 30, '#ff3b3b'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 6, 3); }
+    else if (e.t === 'horde') { if (e.ship) tell('shipraid'); sfx.horn(); setTimeout(() => sfx.horn(), 700); view.shake?.(0.5); for (const g of e.gates) view.burst(g.x, g.y, 30, '#ff3b3b'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 6, 3); }
     else if (e.t === 'exploreEnd') { S.log(s, '🧭', e.why === 'hurt' ? '傷ついたので探索をやめて戻る' : '歩いて行ける場所はすべて見た', e.why === 'hurt' ? 'bad' : 'good'); renderArmy(); }
     else if (e.t === 'muster') { view.burst(e.x, e.y, 10, '#9fd0ff'); if (e.first) { tell('garrison'); sfx.play('train') || sfx.select(); } else { sfx.play('train', { vol: 0.5 }) || sfx.select(); S.log(s, UNITS[e.type].icon, `${UNITS[e.type].name}が小屋から戻った`, 'good'); } renderArmy(); if (sel) renderInfo(); }
     else if (e.t === 'cache') { if (!sfx.play('discover', { vol: 0.6, rev: 0.25 })) sfx.good(); view.burst(Math.floor(e.x), Math.floor(e.y), 20, '#ffe08a'); pings.push({ x: e.x, y: e.y, at: performance.now(), c: '#ffe08a' }); tell('cache'); renderTop(); }
@@ -461,7 +461,7 @@ function renderSide() {
   const a = S.advanceInfo(s) || S.launchInfo(s), btn = $('#btnEra');
   const icon = s.era < ERAS.length - 1 ? ERAS[s.era + 1].icon : SHIP.icon;
   btn.classList.toggle('ready', a.ok);
-  const ship = a.stage == null ? '' : `<div class="pips">${SHIP.stages.map((ic, i) => `<i class="${i < a.stage || (i === a.stage && a.prog >= 1) ? 'done' : i === a.stage && a.building ? 'now' : ''}">${ic}</i>`).join('')}</div>${a.building ? `<div class="eff"><i style="width:${Math.round(a.prog * 100)}%"></i></div>` : ''}`;
+  const ship = a.stage == null ? '' : `${s.ship && s.ship.building && s.ship.halt ? '<div class="halt">⚔️ ⏸</div>' : ''}<div class="pips">${SHIP.stages.map((ic, i) => `<i class="${i < a.stage || (i === a.stage && a.prog >= 1) ? 'done' : i === a.stage && a.building ? 'now' : ''}">${ic}</i>`).join('')}</div>${a.building ? `<div class="eff"><i style="width:${Math.round(a.prog * 100)}%"></i></div>` : ''}`;
   setHTML(btn, `<span>${icon}</span>${ship}<div class="checks"${a.building || a.stage >= SHIP.stages.length ? ' hidden' : ''}>${a.checks.map((c) => `<em class="${c.ok ? 'ok' : ''}">${c.icon} ${c.need === 1 && c.have <= 1 ? (c.ok ? '✔' : '✖') : `${fmt(c.have)}/${fmt(c.need)}`}</em>`).join('')}</div>`);
   const q = S.questInfo(s), qe = $('#quest');
   qe.hidden = !q;

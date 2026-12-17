@@ -1,5 +1,5 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
-import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES } from './data.js';
+import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP } from './data.js';
 import { recalc, log, terrR, inTerr, canAfford, season } from './sim.js';
 
 const rnd = Math.random;
@@ -492,6 +492,15 @@ function hordeGates(s) {
 function horde(s) {
   const c = s.crises && s.crises[0], def = c && CRISES[c.i];
   if (def && def.horde && !c.from && c.at - s.tick < 90) { c.from = hordeGates(s); if (c.from.length) events.push({ t: 'gates', gates: c.from }); }
+  /* 時空船の組み立て：始めるたびに二方から大軍（段階ごとに増える） */
+  if (s.shipRaid && s.shipRaid.want) {
+    s.shipRaid.want = false;
+    const gates = hordeGates(s), diff = [0.7, 1, 1.35][s.diff] ?? 1, kinds = FOES_OF_ERA[s.era].filter((q) => q !== 'ram'), per = Math.round((SHIP.raid.n + s.shipRaid.stage * SHIP.raid.perStage) * diff);
+    let n = 0;
+    for (const g of gates) for (let k = 0; k < per; k++) { const id = kinds[k % kinds.length], fd = FOES[id]; s.foes.push({ uid: s.uid++, type: id, camp: -1, ship: true, x: g.x + 0.5 + (rnd() - 0.5) * 1.6, y: g.y + 0.5 + (rnd() - 0.5) * 1.6, hp: fd.hp * SHIP.raid.hp, max: fd.hp * SHIP.raid.hp, cd: rnd() + k * 0.3, lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 }); n++; }
+    s.shipRaid.gates = gates; s.shipRaid.until = s.tick + 12;
+    if (n) events.push({ t: 'horde', gates, n, ship: true });
+  }
   const h = s.horde;
   if (!h || h.done) return;
   if (h.want) {
