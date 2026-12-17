@@ -360,6 +360,10 @@ export class View {
     this.wind = windOf(s);
     this.#landmarks(s, instant);
     this.wireTiles = gridTiles(s).slice(0, 600);
+    { const m4 = new THREE.Matrix4(), col = new THREE.Color(), seen = new Set(); let n = 0;
+      for (let i = 0; i < s.b.length && n < 120; i++) { const st = s.b[i] && s.b[i].street; if (!st) continue; const k = st.at[1] * s.w + st.at[0]; if (seen.has(k)) continue; seen.add(k);
+        m4.makeTranslation(st.at[0] + 0.5 + this.ox, 0.075, st.at[1] + 0.5 + this.oz); this.plz.setMatrixAt(n, m4); this.plz.setColorAt(n, col.set(st.kind === 'busy' ? '#ffe2a0' : '#9fe0a0')); n++; }
+      this.plz.count = n; this.plz.instanceMatrix.needsUpdate = true; if (this.plz.instanceColor) this.plz.instanceColor.needsUpdate = true; }
     { const m4 = new THREE.Matrix4(), col = new THREE.Color(); let n = 0;
       for (let i = 0; i < s.b.length && n < 400; i++) { const b = s.b[i]; if (!b || !b.dist) continue; m4.makeTranslation((i % s.w) + 0.5 + this.ox, 0, ((i / s.w) | 0) + 0.5 + this.oz); this.pave.setMatrixAt(n, m4); this.pave.setColorAt(n, col.set(DISTRICT[b.dist.k].color)); n++; }
       this.pave.count = n; this.pave.instanceMatrix.needsUpdate = true; if (this.pave.instanceColor) this.pave.instanceColor.needsUpdate = true; }
@@ -470,6 +474,9 @@ export class View {
     this.wire = new THREE.InstancedMesh(new THREE.CircleGeometry(0.07, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }), 600);
     this.wire.count = 0; this.wire.renderOrder = 3; this.wire.frustumCulled = false; this.wire.position.y = 0.09; this.scene.add(this.wire); this.wireTiles = [];
     /* 街区の石畳：街になった建物の足もとに色のついた敷石 */
+    /* 道の形の印：賑わう辻には明るい石畳の円、静かな行き止まりには緑の円 */
+    this.plz = new THREE.InstancedMesh(new THREE.CircleGeometry(0.36, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), 120);
+    this.plz.count = 0; this.plz.renderOrder = 3; this.plz.frustumCulled = false; this.scene.add(this.plz);
     this.pave = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.34, 1.34).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }), 400);
     this.pave.count = 0; this.pave.renderOrder = 1; this.pave.frustumCulled = false; this.pave.position.y = 0.03; this.scene.add(this.pave);
     // 住環境の影響表示（範囲の枠と、影響を受ける住居のマーカー）
