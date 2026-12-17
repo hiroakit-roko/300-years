@@ -8,7 +8,7 @@
 //   吹雪   冬だけ。雪雲の下の建物は産出が落ち、兵は傷む
 import { BUILDINGS as B, TERRAIN as T, FEAT, DIFFS, CRISES } from './data.js';
 import { recalc, log, terrR, inTerr, season, heroOf, panicHit, canalNear } from './sim.js';
-import { hurtBld, hurtUnit, ignite, watered, bldMaxHp } from './battle.js';
+import { hurtBld, hurtUnit, ignite, watered, bldMaxHp, unitMaxHp } from './battle.js';
 
 const rnd = Math.random;
 /** 描画・音のための出来事（main が毎フレーム取り出す） */
@@ -49,7 +49,7 @@ const START = {
   },
   quake(s) {
     const a = rnd() * 6.283, d = rnd() * terrR(s) * 0.7;
-    return { x: Math.round(s.cx + Math.cos(a) * d), y: Math.round(s.cy + Math.sin(a) * d), r: 4 + Math.min(3, s.era * 0.4), life: 7, a: rnd() * 3.14, jolt: 0 };
+    return { x: Math.max(0, Math.min(s.w - 1, Math.round(s.cx + Math.cos(a) * d))), y: Math.max(0, Math.min(s.h - 1, Math.round(s.cy + Math.sin(a) * d))), r: 4 + Math.min(3, s.era * 0.4), life: 7, a: rnd() * 3.14, jolt: 0 };
   },
   flood(s) {
     // 領土の中の水辺を1つ選び、その水域のまわりを浸す
@@ -69,7 +69,7 @@ const START = {
   meteor(s) {
     // 水や山の上には落とさない
     let x = s.cx, y = s.cy;
-    for (let n = 0; n < 30; n++) { const a = rnd() * 6.283, d = rnd() * terrR(s) * 0.85; x = Math.round(s.cx + Math.cos(a) * d); y = Math.round(s.cy + Math.sin(a) * d); const tt = s.terrain[y * s.w + x]; if (tt !== T.WATER && tt !== T.MOUNTAIN && (x !== s.cx || y !== s.cy)) break; }
+    for (let n = 0; n < 30; n++) { const a = rnd() * 6.283, d = rnd() * terrR(s) * 0.85; x = Math.round(s.cx + Math.cos(a) * d); y = Math.round(s.cy + Math.sin(a) * d); x = Math.max(0, Math.min(s.w - 1, x)); y = Math.max(0, Math.min(s.h - 1, y)); const tt = s.terrain[y * s.w + x]; if (tt !== T.WATER && tt !== T.MOUNTAIN && (x !== s.cx || y !== s.cy)) break; }
     return { x, y, fall: 2.4, life: 2.4 + 60, a: rnd() * 6.283 };
   },
   plague(s) {
@@ -153,7 +153,7 @@ const STEP = {
         if (d.pow <= 0.3) d.life = Math.min(d.life, d.t + 3);
       } }
     if (hurtAround(s, d.x, d.y, 1.15, 0.2 * (d.pow ?? 1), 0.5)) events.push({ t: 'hit', k: 'tornado', x: d.x, y: d.y });
-    for (const u of s.units || []) if (!u.down && Math.hypot(u.x - d.x, u.y - d.y) < 1.1) hurtUnit(s, u, (u.max || 60) * 0.08 + 6 * (s.era + 1));
+    for (const u of s.units || []) if (!u.down && Math.hypot(u.x - d.x, u.y - d.y) < 1.1) hurtUnit(s, u, unitMaxHp(s, u) * 0.08 + 6 * (s.era + 1));
     const cx = Math.floor(d.x), cy = Math.floor(d.y), b = tileB(s, cx, cy);
     if (isHouse(b) && rnd() < 0.25 && !sheltered(s, cx, cy)) losePop(s, 1);
   },

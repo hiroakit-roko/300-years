@@ -47,7 +47,7 @@ export const LIFE = { years: 300, ticksPerYear: 7, burn: 15 };   /* burn：知�
 export const STORY = {
   intro: [
     { img: 'img/story-0.jpg', text: '2031年。研究所の事故に巻き込まれ、気がつくと一万年前の草原にいた。' },
-    { img: 'img/era-0.jpg', text: '体は歳をとらなくなっていた。ただし、もつのは300年だけ。' },
+    { img: 'img/era-0.jpg', text: '体は、ゆっくりとしか歳をとらなくなっていた。もつのは300年だけ。' },
     { img: 'img/story-1.jpg', text: '妻の美咲と、娘の陽菜。二人のいる時代へ帰るには、時を越える船が要る。' },
     { img: 'img/title.jpg', text: 'この人々を導き、300年で宇宙時代まで文明を進める。' },
   ],

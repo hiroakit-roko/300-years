@@ -236,10 +236,13 @@ export class Ambient {
 
   /** 集落から道づたいの歩数（1=集落。届かない道は0）。道の数が変わったら作り直す */
   #roadDist(s) {
-    const n = this.cen.roads.length;
+    /* 道の本数だけでなく位置も見る（1本壊して別の所に引き直したとき） */
+    let n = this.cen.roads.length; for (const i of this.cen.roads) n = (n * 31 + (typeof i === 'number' ? i : (i.y ?? i[1] ?? 0) * s.w + (i.x ?? i[0] ?? 0))) | 0;
     if (this.rd && this.rdN === n) return this.rd;
+    /* 集落は 2×2：4マスすべてが起点 */
     const d = new Uint16Array(s.w * s.h), q = [s.cy * s.w + s.cx];
-    d[q[0]] = 1;
+    for (let i = 0; i < s.b.length; i++) if (s.b[i] && s.b[i].id === 'plaza' && i !== q[0]) q.push(i);
+    for (const i of q) d[i] = 1;
     for (let h = 0; h < q.length; h++) {
       const i = q[h], x = i % s.w, y = (i / s.w) | 0;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
