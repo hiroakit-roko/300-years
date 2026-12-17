@@ -7,7 +7,8 @@ import { TERRAIN as T, BUILDINGS as B } from './data.js';
 import { inTerr } from './sim.js';
 
 import { createActor2, createHeroScene2, createHeroKeepsake2 } from './life2.js';   /* Astra 6.3 作：等身と丸みのある住民・動物・主人公 */
-const actor = (id) => createActor2(id) || createActor(id);
+import { createActor3 } from './life3.js';   /* Astra 6.3 作：乗り物・船・鳥・飛行機 */
+const actor = (id) => createActor2(id) || createActor3(id) || createActor(id);
 
 const rnd = Math.random;
 const pick = (a) => a[Math.floor(rnd() * a.length)];

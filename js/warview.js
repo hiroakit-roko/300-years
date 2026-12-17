@@ -6,7 +6,8 @@ import { WAR2, createWar2 } from './war2.js';
 import { createWar3 } from './war3.js';   /* Astra 6.3 作：丸みと等身のある作り直し */
 /* 兵・敵・動物・乗り物は新しい模型（war3）。無いものだけ前の模型を使う */
 import { createActor2, createHeroScene2, createHeroKeepsake2 } from './life2.js';   /* Astra 6.3 作：等身と丸みのある住民・動物・主人公 */
-const actor = (id) => createActor2(id) || createActor(id);
+import { createActor3 } from './life3.js';   /* Astra 6.3 作：乗り物・船・鳥・飛行機 */
+const actor = (id) => createActor2(id) || createActor3(id) || createActor(id);
 const heroKeep = (id) => createHeroKeepsake2(id) || createKeepsake(id);
 
 const createWar = (id) => createWar3(id) || (WAR2[id] ? createWar2(id) : createWar1(id));

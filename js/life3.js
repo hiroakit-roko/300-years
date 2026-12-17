@@ -1,0 +1,929 @@
+// Ambient miniatures. +Z forward, 1000 units per tile. The caller owns the outer transform.
+import * as THREE from 'three';
+
+const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
+const ink=0x191d29, coal=0x383540, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
+const oak=0x603a29, wood=0x9f5931, honey=0xd69a55, bone=0xffdfad, bronze=0xbb7639;
+const white=0xfff5dd, gold=0xf4b842, red=0xd53d34, navy=0x233d6c, leather=0x432e28;
+const glass=0x244660, sky=0x5488a3, cyan=0x61eee7;
+const paint=[0xd64435,0x277cca,0xf6ae32,0x188f81];
+const fur=[0xad6339,0x72432c,0xcf9358,0x584042], skins=[0xefac79,0x955335,0xc68154,0xf6c59b];
+// Thin sails, feathers, spokes and sheet metal share the joint they move with.
+const cloth=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03});
+const metal=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.49,metalness:.32});
+const cache = new Map();
+
+// Bake the cross sections into a single buffer for each independently moving piece.
+// Caps can be omitted where a cuff, joint or another section covers the opening.
+class Part {
+  positions = [];
+  colors = [];
+  color = new THREE.Color();
+
+  face(c,a,b,d,e) {
+    const rgb = this.color.setHex(c).toArray();
+    this.positions.push(...a,...b,...d);
+    this.colors.push(...rgb,...rgb,...rgb);
+    if (e) {
+      this.positions.push(...a,...d,...e);
+      this.colors.push(...rgb,...rgb,...rgb);
+    }
+  }
+
+  loft(c,rings,caps=true) {
+    const first=rings[0], last=rings.at(-1);
+    const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
+    for(let k=0;k<rings.length-1;k++) {
+      const a=rings[k], b=rings[k+1], n=Math.max(a.length,b.length);
+      for(let i=0;i<n;i++) {
+        const j=(i+1)%n, color=tint(k,i);
+        if(a.length===1) this.face(color,a[0],b[j],b[i]);
+        else if(b.length===1) this.face(color,a[i],a[j],b[0]);
+        else this.face(color,a[i],a[j],b[j],b[i]);
+      }
+    }
+    if(caps && caps!=='end')
+      for(let i=2;i<first.length;i++) this.face(tint(0,0),first[0],first[i],first[i-1]);
+    if(caps && caps!=='start')
+      for(let i=2;i<last.length;i++) this.face(tint(rings.length-2,0),last[0],last[i-1],last[i]);
+  }
+
+  // Y sections [height, half width, half depth, forward shift, lateral shift].
+  profile(c,x,z,n,sections,caps=true) {
+    this.loft(c,sections.map(([y,w,d=w,dz=0,dx=0])=>w===0 ? [[x+dx,y,z+dz]] :
+      Array.from({length:n},(_,i)=>{
+        const a=tau*(i+.5)/n;
+        return [x+dx+w*sin(a),y,z+dz+d*cos(a)];
+      })),caps);
+  }
+
+  // Z sections [depth, half width, half height, rise].
+  barrel(c,x,y,n,sections,caps=true) {
+    this.loft(c,sections.map(([z,w,h=w,dy=0])=>w===0 ? [[x,y+dy,z]] :
+      bore(x,y+dy,z,1,n).map(([u,v])=>[x+(u-x)*w,y+dy+(v-y-dy)*h,z])),caps);
+  }
+
+  box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
+    this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
+      v.set(i*w/2,s*h/2,j*d/2).applyEuler(rot);
+      return [x+v.x,y+v.y,z+v.z];
+    })));
+  }
+
+  beam(c,a,b,r,end=r,n=4,caps=true) {
+    const v = new THREE.Vector3(), dir = new THREE.Vector3().fromArray(b).sub(v.fromArray(a)).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+    const ring = ([x,y,z],radius) => Array.from({length:n},(_,i) => {
+      const angle = (i+.5)*tau/n;
+      v.set(radius*sin(angle),0,radius*cos(angle)).applyQuaternion(q);
+      return [x+v.x,y+v.y,z+v.z];
+    });
+    this.loft(c,[ring(a,r),end ? ring(b,end) : [b]],caps);
+  }
+
+  // Small painted details on a forward-facing surface.
+  patch(c,x,y,z,w,h) {
+    this.face(c,[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]);
+  }
+
+  finish() {
+    if(!this.positions.length) return null;
+    const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
+    g.setAttribute('position',p);
+    g.computeVertexNormals();
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    const {min,max}=g.boundingBox, norm=g.attributes.normal;
+    for(let i=0;i<p.count;i++) {
+      const h=(p.getY(i)-min.y)/(max.y-min.y || 1);
+      const shade=.81+.23*h+.11*norm.getY(i)+.035*norm.getX(i);
+      for(let j=0;j<3;j++) this.colors[3*i+j]*=shade;
+    }
+    g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    return g;
+  }
+}
+
+function bore(x,y,z,r,n) {
+  return Array.from({length:n},(_,i) => {
+    const a = tau*(i+.5)/n;
+    return [x+r*cos(a),y+r*sin(a),z];
+  });
+}
+
+function axle(x,y,z,r,n) {
+  return Array.from({length:n},(_,i) => {
+    const a = tau*i/n;
+    return [x,y+r*cos(a),z+r*sin(a)];
+  });
+}
+
+// Clipped corners, with independent widths, front and rear overhangs at each height.
+function shell(p,c,rows,cut=7,caps=true) {
+  p.loft(c,rows.map(([y,w,a,b])=>[
+    [w-cut,y,b],[w,y,b-cut],[w,y,a+cut],[w-cut,y,a],
+    [cut-w,y,a],[-w,y,a+cut],[-w,y,b-cut],[cut-w,y,b]
+  ]),caps);
+}
+
+const makers={
+  oxcart:cart, horsecart:cart, carriage:cart, steamtruck:road, car:road, truck:road, bus:road, hovercar:hover,
+  canoe:boat, fishingboat:boat, galley:boat, sailship:boat, steamship:boat, cargoship:boat, yacht:boat,
+  bird:bird, eagle:bird, balloon:balloon, airship:airship, biplane:biplane, airliner:plane,
+  helicopter:helicopter, drone:drone, shuttle:plane
+};
+
+function build(make,id,v) {
+  const joints=[];
+  function part(name,x=0,y=0,z=0,parent='root',material=cloth) {
+    const shape=new Part();
+    joints.push({name,x,y,z,parent,material,shape});
+    return shape;
+  }
+  const animate=make(part,id,v);
+  return {animate,joints:joints.map(({shape,...joint})=>({...joint,geo:shape.finish()}))};
+}
+
+export function createActor3(id) {
+  if(typeof id!=='string'||!Object.hasOwn(makers,id)) return null;
+  const v=Math.floor(Math.random()*4), key=id+v;
+  if(!cache.has(key)) cache.set(key,build(makers[id],id,v));
+  const {joints,animate}=cache.get(key);
+  const group=new THREE.Group(), root=new THREE.Group(), rig={root};
+  root.scale.setScalar(id==='eagle' ? .002:.001);
+  group.add(root);
+  for(const {name,x,y,z,parent,material,geo} of joints) {
+    const node=new THREE.Mesh(geo,material);
+    node.castShadow=true;
+    node.name=name;
+    node.position.set(x,y,z);
+    rig[parent].add(node);
+    rig[name]=node;
+  }
+  group.userData.animate=(t,moving)=>animate(rig,t,moving);
+  return group;
+}
+
+// Harness teams use the horse and cattle sections from life2. Hoof, hock and
+// thigh share one pivot here to leave room for the running gear of the coach.
+function team(part,ox,v) {
+  const c=ox?[white,0xd39258,0xb27347,0xe0bc82][v]:fur[v];
+  const patch=[leather,oak,white,0x48302b][v];
+  const b=part('back',0,94,94), h=part('head',0,0,45,'back');
+  const tail=part('tail',0,14,-65,'back');
+  if(ox) {
+    b.barrel((k,i)=>(k===1&&i>=4)||(k===3&&i<3)||(k===2&&i===1)?patch:c,0,0,6,
+      [[-79,23,29,2],[-52,40,42,1],[-21,41,42,-3],[18,42,45,-4],[49,40,41],[71,23,29]]);
+    h.profile(c,0,0,6,[[-19,22,21],[16,30,27,14],[26,18,21,30]],false);
+    h.barrel([patch,c,c,0xd89380],0,16,6,[[19,16,18],[40,26,28],[61,20,24,-4],[77,18,17,-13],[89,15,11,-14]],'end');
+    for(const s of sides) {
+      h.beam(bone,[s*15,34,39],[s*42,45,32],9,5,5,false);
+      h.beam(bone,[s*42,45,32],[s*48,64,37],5,0,5,false);
+      h.beam(patch,[s*18,30,36],[s*41,23,27],10,3,4);
+      h.patch(oak,s*8,3,89.3,4,5);
+    }
+    tail.profile([ink,ink,c],0,0,4,[[-86,0,0,-24],[-74,9,9,-23],[-57,4,5,-19],[4,5]]);
+    b.beam(wood,[-50,37,39],[50,37,39],9,9,5);
+  } else {
+    b.barrel(c,0,0,6,[[-72,10,16,5],[-55,31,32,4],[-20,31,32],[12,32,36,-4],[45,32,34],[66,17,23,6]]);
+    h.profile(c,0,0,6,[[-16,23,24],[18,25,27,7],[47,15,19,28]],false);
+    h.profile(ink,0,-20,5,[[9,11,13],[39,10,13,18],[55,8,14,42]]);
+    h.barrel([c,c,c,leather,ink],0,40,6,[[14,12,13],[32,19,21],[48,16,18,-5],
+      [66,11,13,-17],[77,13,12,-23],[86,8,8,-23]],'end');
+    h.beam(white,[0,54,44],[0,31,74],4,2,3,false);
+    for(const s of sides) h.beam(c,[s*10,53,29],[s*15,74,16],7,0,5,false);
+    tail.profile(ink,0,0,5,[[-81,0,0,-34],[-54,12,12,-28],[-23,14,16,-20],[4,8]]);
+    b.barrel(leather,0,-2,8,[[6,35,39],[17,36,39]],false);
+  }
+  for(const s of sides) {
+    const x=ox?21:15, y=ox?20:43, z=ox?58:47;
+    h.beam(ink,[s*(x-5),y,z-3],[s*(x+2),y,z],5,0,5,false);
+    h.beam(leather,[s*x,y+8,z-12],[s*(x-2),y-24,z+15],3,3,3,false);
+    b.beam(leather,[s*43,2,34],[s*(ox?43:15),ox?38:34,ox?39:11],5,5,4,false);
+    b.beam(bronze,[s*38,4,34],[s*49,4,34],7,6,4,'end');
+  }
+  for(let i=0;i<4;i++) {
+    const front=i<2, r=ox?9:7, w=front?1.5*r:1.8*r;
+    const leg=part('leg'+i,(i%2?1:-1)*(ox?22:17),94,94+(front?45:-45));
+    leg.profile([ink,c,c,c],0,0,4,[[-94,r*1.55,1.8*r,6],[-85,r*1.3,r*1.4,3],
+      [-47,r*1.2,r*1.4,front?1:-8],[-23,w,2*r,front?0:6],[9,w,2*r]],'start');
+  }
+}
+
+function step(leg,phase,stride,moving) {
+  const a=moving?-stride*sin(phase):0, lift=moving?Math.max(0,cos(phase)):0;
+  leg.rotation.x=a;
+  leg.position.y=94*cos(a)+(a>0?16:-4)*sin(a)+11*lift;
+}
+
+function wagonAxle(part,name,z,r) {
+  const p=part(name,0,r,z);
+  p.beam(oak,[-72,0,0],[72,0,0],6,6,4,false);
+  for(const s of sides) {
+    const rim=(x,f)=>axle(s*x,0,0,r*f,10);
+    p.loft([ink,honey],[rim(59,1),rim(71,1),rim(71,.82)],false);
+    for(let i=0;i<6;i++) {
+      const a=i*PI/3;
+      const spoke=(d,w)=>[s*66,d*cos(a)-w*sin(a),d*sin(a)+w*cos(a)];
+      p.face(wood,spoke(0,-3),spoke(r*.85,-2),spoke(r*.85,2),spoke(0,3));
+    }
+    p.beam(bronze,[s*60,0,0],[s*80,0,0],11,7,4,'end');
+  }
+}
+
+function cart(part,id,v) {
+  const ox=id==='oxcart', coach=id==='carriage', c=paint[v];
+  team(part,ox,v);
+  const p=part('wagon',0,0,-85);
+  p.box(oak,0,57,0,109,15,146);
+  for(const s of sides) p.beam(wood,[s*44,57,48],[s*44,99,218],8,5,3,false);
+  if(coach) {
+    const lacquer=[0x942c38,navy,0x25715c,0x71377c][v];
+    shell(p,[lacquer,gold,glass,bronze,ink],[[61,41,-55,52],[104,53,-70,65],[110,53,-70,65],
+      [154,50,-65,60],[161,58,-74,68],[181,39,-57,52]],10,'end');
+    for(const s of sides) for(const z of [-50,-4,46])
+      p.face(lacquer,[s*54,109,z-4],[s*54,109,z+4],[s*51,156,z*.93+4],[s*51,156,z*.93-4]);
+    p.box(leather,0,79,78,74,12,35);
+    for(const s of sides) {
+      p.beam(iron,[s*34,32,56],[s*34,55,56],7,9,4,false);
+      p.beam(bronze,[s*54,101,0],[s*57,101,0],4,4,5,'end');
+    }
+    wagonAxle(part,'front',-29,33);
+  } else {
+    for(const s of sides) {
+      p.box(wood,s*50,82,0,7,41,141,0,0,-s*.14);
+      p.box(honey,s*53,103,0,9,6,144);
+      for(const z of [-57,54]) p.box(oak,s*55,84,z,6,54,10,0,0,-s*.14);
+    }
+    p.box(wood,0,80,-66,98,41,8);
+    if(ox) {
+      for(const z of [-31,25]) shell(p,[0xc98832,0xeab342,bone],[[66,43,z-26,z+26],
+        [106,47,z-27,z+27],[126,41,z-25,z+25],[132,31,z-20,z+20]],8,'end');
+      for(const s of sides) p.box(oak,23*s,131,-3,5,5,100);
+    } else {
+      p.profile([c,c,bone],-19,19,7,[[63,23],[96,32],[130,24],[138,9]],'end');
+      p.profile([wood,bronze,wood,bronze,wood],19,-23,7,[[63,23],[81,27],[87,28],[114,28],[120,27],[131,23]],'end');
+    }
+  }
+  wagonAxle(part,'wheels',coach?-119:-85,48);
+  const speed=ox?500:coach?840:750;
+  return (r,t,moving)=>{
+    const phase=t*11, swing=moving?sin(phase):0, rear=phase+(ox?PI/2:PI), stride=ox ? .31:.42;
+    step(r.leg0,phase,stride,moving);
+    step(r.leg1,phase+PI,stride,moving);
+    step(r.leg2,rear,stride,moving);
+    step(r.leg3,rear+PI,stride,moving);
+    r.back.position.y=94+sin(2.8*t)-3*swing*swing;
+    r.head.rotation.set(moving ? .08*cos(2*phase):.32*(1-cos(2*t)),moving ? .04*swing:.22*sin(t*2),0);
+    r.tail.rotation.y=.32*sin(5*t);
+    r.wagon.rotation.x=moving ? .018*sin(14*t):0;
+    if(moving) {
+      r.wheels.rotation.x=t*speed/48;
+      if(coach) r.front.rotation.x=t*speed/33;
+    }
+  };
+}
+
+// The sill stops at each wheel well. A rolled lip follows the tyre with
+// clearance for suspension travel, folding in towards the narrower chassis.
+function runningGear(part,b,z,w,r,c,name) {
+  const p=part(name,0,r,z,'root',metal);
+  p.beam(iron,[-w,0,0],[w,0,0],6,6,4,false);
+  for(const s of sides) {
+    const ring=(x,k)=>axle(s*(w+x),0,0,r*k,10);
+    p.loft([ink,coal,steel],[ring(-15,1),ring(7,1),ring(11,.79),ring(11,.55)],'end');
+    for(let i=0;i<5;i++) {
+      const a=tau*i/5;
+      const at=(d,f)=>[s*(w+11.5),r*d*cos(a+f),r*d*sin(a+f)];
+      p.face(iron,at(.18,0),at(.52,-.37),at(.52,.15));
+    }
+    const arch=(i,d,x)=>[s*x,r+d*sin(i*PI/6),z+d*cos(i*PI/6)];
+    for(let i=0;i<6;i++) {
+      const a=arch(i,r+5,w+5), d=arch(i+1,r+5,w+5);
+      b.face(c,a,d,arch(i+1,r+10,w+3),arch(i,r+10,w+3));
+      b.face(iron,a,d,arch(i+1,r+5,w-13),arch(i,r+5,w-13));
+    }
+  }
+}
+
+function road(part,id,v) {
+  const car=id==='car', steam=id==='steamtruck', bus=id==='bus', c=paint[v];
+  const b=part('chassis',0,0,0,'root',metal);
+  const r=car?27:34, w=car?57:66, l=car?130:bus?202:168, base=car?81:bus?139:111;
+  runningGear(part,b,base,w,r,c,'front');
+  runningGear(part,b,-base,w,r,c,'back');
+  // Narrow frame between the tyres and flared bodywork above them.
+  shell(b,[iron,c],[[r-9,w-19,5-l,l-6],[r+15,w-17,2-l,l-2],[2*r+3,w-16,3-l,l-3]],8,false);
+  const sill=base-r-6;
+  shell(b,[iron,c],[[r-8,w-6,-sill,sill],[r,w,-sill,sill],[2*r+8,w,-sill,sill]],5,false);
+  for(const s of sides) {
+    b.box(steam?iron:steel,0,r+5,s*(l-2),2*w-4,11,12);
+    for(const f of sides) {
+      const start=base+r+6;
+      b.face(c,[f*w,r,s*start],[f*w,r,s*(l-3)],[f*w,2*r+5,s*(l-3)],[f*w,2*r+5,s*start]);
+      b.box(s>0?bone:red,f*(w-22),r+(car?32:26),s*(l-1),24,12,7);
+    }
+  }
+  b.patch(ink,0,r+23,l+1,40,15);
+  for(const s of sides) b.patch(c,0,r+21,s*(l-2),2*w-1,29);
+  if(car) {
+    shell(b,c,[[56,58,-128,128],[66,61,-126,125],[73,56,-115,95]],12,'end');
+    shell(b,[glass,c,c],[[70,55,-104,80],[108,47,-64,31],[114,45,-60,27],[118,35,-49,17]],8,'end');
+    for(const s of sides) {
+      for(const [a,d] of [[-95,-55],[-13,-12],[71,23]])
+        b.beam(c,[s*55,70,a],[s*47,109,d],5,4,4,false);
+      b.box(silver,s*58,77,45,16,8,15);
+      b.box(steel,s*57,72,-29,4,3,13);
+    }
+  } else if(bus) {
+    shell(b,[c,white,glass,c,white],[[71,66,-200,200],[82,68,-200,200],[103,67,-199,199],
+      [154,66,-197,194],[168,68,-199,196],[174,53,-190,187]],10,'end');
+    for(const s of sides) {
+      for(let i=-3;i<=3;i++)
+        b.face(white,[s*68,102,i*52-3],[s*68,102,i*52+3],[s*67,155,i*52+3],[s*67,155,i*52-3]);
+      b.box(iron,s*67,117,130,3,84,5);
+      b.box(iron,s*67,117,182,3,84,5);
+    }
+    b.box(ink,0,148,196,89,17,6);
+    b.patch(gold,0,148,200,53,6);
+    shell(b,steel,[[173,43,-117,5],[183,38,-108,-5]],8,'end');
+    for(let i=0;i<5;i++) b.box(iron,0,183,-95+9*i,51,2,4);
+  } else if(steam) {
+    b.box(iron,0,72,54,130,9,212);
+    b.barrel([iron,bronze,iron,bronze,coal,ink],0,102,9,
+      [[-60,51],[-5,51],[4,51],[97,51],[106,51],[133,50],[142,40]],'end');
+    b.profile([ink,iron,bronze,ink],0,86,7,[[140,21],[159,15],[190,22],[199,24],[206,24]],'end');
+    b.profile(bronze,0,18,6,[[146,16],[167,16],[175,8]],'end');
+    shell(b,[c,honey],[[70,65,-165,-49],[129,66,-165,-49],[136,68,-165,-49]],7,'end');
+    for(const s of sides) {
+      for(const z of [-153,-57]) b.beam(oak,[s*56,133,z],[s*56,195,z],7,7,4,false);
+      b.beam(bronze,[s*51,108,-53],[s*51,108,117],4,4,4);
+    }
+    shell(b,c,[[191,72,-167,-39],[206,56,-158,-48]],7);
+  } else {
+    shell(b,[c,glass,c],[[70,66,57,166],[112,66,58,165],[155,63,61,154],[167,60,63,151]],9,'end');
+    for(const s of sides) {
+      b.beam(c,[s*65,110,154],[s*63,157,143],6,5,4,false);
+      b.box(iron,s*72,126,143,8,24,13);
+      b.box(steel,s*32,124,-166,5,105,5);
+    }
+    shell(b,[silver,c,white,silver],[[69,67,-165,52],[94,70,-165,52],[116,70,-165,52],
+      [174,70,-165,52],[182,64,-161,48]],5);
+    for(let i=0;i<4;i++) b.box(iron,0,83+i*7,166,69,4,3);
+  }
+  const rate=(car?1150:bus?840:steam?650:900)/r;
+  return (p,t,moving)=>{
+    if(moving) p.front.rotation.x=p.back.rotation.x=t*rate;
+    p.chassis.position.y=(moving?1.45:.45)*sin((moving?18:9)*t);
+    p.chassis.rotation.z=moving ? .012*cos(8*t):0;
+  };
+}
+
+function hover(part,id,v) {
+  const p=part('chassis',0,0,0,'root',metal), c=paint[v];
+  p.barrel((k,i)=>i>=5?(k===0?iron:ink):c,0,64,10,
+    [[-128,35,11],[-91,61,23],[-37,67,31],[64,55,24],[119,42,14],[132,22,6]]);
+  p.barrel([iron,glass,sky,glass],0,75,10,[[-91,33,5],[-49,46,32],[-23,46,38],[30,44,34],[88,29,7]]);
+  for(const s of sides) {
+    p.barrel((k,i)=>i===0||i===3?cyan:iron,s*55,53,8,
+      [[-118,15,14,6],[-60,20,18],[76,14,12,-4],[112,0,0,4]]);
+    p.barrel([cyan,iron,steel],s*48,62,8,[[-142,12],[-135,16],[-121,21],[-97,19]]);
+    p.beam(silver,[s*45,82,-49],[s*45,85,31],3,2,4);
+    p.beam(white,[s*11,66,132],[s*38,68,121],4,4,5);
+    p.beam(iron,[s*30,49,61],[s*54,50,64],9,9,5);
+  }
+  return (r,t,moving)=>{
+    r.chassis.position.y=7*sin(3.5*t);
+    r.chassis.rotation.set(moving ? .06:.02*sin(t),0,.04*cos(2*t));
+  };
+}
+
+// Watercraft. Each station describes half a frame, from keel to inboard rail.
+// The forefoot recedes below the stem and the sheer rises at both ends.
+function hull(p,l,w,h,c,deck,open=false) {
+  const stations=[[-1,open ? .05:.60],[-.84,open ? .52:.85],[-.57,.97],[-.19,1],
+    [.24,1],[.55,.89],[.78,.61],[.93,.26],[1,.035]];
+  const colors=[oak,c,c,bone,honey,oak];
+  for(const s of sides) {
+    let prev;
+    for(const [f,k] of stations) {
+      const x=w*k*s, z=l*f, lift=f**4, y=h+lift*h*(open ? .60:.19);
+      const frame=[[0,-10+lift*8,z*(1-.16*lift)],[x*.65,-4+lift*11,z*(1-.09*lift)],
+        [x*.91,h*.31+lift*9,z*(1-.04*lift)],[x,y-6,z],[x,y,z],
+        [x*.88,y,z*.988],[x*(open ? .68:.88),open?5:y-5,z*(open ? .93:.988)]];
+      if(prev) {
+        for(let i=0;i<6;i++) p.face(colors[i],prev[i],frame[i],frame[i+1],prev[i+1]);
+        const a=prev[6], b=frame[6];
+        p.face(deck,a,b,[0,b[1],b[2]],[0,a[1],a[2]]);
+      }
+      if(Math.abs(f)===1) {
+        for(let i=1;i<4;i++) p.face(c,frame[0],frame[i],frame[i+1]);
+        p.face(c,frame[0],frame[4],[0,y,z]);
+        p.face(honey,frame[4],frame[5],[0,y,z*.988],[0,y,z]);
+        p.face(oak,frame[5],frame[6],[0,frame[6][1],frame[6][2]],[0,y,z*.988]);
+      }
+      prev=frame;
+    }
+  }
+}
+
+// Sewn panels: cut the lower edge in a shallow arc, belly both across
+// the breadths and down the luff. Narrow contrasting strips follow the seams.
+function canvas(p,c,y,h,w,tri,coarse) {
+  const point=(u,f)=>{
+    const width=w*(.5-f*(tri ? .48:.12));
+    return [width*u,y+h*f+5*(1-u*u)*(1-f),5+w*sin(PI*f)*(.19-.09*u*u)];
+  };
+  const n=coarse?3:6;
+  for(let i=0;i<n;i++) {
+    const t=i/n, b=(i+1)/n;
+    for(let j=-2;j<2;j++) {
+      const u=j/2;
+      const dye=i===0?c:j%2?white:0xf0dfba;
+      p.face(dye,point(u,t),point(u+.5,t),point(u+.5,b),point(u,b));
+    }
+    for(const u of [-.5,.5]) {
+      const a=point(u,t), d=point(u,b);
+      a[2]+=.8; d[2]+=.8;
+      p.face(0xc99d67,a,[a[0]+1.6,a[1],a[2]], [d[0]+1.6,d[1],d[2]],d);
+    }
+  }
+  const top=tri?y:y+h, span=w*(tri ? .53:.43);
+  p.beam(wood,[-span,top,4],[span,top,4],4,4,4);
+}
+
+function sailRig(part,p,id,c) {
+  const tall=id==='sailship', yacht=id==='yacht', fishing=id==='fishingboat', tri=yacht||fishing;
+  const masts=tall?[[-144,283,158],[0,373,198],[143,310,169]]
+    :yacht?[[20,310,147]]:fishing?[[22,216,124]]:[[-9,240,172]];
+  for(const [z,top,w] of masts) {
+    const name=!tall||!z?'canvas':z<0?'aft':'fore';
+    const sail=part(name,0,0,z);
+    p.beam(oak,[0,tall?53:25,z],[0,top,z],7,3,5,'end');
+    const y=tall?108:82, h=top-y-25;
+    canvas(sail,c,y,tall ? .51*h:h,w,tri,tall);
+    if(tall) canvas(sail,bone,y+.56*h,.44*h,w*.78,false,true);
+    for(const s of sides) {
+      p.beam(leather,[0,top-30,z],[s*(tall?59:40),tall?60:34,z-42],1.65,1.65,3,false);
+    }
+    const flag=part(name+'Flag',0,top-6,z);
+    flag.face(c,[0,-9,0],[0,10,0],[6,9,-21],[6,-8,-21]);
+    flag.face(c,[6,-8,-21],[6,9,-21],[-3,1,-54]);
+  }
+  if(tall) {
+    const line=[[-226,91],[-144,273],[0,363],[143,300],[321,131]];
+    for(let i=1;i<line.length;i++) {
+      const [z,y]=line[i-1], [a,b]=line[i];
+      p.beam(leather,[0,y,z],[0,b,a],1.8,1.8,3,false);
+    }
+    p.face(bone,[0,280,155],[0,134,304],[10,110,188]);
+    p.face(white,[0,280,155],[10,110,188],[0,111,155]);
+  } else if(tri) {
+    const [z,top]=masts[0], end=yacht?164:139;
+    p.beam(oak,[0,top-13,z],[0,38,end],1.7,1.7,3,false);
+    p.face(white,[0,top-36,z+5],[0,63,end-21],[13,62,76]);
+    p.face(bone,[0,top-36,z+5],[13,62,76],[0,68,z+15]);
+  }
+}
+
+function paddler(part,b,c,v) {
+  b.box(honey,0,24,-30,68,7,32);
+  b.profile([navy,c,c,c],0,-31,7,[[25,16,14],[38,17,14],[54,16,13,1],[72,23,14,6],[80,10,9,9]]);
+  for(const s of sides) {
+    b.beam(navy,[s*10,32,-28],[s*14,33,9],11,9,5);
+    b.beam(leather,[s*14,33,9],[s*13,10,27],8,6,5);
+  }
+  const skin=skins[v];
+  b.profile([skin,skin,skin,leather],0,-20,7,[[75,7],[83,8,9,3],[89,12,12,4],[102,13,13,3],[112,7,8]]);
+  b.profile([oak,honey,oak],0,-18,9,[[99,19,20],[102,19,20],[110,15],[116,8]]);
+  for(const s of sides) b.patch(ink,s*5,94,-4,3,3);
+  b.beam(skin,[0,94,-6],[0,91,-1],3,0,4);
+  // Pivot at shoulder height. Both hands and the shaft travel together.
+  const a=part('paddle',0,69,-24);
+  for(const s of sides) {
+    const elbow=s<0?[-22,6,18]:[35,-17,12], grip=s<0?[3,9,35]:[47,-30,35];
+    a.beam(c,[s*15,1,0],elbow,10,7,6);
+    a.beam(skin,elbow,grip,7,5,5);
+    a.profile(skin,grip[0],35,5,[[grip[1]-6,4],[grip[1],7],[grip[1]+6,4]]);
+  }
+  a.beam(wood,[-3,14,35],[67,-48,35],4,3,5);
+  a.beam(bone,[60,-41,35],[86,-66,35],5,11,5);
+  a.beam(honey,[86,-66,35],[93,-73,35],11,6,5);
+}
+
+function galley(part,b,c) {
+  b.beam(bronze,[0,21,181],[0,27,247],16,2,5);
+  b.profile([wood,oak,gold],0,-197,6,[[31,17],[75,13,16,-22],[110,11,12,-25],[122,6,8,-10]]);
+  for(const s of sides) {
+    const o=part(s<0?'port':'starboard',50*s,36,0);
+    for(let i=-3;i<=3;i++) {
+      const z=i*39;
+      o.beam(honey,[-s*14,6,z],[s*81,-32,z],4,3,3,false);
+      o.face(wood,[s*70,-28,z-3],[s*70,-28,z+3],[s*102,-41,z+8],[s*102,-41,z-8]);
+      const rim=axle(s*56,44,z,17,7);
+      b.loft([i%2?c:bronze,gold],[rim,axle(s*61,44,z,6,7),[[s*64,44,z]]],false);
+    }
+  }
+}
+
+// Set the two slopes of the oar shafts about the rowlocks. The inboard
+// handles travel oppositely to the blades, with a raised recovery stroke.
+function stroke(o,s,sweep,lift) {
+  o.matrixAutoUpdate=false;
+  const m=o.matrix.elements;
+  m[12]=o.position.x; m[13]=o.position.y;
+  m[1]=s*.115*lift; m[2]=s*.39*sweep;
+  o.matrixWorldNeedsUpdate=true;
+}
+
+function steamship(part,b,c) {
+  shell(b,[white,glass,white,c],[[51,66,-199,149],[78,67,-198,149],[104,67,-198,149],
+    [119,67,-198,149],[129,74,-206,160]],14);
+  shell(b,[white,glass,white],[[129,48,20,120],[150,47,22,120],[168,47,22,120],[177,51,17,126]],8,'end');
+  for(const s of sides) {
+    for(let i=-3;i<=3;i++) {
+      const z=i*46-24;
+      b.face(white,[s*68,77,z-4],[s*68,77,z+4],[s*68,105,z+4],[s*68,105,z-4]);
+    }
+    b.profile([ink,c,coal,ink],s*35,-76,8,[[127,20],[188,22,22,-9],[215,23,23,-13],
+      [234,24,24,-16],[234,16,16,-16]],'end');
+  }
+  const wheel=part('wheel',0,58,-25);
+  for(const s of sides) {
+    wheel.loft(red,[axle(88*s,0,0,50,12),axle(96*s,0,0,50,12),axle(96*s,0,0,41,12)],false);
+    wheel.beam(bronze,[s*76,0,0],[s*107,0,0],14,11,6);
+    for(let i=0;i<10;i++) {
+      const a=i*tau/10, at=(x,d,w)=>[s*x,d*cos(a)-w*sin(a),d*sin(a)+w*cos(a)];
+      wheel.face(red,at(97,7,-5),at(97,50,-3),at(97,50,3),at(97,7,5));
+      wheel.face(wood,at(80,44,0),at(118,44,0),at(118,63,0),at(80,63,0));
+    }
+  }
+}
+
+function cargo(b,c,v) {
+  shell(b,[white,silver,glass,white],[[66,66,-293,-189],[146,66,-293,-189],
+    [155,75,-293,-189],[179,75,-293,-189],[193,80,-296,-186]],7);
+  b.profile([c,ink],0,-248,8,[[193,36,23],[224,36,23],[236,36,23]],'end');
+  for(let i=0;i<4;i++) for(let j=-1;j<=1;j++) {
+    const z=-131+i*105, x=j*53;
+    for(let k=0;k<((i+j)%3?2:1);k++) {
+      const dye=k?[c,iron,red,bone][(i-j+5)%4]:paint[(i+j+v+4)%4], y=96+k*51;
+      b.box(dye,x,y,z,49,50,99);
+      if(j) for(const d of [-38,38]) {
+        const u=x+j*25;
+        b.face(iron,[u,y-23,z+d],[u,y+23,z+d],[u,y+23,z+d+4],[u,y-23,z+d+4]);
+      }
+    }
+  }
+  // Pair of kingposts, with the booms stowed diagonally over the hatches.
+  for(const s of sides) {
+    const z=s<0?-79:131, x=s*83;
+    b.profile([gold,bronze,gold],x,z,5,[[64,11],[96,10],[109,8],[222,6]],'end');
+    b.beam(gold,[x,169,z],[0,205,z+70],8,5,4);
+    b.beam(ink,[x,220,z],[0,207,z+70],2,2,3,false);
+    b.beam(ink,[0,206,z+70],[0,182,z+70],2,2,3,false);
+  }
+}
+
+function boat(part,id,v) {
+  const b=part('hull'), c=paint[v], tall=id==='sailship', gal=id==='galley';
+  const fishing=id==='fishingboat', yacht=id==='yacht', canoe=id==='canoe', steam=id==='steamship';
+  const sails=tall||gal||fishing||yacht;
+  if(canoe) {
+    hull(b,143,38,23,wood,oak,true);
+    paddler(part,b,c,v);
+  } else if(gal) {
+    hull(b,216,53,38,oak,wood);
+    galley(part,b,c);
+  } else if(tall) {
+    hull(b,255,77,62,oak,wood);
+    shell(b,[wood,gold,glass,honey],[[58,52,-238,-125],[70,57,-238,-125],
+      [76,57,-238,-125],[93,56,-238,-125],[100,61,-241,-121]],7);
+    b.beam(oak,[0,54,165],[0,134,325],9,5);
+    for(const s of sides) for(let i=-3;i<=3;i++) {
+      const x=s*(i===3?67:75), z=i*43;
+      b.face(ink,[x,29,z-10],[x,29,z+10],[x+s*2,44,z+10],[x+s*2,44,z-10]);
+    }
+  } else if(steam) {
+    hull(b,259,84,56,navy,wood);
+    steamship(part,b,c);
+  } else if(fishing||yacht) {
+    hull(b,yacht?176:150,yacht?54:52,36,yacht?white:c,honey);
+    const z=yacht?-47:-81, d=yacht?63:35;
+    shell(b,[white,glass,yacht?c:oak],[[30,39,z-d,z+d],[50,41,z-d,z+d],
+      [68,35,z-d+4,z+d-14],[76,44,z-d,z+d-9]],8,'end');
+    for(const s of sides) {
+      b.beam(white,[s*41,50,z],[s*35,69,z],4,3);
+      b.beam(steel,[s*35,38,91],[s*12,51,yacht?163:139],2,2,4);
+    }
+    if(fishing) {
+      b.profile([oak,wood,honey],0,-103,8,[[75,12],[85,18],[95,17],[100,11]]);
+      for(const s of sides) b.profile(bronze,s*27,68,7,[[31,13],[52,16],[66,13]]);
+    }
+  } else {
+    hull(b,349,95,72,navy,steel);
+    cargo(b,c,v);
+  }
+  if(sails) sailRig(part,b,id,c);
+  return (r,t,moving)=>{
+    r.root.rotation.set(.019*sin(t*2),0,.042*sin(t*2.7));
+    if(sails) {
+      r.canvas.rotation.y=(yacht||fishing ? .33:.09)+.08*sin(3*t);
+      r.canvasFlag.rotation.y=.32*sin(7*t);
+      if(tall) {
+        r.aft.rotation.y=.14+.08*sin(3*t-.6);
+        r.fore.rotation.y=.05+.08*sin(3*t+.6);
+        r.aftFlag.rotation.y=.36*sin(7*t-.8);
+        r.foreFlag.rotation.y=.36*sin(7*t+.8);
+      }
+    }
+    if(steam&&moving) r.wheel.rotation.x=t*7;
+    if(gal||canoe) {
+      const sweep=moving?sin(5*t):.12*sin(t*2), lift=moving?cos(5*t):.4;
+      if(canoe) r.paddle.rotation.set(-sweep*.43,0,.06+.13*lift);
+      else {
+        stroke(r.port,-1,sweep,lift);
+        stroke(r.starboard,1,sweep,lift);
+      }
+    }
+  };
+}
+
+// Birds. Model the eagle at half scale so the two share shoulder and head
+// landmarks. The flight feathers fan out beyond the wrist in separate fingers.
+function bird(part,id,v) {
+  const eagle=id==='eagle', c=eagle?fur[v]:[white,0x71a9cd,0xd88354,0x8293ac][v];
+  const crown=eagle?white:c, dark=eagle?leather:navy;
+  const b=part('bird');
+  b.barrel((k,i)=>i>=3?(eagle?oak:bone):c,0,12,6,
+    [[-24,3,3],[-10,9,7],[4,10,9],[15,6,6,2],[20,3,4,4]]);
+  b.barrel(crown,0,17,6,[[10,5,5],[17,8,8],[24,7,7],[28,4,4,-1]]);
+  b.beam(gold,[0,16,25],[0,15,eagle?36:39],5,eagle?2.7:0,5,false);
+  if(eagle) b.beam(gold,[0,15,35],[0,11,37],3,0,4,false);
+  for(const s of sides) {
+    b.beam(ink,[s*5,19,22],[s*8,19,23],2.5,0,5,false);
+    const plume=eagle?white:dark;
+    b.face(plume,[0,12,-14],[s*5,13,-13],[s*11,13,-32],[0,11,-29]);
+    b.face(plume,[s*5,13,-13],[s*7,12,-12],[s*13,12,-30],[s*11,13,-32]);
+    const p=part(s<0?'wingL':'wingR',s*6,15,0);
+    const rows=[[0,0,-11,9],[15,2,-14,13],[30,4,-9,15],[42,1,-7,10],[eagle?48:54,0,-6,eagle?7:-4]];
+    for(let j=1;j<rows.length;j++) {
+      const rib=([x,y,a,d])=>[[s*x,y-2,a],[s*x,y+1,.37*a+.63*d],[s*x,y,d]];
+      const a=rib(rows[j-1]), d=rib(rows[j]);
+      p.face(j>2?dark:c,a[0],d[0],d[1],a[1]);
+      p.face(j===4?dark:c,a[1],d[1],d[2],a[2]);
+      p.face(j>2?ink:dark,a[0],d[0],[s*(rows[j][0]-6),rows[j][1]-3,rows[j][2]-4]);
+    }
+    if(eagle) for(let i=0;i<6;i++) {
+      const z=3*i-8, x=62-.83*(i-3)**2;
+      p.face(i%2?ink:coal,[s*39,0,z-3],[s*x,2,z*2-5],[s*x,2,z*2-.5],[s*43,1,z+3]);
+      p.face(ink,[s*x,2,z*2-5],[s*(x+1),2,z*2-3],[s*x,2,z*2-.5]);
+    }
+  }
+  return (r,t,moving)=>{
+    const flap=eagle?Math.max(0,sin(1.6*t))**3*sin(8*t):sin(19*t);
+    const angle=moving ? .14+flap*(eagle ? .49:.77):.16+.07*sin(2*t);
+    r.wingL.rotation.z=-angle;
+    r.wingR.rotation.z=angle;
+    r.wingL.rotation.x=r.wingR.rotation.x=.08*flap;
+    r.root.rotation.z=.15*sin(1.8*t);
+    r.root.position.y=-.004*flap;
+  };
+}
+
+function balloon(part,id,v) {
+  const p=part('gondola'), c=paint[v];
+  shell(p,[oak,wood,honey,oak],[[1,34,-34,34],[12,37,-37,37],[47,42,-42,42],
+    [56,47,-47,47],[64,46,-46,46]],8,'start');
+  shell(p,leather,[[44,37,-37,37],[64,40,-40,40]],8,'start');
+  for(const s of sides) for(const f of sides) {
+    p.beam(oak,[s*37,54,f*37],[s*64,181,f*64],3,3,4,false);
+    p.beam(leather,[s*30,4,f*30],[s*40,59,f*40],5,5,4,false);
+  }
+  p.profile([bronze,gold,0xff7724],0,0,7,[[66,10],[82,15],[102,7],[137,21]]);
+  // Alternating seam and crown vertices give each gore a softly scalloped edge.
+  const rows=[[117,52],[140,57],[201,108],[245,139],[267,150],[313,165],
+    [364,164],[419,146],[464,108],[495,63],[504,26]];
+  p.loft((k,i)=>k===0?oak:k===3?gold:(i>>1)%2?c:white,
+    rows.map(([y,r])=>Array.from({length:24},(_,i)=>{
+      const a=i*tau/24, d=i%2?r:r*.945;
+      return [d*sin(a),y,d*cos(a)];
+    })));
+  p.profile(c,0,0,10,[[503,33],[511,22]],'end');
+  return (r,t)=>{
+    r.root.rotation.set(.037*sin(1.3*t),0,.068*sin(1.7*t));
+    r.root.position.y=.009*sin(2*t);
+  };
+}
+
+// Tail surfaces in the YZ plane, with a thin folded leading edge.
+function fin(p,c,w,outline) {
+  p.loft(c,sides.map(s=>outline.map(([y,z])=>[s*w,y,z])));
+}
+
+// Cambered wings. Stations are [span, rise, trailing edge, leading edge, thickness].
+function wing(p,s,c,rows) {
+  p.loft(c,rows.map(([x,y,a,b,h])=>{
+    const rib=[[y,a],[y+h*.62,a+(b-a)*.62],[y+h*.25,b],[y-h*.4,b-4],[y-h*.4,a+4]]
+      .map(([v,z])=>[s*x,v,z]);
+    return s<0?rib.reverse():rib;
+  }));
+}
+
+// Twisted blades, with the chord widening outboard of the spinner.
+function propeller(p,r,c,tip) {
+  for(const s of sides) {
+    const blade=(y,w,x)=>[[s*(x-w),s*y,-3],[s*(x+w),s*y,3],[s*(x+w),s*y,0],[s*(x-w),s*y,-6]];
+    p.loft([c,c,tip],[blade(3,4,0),blade(.6*r,11,3),blade(.84*r,9,1),blade(r,4,-3)],'end');
+  }
+  p.barrel([iron,bronze],0,0,8,[[-16,15],[7,15],[18,4]]);
+}
+
+function airship(part,id,v) {
+  const b=part('gondola'), c=paint[v];
+  b.barrel((k,i)=>k===0||k>=7?c:i%3?white:0xbccacd,0,145,14,
+    [[-296,12],[-240,54],[-169,89],[-90,105],[36,111],[128,105],[205,84],[254,55],[279,20]]);
+  shell(b,[iron,c,glass,c],[[3,20,-54,57],[13,32,-68,73],[23,36,-72,82],
+    [45,37,-74,81],[62,35,-71,74]],9);
+  for(const s of sides) {
+    for(const z of [-40,0,40]) b.beam(bone,[s*36,21,z],[s*37,47,z],4,4,4,false);
+    wing(b,s,[silver,c],[[0,145,-288,-145,14],[79,145,-292,-208,11],[111,145,-298,-248,7]]);
+    fin(b,c,6,[[145,-283],[145,-137],[145+109*s,-231],[145+118*s,-298]]);
+    b.beam(iron,[s*22,30,-53],[s*87,36,-69],6,5,5);
+    b.barrel(c,s*87,36,6,[[-79,8],[-60,14],[-40,4]]);
+    propeller(part(s<0?'propL':'propR',s*87,36,-89,'root',metal),34,oak,gold);
+  }
+  return (r,t,moving)=>{
+    r.root.rotation.set(.037*sin(1.3*t),0,.045*sin(1.7*t));
+    r.root.position.y=.009*sin(2*t);
+    if(moving) {
+      r.propL.rotation.z=27*t;
+      r.propR.rotation.z=-27*t;
+    }
+  };
+}
+
+function bank(r,t,moving) {
+  r.root.rotation.set(.014*sin(2*t),0,(moving ? .085:.03)*sin(1.4*t));
+}
+
+function biplane(part,id,v) {
+  const b=part('plane'), c=paint[v];
+  b.barrel([c,c,c,iron,coal],0,90,9,[[-218,10,13,4],[-145,21,23],[-29,39,39],
+    [115,49,48],[163,45,44],[172,39,39]]);
+  fin(b,c,6,[[91,-212],[91,-125],[148,-168],[161,-197],[142,-215]]);
+  // Leather cockpit coaming, pilot's cap, goggles and windscreen.
+  b.profile([oak,leather],0,0,8,[[120,25,39],[134,26,36],[135,19,27]],'end');
+  b.profile([skins[v],skins[v],leather,oak],0,-4,7,[[131,9],[138,11,13,3],[151,13,14],[161,14,15],[166,7,8]]);
+  b.beam(leather,[-13,149,8],[13,149,8],4,4,4);
+  for(const s of sides) {
+    b.patch(sky,s*6,149,13,8,5);
+    wing(b,s,bone,[[0,95,-211,-136,10],[79,95,-206,-151,9],[99,95,-192,-169,6]]);
+    for(const y of [68,185]) {
+      const z=y===68?-9:6;
+      wing(b,s,[c,bone,c,c],[[0,y,-13+z,94+z,15],[215,y,-13+z,94+z,14],
+        [242,y,-13+z,94+z,14],[265,y,-8+z,88+z,12],[282,y,13+z,67+z,7]]);
+    }
+    for(const z of [0,72]) {
+      b.beam(oak,[s*206,70,z-7],[s*218,185,z+9],6,5,4,false);
+      b.beam(iron,[s*33,100,z],[s*71,183,z+5],5,5,4,false);
+      b.beam(steel,[s*206,70,z-7],[s*71,183,z+5],1.6,1.6,3,false);
+    }
+    for(const z of [7,104]) b.beam(iron,[s*23,67,z],[s*53,27,67],6,5,4,false);
+    b.beam(ink,[s*46,26,67],[s*62,26,67],25,25,10);
+    b.beam(steel,[s*62,26,67],[s*66,26,67],14,10,6,'end');
+  }
+  b.beam(iron,[-53,27,67],[53,27,67],5);
+  propeller(part('prop',0,90,188,'root',metal),86,oak,bone);
+  return (r,t,moving)=>{
+    bank(r,t,moving);
+    if(moving) r.prop.rotation.z=34*t;
+  };
+}
+
+function plane(part,id,v) {
+  const jet=id==='airliner', b=part('plane',0,0,0,'root',metal), c=paint[v];
+  if(jet) {
+    b.barrel((k,i)=>k===0?c:i>=6&&i<11?steel:(i===5||i===11)&&k<5?c:white,0,66,12,
+      [[-307,10,11,28],[-248,25,24,16],[-174,42,40,3],[-111,45,45],
+        [177,45,45],[230,42,40],[269,30,29,-3],[298,14,15,-8],[303,4,6,-8]]);
+    fin(b,c,6,[[89,-290],[89,-172],[205,-267],[216,-309],[179,-305]]);
+  } else {
+    b.barrel((k,i)=>k===6||i>=5?ink:white,0,67,10,
+      [[-194,25,25,4],[-150,40,38,4],[-68,45,41],[80,44,40],[129,42,44,3],
+        [165,37,36],[199,23,20,-9],[218,9,10,-11]]);
+    fin(b,c,7,[[84,-205],[85,-93],[154,-183],[159,-220]]);
+    b.barrel([ink,iron,coal],0,79,8,[[-220,17],[-210,23],[-173,16],[-146,21]]);
+    for(const z of [-102,-19,64]) b.beam(steel,[-19,104,z],[19,104,z],2,2,4);
+  }
+  for(const s of sides) {
+    if(jet) {
+      // Follow the facets of the nose from the side windows up to the centre post.
+      b.face(glass,[s*40,77,230],[s*33,74,256],[s*24,90,256],[s*31,95,230]);
+      b.face(glass,[s*24,90,256],[s*22,84,269],[s*9,92,269],[s*10,98,256]);
+      b.face(glass,[s*10,98,256],[s*9,92,269],[s*2,92,269],[s*2,98,256]);
+      b.face(glass,[s*24,90,256],[s*10,98,256],[s*26,91,249]);
+      for(let i=-5;i<=6;i++) {
+        const z=i*26;
+        b.face(glass,[s*44,74,z-6],[s*44,74,z+6],[s*41,85,z+6],[s*41,85,z-6]);
+      }
+      wing(b,s,[silver,silver,steel],[[27,54,-64,94,20],[111,55,-87,43,16],
+        [259,65,-119,-52,11],[305,71,-128,-84,8]]);
+      wing(b,s,c,[[2,90,-248,-163,14],[119,101,-284,-247,9],[128,104,-282,-261,5]]);
+      b.face(c,[s*304,69,-127],[s*304,69,-85],[s*310,108,-119],[s*310,110,-134]);
+      b.beam(iron,[s*129,58,-29],[s*133,36,5],12,10,5);
+      // Rolled intake lip around a dark fan and a projecting centre cone.
+      b.barrel([iron,c,c,silver,ink],s*133,35,10,
+        [[-37,18],[-18,23],[13,31],[55,33],[63,29],[56,24]]);
+      b.barrel(steel,s*133,35,6,[[56,8],[66,0]],false);
+    } else {
+      b.face(ink,[s*41,83,129],[s*36,79,165],[s*23,97,165],[s*26,107,129]);
+      b.face(ink,[s*23,97,165],[s*17,88,181],[s*2,94,181],[s*2,105,165]);
+      wing(b,s,(k,i)=>i===0||i===1?white:ink,[[22,46,-169,140,29],[77,46,-170,33,24],
+        [166,46,-172,-73,19],[205,46,-169,-116,12]]);
+      b.beam(c,[s*152,58,-154],[s*170,54,-108],9,9,4);
+      b.barrel([cyan,ink,steel,iron,coal],s*38,66,9,
+        [[-213,22],[-220,30],[-212,36],[-185,26],[-151,24],[-121,20]]);
+    }
+  }
+  return bank;
+}
+
+// Blades are built in the plane of rotation. Use the same blade sections
+// for main rotors, the small anti-torque rotor and counter-rotating drone pairs.
+function rotor(p,r,count,w,tip,tail=false) {
+  for(let i=0;i<count;i++) {
+    const a=tau*i/count;
+    const rib=(d,chord,sweep)=>{
+      const point=(u,y)=>{
+        const x=d*cos(a)-u*sin(a), z=d*sin(a)+u*cos(a);
+        return tail?[y,x,z]:[x,y,z];
+      };
+      return [point(sweep-chord,2),point(sweep+chord,0),point(sweep+chord,-2),point(sweep-chord,0)];
+    };
+    p.loft([iron,ink,tip],[rib(0,3,0),rib(.33*r,w,0),rib(.9*r,w*.79,4),rib(r,w*.5,6)],'end');
+  }
+}
+
+function helicopter(part,id,v) {
+  const b=part('cabin',0,0,0,'root',metal), c=paint[v];
+  b.barrel((k,i)=>i>=6?iron:k>=3&&i<5?glass:c,0,95,10,
+    [[-94,19,22,7],[-58,49,46],[-19,70,61],[27,74,65],[79,67,55],
+      [117,48,39,-4],[138,19,17,-9]]);
+  b.barrel([iron,c,steel],0,148,8,[[-83,17,15],[-49,36,27],[24,37,25],[47,23,10]]);
+  b.barrel([c,white,c],0,102,8,[[-252,10,12,35],[-198,16,17,27],[-177,18,18,23],[-58,32,34]]);
+  fin(b,c,6,[[119,-249],[125,-196],[205,-238],[213,-267]]);
+  for(const s of sides) {
+    wing(b,s,white,[[0,139,-217,-173,9],[63,139,-223,-198,6]]);
+    b.beam(iron,[s*56,7,-71],[s*56,7,97],7,7,5,'start');
+    b.beam(iron,[s*56,7,96],[s*56,21,120],7,5,5,'end');
+    for(const z of [-36,66]) b.beam(iron,[s*56,8,z],[s*34,57,z],6,6,5,false);
+    b.face(glass,[s*68,98,-15],[s*73,98,25],[s*57,135,25],[s*54,133,-15]);
+    b.beam(silver,[s*72,96,27],[s*72,116,27],4,4,4);
+    b.beam(silver,[s*72,116,27],[s*44,148,27],4,4,4);
+    b.beam(c,[s*65,96,79],[s*65,112,79],5,5,4);
+    b.beam(c,[s*65,112,79],[s*39,140,79],5,4,4,false);
+    b.beam(c,[s*39,140,79],[0,150,79],4,4,4,false);
+    b.beam(ink,[s*25,154,-32],[s*25,161,-83],11,13,6,'end');
+  }
+  b.beam(iron,[0,153,0],[0,198,0],10,8,6);
+  b.beam(c,[0,160,27],[0,150,79],4,4,4,false);
+  b.beam(c,[0,150,79],[0,130,117],4,4,4,false);
+  b.beam(steel,[0,154,-227],[21,154,-227],8,8,5);
+  const main=part('main',0,196,0,'root',metal), tail=part('tailRotor',21,154,-227,'root',metal);
+  rotor(main,238,4,11,bone);
+  main.profile([iron,c],0,0,8,[[-7,13],[4,18],[11,10]]);
+  rotor(tail,48,4,5,red,true);
+  tail.beam(gold,[-4,0,0],[7,0,0],9,6,5);
+  return (r,t,moving)=>{
+    r.root.rotation.x=moving ? .095:.017*sin(3*t);
+    r.root.position.y=.006*sin(4*t);
+    if(moving) {
+      r.main.rotation.y=t*29;
+      r.tailRotor.rotation.x=t*48;
+    }
+  };
+}
+
+function drone(part,id,v) {
+  const b=part('cabin',0,0,0,'root',metal), c=paint[v];
+  b.profile([ink,iron,c,silver],0,0,9,[[11,18,27],[19,30,38],[31,34,41],[41,26,32],[46,15,21]]);
+  b.barrel([iron,ink,steel,glass,cyan],0,14,8,[[4,10],[15,17,15],[32,16,14],[39,12],[45,10],[48,7]]);
+  for(let i=0;i<4;i++) {
+    const x=i%2?64:-64, z=i<2?64:-64, lamp=z>0?cyan:red;
+    b.beam(iron,[x*.28,27,z*.28],[x,38,z],10,7,6,false);
+    b.profile([ink,lamp,iron],x,z,7,[[24,8],[31,12],[37,12],[47,10]]);
+    const p=part('rotor'+i,x,51,z,'root',metal);
+    rotor(p,52,2,6,lamp);
+    p.profile(steel,0,0,6,[[-5,8],[4,7],[7,4]]);
+  }
+  return (r,t,moving)=>{
+    r.root.rotation.set(moving ? .16:0,0,.085*sin(4*t));
+    r.root.position.y=.006*sin(5*t);
+    if(moving) {
+      r.rotor0.rotation.y=r.rotor3.rotation.y=43*t;
+      r.rotor1.rotation.y=r.rotor2.rotation.y=-43*t;
+    }
+  };
+}
