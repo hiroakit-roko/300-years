@@ -371,6 +371,15 @@ function hurtFoe(s, f, dmg) {
  * 水辺の建物はすぐ消え、主人公や兵が近くにいれば消し止める。夏は起きやすく、冬は起きにくい。
  */
 // 現代以降の施設（鉄とコンクリート）は燃えない。住宅はどの時代でも燃える
+/** 十字砲火：2 つの塔が within 秒のうちに同じ敵を撃つと、その敵は hold 秒のあいだ足が slow 倍になる */
+export const CROSS = { within: 1.6, hold: 2.2, slow: 0.45 };
+/** 置こうとしている塔と射程が重なる、ほかの塔の数（十字砲火になる相手） */
+export function crossWith(s, def, x, y) {
+  if (!def.tw) return 0;
+  const r = towerRange(s, def, x, y).r; let n = 0;
+  for (let i = 0; i < s.b.length; i++) { const o = s.b[i]; if (!o || !B[o.id].tw) continue; const ox = i % s.w, oy = (i / s.w) | 0; if (ox === x && oy === y) continue; if (Math.hypot(ox - x, oy - y) <= r + towerRange(s, B[o.id], ox, oy).r - 1) n++; }
+  return n;
+}
 /** 火と風：風下へは移りやすく、風上へは移りにくい。火の粉は風下へ 1 マス飛びこえる */
 export const FIRE_WIND = { down: 2.2, up: 0.4, jump: 0.025 };
 const burnable = (def) => !def.road && !def.canal && !def.wall && !def.tw && !def.fixed && !def.well && !def.levee && def.cat !== 'wonder' && (def.era < 5 || def.cat === 'house');
@@ -476,7 +485,7 @@ const nearest = (list, x, y, r, skip) => {
 function walk(s, o, tx, ty, sp, dt) {
   const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy);
   if (d < 1e-4) return true;
-  const st = sp * (onRoad(s, o.x, o.y) ? 1.6 : 1) * dt;
+  const st = sp * (o.pin > 0 ? CROSS.slow : 1) * (onRoad(s, o.x, o.y) ? 1.6 : 1) * dt;
   o.a = Math.atan2(dx, dy);
   if (d <= st) { o.x = tx; o.y = ty; return true; }
   const nx = o.x + (dx / d) * st, ny = o.y + (dy / d) * st;
@@ -699,6 +708,7 @@ export function step(s, dt) {
   // 塔
   if (s.foes.length) {
     const tw = towers(s), cds = TOWERS.get(s).cd;
+    for (const f of s.foes) { if (f.pin > 0) f.pin -= dt; if (f.twT != null) f.twT += dt; }
     for (const i of tw) {
       const b = s.b[i];
       if (!b) continue;
@@ -712,6 +722,9 @@ export function step(s, dt) {
       if (def.tw.splash) { for (const o of s.foes) if (Math.hypot(o.x - f.x, o.y - f.y) <= def.tw.splash) hurtFoe(s, o, def.tw.dmg * k * (o === f ? 1 : 0.6)); }
       else hurtFoe(s, f, def.tw.dmg * k);
       events.push({ t: 'shot', kind: def.tw.shot, x, y, tx: f.x, ty: f.y, h: 0.6, tower: i, fly: f.fly });
+      /* 十字砲火：別の塔が続けて同じ敵を撃つと、足が止まる */
+      if (f.twI != null && f.twI !== i && f.twT <= CROSS.within) { if (!(f.pin > 0)) events.push({ t: 'cross', x: f.x, y: f.y }); f.pin = CROSS.hold; }
+      f.twI = i; f.twT = 0;
     }
   } else if (s.tick % 5 === 0) {
     // 平時は建物が少しずつ直る

@@ -1568,5 +1568,19 @@
   "rmsDb": -18.2,
   "note": "light switch, a lamp connects, a motor takes first load",
   "gain": 0.81
+ },
+ "crossfire": {
+  "files": [
+   "crossfire.m4a"
+  ],
+  "lumina": [
+   "metal-ricochet",
+   "arcade-ricochet-on-hanging-steel-panel"
+  ],
+  "sec": 0.842,
+  "peakDb": -2.5,
+  "rmsDb": -29.6,
+  "note": "two metal ricochets in quick succession: shots from two towers crossing on one target",
+  "gain": 1.25
  }
 }
