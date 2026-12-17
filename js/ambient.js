@@ -158,12 +158,15 @@ export class Ambient {
     let id, a = { slot, wait: rnd() * 2, go: false, rot: rnd() * 6.28 };
     if (slot === 'person' || slot === 'land') {
       id = pick(this.#pool(slot, era));
-      const i = pick(c.blds);
+      /* 夜明けと雨上がり：家から出てくる */
+      const out = slot === 'person' && !hero && this.t < (this.outUntil || 0), homes = out ? c.blds.filter((j) => B[s.b[j].id].housing) : null;
+      const i = pick(homes && homes.length ? homes : c.blds);
+      if (out) a.wait = rnd() * 0.6;
       a.cx = (i % s.w) + (rnd() < 0.5 ? 0 : 1); a.cz = ((i / s.w) | 0) + (rnd() < 0.5 ? 0 : 1);
       a.x = a.cx; a.z = a.cz;
       a.off = slot === 'person' ? (rnd() - 0.5) * 0.1 : 0;
       // 道があれば、乗り物は道を走り、人の半分は道の端を歩く
-      if (!hero && (slot === 'land' ? c.roads.length >= 5 : c.roads.length >= 3 && rnd() < 0.5)) {
+      if (!hero && !(homes && homes.length) && (slot === 'land' ? c.roads.length >= 5 : c.roads.length >= 3 && rnd() < 0.5)) {
         const r = pick(c.roads);
         a.road = true; a.rt = r; a.off = 0;
         a.x = (r % s.w) + 0.5; a.z = ((r / s.w) | 0) + 0.5;
@@ -336,6 +339,8 @@ export class Ambient {
     return true;
   }
   update(dt, sp, s, ox, oz, night = 0, rain = 0) {
+    /* 夜が明けた・雨が上がった：しばらくは家から人が出てくる */
+    { const shut = night > 0.4 || rain > 0.6; if (this.shut && !shut) this.outUntil = this.t + 14; this.shut = shut; }
     this.night = night; this.rain = rain;
     if (!s || !s.st) return;
     this.t += dt;
