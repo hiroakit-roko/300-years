@@ -451,6 +451,8 @@ function gridMap(s) {
   GRID.set(s, g);
   return g;
 }
+/** 電気の通っている道のマスの一覧（描画用） */
+export const gridTiles = (s) => { const g = GRID.get(s) || gridMap(s), out = []; for (let i = 0; i < g.on.length; i++) if (g.on[i]) out.push(i); return out; };
 export function wired(s, x, y) {
   const g = GRID.get(s) || gridMap(s);
   if (!g.plants.length) return true;

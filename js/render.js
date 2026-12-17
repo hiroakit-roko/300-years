@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASONS, SEASON_TICKS } from './data.js';
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
-import { terrR, inTerr, windOf, DISTRICT } from './sim.js';
+import { terrR, inTerr, windOf, DISTRICT, gridTiles } from './sim.js';
 import { Ambient } from './ambient.js';
 import { Stage } from './stage.js';
 import { WarView } from './warview.js';
@@ -338,6 +338,7 @@ export class View {
   /** 建物・地形の差分反映 */
   sync(s, instant) {
     this.wind = windOf(s);
+    this.wireTiles = gridTiles(s).slice(0, 600);
     { const m4 = new THREE.Matrix4(), col = new THREE.Color(); let n = 0;
       for (let i = 0; i < s.b.length && n < 400; i++) { const b = s.b[i]; if (!b || !b.dist) continue; m4.makeTranslation((i % s.w) + 0.5 + this.ox, 0, ((i / s.w) | 0) + 0.5 + this.oz); this.pave.setMatrixAt(n, m4); this.pave.setColorAt(n, col.set(DISTRICT[b.dist.k].color)); n++; }
       this.pave.count = n; this.pave.instanceMatrix.needsUpdate = true; if (this.pave.instanceColor) this.pave.instanceColor.needsUpdate = true; }
@@ -442,6 +443,9 @@ export class View {
     /* 洪水で浸かるマスの印（建てる道具を持っている間だけ） */
     this.risk = new THREE.InstancedMesh(new THREE.RingGeometry(0.3, 0.42, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#58b7ff', transparent: true, opacity: 0.75, depthWrite: false }), 600);
     this.risk.count = 0; this.risk.renderOrder = 3; this.risk.frustumCulled = false; this.risk.position.y = 0.045; this.scene.add(this.risk);
+    /* 送電：電気の通っている道に、流れる光の点 */
+    this.wire = new THREE.InstancedMesh(new THREE.CircleGeometry(0.07, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }), 600);
+    this.wire.count = 0; this.wire.renderOrder = 3; this.wire.frustumCulled = false; this.wire.position.y = 0.09; this.scene.add(this.wire); this.wireTiles = [];
     /* 街区の石畳：街になった建物の足もとに色のついた敷石 */
     this.pave = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.34, 1.34).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }), 400);
     this.pave.count = 0; this.pave.renderOrder = 1; this.pave.frustumCulled = false; this.pave.position.y = 0.03; this.scene.add(this.pave);
@@ -981,6 +985,9 @@ export class View {
     this.time += dt;
     const t = this.time, s = this.s;
     if (this.cine && s) this.#cinema(dt);
+    if (s && this.wire) { const W = this.wireTiles, m4 = this._wm || (this._wm = new THREE.Matrix4()); this.wire.count = W.length;
+      for (let k = 0; k < W.length; k++) { const i = W[k], x = i % s.w, y = (i / s.w) | 0, ph = t * 1.6 + (x * 0.37 + y * 0.53), sc = 0.5 + 0.9 * Math.max(0, Math.sin(ph * 2)); m4.makeScale(sc, 1, sc).setPosition(x + 0.5 + this.ox + Math.sin(ph) * 0.3, 0, y + 0.5 + this.oz + Math.cos(ph * 0.9) * 0.3); this.wire.setMatrixAt(k, m4); }
+      if (W.length) this.wire.instanceMatrix.needsUpdate = true; }
     /* 風のすじ：領土の上を、風下へ白いすじが流れる（風向きが目で分かる） */
     if (s && this.wind && this.parts.length < 220 && Math.random() < dt * 6) {
       const R = terrR(s) + 2, a0 = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * R;
