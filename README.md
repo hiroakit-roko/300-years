@@ -24,5 +24,5 @@
 
 - `js/sim.js` 経済と時代の進行（画面に依存しない） / `js/battle.js` 兵・敵・塔の戦い / `js/data.js` 建物・技術・兵・敵・物語などの数値と文面
 - `js/render.js` 3D表示 / `js/warview.js` 戦いの表示 / `js/ambient.js` `js/stage.js` 街のにぎわい / `js/sfx.js` 効果音（WebAudio 合成） / `js/music.js` BGM
-- 3Dモデル: `js/models.js` 建物、`js/life.js` 住民・動物・乗り物、`js/scenes.js` `js/seasonal.js` `js/firescene.js` 情景、`js/war.js` 兵・敵・塔・壁、`js/extra.js` 倉庫・道、`js/bridge.js` 橋、`js/well.js` 井戸、`js/parade.js` 祝いの行列、`js/cheer.js` 見物人、`js/keepsake.js` 家族を思う主人公、`js/memento.js` 描き残した石板
+- 3Dモデル: `js/models.js` 建物、`js/life.js` 住民・動物・乗り物、`js/scenes.js` `js/seasonal.js` `js/firescene.js` 情景、`js/war.js` 兵・敵・塔・壁、`js/extra.js` 倉庫・道、`js/bridge.js` 橋、`js/well.js` 井戸、`js/parade.js` 祝いの行列、`js/cheer.js` 見物人、`js/keepsake.js` 家族を思う主人公、`js/memento.js` 描き残した石板、`js/visit.js` 石板に立ち寄る住民
 - 強さや費用を調整するときは `js/data.js` の `BUILDINGS` / `UNITS` / `FOES` / `RAID` / `SEASONS` / `STORE_BASE` を見る

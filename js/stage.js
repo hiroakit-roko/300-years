@@ -4,10 +4,11 @@ import { SCENES as BASE, createScene as baseScene } from './scenes.js';
 import { SEASONAL, createSeasonal } from './seasonal.js';
 import { FIRESCENES, createFireScene } from './firescene.js';
 import { CHEERS, createCheer } from './cheer.js';
+import { VISITS, createVisit } from './visit.js';
 import { SEASON_TICKS } from './data.js';
 // 季節の情景も同じ仕組みで扱う
-const SCENES = { ...BASE, ...SEASONAL, ...FIRESCENES, ...CHEERS };
-const createScene = (id) => (CHEERS[id] ? createCheer(id) : FIRESCENES[id] ? createFireScene(id) : SEASONAL[id] ? createSeasonal(id) : baseScene(id));
+const SCENES = { ...BASE, ...SEASONAL, ...FIRESCENES, ...CHEERS, ...VISITS };
+const createScene = (id) => (VISITS[id] ? createVisit(id) : CHEERS[id] ? createCheer(id) : FIRESCENES[id] ? createFireScene(id) : SEASONAL[id] ? createSeasonal(id) : baseScene(id));
 const seasonOf = (s) => Math.floor(s.tick / SEASON_TICKS) % 4;
 import { TERRAIN as T, FEAT } from './data.js';
 import { inTerr } from './sim.js';
@@ -38,6 +39,12 @@ export class Stage {
     return a;
   }
   /** 行列の見物人：通り道の縁（道が続いていない側）に、道の方を向いて立たせる。1マスおき・左右交互に最大 max 組 */
+  /** 石板に立ち寄る住民。(x, y) は石板の位置、(fx, fy) は石板の正面の向き（単位ベクトル）。同じ石板に先客がいれば出さない */
+  visit(x, y, fx, fy, sec = 22) {
+    const px = x + fx * 0.3, py = y + fy * 0.3;
+    if (this.list.some((a) => a.key === 'visit' && !a.dead && Math.hypot(a.x - px, a.z - py) < 0.5)) return false;
+    return !!this.#add(pick(['visit_child', 'visit_elder', 'visit_pair']), px, py, { life: sec, rot: Math.atan2(-fx, -fy), sc: 1.25, key: 'visit' });
+  }
   watchers(tiles, isRoad, sec = 40, max = 8) {
     for (const a of this.list) if (a.key === 'parade' && !a.dead) a.until = this.t;
     let n = 0;

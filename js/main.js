@@ -221,6 +221,17 @@ function leaveSlab() {
   L.push({ x: +(h.x + 0.16).toFixed(2), y: +(h.y + 0.1).toFixed(2), t: s.tick });
   if (L.length > 3) L.shift();
 }
+// 花や屋根のついた石板には、ときどき住民が立ち寄る
+let visitAt = 0, visitN = 0;
+function slabVisit() {
+  const now = performance.now();
+  if (!s || s.over || speed <= 0 || now < visitAt) return;
+  visitAt = now + 14000 + Math.random() * 12000;
+  const L = (s.mementos || []).filter((m) => memStage(m) > 0 && !s.raid?.live);
+  if (!L.length) return;
+  const m = L[Math.floor(Math.random() * L.length)], dx = s.cx + 0.5 - m.x, dy = s.cy + 0.5 - m.y, d = Math.hypot(dx, dy) || 1;
+  if (view.stage.visit(m.x, m.y, dx / d, dy / d)) visitN++;
+}
 function syncSlabs() {
   if (!s) return;
   const L = s.mementos ||= [];
@@ -957,7 +968,7 @@ function frame(now) {
     const now = performance.now();
     if (now > drumAt) { drumAt = now + 2000; sfx.drums(); if (s.b.some((b) => b && b.hp != null)) sfx.crackle(); }
   }
-  syncSlabs();
+  syncSlabs(); slabVisit();
   // 主人公が家族を思う姿になった瞬間：眺めるモードなら寄って映し、小さな音を鳴らす
   if (s && view.war.heroPose !== lastHeroPose) {
     const hp = view.war.heroPose, was = lastHeroPose; lastHeroPose = hp;
@@ -1002,4 +1013,4 @@ renderTitle();
 requestAnimationFrame(frame);
 
 // デバッグ用フック
-window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame };
+window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, get visitN() { return visitN; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame };
