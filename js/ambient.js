@@ -94,6 +94,7 @@ export class Ambient {
       const row = Math.ceil(k / 2), side = k % 2 ? 1 : -1;
       a.dx = dx; a.dz = dz; a.rot = ang; a.speed = sp; a.alt = alt + row * 0.04; a.ph = k * 0.7;
       a.x = x0 - dx * row * 0.55 + dz * side * row * 0.4; a.z = z0 - dz * row * 0.55 - dx * side * row * 0.4;
+      if (!made) this.lastFlock = a;
       a.flock = true; a.until = this.t + 34; a.sc = (a.sc || 1) * 2.2;
       made++;
     }

@@ -995,7 +995,7 @@ function frame(now) {
   }
   syncSlabs(); slabVisit();
   // 夕焼けのうちに、鳥の群れがねぐらへ帰る（暗くなる前に渡りきる）
-  if (s && !s.over && $('#title').hidden) { const dn = view.day || 0; if (lastDay < 0.72 && dn >= 0.72 && dn < 0.8 && speed > 0) view.ambient.flock(s); lastDay = dn; }
+  if (s && !s.over && $('#title').hidden) { const dn = view.day || 0; if (lastDay < 0.72 && dn >= 0.72 && dn < 0.8 && speed > 0 && view.ambient.flock(s)) { setTimeout(() => { const f = view.ambient.lastFlock; if (f && !f.dead) view.direct(f, 14, 12, 1); }, 5000); [0, 600, 1500].forEach((ms) => setTimeout(() => sfx.nature.chirp(), 5000 + ms)); } lastDay = dn; }
   // 夜明けと日暮れの合図
   if (s && !s.over && $('#title').hidden) { const nt = (view.night || 0) > (wasNight ? 0.1 : 0.2);   /* 夕焼けの始まりで日暮れ、明けきって夜明け */ if (wasNight != null && nt !== wasNight && speed > 0 && $('#modal').hidden && performance.now() > cueAt) { cueAt = performance.now() + 45000; if (nt) sfx.dusk(s.era); else sfx.dawn(); dayCues++; }   /* 早送り中でも 45 秒に 1 回まで */ wasNight = nt; }
   // 主人公が家族を思う姿になった瞬間：眺めるモードなら寄って映し、小さな音を鳴らす
