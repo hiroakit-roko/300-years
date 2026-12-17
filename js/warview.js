@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { createWar as createWar1 } from './war.js';
 import { WAR2, createWar2 } from './war2.js';
 /** 兵の模型：新しい兵（war2.js）と、もとからの兵・敵（war.js） */
-const createWar = (id) => (WAR2[id] ? createWar2(id) : createWar1(id));
+import { createWar3 } from './war3.js';   /* Astra 6.3 作：丸みと等身のある作り直し */
+/* 兵・敵・動物・乗り物は新しい模型（war3）。無いものだけ前の模型を使う */
+const createWar = (id) => createWar3(id) || (WAR2[id] ? createWar2(id) : createWar1(id));
 import { createCamp, createCampRuin } from './camps.js';
 import { createScaffold } from './scaffold.js';
 import { createScene } from './scenes.js';
