@@ -938,8 +938,12 @@ export class View {
       const mk = d > 0.94 ? (d - 0.94) / 0.06 : d < 0.11 ? 1 - d / 0.11 : 0;
       if (mk > 0.01) {
         if (!this.mist) {
-          const geo = new THREE.SphereGeometry(0.5, 20, 10); geo.scale(1, 0.14, 1);
-          this.mist = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#eef3f6', transparent: true, opacity: 0, depthWrite: false }), 48);
+          // 中心が濃く、縁へ向けて透ける円（輪郭を出さない）
+          const geo = new THREE.CircleGeometry(0.5, 28); geo.rotateX(-Math.PI / 2);
+          const n = geo.attributes.position.count, col = new Float32Array(n * 4);
+          for (let i = 0; i < n; i++) col.set([1, 1, 1, i === 0 ? 1 : 0], i * 4);
+          geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+          this.mist = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#eef3f6', vertexColors: true, transparent: true, opacity: 0, depthWrite: false }), 48);
           this.mist.frustumCulled = false; this.mist.renderOrder = 2; this.mist.count = 0; this.scene.add(this.mist);
         }
         if (!this.mistOn) {
@@ -953,7 +957,7 @@ export class View {
         const m4 = this.mistM ||= new THREE.Matrix4(), tt = this.t || performance.now() / 1000;
         this.mistAt.forEach(([x, z, sc, ph], i) => { const w = 1 + 0.12 * Math.sin(tt * 0.3 + ph); m4.makeScale(sc * w, sc * (0.8 + 0.2 * mk), sc * w).setPosition(x + this.ox + Math.sin(tt * 0.11 + ph) * 0.35, 0.1 + 0.05 * Math.sin(tt * 0.2 + ph), z + this.oz + Math.cos(tt * 0.09 + ph) * 0.35); this.mist.setMatrixAt(i, m4); });
         this.mist.instanceMatrix.needsUpdate = true;
-        this.mist.material.opacity = 0.12 * mk * (1 - (this.wetK || 0) * 0.5);
+        this.mist.material.opacity = 0.34 * mk * (1 - (this.wetK || 0) * 0.5);
         this.mist.visible = true;
       } else if (this.mist) { this.mist.visible = false; this.mistOn = false; }
     }

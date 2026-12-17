@@ -567,8 +567,9 @@ function tutNext() {
   s.tut = s.tut.i + 1 < TUT.length ? { i: s.tut.i + 1 } : null;
 }
 // 上の帯（資源・人口）の下端を CSS に渡す：行が増えても、左の列や通知が下に重ならないようにする
-new ResizeObserver(() => document.body.style.setProperty('--sideB', Math.round($('#side').getBoundingClientRect().bottom + 8) + 'px')).observe($('#side'));
-new ResizeObserver(() => document.body.style.setProperty('--topB', Math.round($('#top').getBoundingClientRect().bottom + 8) + 'px')).observe($('#top'));
+// （左の列は上の帯に押されて位置だけ変わることもあるので、両方をまとめて測り直す）
+const layoutVars = () => { const st = document.body.style; st.setProperty('--topB', Math.round($('#top').getBoundingClientRect().bottom + 8) + 'px'); requestAnimationFrame(() => st.setProperty('--sideB', Math.round($('#side').getBoundingClientRect().bottom + 8) + 'px')); };
+{ const ro = new ResizeObserver(layoutVars); ro.observe($('#top')); ro.observe($('#side')); addEventListener('resize', layoutVars); }
 // 物語や選択の画面が開閉したら、チュートリアルの吹き出しをすぐ出し直す（画面の上に重ねない）
 new MutationObserver(() => { if (s) renderCoach(); }).observe($('#modal'), { attributes: true, attributeFilter: ['hidden'] });
 function renderCoach() {
