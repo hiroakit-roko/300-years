@@ -610,7 +610,8 @@ export class View {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.random() * 0.22;
       p.set(x + 0.5 + this.ox + Math.cos(a) * r, 0.38 + Math.random() * 0.18, y + 0.5 + this.oz + Math.sin(a) * r);
-      this.#emit(p, cols[(Math.random() * cols.length) | 0], 0.075 + Math.random() * 0.04, 0.3 + Math.random() * 0.5, 1.3 + Math.random() * 0.9, 0.14);
+      this.#emit(p, cols[(Math.random() * cols.length) | 0], 0.05 + Math.random() * 0.03, 0.55 + Math.random() * 0.45, 1.4 + Math.random() * 0.8, 0.16);
+      this.parts[this.parts.length - 1].userData.crisp = true;
     }
   }
   /** 花火を n 発、少しずつずらして上げる */
@@ -919,8 +920,15 @@ export class View {
       if (u.age >= u.life) { p.visible = false; this.parts.splice(i, 1); this.partPool.push(p); continue; }
       const k = u.age / u.life;
       p.position.x += (u.vx + 0.08) * dt; p.position.z += u.vz * dt; p.position.y += u.vy * dt;
-      p.scale.setScalar(u.size * (0.6 + k * 1.8));
-      p.material.opacity = (1 - k) * 0.55;
+      if (u.crisp) {
+        // 紙吹雪：膨らまず、濃いまま舞い上がって落ち、ひらひら瞬く
+        u.vy -= 0.75 * dt;
+        p.scale.setScalar(u.size * (0.75 + 0.25 * Math.sin(t * 14 + i)));
+        p.material.opacity = Math.min(1, (1 - k) * 3) * 0.95;
+      } else {
+        p.scale.setScalar(u.size * (0.6 + k * 1.8));
+        p.material.opacity = (1 - k) * 0.55;
+      }
     }
     // 花火
     while (this.fwQueue.length && this.fwQueue[0] <= t) { this.fwQueue.shift(); this.#firework(); }
