@@ -472,7 +472,7 @@ export function place(s, id, x, y) {
   if (s.feat[i] === FEAT.FERTILE) { if (id !== 'farm' && id !== 'gatherer') s.feat[i] = 0; s.mapVer++; }
   // すぐには建たない：職人が集落の中心から歩いて来て、時間をかけて建てる（道・橋・柵はその場で）
   if (s.instant || B[id].road || B[id].bridge) { s.b[i] = { id }; if (B[id].cat === 'wonder') log(s, B[id].icon, B[id].name, 'good'); }
-  else { const d = dispatch(s, id, x, y); s.b[i] = { id: 'site', of: id, t: 0, need: buildTime(s, id), walk: d.walk, walk0: d.walk, from: d.from }; }
+  else { const d = dispatch(s, id, x, y); s.b[i] = { id: 'site', of: id, t: 0, need: buildTime(s, id), walk: d.walk, walk0: d.walk, from: d.from, n: (s.siteN = (s.siteN || 0) + 1), wait: 1 }; }
   recalc(s);
   return c;
 }
@@ -491,12 +491,19 @@ export function dispatch(s, id, x, y) {
   return { from, road: !!road, walk: bd / (BUILDER_SPEED * (road ? 1.6 : 1)) };
 }
 /** 建設を1秒ぶん進める。建ち上がった敷地は s.built に [タイル番号, 建物ID] を積む（画面と音のため） */
+/** 同時に動ける職人の組の数：時代と開拓地で増える。超えた敷地は順番待ち */
+export const crewCap = (s) => 2 + s.era + (s.claims ? s.claims.length : 0);
+export const crewBusy = (s) => s.b.reduce((n, b) => n + (b && b.id === 'site' && !b.wait ? 1 : 0), 0);
 function buildStep(s) {
   const rate = s.st?.wrc?.site ?? 1;
   let done = false;
+  // 手の空いた組を、置いた順に待っている敷地へ回す
+  { let free = crewCap(s) - crewBusy(s);
+    if (free > 0) { const q = s.b.filter((b) => b && b.id === 'site' && b.wait).sort((a, b) => (a.n || 0) - (b.n || 0)); for (const b of q) { if (free-- <= 0) break; delete b.wait; } } }
   for (let i = 0; i < s.b.length; i++) {
     const b = s.b[i];
     if (!b || b.id !== 'site') continue;
+    if (b.wait) continue;
     if (b.walk > 0) { b.walk -= 1; continue; }
     b.t += rate;
     if (b.t >= b.need) {
@@ -508,7 +515,7 @@ function buildStep(s) {
   if (done) recalc(s);
 }
 /** 表示用：建設の進み具合 0〜1 と、職人が向かっている途中か */
-export function siteInfoOf(b) { return b && b.id === 'site' ? { of: b.of, p: Math.min(1, b.t / b.need), walking: b.walk > 0, walk: b.walk0 ? 1 - Math.max(0, b.walk) / b.walk0 : 1, left: Math.ceil(Math.max(0, b.walk) + b.need - b.t) } : null; }
+export function siteInfoOf(b) { return b && b.id === 'site' ? { wait: !!b.wait, of: b.of, p: Math.min(1, b.t / b.need), walking: b.walk > 0, walk: b.walk0 ? 1 - Math.max(0, b.walk) / b.walk0 : 1, left: Math.ceil(Math.max(0, b.walk) + b.need - b.t) } : null; }
 export const PLANT_COST = { food: 15 };
 /** 植林: 空いた草原を森にする */
 export function canPlant(s, x, y) {

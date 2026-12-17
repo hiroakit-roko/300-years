@@ -20,7 +20,7 @@ export class BuildView {
     const seen = new Set(), kind = 'builder_' + eraKind(s.era);
     for (let i = 0; i < s.b.length; i++) {
       const b = s.b[i];
-      if (!b || b.id !== 'site' || !(b.walk > 0) || !b.walk0) continue;
+      if (!b || b.id !== 'site' || b.wait || !(b.walk > 0) || !b.walk0) continue;
       seen.add(i);
       let c = this.crews.get(i);
       if (!c) {

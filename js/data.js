@@ -266,7 +266,7 @@ export const BUILDINGS = {
   levee: { name: '堤防', icon: '🧱', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 12, stone: 6 }, levee: true, hp: 300, tip: 'となりの8マスを洪水から守る。水辺に沿って並べると、内側を広く守れる。堤防そのものは水に浸からない。' },
   shelter: { name: '避難所', icon: '⛑️', cat: 'logi', era: 0, tech: 'fire', cost: { wood: 30, stone: 20 }, workers: 1, shelter: 3, hp: 500, tip: 'まわり3マスの家は、竜巻・地震・隕石で人を失わない（建物は壊れる）。災害のとき、近くの人はここへ走る。' },
   /* 建設中の敷地：職人が集落から歩いて来て建てる。建ち上がると of の建物に置き換わる */
-  site: { name: '建設中', icon: '🏗️', cat: 'site', era: 0, workers: 1, hp: 120, site: true, tip: '職人が集落の中心か、近い開拓地から来て建てている。遠いほど着くのに時間がかかり、道でつながっていれば1.6倍速く着く。働き手が足りないと遅くなる。' },
+  site: { name: '建設中', icon: '🏗️', cat: 'site', era: 0, workers: 1, hp: 120, site: true, tip: '職人が集落の中心か、近い開拓地から来て建てている。遠いほど着くのに時間がかかり、道でつながっていれば1.6倍速く着く。働き手が足りないと遅くなる。同時に動ける職人の組は 2＋時代＋開拓地の数で、超えた敷地は置いた順に待つ（💤）。' },
   storehouse: { name: '貯蔵庫', icon: '📦', cat: 'logi', era: 0, workers: 1, cost: { wood: 25 }, store: 250, up: 'warehouse', tip: '資源の上限を増やす。上限を超えた分は捨てられる。' },
   warehouse: { name: '倉庫', icon: '🏚️', cat: 'logi', era: 2, tech: 'guilds', workers: 2, cost: { wood: 120, stone: 80 }, store: 1500, keep: { gold: 0.1 }, up: 'depot', tip: '資源の上限を増やす。' },
   depot: { name: '物流倉庫', icon: '🏗️', cat: 'logi', era: 4, tech: 'steam', cost: { stone: 300, metal: 200 }, store: 8000, keep: { gold: 0.5 }, up: 'vault', tip: '資源の上限を増やす。' },

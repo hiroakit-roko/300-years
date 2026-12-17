@@ -462,7 +462,7 @@ function renderInfo() {
   if (!b) { sel = null; return; }
   const d = B[b.id], out = S.outputOf(s, b), up = S.upgradeInfo(s, sel.x, sel.y);
   const chips = [];
-  { const si = S.siteInfoOf(b); if (si) chips.push(`${B[si.of].icon} ${B[si.of].name}`, si.walking ? '🚶 向かっている' : `🔨 ${Math.round(si.p * 100)}%`, `⏳${si.left}`); }
+  { const si = S.siteInfoOf(b); if (si) chips.push(`${B[si.of].icon} ${B[si.of].name}`, si.wait ? '💤 順番待ち' : si.walking ? '🚶 向かっている' : `🔨 ${Math.round(si.p * 100)}%`, `⏳${si.left}`, `👷 ${S.crewBusy(s)}/${S.crewCap(s)}`); }
   for (const r in out) chips.push(`${RES[r].icon}+${fmtRate(out[r])}`);
   if (d.housing) chips.push(`🏠${d.housing}`);
   if (d.happy) chips.push(`😊+${Math.round(d.happy * b.eff)}`);
@@ -869,7 +869,7 @@ function onHover(x, y, px, py) {
     else txt = whyText(c, tool);
     if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) txt += ` 🔥${fr}`; else if (!d.well && !d.road && !d.wall && !d.tw && Bt.watered(s, x, y)) txt += ' 💧'; }
     /* 災害に弱い場所：水辺から2マスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
-    if (c.ok && !d.road && !d.bridge) { const dp = S.dispatch(s, tool, x, y); txt += ` ⏳${Math.ceil(dp.walk + S.buildTime(s, tool))}${dp.road ? '🛣️' : ''}`; }   /* 建つまでの秒数。道でつながっていれば職人が速い */
+    if (c.ok && !d.road && !d.bridge) { const dp = S.dispatch(s, tool, x, y); txt += ` ⏳${Math.ceil(dp.walk + S.buildTime(s, tool))}${dp.road ? '🛣️' : ''}${S.crewBusy(s) >= S.crewCap(s) ? '💤' : ''}`; }   /* 建つまでの秒数。道でつながっていれば職人が速い */
     if (c.ok && d.housing && !d.fixed && Dz.sheltered(s, x, y)) txt += ' ⛑️';
     if (c.ok) { if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if (d.id === 'farm' || d.id === 'gatherer' || d.id === 'mill') txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; }
     // 行列の通り道に面した家
