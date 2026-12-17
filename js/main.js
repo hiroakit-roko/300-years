@@ -612,6 +612,7 @@ function parade() {
   const isRd = (x, y) => { const q = s.b[y * s.w + x]; return !!q && (B[q.id].road || B[q.id].gate || (x === s.cx && y === s.cy)); };
   view.lanterns(rxy, rsec, isRd);
   view.stage.watchers(rxy, isRd, rsec);
+  setTimeout(() => { if (s && !s.over) tell('parade'); }, 9000);   // 収穫祭の独白と重ならないよう、少しあとで
   const seen = new Set();
   for (const i of view.ambient.lastRoute || []) {
     const x = i % s.w, y = (i / s.w) | 0;
