@@ -243,7 +243,7 @@ function hurtFoe(s, f, dmg) {
  * 水辺の建物はすぐ消え、主人公や兵が近くにいれば消し止める。夏は起きやすく、冬は起きにくい。
  */
 // 現代以降の施設（鉄とコンクリート）は燃えない。住宅はどの時代でも燃える
-const burnable = (def) => !def.road && !def.wall && !def.tw && !def.fixed && !def.well && def.cat !== 'wonder' && (def.era < 5 || def.cat === 'house');
+const burnable = (def) => !def.road && !def.wall && !def.tw && !def.fixed && !def.well && !def.levee && def.cat !== 'wonder' && (def.era < 5 || def.cat === 'house');
 export const WELL_R = 2;
 /** 井戸がまわり2マス以内にあるか */
 export function watered(s, x, y) {

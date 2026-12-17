@@ -11,6 +11,7 @@ import { createWar } from './war.js';
 import { createExtra } from './extra.js';
 import { createBridge } from './bridge.js';
 import { createWell } from './well.js';
+import { createLevee } from './levee.js';
 import { DisasterView } from './disasterview.js';
 import { createOutpost } from './outpost.js';
 import { createMemento } from './memento.js';
@@ -25,7 +26,7 @@ const h2 = (x, y) => {
 const lerp = (a, b, t) => a + (b - a) * t;
 const C = (hex) => new THREE.Color(hex);
 
-const modelKey = (id, era) => (B[id].claim ? (era < 2 ? 'outpost_stake' : era < 4 ? 'outpost_tower' : era < 6 ? 'outpost_station' : 'outpost_beacon') : B[id].well ? (era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant') : B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : B[id].road ? (era < 2 ? 'road_dirt' : era < 4 ? 'road_stone' : 'road_asphalt') : id);
+const modelKey = (id, era) => (B[id].levee ? (era < 2 ? 'levee_earth' : era < 5 ? 'levee_stone' : 'levee_concrete') : B[id].claim ? (era < 2 ? 'outpost_stake' : era < 4 ? 'outpost_tower' : era < 6 ? 'outpost_station' : 'outpost_beacon') : B[id].well ? (era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant') : B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : B[id].road ? (era < 2 ? 'road_dirt' : era < 4 ? 'road_stone' : 'road_asphalt') : id);
 
 export class View {
   constructor(canvas) {
@@ -347,7 +348,7 @@ export class View {
       }
       if (b && (!m || key !== m.key)) {
         const def0 = B[b.id];
-        let g = def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
+        let g = def0.levee ? createLevee(key) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
         if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
         walls = walls || !!(def0.wall || def0.tw);
         const x = i % s.w, y = (i / s.w) | 0;

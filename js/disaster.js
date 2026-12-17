@@ -54,7 +54,7 @@ const START = {
       const t = s.terrain[y * s.w + x];
       if (t === T.WATER || t === T.MOUNTAIN) continue;
       const d = waterNear(s, x, y, 2);
-      if (d) tiles.push([x, y, d]);
+      if (d && !leveed(s, x, y)) tiles.push([x, y, d]);
     }
     return tiles.length ? { x: wx, y: wy, tiles, life: 30, rise: 0 } : null;
   },
@@ -81,7 +81,9 @@ const START = {
   },
 };
 /** 建てる場所の危なさ（表示用）：洪水で浸かるマスか（1=水辺の隣, 2=その外） */
-export function floodRisk(s, def, x, y) { return def.bridge || def.road || def.need === T.WATER || s.terrain[y * s.w + x] === T.WATER ? 0 : waterNear(s, x, y, 2); }
+export function floodRisk(s, def, x, y) { return def.bridge || def.road || def.levee || def.need === T.WATER || s.terrain[y * s.w + x] === T.WATER || leveed(s, x, y) ? 0 : waterNear(s, x, y, 2); }
+/** となりに堤防があるか */
+export function leveed(s, x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const b = tileB(s, x + dx, y + dy); if (b && B[b.id].levee) return true; } return false; }
 /** いま起こせる災害と重み */
 function pool(s) {
   const se = season(s), w = { quake: 2, meteor: 0.7 + s.era * 0.1 };
@@ -153,6 +155,7 @@ const STEP = {
     d.rise = d.t < 4 ? d.t / 4 : d.t > d.life - 5 ? Math.max(0, (d.life - d.t) / 5) : 1;
     for (const [x, y, dist] of d.tiles) {
       const b = tileB(s, x, y);
+      if (b && !b.flood && leveed(s, x, y)) continue;   /* 洪水の途中で堤防を置いても効く */
       if (!b || B[b.id].bridge || B[b.id].need === T.WATER || B[b.id].road) continue;
       const on = d.rise > (dist === 1 ? 0.3 : 0.75);
       if (on !== !!b.flood) { if (on) b.flood = 1; else delete b.flood; d.dirty = true; }
