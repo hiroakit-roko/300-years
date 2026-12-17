@@ -15,6 +15,7 @@ const CAMP_ID = ['den', 'warcamp', 'fort', 'outpost', 'hive'], CAMP_SC = 1.7;
 // 敵の拠点の目印：足もとの赤い輪と、遠くからでも見える光の柱
 // 兵と敵の足もとの印（味方は青、主人公は金、敵は赤）。引いた画面でも見分けられる
 const BASE_GEO = new THREE.CircleGeometry(0.2, 20).rotateX(-Math.PI / 2);
+const PUFF_GEO = new THREE.CircleGeometry(0.09, 10).rotateX(-Math.PI / 2);
 const BASE_MAT = { foe: new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.55, depthWrite: false }), unit: new THREE.MeshBasicMaterial({ color: '#4aa8ff', transparent: true, opacity: 0.55, depthWrite: false }), hero: new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.6, depthWrite: false }) };
 // 主人公が率いている範囲（この中の戦士と塔は強くなる）と、率いられている戦士の印
 const LEAD_R = 2.5;
@@ -146,6 +147,7 @@ export class WarView {
       // 撃退の直後、兵は跳ねて喜ぶ
       if (this.t < (this.cheerUntil || 0) && !o.down && !foe) obj.position.y = Math.abs(Math.sin(this.t * 9 + o.uid)) * 0.14;
       const inView = !foe || fogVis(s, o.x, o.y);   /* 視界の外の敵は見えない */
+      if (inView && act === 'walk' && !FOES[o.type]?.fly && dt > 0) { e.dustIn = (e.dustIn ?? Math.random() * 0.3) - dt; if (e.dustIn <= 0) { e.dustIn = 0.16; this.#puff(x - Math.sin(e.rot) * 0.1, z - Math.cos(e.rot) * 0.1, BIG[o.type] ? 1.7 : 1); } }
       obj.visible = inView; if (!inView) e.base.visible = false;
       const max = foe ? o.max : unitMaxHp(s, o), k = o.hp / max;
       const top = ((foe ? (FOES[o.type].fly ? 0.5 : 0.3) : 0.32) * e.sc + (BIG[o.type] ? 0.25 : 0)) * zf;
@@ -157,6 +159,17 @@ export class WarView {
     let best = null, bd = r;
     for (const u of s.units || []) { const d = Math.hypot(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; } }
     return best;
+  }
+  /** 足もとの土ぼこり：地面に広がって消える淡い円（使い回す） */
+  #puff(x, z, k = 1) {
+    this.puffs ||= []; this.puffN = ((this.puffN || 0) + 1) % 48;
+    let m = this.puffs[this.puffN];
+    if (!m) { m = new THREE.Mesh(PUFF_GEO, new THREE.MeshBasicMaterial({ color: '#efe2c2', transparent: true, opacity: 0, depthWrite: false })); m.renderOrder = 1; this.g.add(m); this.puffs[this.puffN] = m; }
+    m.position.set(x + (Math.random() - 0.5) * 0.08, 0.035, z + (Math.random() - 0.5) * 0.08); m.userData.age = 0; m.userData.k = k; m.visible = true;
+    m.material.color.set((this.view.snowU?.value || 0) > 0.4 ? '#ffffff' : '#efe2c2');
+  }
+  #puffStep(dt) {
+    for (const m of this.puffs || []) { if (!m || !m.visible) continue; const a = (m.userData.age += dt) / 1.1; if (a >= 1) { m.visible = false; continue; } m.scale.setScalar((0.5 + a * 1.3) * m.userData.k * (this.zf ?? 1)); m.material.opacity = 0.8 * (1 - a) * (1 - a); m.position.y = 0.035 + a * 0.05; }
   }
   /** 押した場所の敵か敵の拠点 */
   pickEnemy(s, x, y) {
@@ -219,6 +232,7 @@ export class WarView {
     this.t += dt;
     { const v = this.view, d = v.camera.position.distanceTo(v.controls.target); this.zf = Math.max(1, Math.min(1.7, d / 11)); }
     this.hero = s.units.find((u) => u.type === 'hero' && !u.down) || null;
+    this.#puffStep(dt);
     // 選んだ兵が狙っている的に、赤い輪を出す
     { this.aims ||= []; let n = 0; const done = new Set();
       for (const u of s.units) {
