@@ -317,7 +317,8 @@ function disEvents() {
       else if (e.k === 'meteor') { view.shake(2); view.flash = 1; view.burst(e.x, e.y, 60, '#ffb060'); view.burst(e.x, e.y, 40, '#5a4a40'); renderDis(); }
       else if (e.k === 'tornado') view.burst(e.x - 0.5, e.y - 0.5, 10, '#b9a88a');
     } else if (e.t === 'fell') { view.sync(s); view.burst(e.x, e.y, 14, '#5c8a4a'); sfx.disHit('tornado'); }
-    else if (e.t === 'cured') view.burst(e.x, e.y, 8, '#9be28a');
+    else if (e.t === 'curing') view.burst(e.x, e.y, 5, '#9be28a');   /* 主人公が手当てをしている */
+    else if (e.t === 'cured') { view.burst(e.x, e.y, 14, '#9be28a'); sfx.play('good', { vol: 0.35 }); }
   }
 }
 /** 続いている災害の札（押すとその場所へ） */

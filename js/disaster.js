@@ -191,6 +191,7 @@ const STEP = {
       if (!isHouse(b)) { delete d.sick[key]; continue; }
       const cure = hero && Math.hypot(hero.x - x - 0.5, hero.y - y - 0.5) <= 2.2;   // 科学者がそばにいれば、早く治る
       d.sick[key] -= dt * (cure ? 3 : 1);
+      if (cure && (d.cureAt = (d.cureAt || 0) - dt) <= 0) { d.cureAt = 0.8; events.push({ t: 'curing', k: 'plague', x, y }); }
       if (d.sick[key] <= 0) { delete d.sick[key]; d.done[key] = 1; events.push({ t: 'cured', k: 'plague', x, y }); continue; }
       n++; sx += x; sy += y;
     }

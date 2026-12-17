@@ -129,7 +129,7 @@ export const STORY = {
 export const STORE_BASE = [150, 500, 1000, 2000, 5000, 12000, 30000, 60000];
 // 兵（時代で自動的に装備が変わる）。cost は1体の訓練費、keep は毎秒の維持費
 export const UNITS = {
-  hero: { name: '主人公', icon: '🧑‍🔬', hp: 90, dmg: 0, r: 0.6, cd: 0.8, sp: 1.3, tip: '科学者。自分では戦わず、その時代の部族を率いる。近くの建物の産出+25%、近くの戦士と塔の攻撃+50%。倒れても集落で起き上がる。' },
+  hero: { name: '主人公', icon: '🧑‍🔬', hp: 90, dmg: 0, r: 0.6, cd: 0.8, sp: 1.3, tip: '科学者。自分では戦わず、その時代の部族を率いる。近くの建物の産出+25%、近くの戦士と塔の攻撃+50%。疫病の家のそばにいると、3倍の速さで治り、うつらなくなる。倒れても集落で起き上がる。' },
   warrior: { name: '戦士', icon: '🪓', hp: 55, dmg: 6, r: 0.5, cd: 0.8, sp: 1.2, cost: { food: 30 }, keep: { food: 0.15 } },
   spearman: { name: '槍兵', icon: '🛡️', hp: 90, dmg: 11, r: 0.6, cd: 0.8, sp: 1.2, cost: { food: 50, metal: 10 }, keep: { food: 0.2 } },
   knight: { name: '騎士', icon: '⚔️', hp: 260, dmg: 28, r: 0.6, cd: 0.8, sp: 1.3, cost: { food: 80, metal: 40, gold: 30 }, keep: { food: 0.3, gold: 0.1 } },
