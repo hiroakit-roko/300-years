@@ -75,7 +75,7 @@ const START = {
   },
   drought(s) {
     const tiles = [];
-    eachB(s, (b, x, y) => { if ((b.id === 'farm' || b.id === 'gatherer' || b.id === 'mill') && !waterNear(s, x, y, 2)) tiles.push([x, y]); });
+    eachB(s, (b, x, y) => { if ((b.id === 'farm' || b.id === 'gatherer') && !waterNear(s, x, y, 2)) tiles.push([x, y]); });
     return tiles.length >= 2 ? { tiles, life: 45, x: s.cx, y: s.cy } : null;
   },
   blizzard(s) {

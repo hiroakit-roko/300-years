@@ -12,7 +12,7 @@ import { voice } from './voice.js';
 import { TECH_LORE } from './lore.js';
 
 const $ = (q) => document.querySelector(q);
-const SAVE = 'y300.save.v1', META = 'civchron.meta';
+const SAVE = 'y300.save.v2', META = 'civchron.meta';
 const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 容量不足などは無視 */ } };
 
@@ -63,7 +63,7 @@ function defChips(def) {
     out.push(`${ic}×n +${Math.round(a.per * 100)}%`);
   }
   if (def.id === 'farm' || def.id === 'gatherer') out.push('🌼+50%');
-  if (def.id === 'mine') out.push('🔶+50%');
+  if (def.id === 'quarry') out.push('🔶+50%');
   out.push(...S.fxChips(def.fx));
   /* 弱い災害：青い枠のマスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
   if (!def.road && !def.bridge && !def.site && def.cost) out.push(`⏳${S.buildTime(s, def.id)}`);   /* 建てるのにかかる秒数（職人が歩く時間は別） */
@@ -71,7 +71,7 @@ function defChips(def) {
   if (def.lodge) out.push(`🛠️+${def.lodge}`);
   if (def.levee) out.push('<span class="rk"><i></i>✖</span>');
   else if (!def.road && !def.bridge && !def.wall && def.need == null && !def.water) out.push('<span class="rk"><i></i>🌊</span>');
-  if (def.id === 'farm' || def.id === 'gatherer' || def.id === 'mill') out.push('<span class="rk"><i class="no"></i>🏜️</span>');
+  if (def.id === 'farm' || def.id === 'gatherer') out.push('<span class="rk"><i class="no"></i>🏜️</span>');
   if (def.housing && !def.fixed) out.push('<span class="rk">💧✖🤒</span>');
   return out;
 }
@@ -87,7 +87,7 @@ function renderTop() {
   setHTML($('#eraChip'), `<span class="ic">${e.icon}</span><b>${e.name}</b><small data-tip="season">${SEASONS[S.season(s)].icon}</small><small class="${S.yearsLeft(s) <= 50 ? 'low' : ''}">⏳${S.yearsLeft(s)}年</small>${pace}<i class="life"><i style="width:${Math.max(0, 100 - (S.age(s) / LIFE.years) * 100)}%"></i>${ghost}</i>`);
   let h = '';
   for (const k of RES_KEYS) {
-    if ((k === 'metal' || k === 'gold') && s.era < 1 && s.res[k] < 1) continue;
+    if (k === 'gold' && s.era < 1 && s.res[k] < 1) continue;
     const r = s.rate[k];
     const cap = k === 'know' ? 0 : s.st.store, near = cap && s.res[k] >= cap * 0.8;
     h += `<span class="chip${s.res[k] < 1 && r <= 0 ? ' zero' : ''}${cap && s.res[k] >= cap - 0.5 ? ' full' : ''}" data-tip="res:${k}">${RES[k].icon}<b>${fmt(s.res[k])}</b>${near ? `<small>/${fmt(cap)}</small>` : ''}${Math.abs(r) >= 0.05 ? `<i class="${r > 0 ? 'up' : 'down'}">${r > 0 ? '+' : ''}${fmtRate(r)}</i>` : ''}</span>`;
@@ -905,7 +905,7 @@ function onHover(x, y, px, py) {
     /* 災害に弱い場所：水辺から2マスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
     if (c.ok && !d.road && !d.bridge) { const dp = S.dispatch(s, tool, x, y); view.showCrewLine(dp.from, x, y); txt += ` ⏳${Math.ceil(dp.walk + S.buildTime(s, tool))}${dp.road ? '🛣️' : ''}${S.crewBusy(s) >= S.crewCap(s) ? '💤' : ''}`; }   /* 建つまでの秒数。道でつながっていれば職人が速い */
     if (c.ok && d.housing && !d.fixed && Dz.sheltered(s, x, y)) txt += ' ⛑️';
-    if (c.ok) { if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if (d.id === 'farm' || d.id === 'gatherer' || d.id === 'mill') txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; }
+    if (c.ok) { if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if (d.id === 'farm' || d.id === 'gatherer') txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; }
     // 行列の通り道に面した家
     if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) txt += festive(d) ? ' 🏮+2' : ' 🏮';
     const onSlab = (s.mementos || []).some((m) => Math.floor(m.x) === x && Math.floor(m.y) === y);
@@ -1101,7 +1101,7 @@ function popIcons(n) {
 }
 
 // ---------- 説明（カーソルを合わせると出る） ----------
-// 祭りの場になる建物：幸福を生む文化の建物と遺産（焚き火・神殿・劇場・公園・大聖堂など。病院は除く）
+// 祭りの場になる建物：幸福を生む文化の建物と遺産（焚き火・神殿・公園・大聖堂など。病院は除く）
 const festive = (d) => (d.cat === 'culture' || d.cat === 'wonder') && d.happy > 0 && !d.noFest;
 // 行列の通り道（いちばん遠い道の端から集落まで）に面しているか
 const onRoute = (x, y) => view.ambient.route(s).some((r) => Math.abs((r % s.w) - x) + Math.abs(((r / s.w) | 0) - y) === 1);
@@ -1174,7 +1174,7 @@ if (key === 'raid') return '<b>☠️ 敵の拠点</b><p>壊すまで敵を送�
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
   if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
   if (key === 'slab') return '<b>🖼️ 石板のそば</b><p>主人公が描き残した石板。12年で花、40年で屋根がつく。近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）。建物を上に建てると失われる。</p>';
-  if (key === 'parade') return '<b>🏮 沿道</b><p>祝いの行列が前を通る。収穫祭と時代が進んだとき、沿道の家2軒につき幸福+1、焚き火・神殿・劇場・公園・大聖堂は1軒で+2（合わせて最大+15）。行列は集落からいちばん遠い道の端から来る。</p>';
+  if (key === 'parade') return '<b>🏮 沿道</b><p>祝いの行列が前を通る。収穫祭と時代が進んだとき、沿道の家2軒につき幸福+1、焚き火・神殿・公園・大聖堂は1軒で+2（合わせて最大+15）。行列は集落からいちばん遠い道の端から来る。</p>';
   if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+25%。</p>';
   if (key === 'season') { const q = SEASONS[S.season(s)]; return `<b>${q.icon} ${q.name}</b><p>${TIPS.season}</p>`; }
   if (key === 'range') return `<b>🎯 射程</b><p>${TIPS.range}</p>`;

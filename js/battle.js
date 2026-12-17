@@ -49,11 +49,11 @@ export function init(s) {
   recalc(s);
 }
 /** 未踏の地に眠る物資の山：兵が近づくと拾える。量は拾ったときの時代で増える */
-export const CACHE = { food: { icon: '🍖', n: 60 }, wood: { icon: '🪵', n: 50 }, stone: { icon: '🪨', n: 40 }, metal: { icon: '⚙️', n: 25 }, gold: { icon: '💰', n: 30 }, know: { icon: '💡', n: 20 } };
+export const CACHE = { food: { icon: '🍖', n: 60 }, wood: { icon: '🪵', n: 50 }, stone: { icon: '🪨', n: 40 }, gold: { icon: '💰', n: 30 }, know: { icon: '💡', n: 20 } };
 export const cacheAmount = (s, k) => Math.round(CACHE[k].n * (1 + s.era) * (1 + s.era * 0.5));
 function spawnCaches(s) {
   s.caches = [];
-  const R = terrR(s) + 2.5, kinds = ['food', 'wood', 'stone', 'food', 'know', 'gold', 'wood', 'metal', 'stone', 'know', 'gold', 'food', 'metal', 'know'];
+  const R = terrR(s) + 2.5, kinds = ['food', 'wood', 'stone', 'food', 'know', 'gold', 'wood', 'stone', 'stone', 'know', 'gold', 'food', 'stone', 'know'];
   let guard = 0;
   while (s.caches.length < kinds.length && guard++ < 6000) {
     const x = 1 + Math.floor(rnd() * (s.w - 2)), y = 1 + Math.floor(rnd() * (s.h - 2)), i = y * s.w + x;

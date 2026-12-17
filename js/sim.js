@@ -165,8 +165,8 @@ export function newGame(opt = {}) {
     v: 3, seed, diff: opt.diff ?? 1, leader,
     w: m.w, h: m.h, terrain: m.terrain, feat: m.feat, hgt: m.hgt, cx: m.cx, cy: m.cy,
     b: new Array(m.w * m.h).fill(null), mapVer: 0,
-    res: { food: 60, wood: 50, stone: 10, metal: 0, gold: 0, know: 8 },
-    rate: { food: 0, wood: 0, stone: 0, metal: 0, gold: 0, know: 0 },
+    res: { food: 60, wood: 50, stone: 10, gold: 0, know: 8 },
+    rate: { food: 0, wood: 0, stone: 0, gold: 0, know: 0 },
     pop: 8, growth: 0, era: 0, techs: {}, perks: [], year: ERAS[0].year, tick: 0,
     mods: [], nextEvent: 70, crises: [{ i: 0, at: CRISES[0].delay }], crisesWon: 0, crisesLost: 0,
     pend: [], log: [], seq: 0, over: null, peak: 8, ruins: 0, quest: null, questAt: 25, questsDone: 0,
@@ -298,7 +298,7 @@ export function siteInfo(s, def, x, y) {
       const a = def.adj;
       if (a.t != null ? t === a.t && !nb : nb && (a.b ? nb.id === a.b : B[nb.id].cat === a.cat)) bonus++;
     }
-    if (def.id === 'mine' && s.feat[i] === FEAT.ORE) ore++;
+    if (def.id === 'quarry' && s.feat[i] === FEAT.ORE) ore++;
   });
   let m = 1;
   if (def.adj) m += Math.min(def.adj.max, def.adj.per * bonus) * (s.fx ? s.fx.adj : 1);
@@ -739,7 +739,7 @@ function resolveCrisis(s) {
 const k2 = (s) => (s.era + 1) * (s.era + 1);
 const EVENTS = [
   { id: 'harvest', icon: '🌞', name: '豊作', w: 3, auto(s) { const a = Math.round(20 + s.pop * 1.5); s.res.food += a; return `🍖+${a}`; } },
-  { id: 'vein', icon: '💎', name: '鉱脈', w: 2, min: 1, auto(s) { const a = 15 * k2(s); s.res.metal += a; s.res.stone += a; return `⚙️+${a} 🪨+${a}`; } },
+  { id: 'vein', icon: '💎', name: '鉱脈', w: 2, min: 1, auto(s) { const a = 15 * k2(s); s.res.stone += a * 2; return `🪨+${a * 2}`; } },
   { id: 'merchant', desc: '旅の商人が来た。食料を金に、金を木と石に替えられる。', icon: '🐫', name: '商人', w: 3, min: 1, opts(s) {
     const f = Math.round(s.pop * 2), g = Math.round(s.pop * 0.8 * s.era), w = Math.round(g * 1.5);
     return [
@@ -834,7 +834,7 @@ export function choose(s, idx) {
 }
 
 // ---------- 依頼 ----------
-const QUEST_RES = ['food', 'wood', 'stone', 'gold', 'metal'];
+const QUEST_RES = ['food', 'wood', 'stone', 'gold'];
 function hasSite(s, id) {
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const c = canPlace(s, id, x, y); if (c.ok || c.why === 'cost') return true; }
   return false;
@@ -858,7 +858,6 @@ function newQuest(s) {
   else q.need = st.defense + 6 * (s.era + 1);
   const amt = Math.round(25 * Math.pow(s.era + 1, 2.6) / 5) * 5, pool = ['food', 'wood', 'stone', 'know'];
   if (s.era >= 1) pool.push('gold');
-  if (s.era >= 2) pool.push('metal');
   const r1 = pick(pool.filter((r) => r !== q.id));
   q.reward = { [r1]: r1 === 'know' ? Math.round(amt * 0.6) : amt };
   q.until = s.tick + 240;
