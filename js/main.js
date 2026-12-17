@@ -321,6 +321,7 @@ function builtEvents() {
     const x = i % s.w, y = (i / s.w) | 0, d = B[id];
     view.burst(x, y, d.cat === 'wonder' ? 30 : 14);
     tell(d.shelter ? 'shelter' : 'built');
+    if (!d.wall && !d.levee) setTimeout(() => view.ambient.cheerAt(x + 0.5, y + 0.5, d.cat === 'wonder' ? 6 : 3.5, d.cat === 'wonder' ? 7 : 3.5), 500);   /* 画面の作り直しのあとで */
     view.build.leave(s, x, y, d.cat === 'wonder' ? 3 : S.buildTime(s, id) > 12 ? 2 : 1);
     if (performance.now() - builtAt > 250) { builtAt = performance.now(); sfx.build(d.cat); sfx.play('build_done', { vol: 0.5, rev: 0.2 }); }
     if (d.cat === 'wonder') { view.fireworks(6); view.direct({ x: x + 0.5, z: y + 0.5 }, 6, 8, 2); }

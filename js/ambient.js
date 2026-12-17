@@ -308,6 +308,12 @@ export class Ambient {
   }
 
   // ---------- 毎フレーム ----------
+  /** 建ち上がった建物のそばの人が寄ってきて、しばらく跳ねて喜ぶ */
+  cheerAt(x, z, r = 3.5, sec = 3.5) {
+    let n = 0;
+    for (const a of this.list) { if (a.dead || a.slot !== 'person' || a.hero || a.parade || a.flee > this.t) continue; const d = Math.hypot(a.x - x, a.z - z); if (d > r || n >= 8) continue; n++; a.cheer = this.t + sec + Math.random(); const an = Math.atan2(a.z - z, a.x - x); a.tx = x + Math.cos(an) * 0.75; a.tz = z + Math.sin(an) * 0.75; a.go = true; a.road = false; a.pref = null; }
+    return n;
+  }
   update(dt, sp, s, ox, oz) {
     if (!s || !s.st) return;
     this.t += dt;
@@ -383,6 +389,7 @@ export class Ambient {
         }
       }
       if (a.slot === 'water') y = WATER_Y + Math.sin(this.t * 1.4 + a.x * 2) * 0.012;
+      if (a.cheer > this.t && !a.dead) y += Math.abs(Math.sin(this.t * 9 + a.x * 5)) * 0.07;   /* 建ち上がりを喜んで跳ねる */
       // 道の右側を歩く
       const off = a.off || 0;
       o.position.set(a.x + ox + Math.cos(a.rot) * off, y, a.z + oz - Math.sin(a.rot) * off);
