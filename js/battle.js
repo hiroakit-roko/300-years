@@ -478,7 +478,7 @@ function hordeGates(s) {
   for (const da of [0, 1.7 + rnd() * 1.4]) {
     let best = null;
     for (let k = 0; k < 40 && !best; k++) {
-      const a = a0 + da + (rnd() - 0.5) * (k < 10 ? 0.5 : 1.6), R = terrR(s) + 6 - Math.min(4, k * 0.15), x = Math.round(s.cx + Math.cos(a) * R), y = Math.round(s.cy + Math.sin(a) * R);
+      const a = a0 + da + (rnd() - 0.5) * (k < 10 ? 0.5 : 1.6), R = terrR(s) + 2.2 + Math.min(4, k * 0.12),   /* 領土のすぐ外：見えるところから来る */ x = Math.round(s.cx + Math.cos(a) * R), y = Math.round(s.cy + Math.sin(a) * R);
       if (x < 1 || y < 1 || x >= s.w - 1 || y >= s.h - 1) continue;
       const i = y * s.w + x;
       if (!passable(s, x, y) || s.b[i] || s.terrain[i] === T.WATER || d[i] > 1e8 || inTerr(s, x, y)) continue;

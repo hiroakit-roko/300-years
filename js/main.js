@@ -416,8 +416,8 @@ function warEvents() {
     else if (e.t === 'raze') { razed = true; if (!B[e.id]?.road && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
     else if (e.t === 'wave') { if (!e.guard) sfx.horn(); }
-    else if (e.t === 'gates') { sfx.warn(); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 5, 2); }
-    else if (e.t === 'horde') { if (e.ship) tell('shipraid'); sfx.horn(); setTimeout(() => sfx.horn(), 700); view.shake?.(0.5); for (const g of e.gates) view.burst(g.x, g.y, 30, '#ff3b3b'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 6, 3); }
+    else if (e.t === 'gates') { sfx.warn(); sfx.play('firebell', { vol: 0.7, rev: 0.4 }); setTimeout(() => sfx.play('drums', { vol: 0.55, rate: 0.9, rev: 0.4 }), 500); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 5, 2); }
+    else if (e.t === 'horde') { if (e.ship) tell('shipraid'); sfx.horn(); sfx.play('drums', { vol: 0.85, rev: 0.45 }); setTimeout(() => sfx.play('drums', { vol: 0.7, rate: 1.08, rev: 0.45 }), 1900); setTimeout(() => sfx.horn(), 700); view.shake?.(0.5); for (const g of e.gates) view.burst(g.x, g.y, 30, '#ff3b3b'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 6, 3); }
     else if (e.t === 'exploreEnd') { S.log(s, '🧭', e.why === 'hurt' ? '傷ついたので探索をやめて戻る' : '歩いて行ける場所はすべて見た', e.why === 'hurt' ? 'bad' : 'good'); renderArmy(); }
     else if (e.t === 'muster') { view.burst(e.x, e.y, 10, '#9fd0ff'); if (e.first) { tell('garrison'); sfx.play('train') || sfx.select(); } else { sfx.play('train', { vol: 0.5 }) || sfx.select(); S.log(s, UNITS[e.type].icon, `${UNITS[e.type].name}が小屋から戻った`, 'good'); } renderArmy(); if (sel) renderInfo(); }
     else if (e.t === 'cache') { if (!sfx.play('discover', { vol: 0.6, rev: 0.25 })) sfx.good(); view.burst(Math.floor(e.x), Math.floor(e.y), 20, '#ffe08a'); pings.push({ x: e.x, y: e.y, at: performance.now(), c: '#ffe08a' }); tell('cache'); renderTop(); }
@@ -1032,6 +1032,9 @@ $('#mini').addEventListener('pointerdown', (e) => {
   const mv = (ev) => go(ev), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
+/* 上の帯（危機）を押すと、敵の来る入り口を順に映す */
+let gateIx = 0;
+$('#crisis').addEventListener('click', () => { const c = s && S.crisisInfo(s); const gs = (s && s.horde && s.horde.gates) || (c && c.gates) || []; if (!gs.length) return; const g = gs[gateIx++ % gs.length]; view.focus(g.x + 0.5, g.y + 0.5); sfx.click(); });
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button, [data-perk]');
   if (!t) return;
@@ -1072,7 +1075,7 @@ document.addEventListener('click', (e) => {
     if (S.canBurn(s, d.tech) && burnArm !== d.tech) { burnArm = d.tech; armedTech = d.tech; sfx.click(); return renderTree(); }
     if (S.canBurn(s, d.tech) && burnArm === d.tech) burned = S.burnYears(s, d.tech);
     burnArm = null;
-    if (burned) { sfx.bad(); flashLife(burned); }
+    if (burned) { sfx.play('dusk_clock', { vol: 0.9, rev: 0.5 }) || sfx.bad(); sfx.play('plague_bell', { vol: 0.35, rate: 0.7, rev: 0.6 }); flashLife(burned); }
     if (S.research(s, d.tech, !!burned)) { sfx.tech(); const up = s.era > era0; view.sync(s); renderAll(); toasts(); save(); showLore(d.tech, up ? () => { $('#tech').hidden = true; celebrateEra(); } : null); }
     else sfx.bad();
     return;

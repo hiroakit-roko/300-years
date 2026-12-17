@@ -531,3 +531,5 @@ body.cine #dis { display: none; }
 @keyframes burnDrop { 0% { opacity: 0; transform: translate(-50%, -6px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 26px); } }
 
 .halt { color: #ff8a7a; font-weight: 800; font-size: 13px; text-align: center; animation: burnPulse 0.7s ease-in-out infinite alternate; border-radius: 6px; }
+
+#crisis[data-gate]:not([data-gate=""]) { cursor: pointer; pointer-events: auto; }
