@@ -56,6 +56,7 @@ function play(key, { vol = 1, rate = 1, at = 0, rev = 0, pan = 0, gap = 0, jit =
   if (m.files.length > 1 && i === lastPick.get(key)) i = (i + 1) % m.files.length;   // 同じ変種を続けない
   const b = bufs.get(m.files[i]);
   if (!b) return false;
+  if (globalThis.__sfxlog) globalThis.__sfxlog.push(key);   /* 試験用：鳴らした音の控え */
   lastAt.set(key, now + at); lastPick.set(key, i);
   const src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = b; src.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 2 * jit);
