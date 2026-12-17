@@ -401,3 +401,12 @@ body.flashing #top, body.flashing #side, body.flashing #toasts, body.flashing #a
 .tn .rc i { font-style: normal; margin-left: auto; color: #9fd0ff; }
 .tn { grid-template-rows: auto 1fr auto; }
 .tn .rc { grid-column: 1 / -1; }
+
+#selbox { position: fixed; z-index: 6; border: 1.5px solid #7fd4ff; background: #7fd4ff22; border-radius: 3px; pointer-events: none; }
+
+#dis { position: fixed; top: 92px; left: 76px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+#dis button { display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 8px; border-radius: 14px; background: #2a1d12ee; border: 1px solid #ffb45a; color: #ffe6c4; font-size: 13px; font-weight: 650; animation: pulse 1.2s infinite; cursor: pointer; }
+#dis .ic { font-size: 20px; }
+body.cine #dis { display: none; }
+
+@media (max-width: 720px) { #dis { top: max(150px, var(--topB, 150px)); left: 76px; } #dis button { padding: 4px 10px 4px 7px; font-size: 12px; } }

@@ -1020,5 +1020,270 @@
    0.3,
    9.3
   ]
+ },
+ "quake_hit": {
+  "files": [
+   "quake_hit-1.m4a",
+   "quake_hit-2.m4a"
+  ],
+  "lumina": [
+   "recording:heavy-metal-door-slam",
+   "recording:isolated-hardwood-basketball",
+   "far-side-muffled-blast",
+   "rock-pile-impact",
+   "stone-cairn-progressive-collapse",
+   "masonry-rubble-settling",
+   "stone-cairn-fragments-land-below"
+  ],
+  "sec": 1.484,
+  "peakDb": -2.7,
+  "rmsDb": -19.1,
+  "note": "deep ground thump with rock and rubble fall",
+  "gain": 0.9
+ },
+ "crack": {
+  "files": [
+   "crack.m4a"
+  ],
+  "lumina": [
+   "stone-cairn-first-piece-gives-way",
+   "crevasse-ice-break",
+   "dry-branch-snap"
+  ],
+  "sec": 0.862,
+  "peakDb": -3.1,
+  "rmsDb": -24.4,
+  "note": "stone giving way with low cracking",
+  "gain": 1.25
+ },
+ "meteor_fall": {
+  "files": [
+   "meteor_fall.m4a"
+  ],
+  "lumina": [
+   "rocket-launch-whoosh",
+   "incoming-artillery-game-cue-camera-pass-and-tail",
+   "heavy-jet-low-doppler-sweep"
+  ],
+  "sec": 1.8,
+  "peakDb": -3.1,
+  "rmsDb": -18,
+  "note": "rising roar cut off at its loudest",
+  "gain": 0.79
+ },
+ "meteor_hit": {
+  "files": [
+   "meteor_hit.m4a"
+  ],
+  "lumina": [
+   "deep-industrial-blast",
+   "quarry-spoil-bank-blast-followed-by-falling-debris",
+   "dirt-mound-eruption"
+  ],
+  "sec": 2.398,
+  "peakDb": -3,
+  "rmsDb": -21.7,
+  "note": "heavy blast with falling debris",
+  "gain": 1.22
+ },
+ "tornado_warn": {
+  "files": [
+   "tornado_warn.m4a"
+  ],
+  "lumina": [
+   "howling-wind-loop"
+  ],
+  "sec": 2.1,
+  "peakDb": -3,
+  "rmsDb": -16.4,
+  "note": "distant low wind howl swelling in",
+  "gain": 0.66
+ },
+ "flood_surge": {
+  "files": [
+   "flood_surge.m4a"
+  ],
+  "lumina": [
+   "water-through-a-broken-sluice-gate-water-surging-in",
+   "shallow-water-burst",
+   "ocean-breaker-at-a-rock-ledge"
+  ],
+  "sec": 1.828,
+  "peakDb": -3.2,
+  "rmsDb": -20.6,
+  "note": "water surging in with a burst",
+  "gain": 1.07
+ },
+ "collapse": {
+  "files": [
+   "collapse-1.m4a",
+   "collapse-2.m4a"
+  ],
+  "lumina": [
+   "green-branch-bent-until-it-splits",
+   "charred-wood-trestle-first-piece-gives-way",
+   "roof-tile-breaking-over-planks",
+   "birch-kindling-splitting",
+   "split-rail-fence-fragments-land-below",
+   "ceramic-roof-tiles-first-piece-gives-way"
+  ],
+  "sec": 1.222,
+  "peakDb": -2.7,
+  "rmsDb": -24.8,
+  "note": "timber snapping, structure giving way, tiles breaking",
+  "gain": 1.25
+ },
+ "plague_bell": {
+  "files": [
+   "plague_bell.m4a"
+  ],
+  "lumina": [
+   "recording:blacksmith-anvil-strike"
+  ],
+  "sec": 1.14,
+  "peakDb": -3.1,
+  "rmsDb": -23.6,
+  "note": "single dull metal toll (slowed anvil strike)",
+  "gain": 1.25
+ },
+ "crows": {
+  "files": [
+   "crows-1.m4a",
+   "crows-2.m4a"
+  ],
+  "lumina": [
+   "raven-caw",
+   "crow-scolds-from-a-rooftop"
+  ],
+  "sec": 1.15,
+  "peakDb": -3,
+  "rmsDb": -18.7,
+  "note": "raven caws / crow scolding",
+  "gain": 0.86
+ },
+ "dry_wind": {
+  "files": [
+   "dry_wind.m4a"
+  ],
+  "lumina": [
+   "dust-whirl-across-dry-soil",
+   "gusts-rolling-a-dry-leaf-bed-gust-front-arriving"
+  ],
+  "sec": 1.468,
+  "peakDb": -3.4,
+  "rmsDb": -20.3,
+  "note": "dusty gust over dry leaves",
+  "gain": 1.04
+ },
+ "disaster_over": {
+  "files": [
+   "disaster_over.m4a"
+  ],
+  "lumina": [
+   "gusts-rolling-a-dry-leaf-bed-wind-dying-away",
+   "sparrow-chirps",
+   "robin-song"
+  ],
+  "sec": 2.018,
+  "peakDb": -3.2,
+  "rmsDb": -18.6,
+  "note": "wind dying away into sparrow and robin song",
+  "gain": 0.85
+ },
+ "amb_tornado": {
+  "files": [
+   "amb_tornado.m4a"
+  ],
+  "sec": 9.6,
+  "lumina": [
+   "freefall-wind-close-loop",
+   "coastal-gale-loop",
+   "jet-interior-takeoff-rumble"
+  ],
+  "note": "close roaring wind with gale and low rumble loop",
+  "peakDb": -6,
+  "rmsDb": -22.1,
+  "gain": 1,
+  "loop": [
+   0.3,
+   9.3
+  ]
+ },
+ "amb_quake": {
+  "files": [
+   "amb_quake.m4a"
+  ],
+  "sec": 9.6,
+  "lumina": [
+   "jet-interior-takeoff-rumble",
+   "regional-passenger-train-rattle-between-cars-loop",
+   "armored-interior-floorplate-shiver-loop",
+   "barn-timber-creak",
+   "stone-cairn-debris-shifted-under-load"
+  ],
+  "note": "approximation: deep rumble with rattle, timber creaks and shifting stone loop",
+  "peakDb": -9.4,
+  "rmsDb": -22,
+  "gain": 1,
+  "loop": [
+   0.3,
+   9.3
+  ]
+ },
+ "amb_flood": {
+  "files": [
+   "amb_flood.m4a"
+  ],
+  "sec": 9.6,
+  "lumina": [
+   "water-through-a-broken-sluice-gate-constant-movement-loop",
+   "water-at-a-stony-ford-constant-movement-loop"
+  ],
+  "note": "heavy rushing water loop",
+  "peakDb": -5.4,
+  "rmsDb": -22.1,
+  "gain": 1,
+  "loop": [
+   0.3,
+   9.3
+  ]
+ },
+ "amb_blizzard": {
+  "files": [
+   "amb_blizzard.m4a"
+  ],
+  "sec": 9.6,
+  "lumina": [
+   "howling-wind-loop",
+   "wind-in-a-bare-orchard-crown-sustained-current-loop",
+   "wind-pushing-through-a-narrow-rock-slot-intermittent-lulls-loop"
+  ],
+  "note": "howling strong wind loop",
+  "peakDb": -9.2,
+  "rmsDb": -22.1,
+  "gain": 1,
+  "loop": [
+   0.3,
+   9.3
+  ]
+ },
+ "amb_drought": {
+  "files": [
+   "amb_drought.m4a"
+  ],
+  "sec": 9.6,
+  "lumina": [
+   "dry-grass-wind-loop",
+   "bee-briefly-checks-a-flower",
+   "crickets-under-the-garden-gate"
+  ],
+  "note": "faint dry-grass wind with one bee pass and a few crickets loop",
+  "peakDb": -5.6,
+  "rmsDb": -22,
+  "gain": 1,
+  "loop": [
+   0.3,
+   9.3
+  ]
  }
 }

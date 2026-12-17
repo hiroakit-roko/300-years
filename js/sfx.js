@@ -131,6 +131,10 @@ const S = {
   // ---- 戦い ----
   horn: P('horn', { vol: 0.6, rev: 0.45, gap: 6, jit: 0.03 }),
   drums: P('drums', { vol: 0.5, rev: 0.2, jit: 0 }),
+  /* 災害 */
+  disStart(k) { ({ tornado: () => play('tornado_warn', { vol: 0.95, rev: 0.4 }), quake: () => play('quake_hit', { vol: 0.6, rev: 0.3 }), flood: () => play('flood_surge', { vol: 0.95, rev: 0.3 }), meteor: () => play('meteor_fall', { vol: 1, rev: 0.35 }), plague: () => { play('plague_bell', { vol: 0.9, rev: 0.55 }); play('crows', { vol: 0.6, at: 0.7, rev: 0.4 }); }, drought: () => play('dry_wind', { vol: 0.9, rev: 0.3 }), blizzard: () => play('tornado_warn', { vol: 0.8, rate: 1.25, rev: 0.4 }) })[k]?.(); },
+  disHit(k, big) { ({ tornado: () => play('collapse', { vol: 0.8, rev: 0.25, gap: 0.35 }), quake: () => { play('quake_hit', { vol: big ? 1 : 0.6, rev: 0.35 }); play('crack', { vol: 0.9, at: 0.25, rev: 0.3 }); if (big) play('collapse', { vol: 0.7, at: 0.6, rev: 0.3 }); }, meteor: () => play('meteor_hit', { vol: 1, rev: 0.45 }), plague: () => play('crows', { vol: 0.5, rev: 0.4, gap: 2 }) })[k]?.(); },
+  disEnd(k) { if (k === 'plague') play('plague_bell', { vol: 0.5, rate: 1.3, rev: 0.5 }); play('disaster_over', { vol: 0.8, rev: 0.3 }); },
   campSpawn: P('camp_spawn', { vol: 0.9, rev: 0.4, jit: 0 }),
   campDown: P('camp_destroyed', { vol: 1, rev: 0.3, jit: 0 }),
   /** 攻撃の音。kind: melee / arrow / bolt / bullet / ball / rocket / laser、bld なら建物を叩く音 */
@@ -165,8 +169,8 @@ function bed(key) {
   src.connect(g).connect(out); src.start(0, m.loop ? m.loop[0] : 0);
   return { g, k: m.gain ?? 1 };
 }
-const BEDS = ['amb_wind', 'amb_winter', 'amb_rain', 'amb_night', 'amb_fire', 'amb_city', 'amb_market'];
-function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, near = 0, rain = false, fire = false } = {}) {
+const BEDS = ['amb_wind', 'amb_winter', 'amb_rain', 'amb_night', 'amb_fire', 'amb_city', 'amb_market', 'amb_tornado', 'amb_quake', 'amb_flood', 'amb_blizzard', 'amb_drought'];
+function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, near = 0, rain = false, fire = false, dis = {} } = {}) {
   if (!ok()) return;
   if (!amb) {
     // 人のざわめき（録音の素材が無いので、声の帯域のノイズを話す速さで揺らして作る）
@@ -194,6 +198,8 @@ function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, ne
     amb_fire: fire ? 0.55 * (0.4 + 0.6 * near) : 0,
     amb_city: 0.5 * urban,
     amb_market: 0.5 * folk,
+    /* 災害：近いほど大きい（0〜1 を受け取る） */
+    amb_tornado: 0.85 * (dis.tornado || 0), amb_quake: 0.9 * (dis.quake || 0), amb_flood: 0.7 * (dis.flood || 0), amb_blizzard: 0.75 * (dis.blizzard || 0), amb_drought: 0.5 * (dis.drought || 0),
   };
   for (const k of BEDS) { const b = amb.beds[k], v = active ? want[k] : 0; amb.lv[k] = v; if (b) b.g.gain.setTargetAtTime(v * b.k, t, 0.9); }
   amb.crowd.gain.setTargetAtTime(active ? 0.16 * folk : 0, t, 0.5);

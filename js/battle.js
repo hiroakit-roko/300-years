@@ -139,10 +139,10 @@ const campCap = (s) => CAMP.max[s.era] + (s.diff === 2 ? 1 : 0);
 function newCamp(s) {
   const d = field(s);
   for (let k = 0; k < 80; k++) {
-    const a = rnd() * 6.283, R = terrR(s) + 2.5 + rnd() * 4.5, x = Math.round(s.cx + Math.cos(a) * R), y = Math.round(s.cy + Math.sin(a) * R);
+    const a = rnd() * 6.283, R = terrR(s) + 2.5 + rnd() * (4.5 + (s.claims?.length ? 5 : 0)), x = Math.round(s.cx + Math.cos(a) * R), y = Math.round(s.cy + Math.sin(a) * R);
     if (x < 1 || y < 1 || x >= s.w - 1 || y >= s.h - 1) continue;
     const i = y * s.w + x;
-    if (!passable(s, x, y) || s.b[i] || s.terrain[i] === T.WATER || d[i] > 1e8) continue;
+    if (!passable(s, x, y) || s.b[i] || s.terrain[i] === T.WATER || d[i] > 1e8 || inTerr(s, x, y)) continue;
     if (s.camps.some((c) => Math.hypot(c.x - x, c.y - y) < 6)) continue;
     const max = campMaxHp(s.era);
     const c = { uid: s.uid++, x, y, tier: CAMP.tier[s.era], era: s.era, hp: max, max, born: s.tick, cd: s.camps.length || s.raid.n ? CAMP.wave * 0.5 : 8, guard: 0 };
@@ -227,7 +227,7 @@ export function raidInfo(s) {
 }
 
 // ---------- 戦い ----------
-function hurtUnit(s, u, dmg) {
+export function hurtUnit(s, u, dmg) {
   u.hp -= dmg;
   if (u.hp > 0) return;
   if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '主人公が倒れた', 'bad'); }
@@ -308,7 +308,7 @@ function fires(s, dt) {
     hurtBld(s, i, bldMaxHp(B[b.id]) * 0.1 * dt, true);
   }
 }
-function hurtBld(s, i, dmg, burn) {
+export function hurtBld(s, i, dmg, burn) {
   const b = s.b[i];
   if (!b) return;
   const def = B[b.id];
@@ -436,6 +436,16 @@ export function step(s, dt) {
       if (f.cd <= 0) { f.cd = def.cd; hurtUnit(s, u, def.dmg); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: u.x, ty: u.y, h: def.fly ? 0.3 : 0.12, foe: true }); }
       continue;
     }
+    // 開拓地が近くにあれば、寄り道して壊しにいく（領土を削りにくる）
+    { let oc = null, od = 3.2;
+      for (const c of s.claims || []) { const d = Math.hypot(c[0] + 0.5 - f.x, c[1] + 0.5 - f.y); if (d < od) { od = d; oc = c; } }
+      if (oc) {
+        const px = oc[0] + 0.5, py = oc[1] + 0.5;
+        f.a = Math.atan2(px - f.x, py - f.y);
+        if (od <= Math.max(0.95, def.r)) { f.act = 'attack'; if (f.cd <= 0) { f.cd = def.cd; hurtBld(s, oc[1] * s.w + oc[0], def.bd); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true }); } }
+        else { const fl = f.fly; f.fly = true; walk(s, f, px, py, def.sp, dt); f.fly = fl; }
+        continue;
+      } }
     const cx = Math.floor(f.x), cy = Math.floor(f.y);
     let tx = s.cx, ty = s.cy;
     if (!def.fly) {

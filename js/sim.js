@@ -185,8 +185,17 @@ export function log(s, icon, msg, kind = '') {
 
 // ---------- 領土・隣接 ----------
 export const terrR = (s) => 6 + s.era * 2 + (s.fx ? s.fx.terr : 0);
+/** 開拓地が広げている領土の円 [x, y, r] */
+export function claimsOf(s) {
+  const out = [];
+  for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && B[b.id].claim) out.push([i % s.w, (i / s.w) | 0, B[b.id].claim]); }
+  return out;
+}
+export const outpostCap = (s) => 2 + s.era;
 export function inTerr(s, x, y) {
-  return Math.hypot(x - s.cx, y - s.cy) <= terrR(s) + 0.01;
+  if (Math.hypot(x - s.cx, y - s.cy) <= terrR(s) + 0.01) return true;
+  for (const c of s.claims || []) if (Math.hypot(x - c[0], y - c[1]) <= c[2] + 0.01) return true;
+  return false;
 }
 function eachAdj(s, x, y, fn) {
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -319,13 +328,14 @@ export function recalc(s) {
     addFx(fx, B[b.id].fx);
   }
   s.fx = fx;
+  s.claims = claimsOf(s);
   roadMap(s);
   let housing = 0, jobs = 0, powerS = 0, powerD = 0;
   for (let i = 0; i < s.b.length; i++) {
     const b = s.b[i];
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
-    b.ok = si.ok; b.m = si.m; b.rd = si.rd; b.led = si.led;
+    b.ok = si.ok && inTerr(s, i % s.w, (i / s.w) | 0) && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.led = si.led;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
     if (def.power < 0) powerD -= def.power;
@@ -356,7 +366,7 @@ export function recalc(s) {
   for (const b of s.b) {
     if (!b) continue;
     const def = B[b.id];
-    b.e0 = (b.ok ? 1 : 0) * wOf(def) * (def.power < 0 ? pr : 1);
+    b.e0 = (b.ok ? 1 : 0) * wOf(def) * (def.power < 0 ? pr : 1) * (b.dry ? 0.4 : 1) * (b.cold ? 0.3 : 1);   /* 干ばつ・吹雪 */
     b.eff = b.e0 * (def.cons ? b.cr ?? 1 : 1);
     amenity += (def.happy || 0) * b.eff * (def.id === 'temple' ? fx.mult.temple || 1 : 1);
     defense += (def.defense || 0) * b.eff;
@@ -443,6 +453,7 @@ export function canPlace(s, id, x, y) {
   if (!inTerr(s, x, y)) return { ok: false, why: 'terr' };
   if ((s.camps || []).some((c) => c.x === x && c.y === y)) return { ok: false, why: 'tile' };
   if (s.b[i] || (def.water ? t !== T.WATER : t === T.WATER) || t === T.MOUNTAIN || s.feat[i] === FEAT.RUINS) return { ok: false, why: 'tile' };
+  if (def.claim && (s.st.counts[id] || 0) >= outpostCap(s)) return { ok: false, why: 'unique' };
   if ((def.unique && s.st.counts[id]) || (def.max && (s.st.counts[id] || 0) >= def.max)) return { ok: false, why: 'unique' };
   const si = siteInfo(s, def, x, y);
   if (!si.ok) return { ok: false, why: 'need', m: si.m };
@@ -672,7 +683,6 @@ const k2 = (s) => (s.era + 1) * (s.era + 1);
 const EVENTS = [
   { id: 'harvest', icon: '🌞', name: '豊作', w: 3, auto(s) { const a = Math.round(20 + s.pop * 1.5); s.res.food += a; return `🍖+${a}`; } },
   { id: 'vein', icon: '💎', name: '鉱脈', w: 2, min: 1, auto(s) { const a = 15 * k2(s); s.res.metal += a; s.res.stone += a; return `⚙️+${a} 🪨+${a}`; } },
-  { id: 'fire', icon: '🔥', name: '火事', w: 2, min: 1, max: 5, bad: 1, auto(s) { const a = Math.floor(s.res.wood * 0.15 * s.fx.guard); s.res.wood -= a; return `🪵-${a}`; } },
   { id: 'merchant', icon: '🐫', name: '商人', w: 3, min: 1, opts(s) {
     const f = Math.round(s.pop * 2), g = Math.round(s.pop * 0.8 * s.era), w = Math.round(g * 1.5);
     return [
@@ -695,33 +705,6 @@ const EVENTS = [
       { icon: '👋', get: '', can: true, run() {} },
     ];
   } },
-  { id: 'drought', icon: '🏜️', name: '干ばつ', w: 2, max: 5, bad: 1, opts(s) {
-    const f = Math.round(s.pop * 3);
-    return [
-      { icon: '🧺', give: `🍖-${f}`, get: '', can: s.res.food >= f, run() { s.res.food -= f; } },
-      { icon: '⏳', give: '🍖-40% ⏱30', get: '', can: true, run() { addMod(s, { k: 'food', m: 0.6, icon: '🏜️' }, 30); } },
-    ];
-  } },
-  { id: 'raid', icon: '🐺', name: '襲撃', w: 3, max: 3, after: 150, bad: 1, opts(s) {
-    const need = Math.ceil((Math.ceil(s.pop * 0.12) + s.era * 4) * DIFFS[s.diff].crisis), g = Math.round(s.pop * (s.era ? 1.5 : 3));
-    const k = s.era ? 'gold' : 'food', win = s.st.defense >= need;
-    return [
-      { icon: '⚔️', get: `🛡️${s.st.defense}/${need}`, give: win ? '' : '👥-5% 📦-20%', can: true, run() {
-        if (win) { s.res[k] += g; return `${RES[k].icon}+${g}`; }
-        for (const r of ['food', 'wood', 'gold']) s.res[r] -= Math.floor(s.res[r] * 0.2 * s.fx.guard);
-        return `👥-${losePop(s, 0.05)} 📦-20%`;
-      } },
-      { icon: '🎁', give: `${RES[k].icon}-${g}`, get: '', can: s.res[k] >= g, run() { s.res[k] -= g; } },
-    ];
-  } },
-  { id: 'plague', icon: '🤒', name: '疫病', w: 2, min: 1, bad: 1,
-    skip: (s) => s.st.hospitals > 0,
-    opts(s) {
-      return [
-        { icon: '🚪', give: '📦-30% ⏱25', get: '', can: true, run() { addMod(s, { k: 'all', m: 0.7, icon: '🤒' }, 25); } },
-        { icon: '🙏', give: '👥-8%', get: '', can: true, run() { return `👥-${losePop(s, 0.08)}`; } },
-      ];
-    } },
   { id: 'genius', icon: '✨', name: '天才', w: 2, opts(s) {
     const a = 15 * k2(s);
     return [

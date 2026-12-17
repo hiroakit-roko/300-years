@@ -33,3 +33,9 @@
 ## 効果音
 
 `sfx/` の効果音は [Lumina SFX](https://github.com/LuminaBench/lumina-sfx) で書き出したもの（音源の一覧は `sfx/manifest.json`）。敵の拠点の3Dモデルは `js/camps.js`。
+
+## 災害・開拓地・操作（追加）
+
+- **災害**は選択肢なしで実際に起こる：竜巻・地震・洪水・隕石・疫病・干ばつ・吹雪。被害は場所で決まる（水辺の近くは洪水、井戸や病院のそばは疫病がうつらない、など）。ルールは `js/disaster.js`、描画は `js/disasterview.js`、3Dモデルは Astra 6.3 作の `js/calamity.js`、音は Lumina SFX。
+- **開拓地**（`js/outpost.js`、Astra 6.3 作）を領土の端に建てると、まわり4マスが領土になる。壊されると縮む。
+- **操作**：マウスを画面の端へ寄せると画面が動く。左ドラッグで兵を範囲選択、右クリックで移動。回転は右ドラッグ、移動は中ドラッグ・WASD でも可。

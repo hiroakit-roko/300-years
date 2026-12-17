@@ -11,6 +11,8 @@ import { createWar } from './war.js';
 import { createExtra } from './extra.js';
 import { createBridge } from './bridge.js';
 import { createWell } from './well.js';
+import { DisasterView } from './disasterview.js';
+import { createOutpost } from './outpost.js';
 import { createMemento } from './memento.js';
 
 const SEG = 4;
@@ -23,7 +25,7 @@ const h2 = (x, y) => {
 const lerp = (a, b, t) => a + (b - a) * t;
 const C = (hex) => new THREE.Color(hex);
 
-const modelKey = (id, era) => (B[id].well ? (era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant') : B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : B[id].road ? (era < 2 ? 'road_dirt' : era < 4 ? 'road_stone' : 'road_asphalt') : id);
+const modelKey = (id, era) => (B[id].claim ? (era < 2 ? 'outpost_stake' : era < 4 ? 'outpost_tower' : era < 6 ? 'outpost_station' : 'outpost_beacon') : B[id].well ? (era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant') : B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : B[id].road ? (era < 2 ? 'road_dirt' : era < 4 ? 'road_stone' : 'road_asphalt') : id);
 
 export class View {
   constructor(canvas) {
@@ -41,6 +43,7 @@ export class View {
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 220);
     this.camera.position.set(0, 12, 13);
     this.controls = new MapControls(this.camera, canvas);
+    this.controls.mouseButtons = { LEFT: -1, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };   /* 左は範囲選択に使う。動かすのは画面の端・WASD・中ボタン */
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, minDistance: 4, maxDistance: 46, maxPolarAngle: 1.2, minPolarAngle: 0.15, zoomToCursor: true, screenSpacePanning: false });
 
     this.hemi = new THREE.HemisphereLight('#cfe6ff', '#5b5a3c', 0.9);
@@ -54,6 +57,8 @@ export class View {
     this.scene.add(this.sun, this.sun.target);
 
     this.terrU = { value: new THREE.Vector3(0, 0, 6) };
+    /* 開拓地が広げる領土の円（最大10か所。使わない分は半径を負にしておく） */
+    this.claimU = { value: Array.from({ length: 10 }, () => new THREE.Vector3(0, 0, -99)) };
     this.snowU = { value: 0 };   // 冬の積雪（0〜1）
     this.ray = new THREE.Raycaster();
     this.world = new THREE.Group();
@@ -101,17 +106,19 @@ export class View {
   #terrify(mat) {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uTerr = this.terrU;
+      sh.uniforms.uClaim = this.claimU;
       sh.uniforms.uSnow = this.snowU;
       sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\nvec4 wp4 = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwp4 = instanceMatrix * wp4;\n#endif\nvWPos = (modelMatrix * wp4).xyz;');
-      sh.fragmentShader = 'uniform vec3 uTerr;\nuniform float uSnow;\nvarying vec3 vWPos;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
+      sh.fragmentShader = 'uniform vec3 uTerr;\nuniform vec3 uClaim[10];\nuniform float uSnow;\nvarying vec3 vWPos;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
         `#include <dithering_fragment>
         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.9, 0.94, 1.0), uSnow * 0.62 * smoothstep(-0.03, 0.01, vWPos.y));
-        float dT = distance(vWPos.xz, uTerr.xy);
-        float kT = smoothstep(uTerr.z + 0.35, uTerr.z + 1.4, dT);
+        float dT = distance(vWPos.xz, uTerr.xy) - uTerr.z;
+        for (int ci = 0; ci < 10; ci++) dT = min(dT, distance(vWPos.xz, uClaim[ci].xy) - uClaim[ci].z);
+        float kT = smoothstep(0.35, 1.4, dT);
         vec3 gT = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.5, 0.2)));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, gT * vec3(0.5, 0.56, 0.72), kT * 0.8);
-        float rT = smoothstep(0.07, 0.0, abs(dT - uTerr.z - 0.5));
+        float rT = smoothstep(0.07, 0.0, abs(dT - 0.5));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.88, 0.45), rT * 0.75);`);
     };
     return mat;
@@ -136,8 +143,9 @@ export class View {
     this.world.clear();
     for (const m of this.models.values()) this.bgroup.remove(m.g);
     this.models.clear();
-    this.ambient.reset(); this.stage.reset(); this.war.reset();
+    this.ambient.reset(); this.stage.reset(); this.war.reset(); this.dis.clear();
     this.terrU.value.set(s.cx + 0.5 + this.ox, s.cy + 0.5 + this.oz, terrR(s));
+    this.claimR = [];
     this.#buildTerrain(s);
     this.#buildWater(s);
     this.#buildDecor(s);
@@ -328,6 +336,7 @@ export class View {
     let walls = false;
     const r = terrR(s);
     if (this.terrTarget !== r) { this.terrTarget = r; if (instant) this.terrU.value.z = r; }
+    { const cl = s.claims || []; this.claimR ||= []; this.claimU.value.forEach((v, k) => { const c = cl[k]; if (c) { if (v.z < -1 || v.x !== c[0] + 0.5 + this.ox || v.y !== c[1] + 0.5 + this.oz) v.set(c[0] + 0.5 + this.ox, c[1] + 0.5 + this.oz, instant ? c[2] : 0); this.claimR[k] = c[2]; } else { this.claimR[k] = -99; if (instant || v.z <= 0.05) v.z = -99; } }); }
     for (let i = 0; i < s.b.length; i++) {
       const b = s.b[i], m = this.models.get(i), key = b ? modelKey(b.id, s.era) : null;
       if (m && (!b || key !== m.key)) {
@@ -338,7 +347,7 @@ export class View {
       }
       if (b && (!m || key !== m.key)) {
         const def0 = B[b.id];
-        let g = def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
+        let g = def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
         if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
         walls = walls || !!(def0.wall || def0.tw);
         const x = i % s.w, y = (i / s.w) | 0;
@@ -462,6 +471,7 @@ export class View {
     this.ambient = new Ambient(this.scene, matchMedia('(pointer: coarse)').matches);
     this.stage = new Stage(this.scene, matchMedia('(pointer: coarse)').matches);
     this.war = new WarView(this.scene, this);
+    this.dis = new DisasterView(this.scene);
     // 夜の灯り
     const gg = new THREE.BufferGeometry();
     gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(600 * 3), 3));
@@ -985,6 +995,8 @@ export class View {
 
     // 領土の拡大アニメ
     if (this.terrTarget != null) this.terrU.value.z += (this.terrTarget - this.terrU.value.z) * Math.min(1, dt * 2);
+    /* 開拓地の領土は、建てると広がり、失うと縮む */
+    if (this.claimR) this.claimU.value.forEach((v, k) => { const tg = this.claimR[k] ?? -99; if (v.z > -1) { v.z += ((tg < 0 ? 0 : tg) - v.z) * Math.min(1, dt * 2.5); if (tg < 0 && v.z < 0.05) v.z = -99; } });
 
     // 水面
     if (this.water) {
@@ -1162,6 +1174,7 @@ export class View {
     this.ambient.update(dt, sp, this.s, this.ox, this.oz);
     this.stage.update(dt, sp, this.s, this.ox, this.oz, this.night);
     this.war.update(dt, sp, this.s, this.ox, this.oz, this.selUnits);
+    this.dis.update(dt * (sp > 0 ? 1 : 0), this.s, this.ox, this.oz);
     for (const m of this.models.values()) if (m.anim) m.g.userData.animate(t);
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i];

@@ -2,6 +2,8 @@
 import * as S from './sim.js';
 import { RES, RES_KEYS, ERAS, CATS, BUILDINGS as B, TECHS, PERKS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, TIPS, UNIT_CAP, SEASONS, ERA_PTS } from './data.js';
 import * as Bt from './battle.js';
+import * as Dz from './disaster.js';
+const DIS_TIP = { tornado: '領土を横切り、通り道の建物を壊す。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。主人公がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
 import { View } from './render.js';
 import { music } from './music.js';
 import { sfx } from './sfx.js';
@@ -280,6 +282,34 @@ function drawHeat(now) {
   }
   view.showHeat(list);
 }
+/** 災害の地の音の大きさ：カメラが見ている場所に近いほど大きい */
+function disNear() {
+  const o = {}, tg = view.controls.target;
+  for (const d of s.dis || []) {
+    if (d.k === 'meteor' || d.over) continue;
+    const far = Math.hypot(d.x + view.ox - tg.x, d.y + view.oz - tg.z), k = d.k === 'drought' ? 0.6 : Math.max(0.25, 1 - far / 22);
+    o[d.k] = Math.max(o[d.k] || 0, k * (d.k === 'quake' ? Math.max(0, 1 - d.t / d.life) : Math.min(1, d.t / 2, (d.life - d.t) / 2)));
+  }
+  return o;
+}
+function disEvents() {
+  for (const e of Dz.events.splice(0)) {
+    if (e.t === 'start') { sfx.disStart(e.k); renderDis(); if (e.d.x != null && e.k !== 'drought') view.war.flag?.(e.d.x, e.d.y, view.ox, view.oz); }
+    else if (e.t === 'end') { if (e.k !== 'meteor') sfx.disEnd(e.k); renderDis(); }
+    else if (e.t === 'hit') {
+      sfx.disHit(e.k, e.big);
+      if (e.k === 'quake') { view.shake(e.big ? 1.6 : 0.8); view.burst(e.x, e.y, e.big ? 40 : 16, '#a89878'); }
+      else if (e.k === 'meteor') { view.shake(2); view.burst(e.x, e.y, 60, '#ffb060'); view.burst(e.x, e.y, 40, '#5a4a40'); renderDis(); }
+      else if (e.k === 'tornado') view.burst(e.x - 0.5, e.y - 0.5, 10, '#b9a88a');
+    } else if (e.t === 'cured') view.burst(e.x, e.y, 8, '#9be28a');
+  }
+}
+/** 続いている災害の札（押すとその場所へ） */
+function renderDis() {
+  const el = $('#dis'), list = Dz.active(s);
+  el.hidden = !list.length;
+  el.innerHTML = list.map((d) => `<button data-dis="${d.uid}" data-tip="dis:${d.k}"><span class="ic">${Dz.DIS[d.k].icon}</span>${Dz.DIS[d.k].name}</button>`).join('');
+}
 function warEvents() {
   let razed = false;
   for (const e of Bt.events.splice(0)) {
@@ -395,7 +425,7 @@ function renderInfo() {
 }
 
 function renderAll() {
-  renderTop(); renderCrisis(); renderRaid(); renderArmy(); renderSide(); renderBar(); renderInfo();
+  renderTop(); renderCrisis(); renderRaid(); renderDis(); renderArmy(); renderSide(); renderBar(); renderInfo();
   if (!$('#tech').hidden) renderTree();
   renderCoach();
 }
@@ -790,8 +820,15 @@ function onHover(x, y, px, py) {
 {
   const cv = $('#view');
   let down = null;
-  cv.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button }; });
+  const box = document.createElement('div'); box.id = 'selbox'; box.hidden = true; document.body.append(box);
+  cv.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, m: e.pointerType === 'mouse' }; if (down.m && e.button === 0) cv.setPointerCapture?.(e.pointerId); });
   cv.addEventListener('pointermove', (e) => {
+    /* 左ボタンを押したまま引くと、囲んだ兵をまとめて選ぶ */
+    if (s && down && down.m && down.b === 0 && (e.buttons & 1) && !tool && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 7) {
+      box.hidden = false; onHover(null);
+      Object.assign(box.style, { left: Math.min(down.x, e.clientX) + 'px', top: Math.min(down.y, e.clientY) + 'px', width: Math.abs(e.clientX - down.x) + 'px', height: Math.abs(e.clientY - down.y) + 'px' });
+      return;
+    }
     if (!s || e.pointerType !== 'mouse' || e.buttons) return;
     const p = view.pick(e.clientX, e.clientY);
     onHover(p?.x, p?.y, e.clientX, e.clientY);
@@ -800,6 +837,14 @@ function onHover(x, y, px, py) {
   cv.addEventListener('pointerup', (e) => {
     if (!s || !down || s.over) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), b = down.b;
+    if (!box.hidden) {
+      box.hidden = true;
+      const x0 = Math.min(down.x, e.clientX), x1 = Math.max(down.x, e.clientX), y0 = Math.min(down.y, e.clientY), y1 = Math.max(down.y, e.clientY);
+      down = null;
+      const got = s.units.filter((u) => { if (u.down) return false; const q = view.project(u.x - 0.5, u.y - 0.5, 0.3); return q.z < 1 && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1; }).map((u) => u.uid);
+      if (got.length || !e.shiftKey) selectUnits(got, e.shiftKey);
+      return;
+    }
     down = null;
     if (moved > 7) return;
     const pt = view.pickPoint(e.clientX, e.clientY);
@@ -866,6 +911,7 @@ document.addEventListener('click', (e) => {
     else sfx.bad();
     return;
   }
+  if (t.dataset.dis) { const dd = (s.dis || []).find((q) => q.uid === +t.dataset.dis); if (dd) { sfx.click(); view.focus(dd.x, dd.y); } return; }
   if (t.id === 'btnEra') {
     if (s.era < ERAS.length - 1) {
       sfx.click(); openTech();   /* 時代は技術のポイントで自動的に進む。押すと技術ツリーを開く */
@@ -991,6 +1037,7 @@ function techHint(id) {
 }
 function hintText(key) {
   if (key.startsWith('tech:')) return techHint(key.slice(5));
+  if (key.startsWith('dis:')) return `<b>${Dz.DIS[key.slice(4)].icon} ${Dz.DIS[key.slice(4)].name}</b><p>${DIS_TIP[key.slice(4)]}</p>`;
   if (key.startsWith('res:')) {
     const k = key.slice(4), r = RES[k];
     return `<b>${r.icon} ${r.name}</b>${k === 'know' ? '' : `<small>上限 ${fmt(s.st.store)}</small>`}<p>${r.tip}</p>${k !== 'know' && s.res[k] >= s.st.store - 0.5 ? '<p class="ng">上限に達している。使うか、🛣️ の貯蔵庫を建てよう。</p>' : ''}${s.st.keep[k] ? `<p>維持費 -${fmtRate(s.st.keep[k])}/秒</p>` : ''}`;
@@ -1037,6 +1084,10 @@ addEventListener('keydown', (e) => {
 
 // ---------- ループ ----------
 let last = performance.now();
+let edge = null;
+addEventListener('pointermove', (e) => { edge = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null; });
+document.documentElement.addEventListener('pointerleave', () => { edge = null; });
+addEventListener('blur', () => { edge = null; });
 function frame(now) {
   requestAnimationFrame(frame);   // 先に次の予約を入れ、途中で例外が出ても進行が止まらないようにする
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -1051,6 +1102,8 @@ function frame(now) {
         if (s.pend.length || s.over) { acc = 0; break; }
       }
       Bt.step(s, Math.min(0.25, dt * speed));
+      Dz.step(s, Math.min(0.25, dt * speed));
+      disEvents();
       warEvents();
       if (!n && (s.foes.length || selU.length)) { renderRaid(); if (performance.now() % 300 < 20) renderArmy(); }
       if (n) {
@@ -1067,6 +1120,11 @@ function frame(now) {
     const px = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
     const pz = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
     if (px || pz) view.pan(px * dt * 60, pz * dt * 60);
+    /* マウスを画面の端へ寄せると、その向きへ動く */
+    else if (edge && $('#modal').hidden && $('#tech').hidden && document.hasFocus()) {
+      const E = 10, ex = edge.x < E ? -1 : edge.x > innerWidth - E ? 1 : 0, ez = edge.y < E ? -1 : edge.y > innerHeight - E ? 1 : 0;
+      if (ex || ez) view.pan(ex * dt * 32, ez * dt * 32);
+    }
   }
   view.update(dt, s && !s.over && $('#modal').hidden ? speed : 0.3);
   raidArrow();
@@ -1107,7 +1165,7 @@ function frame(now) {
   }
   if (s && !s.raid?.live && !s.over && speed > 0 && $('#modal').hidden && performance.now() > drumAt && s.b.some((b) => b && b.fire)) { drumAt = performance.now() + 1100; sfx.crackle(); }
   if (s && !$('#hud').hidden) {
-    sfx.ambient({ rain: !!s.rainy, fire: s.b.some((b) => b && b.fire), era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
+    sfx.ambient({ dis: disNear(), rain: !!s.rainy, fire: s.b.some((b) => b && b.fire), era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
     view.setWeather(cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.winter ? 'snow' : view.autoWeather);
     s.rainy = view.weather === 'rain' && view.wetK > 0.5;
