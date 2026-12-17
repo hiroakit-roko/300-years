@@ -362,7 +362,7 @@ export class View {
       }
       if (b && (!m || key !== m.key)) {
         const def0 = B[b.id];
-        let g = def0.part ? new THREE.Group() : b.id === 'center' ? createTownhall(key) : def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.canal ? createCanal(key, !!b.wet) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
+        let g = def0.part ? new THREE.Group() : b.id === 'center' ? createTownhall(key) : def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.canal ? createCanal(key, false) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
         if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
         /* 集落は 2×2 マス：右下のマスを基準に、左上へ半マスずらして置く（模型は js/townhall.js、時代ごと） */
         if (b.id === 'center') { const inner = g; inner.position.set(-0.5, 0, -0.5); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
@@ -1234,7 +1234,7 @@ export class View {
     if (this.s) { let w = 0; for (const b of this.s.b) if (b && b.id === 'site' && !b.wait) w++; this.busy = (this.busy || 0) + (Math.min(1, w / 2) - (this.busy || 0)) * Math.min(1, dt * 2); }
     for (const [i, m] of this.models) {
       if (m.id === 'site') { const b = this.s && this.s.b[i]; if (b && b.id === 'site') { m.p = (m.p || 0) + (Math.min(1, b.t / b.need) - (m.p || 0)) * Math.min(1, dt * 1.5); m.g.userData.animate(t, m.p); } }
-      else if (B[m.id].canal) { const b = this.s && this.s.b[i], w = !!(b && b.wet); if (m.wet !== w) { m.wet = w; m.g.userData.setWet(w); } m.g.userData.animate(t, 1); }
+      else if (B[m.id].canal) { const b = this.s && this.s.b[i], w = !!(b && b.wet); if (m.wet === undefined) m.wet = !!m.g.userData.wet0; if (m.wet !== w) { if (w && m.wetAt == null) m.wetAt = this.time + Math.min(4, (b.wet - 1) * 0.16); if (!w || this.time >= m.wetAt) { m.wet = w; m.wetAt = null; m.g.userData.setWet(w); if (w) this.burst(i % this.s.w, (i / this.s.w) | 0, 6, '#7fd0ff'); } } m.g.userData.animate(t, 1); }
       else if (m.anim) { if (B[m.id].hut) { const b = this.s && this.s.b[i]; m.rdy = (m.rdy ?? 1) + ((b && b.rt > 0 ? 0 : 1) - (m.rdy ?? 1)) * Math.min(1, dt * 2); m.g.userData.animate(t, m.rdy); } else m.g.userData.animate(t, m.id === 'center' ? 1 : m.id === 'lodge' ? (this.busy || 0) : this.alarm); }
     }
     this.build.update(dt * (sp > 0 ? Math.min(sp, 3) : 0), this.s, this.ox, this.oz);

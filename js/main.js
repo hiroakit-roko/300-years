@@ -7,6 +7,13 @@ import * as Dz from './disaster.js';
 /* 置くときの印：🌊 洪水で浸かる／🏜️ 干ばつで枯れる／🤒 井戸がなく病がうつる／🛣️ 道の効き目／📉 恐慌で止まる（道で遠い）／♨️ 火のそばで吹雪でも凍らない */
 /* 街ができた・育った瞬間：敷石の色の粉と印、煉瓦と小銭の音 */
 const distSeen = new WeakMap();
+/* 水路に水が来た瞬間：水音（流れ込む様子は盤面側で順に見せる） */
+const wetSeen = new WeakMap();
+function canalFx() {
+  let n = 0; for (const b of s.b) if (b && b.wet) n++;
+  const was = wetSeen.get(s); wetSeen.set(s, n);
+  if (was != null && n > was) sfx.play('splash', { vol: 0.6, rev: 0.3, gap: 1 });
+}
 function districtFx() {
   let seen = distSeen.get(s); const first = !seen; if (!seen) distSeen.set(s, seen = new Map());
   const fresh = [];
@@ -1303,7 +1310,7 @@ function frame(now) {
       }
       Bt.step(s, Math.min(0.25, dt * speed));
       Dz.step(s, Math.min(0.25, dt * speed));
-      disEvents(); districtFx();
+      disEvents(); districtFx(); canalFx();
       builtEvents();
       foundEvents();
       warEvents();

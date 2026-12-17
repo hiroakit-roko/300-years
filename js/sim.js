@@ -429,7 +429,7 @@ export function canalFlow(s) {
   }
   for (let h = 0; h < q.length; h++) {
     const i = q[h], x = i % s.w, y = (i / s.w) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const nb = s.b[j]; if (nb && B[nb.id].canal && !nb.wet) { nb.wet = 1; q.push(j); } }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const nb = s.b[j]; if (nb && B[nb.id].canal && !nb.wet) { nb.wet = s.b[i].wet + 1; q.push(j); } }   /* wet = 水源からの段数（流れ込む順に見せる） */
   }
 }
 /** (x,y) から r マス以内に水の流れる水路があるか */
