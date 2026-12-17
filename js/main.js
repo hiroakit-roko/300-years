@@ -342,6 +342,16 @@ function warmFade(then) {
 }
 const SCENE_SOUND = { smithy: 1, factory_shift: 1, haggling: 1, street_cafe: 1, open_air_lesson: 1, seminar: 1 };
 let sceneAt = 0;
+/* 雨の日：寄って見ているとき、近くを歩く人の水たまりの音 */
+let puddleAt = 0;
+function puddles() {
+  const now = performance.now(); if (now < puddleAt || !s || s.over || speed <= 0 || !(view.wetK > 0.6) || view.wxKind === 'snow') return;
+  puddleAt = now + 500 + Math.random() * 900;
+  const t = view.controls.target, zoom = view.camera.position.distanceTo(t), zk = Math.max(0, Math.min(1, (18 - zoom) / 10)); if (zk < 0.1) return;
+  const cx = t.x - view.ox, cz = t.z - view.oz; let best = null, bd = 5;
+  for (const a of view.ambient.list) { if (a.slot !== 'person' || a.dead || !a.go) continue; const d = Math.hypot(a.x - cx, a.z - cz); if (d < bd && Math.random() < 0.6) { bd = d; best = a; } }
+  if (best) sfx.puddle(zk * (1 - bd / 6), Math.max(-0.7, Math.min(0.7, (best.x - cx) / 5)));
+}
 let hayashiAt = 0, hayashiN = 0, lastHeroPose = null, keepsakeN = 0, memKey = '';
 // 描き終えた石板はその場に残る（最大3つ。建物や道の上には残さない）。年が経つと、住民が花を供え、屋根をかける
 const MEM_YEARS = [12, 40];
@@ -1437,6 +1447,7 @@ function frame(now) {
     } else hayashiAt = performance.now() + 400;
   }
   // 街の情景：カメラを寄せると、いちばん近い場面の物音が聞こえる（金床・小銭・茶碗・本）
+  puddles();
   if (s && !s.raid?.live && !s.over && speed > 0 && $('#modal').hidden && performance.now() > sceneAt) {
     sceneAt = performance.now() + 2200 + Math.random() * 2600;
     const t = view.controls.target, zoom = view.camera.position.distanceTo(t); let best = null, bd = 6;

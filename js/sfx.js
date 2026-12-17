@@ -110,6 +110,8 @@ const S = {
   hayashi(near = 1, brass = false) { play(brass ? 'hayashi_brass' : 'hayashi', { vol: 0.2 + 0.6 * near, rev: 0.25 * (1 - near), jit: 0, lp: near < 0.3 ? 2500 : 0 }); },
   /* 荷を下ろす音：丸太・石・袋・品物 */
   haul(kind, near = 1, pan = 0) { const k = { wood: 'build_wood', stone: 'haul_stone', food: 'haul_sack', goods: 'coin' }[kind]; if (k) play(k, { vol: (kind === 'goods' ? 0.2 : kind === 'stone' ? 0.55 : 0.32) * near, rev: 0.12, jit: 0.1, pan }); },
+  /* 雨の中を急ぐ人の、水たまりを踏む音 */
+  puddle(near = 1, pan = 0) { play('puddle', { vol: 0.3 * near, rev: 0.1, jit: 0.15, pan }); },
   /* 日暮れに家へ帰った人の、戸を閉める音 */
   door(near = 1, pan = 0) { play('door', { vol: 0.34 * near, rev: 0.15, jit: 0.1, pan }); },
   /* 街の情景に寄ったときの小さな物音（near: 0〜1、pan: 左右） */

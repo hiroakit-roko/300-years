@@ -1678,5 +1678,21 @@
   "rmsDb": -21.5,
   "note": "a sack of grain comes off a shoulder onto the ground",
   "gain": 1.19
+ },
+ "puddle": {
+  "files": [
+   "puddle-1.m4a",
+   "puddle-2.m4a",
+   "puddle-3.m4a"
+  ],
+  "lumina": [
+   "stride-puddle",
+   "shallow-water-footstep"
+  ],
+  "sec": 0.728,
+  "peakDb": -3,
+  "rmsDb": -22.5,
+  "note": "a hurried step through a rain puddle",
+  "gain": 1.25
  }
 }
