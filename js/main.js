@@ -294,7 +294,7 @@ function disNear() {
 }
 function disEvents() {
   for (const e of Dz.events.splice(0)) {
-    if (e.t === 'start') { sfx.disStart(e.k); renderDis(); if (e.d.x != null && e.k !== 'drought') view.war.flag?.(e.d.x, e.d.y, view.ox, view.oz); }
+    if (e.t === 'start') { sfx.disStart(e.k); renderDis(); tell('dis_' + e.k); if (e.d.x != null && e.k !== 'drought') view.war.flag?.(e.d.x, e.d.y, view.ox, view.oz); }
     else if (e.t === 'end') { if (e.k !== 'meteor') sfx.disEnd(e.k); renderDis(); }
     else if (e.t === 'hit') {
       sfx.disHit(e.k, e.big);
@@ -695,7 +695,7 @@ function onTile(x, y) {
   if (B[tool]) {
     const c = S.place(s, tool, x, y);
     after(c.ok, 'build', B[tool].road ? 'road' : B[tool].cat);
-    if (c.ok) { const pd = B[tool]; if (pd?.bridge) tell('bridge'); else if (pd?.tw) tell('tower'); else if (pd?.cat === 'wonder') tell('wonder'); view.direct({ x: x + 0.5, z: y + 0.5 }, 5, 6, 1); view.stage.construct(x, y, s.era); view.burst(x, y, B[tool].cat === 'wonder' ? 26 : 12); if (B[tool].cat === 'wonder') view.fireworks(5); }
+    if (c.ok) { const pd = B[tool]; if (pd?.bridge) tell('bridge'); else if (pd?.claim) tell('outpost'); else if (pd?.tw) tell('tower'); else if (pd?.cat === 'wonder') tell('wonder'); view.direct({ x: x + 0.5, z: y + 0.5 }, 5, 6, 1); view.stage.construct(x, y, s.era); view.burst(x, y, B[tool].cat === 'wonder' ? 26 : 12); if (B[tool].cat === 'wonder') view.fireworks(5); }
     if (!c.ok) flashTip(whyText(c, tool), x, y);
     if (c.ok && B[tool].unique) setTool(tool);
     return;
