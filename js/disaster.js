@@ -7,7 +7,7 @@
 //   干ばつ 水辺から離れた畑と採集場の産出が落ちる
 //   吹雪   冬だけ。雪雲の下の建物は産出が落ち、兵は傷む
 import { BUILDINGS as B, TERRAIN as T, DIFFS, CRISES } from './data.js';
-import { recalc, log, terrR, inTerr, season, heroOf, roadDist, ROAD_NEAR } from './sim.js';
+import { recalc, log, terrR, inTerr, season, heroOf, panicHit } from './sim.js';
 import { hurtBld, hurtUnit, ignite, watered, bldMaxHp } from './battle.js';
 
 const rnd = Math.random;
@@ -242,14 +242,14 @@ const STEP = {
     const on = d.t < d.life - 1.2;
     let ch = false;
     eachB(s, (b, x, y) => { const c = on && Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) <= d.r && !warm(s, x, y); if (!!b.cold !== c) { if (c) b.cold = 1; else delete b.cold; ch = true; } if (c && b.fire) b.fire = Math.min(b.fire, 1); });
-    for (const u of s.units || []) if (on && !u.down && u.type !== 'hero' && Math.hypot(u.x - d.x, u.y - d.y) <= d.r) hurtUnit(s, u, 2 * Math.pow(s.era + 1, 1.6));
+    for (const u of s.units || []) if (on && !u.down && u.type !== 'hero' && Math.hypot(u.x - d.x, u.y - d.y) <= d.r && !warm(s, Math.floor(u.x), Math.floor(u.y))) hurtUnit(s, u, 2 * Math.pow(s.era + 1, 1.6));
     if (ch) recalc(s);
   },
 };
 function end(s, d) {
   // 残した印を外す
   let ch = false;
-  for (const b of s.b) if (b && ((d.k === 'flood' && b.flood) || (d.k === 'drought' && b.dry) || (d.k === 'blizzard' && b.cold) || (d.k === 'panic' && b.panic))) { delete b.flood; delete b.dry; delete b.cold; delete b.panic; ch = true; }
+  for (const b of s.b) if (b && ((d.k === 'flood' && b.flood) || (d.k === 'drought' && b.dry) || (d.k === 'blizzard' && b.cold) || (d.k === 'panic' && b.panic))) { delete b[{ flood: 'flood', drought: 'dry', blizzard: 'cold', panic: 'panic' }[d.k]]; ch = true; }   /* 自分の印だけ外す（重なったほかの災害の印は残す） */
   if (ch) recalc(s);
   if (d.k === 'plague' && d.dead) log(s, DIS.plague.icon, `疫病がおさまった 👥-${d.dead}`, '');
   events.push({ t: 'end', k: d.k, d });
@@ -265,15 +265,16 @@ function ordeal(s) {
   if (o.want) {
     o.want = false;
     const ds = [];
-    if (o.k === 'blizzard') ds.push({ k: 'blizzard', x: s.cx + 0.5, y: s.cy + 0.5, vx: 0, vy: 0, r: terrR(s) + 3, life: def.time, hitAt: 0, big: true });
+    if (o.k === 'blizzard') ds.push({ k: 'blizzard', x: s.cx + 0.5, y: s.cy + 0.5, vx: 0, vy: 0, r: Math.max(terrR(s) + 3, ...(s.claims || []).map((c) => Math.hypot(c[0] - s.cx, c[1] - s.cy) + 5)), life: def.time, hitAt: 0, big: true });   /* 開拓地まで覆う */
     else if (o.k === 'plague') {
-      const c = []; eachB(s, (b, x, y, i) => { if (isHouse(b) && !watered(s, x, y)) c.push(i); });
+      const hosp = []; eachB(s, (b, x, y) => { if (b.id === 'hospital' && b.eff > 0.5) hosp.push([x, y]); });   /* 病院のそば（4マス）の家からは出ない */
+      const c = []; eachB(s, (b, x, y, i) => { if (isHouse(b) && !watered(s, x, y) && !hosp.some(([hx, hy]) => Math.hypot(hx - x, hy - y) <= 4)) c.push(i); });
       if (c.length) { const sick = {}; for (let k = 0; k < Math.min(def.seeds, c.length); k++) sick[c.splice(Math.floor(rnd() * c.length), 1)[0]] = 16; ds.push({ k: 'plague', sick, done: {}, life: def.time, tickAt: 0, dead: 0, x: s.cx, y: s.cy, big: true }); }
     } else if (o.k === 'drought') {
       const tiles = []; eachB(s, (b, x, y) => { if ((b.id === 'farm' || b.id === 'gatherer') && !waterNear(s, x, y, 2)) tiles.push([x, y]); });
       if (tiles.length) ds.push({ k: 'drought', tiles, life: def.time, x: s.cx, y: s.cy, big: true });
     } else if (o.k === 'panic') {
-      const tiles = []; eachB(s, (b, x, y) => { const def = B[b.id]; if (def.prod && def.prod.gold && !def.fixed) { const rd = roadDist(s, x, y); if (rd < 0 || rd > ROAD_NEAR) tiles.push([x, y]); } });
+      const tiles = []; eachB(s, (b, x, y) => { const def = B[b.id]; if (def.prod && def.prod.gold && !def.fixed) { if (panicHit(s, x, y)) tiles.push([x, y]); } });
       if (tiles.length) ds.push({ k: 'panic', tiles, life: def.time, x: s.cx, y: s.cy, big: true });
     } else if (o.k === 'storm') {
       for (const k of ['tornado', 'tornado', 'flood']) { const q = START[k](s); if (q) { q.k = k; q.big = true; ds.push(q); } }

@@ -265,6 +265,7 @@ export function auraPreview(s, id, x, y) {
 }
 // ---------- 道：集落から道でつながっているか ----------
 const ROADS = new WeakMap();
+const RAW = new WeakMap();
 /** 集落から道づたいに届くタイル（道そのもの）の集合を作り直す */
 function roadMap(s) {
   /* ok[i] = 集落（か、つながった市場・倉庫）から道を何マス歩くか + 1。0 は届かない */
@@ -280,8 +281,9 @@ function roadMap(s) {
       }
     }
   };
-  ok[s.cy * s.w + s.cx] = 1;
-  flood([s.cy * s.w + s.cx]);
+  /* 集落は 2×2：4マスすべてが道の起点 */
+  { const q0 = [s.cy * s.w + s.cx]; for (let i = 0; i < s.b.length; i++) if (s.b[i] && s.b[i].id === 'plaza') q0.push(i); for (const i of q0) ok[i] = 1; flood(q0); }
+  RAW.set(s, ok.slice());   /* 中継点を数える前：集落そのものからの歩数（恐慌で使う） */
   /* 道につながった市場・倉庫は荷の中継点：そこから数え直す */
   for (let i = 0; i < s.b.length; i++) {
     const b = s.b[i];
@@ -296,10 +298,14 @@ function roadMap(s) {
 export const ROAD_HUB = (def) => def.id === 'market' || !!def.store;
 /** 道の効き目：集落や中継点から道で近いほど大きい（6 マスまで +20%、20 マスより先は +5%） */
 export const ROAD_NEAR = 6, ROAD_FAR = 20;
+/** 大恐慌：集落そのものから道でこれより遠い（か、道がない）商いの建物が止まる。市場や貯蔵庫の中継は効かない */
+export const PANIC_FAR = 10;
+export const panicHit = (s, x, y) => { const rd = roadDist(s, x, y, true); return rd < 0 || rd > PANIC_FAR; };
 export const roadBonus = (d) => 0.05 + 0.15 * Math.max(0, Math.min(1, 1 - (d - ROAD_NEAR) / (ROAD_FAR - ROAD_NEAR)));
 /** (x,y) のとなりの道までの歩数（つながっていなければ -1） */
-export function roadDist(s, x, y) {
-  const ok = ROADS.get(s) || roadMap(s);
+export function roadDist(s, x, y, raw = false) {
+  let ok = ROADS.get(s) || roadMap(s);
+  if (raw) ok = RAW.get(s) || ok;
   let best = -1;
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const nx = x + dx, ny = y + dy;
@@ -766,6 +772,8 @@ export function crisisInfo(s) {
   if (def.board && s.ordeal && s.ordeal.live) { const o = s.ordeal; return { def, icon: o.k === 'plague' ? '⚰️' : o.k === 'storm' ? '🏚️' : o.k === 'panic' ? '💰' : '🍖', board: true, live: true, need: o.need, val: o.val, ok: !!o.ok, left: o.left, total: o.total, less: o.k === 'plague' || o.k === 'storm' }; }
   if (def.board === 'storm') return { def, icon: '🌲', hint: '🌪️🌪️🌊', need: 0, val: 0, ok: false, left: Math.max(0, c.at - s.tick), total: def.delay };
   if (def.board === 'plague') return { def, icon: '⛲', hint: def.stat === 'hospital' ? '🏥⛲' : '⛲🧑‍🔬', need: 0, val: 0, ok: false, left: Math.max(0, c.at - s.tick), total: def.delay };   /* 予告のあいだ：備えになるもの（井戸と科学者） */
+  /* 予告のあいだ：数の目標ではなく、備えになるものを出す */
+  if (def.board === 'blizzard' || def.board === 'drought' || def.board === 'panic') return { def, icon: def.board === 'panic' ? '💰' : '🍖', hint: def.board === 'blizzard' ? '🔥♨️' : def.board === 'drought' ? '🌾💧' : '🛣️🏪', need: 0, val: 0, ok: false, left: Math.max(0, c.at - s.tick), total: def.delay };
   let need, val;
   switch (def.stat) {
     case 'food': need = Math.ceil((def.base + def.per * s.pop) * d); val = Math.floor(s.res.food); break;

@@ -218,10 +218,12 @@ const tileCost = (s, i) => {
   const d = B[b.id];
   return d.road ? 0.6 : d.fixed ? 1 : d.wall ? 6 + bldMaxHp(d) / 40 : d.tw ? 9 : 4;
 };
-function field(s) {
-  let f = FIELD.get(s);
-  if (f && f.tick === s.tick) return f.d;
-  const d = new Float32Array(s.w * s.h).fill(1e9), q = [s.cy * s.w + s.cx];
+const FIELD2 = new WeakMap();
+function field(s, to = -1) {
+  const C = to < 0 ? FIELD : FIELD2;
+  let f = C.get(s);
+  if (f && f.tick === s.tick && f.to === to) return f.d;
+  const d = new Float32Array(s.w * s.h).fill(1e9), q = [to < 0 ? s.cy * s.w + s.cx : to];
   d[q[0]] = 0;
   for (let h = 0; h < q.length; h++) {
     const i = q[h], x = i % s.w, y = (i / s.w) | 0;
@@ -232,7 +234,7 @@ function field(s) {
       if (nd < d[j] - 1e-6) { d[j] = nd; q.push(j); }
     }
   }
-  FIELD.set(s, { tick: s.tick, d });
+  C.set(s, { tick: s.tick, d, to });
   return d;
 }
 
@@ -610,9 +612,12 @@ export function step(s, dt) {
   }
 
   // 敵
-  const fd = s.foes.length ? field(s) : null;
+  const fd0 = s.foes.length ? field(s) : null;
+  /* 船を狙う敵は、集落ではなく宇宙センターへ向かう */
+  const sci = s.foes.some((f) => f.ship && !f.dead) ? s.b.findIndex((q) => q && q.id === 'spacecenter') : -1, fdS = sci >= 0 ? field(s, sci) : null;
   for (const f of s.foes) {
     if (f.dead) continue;
+    const toShip = !!(f.ship && fdS), fd = toShip ? fdS : fd0;
     const def = FOES[f.type];
     f.fly = def.fly;
     f.cd = Math.max(0, f.cd - dt);
@@ -639,7 +644,7 @@ export function step(s, dt) {
         continue;
       } }
     const cx = Math.floor(f.x), cy = Math.floor(f.y);
-    let tx = s.cx, ty = s.cy;
+    let tx = toShip ? sci % s.w : s.cx, ty = toShip ? (sci / s.w) | 0 : s.cy;
     if (!def.fly) {
       // 距離の場を下る
       let bi = -1, bv = fd[cy * s.w + cx] ?? 1e9;
@@ -656,13 +661,14 @@ export function step(s, dt) {
     }
     const ti = ty * s.w + tx, tb = s.b[ti], atCenter = tx === s.cx && ty === s.cy;
     const px = tx + 0.5 + (atCenter || (tb && !B[tb.id].road) ? 0 : f.lx), py = ty + 0.5 + (atCenter || (tb && !B[tb.id].road) ? 0 : f.ly);
-    const block = tb && !B[tb.id].road && (!def.fly || atCenter);
+    const atShip = toShip && ti === sci;
+    const block = tb && !B[tb.id].road && (!def.fly || atCenter || atShip);
     if (block && Math.hypot(px - f.x, py - f.y) <= Math.max(0.95, def.r)) {
       f.act = 'attack';
       f.a = Math.atan2(px - f.x, py - f.y);
       if (f.cd <= 0) {
         f.cd = def.cd;
-        if (atCenter) loot(s, f); else hurtBld(s, ti, def.bd);
+        if (atCenter) loot(s, f); else if (!atShip) hurtBld(s, ti, def.bd);   /* 宇宙センターは壊さない：取り囲んで組み立てを止める */
         events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true });
       }
     } else walk(s, f, px, py, def.sp, dt);

@@ -5,7 +5,7 @@ import * as Bt from './battle.js';
 import * as Fog from './fog.js';
 import * as Dz from './disaster.js';
 /* 置くときの印：🌊 洪水で浸かる／🏜️ 干ばつで枯れる／🤒 井戸がなく病がうつる／🛣️ 道の効き目／📉 恐慌で止まる（道で遠い）／♨️ 火のそばで吹雪でも凍らない */
-const DIS_TIP = { panic: '集落や市場・貯蔵庫から道で遠い（6マスより先・道なし）商いの建物が、ほとんど稼げなくなる。', tornado: '領土を横切り、通り道の建物を壊す。森は風よけになり、木をなぎ倒すたびに弱まる。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。主人公がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
+const DIS_TIP = { panic: '集落から道で遠い（10マスより先・道なし）商いの建物が、ほとんど稼げなくなる。市場や貯蔵庫の中継は効かない。', tornado: '領土を横切り、通り道の建物を壊す。森は風よけになり、木をなぎ倒すたびに弱まる。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。主人公がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
 import { View } from './render.js';
 import { music } from './music.js';
 import { sfx } from './sfx.js';
@@ -951,7 +951,7 @@ function onHover(x, y, px, py) {
     /* 災害に弱い場所：水辺から2マスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
     if (c.ok && !d.road && !d.bridge) { const dp = S.dispatch(s, tool, x, y); view.showCrewLine(dp.from, x, y); txt += ` ⏳${Math.ceil(dp.walk + S.buildTime(s, tool))}${dp.road ? '🛣️' : ''}${S.crewBusy(s) >= S.crewCap(s) ? '💤' : ''}`; }   /* 建つまでの秒数。道でつながっていれば職人が速い */
     if (c.ok && d.housing && !d.fixed && Dz.sheltered(s, x, y)) txt += ' ⛑️';
-    if (c.ok) { if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if (d.id === 'farm' || d.id === 'gatherer') txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; if (d.gar && Bt.restNear(s, x, y)) txt += ' 🔥⏳½'; { const rdd = S.roadLinked(s, x, y) ? S.roadDist(s, x, y) : -1; if (rdd >= 0 && (d.prod || d.housing || d.store)) txt += ` 🛣️+${Math.round(S.roadBonus(rdd) * 100)}%`; if (d.prod && d.prod.gold && s.era >= 3 && (rdd < 0 || rdd > S.ROAD_NEAR)) txt += ' 📉'; } if ((d.prod || d.housing) && Dz.warm(s, x, y)) txt += ' ♨️'; }
+    if (c.ok) { if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if (d.id === 'farm' || d.id === 'gatherer') txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; if (d.gar && Bt.restNear(s, x, y)) txt += ' 🔥⏳½'; { const rdd = S.roadLinked(s, x, y) ? S.roadDist(s, x, y) : -1; if (rdd >= 0 && (d.prod || d.housing || d.store)) txt += ` 🛣️+${Math.round(S.roadBonus(rdd) * 100)}%`; if (d.prod && d.prod.gold && !d.fixed && s.era >= 3 && S.panicHit(s, x, y)) txt += ' 📉'; } if ((d.prod || d.housing) && Dz.warm(s, x, y)) txt += ' ♨️'; }
     // 行列の通り道に面した家
     if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) txt += festive(d) ? ' 🏮+2' : ' 🏮';
     const onSlab = (s.mementos || []).some((m) => Math.floor(m.x) === x && Math.floor(m.y) === y);

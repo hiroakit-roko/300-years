@@ -434,7 +434,7 @@ export const CRISES = [
   { name: '大侵攻', desc: '大軍が二方から押し寄せた。壁と塔と兵で迎え撃ち、すべて倒せば勝ち。', icon: '⚔️', stat: 'defense', base: 24, fail: { sad: 10 }, delay: 170, horde: { n: 5, perEra: 1.5, time: 120, hp: 1.3 } },   /* 盤面で起きる：予告した二方から敵の大軍が来る */
   { name: '黒死病', desc: '病がいくつもの家から同時に広がった。井戸のまわりにはうつらず、科学者がそばにいれば早く治る。死者を 3 人までに抑えれば勝ち。', icon: '☠️', stat: 'happy', base: 62, fail: { sad: 15 }, delay: 170, board: 'plague', time: 110, seeds: 4, maxDead: 3 },   /* 盤面で起きる：あちこちで同時に出る疫病 */
   { name: '大飢饉', desc: '雨が降らない。水辺から離れた畑と採集場がすべて枯れる。飢えずに越せば勝ち。', icon: '🥀', stat: 'food', per: 12, base: 0, fail: { sad: 10 }, delay: 170, board: 'drought', time: 60 },   /* 盤面で起きる：水辺から遠い畑が枯れる */
-  { name: '大恐慌', desc: '市場が崩れ、客が消えた。集落や市場から道で遠い店は 60 秒ほとんど稼げない。金を切らさずに越せば勝ち。', icon: '📉', stat: 'gold', base: 3500, fail: { sad: 15 }, delay: 180, board: 'panic', time: 60 },   /* 盤面で起きる：道で遠い商いの建物が止まる */
+  { name: '大恐慌', desc: '市場が崩れ、客が消えた。集落から道で 10 マスより遠い店は 60 秒ほとんど稼げない。金を切らさずに越せば勝ち。', icon: '📉', stat: 'gold', base: 3500, fail: { sad: 15 }, delay: 180, board: 'panic', time: 60 },   /* 盤面で起きる：道で遠い商いの建物が止まる */
   { name: 'パンデミック', desc: '病がいくつもの家から同時に広がった。病院と井戸のまわりにはうつらない。死者を 6 人までに抑えれば勝ち。', icon: '🦠', stat: 'hospital', per: 1 / 180, base: 0, fail: { sad: 15 }, delay: 200, board: 'plague', time: 120, seeds: 8, maxDead: 6 },
   { name: '気候危機', desc: '嵐が荒れ狂う。竜巻が二つ通り、水辺があふれる。森は風よけ、堤防は水よけ。壊される建物を 4 棟までに抑えれば勝ち。', icon: '🌡️', stat: 'clean', base: 25, fail: { sad: 15 }, delay: 200, board: 'storm', time: 60, maxLost: 4 },
 ];
