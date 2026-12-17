@@ -394,3 +394,10 @@ body.flashing #top, body.flashing #side, body.flashing #toasts, body.flashing #a
 /* 指で1回触って説明を出している技術 */
 #tree .tn.armed { outline: 2px solid #ffd166; outline-offset: 2px; }
 #raid .hpbar i { display: block; height: 100%; background: #ff5a5a; }
+
+/* 技術の資源の費用と、時代のポイント */
+.tn .rc { display: flex; flex-wrap: wrap; gap: 2px 6px; font-size: 10px; color: var(--dim); align-items: center; }
+.tn .rc .c.lack { color: var(--ng); }
+.tn .rc i { font-style: normal; margin-left: auto; color: #9fd0ff; }
+.tn { grid-template-rows: auto 1fr auto; }
+.tn .rc { grid-column: 1 / -1; }

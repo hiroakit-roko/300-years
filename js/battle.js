@@ -36,7 +36,11 @@ export function init(s) {
   delete s.raid.plan; s.raid.n ||= 0; s.raid.live = !!s.foes.length;
   s.camps ||= [];
   s.campIn ??= Math.max(20, CAMP.first - (s.tick || 0));
-  if (!s.units.some((u) => u.type === 'hero')) s.units.push({ uid: s.uid++, type: 'hero', x: s.cx + 0.5, y: s.cy + 1.45, hp: heroHp(s.era) });
+  if (!s.units.some((u) => u.type === 'hero')) {
+    s.units.push({ uid: s.uid++, type: 'hero', x: s.cx + 0.5, y: s.cy + 1.45, hp: heroHp(s.era) });
+    /* 新しく始めたときは、部族の戦士が2人ついている */
+    if (!s.tick) for (const dx of [-0.6, 0.6]) s.units.push({ uid: s.uid++, type: UNIT_OF_ERA[s.era], x: s.cx + 0.5 + dx, y: s.cy + 1.7, hp: UNITS[UNIT_OF_ERA[s.era]].hp });
+  }
   recalc(s);
 }
 
@@ -368,7 +372,7 @@ export function step(s, dt) {
   if (live !== !!r.live) { r.live = live; events.push({ t: live ? 'start' : 'end', win: true }); }
 
   const weak = s.unpaid ? 0.5 : 1;
-  const lead = (x, y) => (hero && !hero.down && Math.hypot(hero.x - x, hero.y - y) <= 2.2 ? 1.3 : 1);
+  const lead = (x, y) => (hero && !hero.down && Math.hypot(hero.x - x, hero.y - y) <= 2.5 ? 1.5 : 1);
   const calm = !s.foes.length;
 
   // 主人公と兵
@@ -383,6 +387,7 @@ export function step(s, dt) {
       if (walk(s, u, u.path[0][0], u.path[0][1], def.sp, dt)) u.path.shift();
       continue;
     }
+    if (u.type === 'hero') continue;   /* 科学者は戦わない。そばの部族と塔を強くする */
     let f = nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8));
     let camp = null;
     if (!f) { camp = nearCamp(s, u.x, u.y, Math.max(3, def.r + 0.8)); if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 }; }

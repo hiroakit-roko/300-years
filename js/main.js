@@ -1,6 +1,6 @@
 // UIとゲームループ
 import * as S from './sim.js';
-import { RES, RES_KEYS, ERAS, CATS, BUILDINGS as B, TECHS, PERKS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, TIPS, UNIT_CAP, SEASONS } from './data.js';
+import { RES, RES_KEYS, ERAS, CATS, BUILDINGS as B, TECHS, PERKS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, TIPS, UNIT_CAP, SEASONS, ERA_PTS } from './data.js';
 import * as Bt from './battle.js';
 import { View } from './render.js';
 import { music } from './music.js';
@@ -295,6 +295,7 @@ function warEvents() {
     else if (e.t === 'down') { sfx.bad(); tell('down'); }
     else if (e.t === 'up') { sfx.revive(); for (const w of [0, 250]) setTimeout(() => view.burst(e.x - 0.5, e.y - 0.5, 10, '#9dffb0'), w); }
     // 眺めるモード：予告は旗へ、開戦したら先頭の敵を追う
+    if (e.t === 'camp') tell('tribe');
     if (e.t === 'camp' || e.t === 'campDown') routeHint();
     if (e.t === 'camp' || e.t === 'campDown') view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 7, 7, 3);
     else if (e.t === 'wave' && !e.guard) view.direct({ get x() { return (s.foes[0] || s.units[0] || { x: s.cx + 0.5 }).x; }, get z() { return (s.foes[0] || s.units[0] || { y: s.cy + 0.5 }).y; } }, 6.5, 30, 3);
@@ -317,7 +318,7 @@ function renderCrisis() {
 }
 
 function renderSide() {
-  const n = Object.keys(TECHS).filter((id) => S.techState(s, id) === 'ok' && s.res.know >= S.techCost(s, id)).length;
+  const n = Object.keys(TECHS).filter((id) => S.techState(s, id) === 'ok' && s.res.know >= S.techCost(s, id) && S.canAfford(s, S.techRes(s, id))).length;
   $('#techBadge').hidden = !n;
   $('#techBadge').textContent = n;
   const a = S.advanceInfo(s) || S.launchInfo(s), btn = $('#btnEra');
@@ -418,15 +419,14 @@ function toasts() {
 }
 
 // ---------- 技術ツリー ----------
-const NW = 172, NH = 76, CG = 50, RG = 14, PADX = 20, PADY = 50;
+const NW = 172, NH = 94, CG = 50, RG = 12, PADX = 20, PADY = 50;
 const nodePos = (t) => ({ x: PADX + t.era * (NW + CG), y: PADY + t.row * (NH + RG) });
 function renderTree() {
   $('#techKnow').textContent = fmt(s.res.know);
   const W = PADX * 2 + ERAS.length * (NW + CG) - CG, H = PADY + 7 * (NH + RG) + 10;
   let svg = '', nodes = '', heads = '';
   ERAS.forEach((e, i) => {
-    const n = S.eraTechCount(s, i), need = ERAS[i + 1]?.need.techs;
-    heads += `<div class="eh${i === s.era ? ' cur' : i > s.era ? ' fut' : ''}" style="left:${PADX + i * (NW + CG)}px;width:${NW}px">${e.icon} ${e.name}${need ? `<small>${Math.min(n, need)}/${need}</small>` : ''}</div>`;
+    heads += `<div class="eh${i === s.era ? ' cur' : i > s.era ? ' fut' : ''}" style="left:${PADX + i * (NW + CG)}px;width:${NW}px">${e.icon} ${e.name}<small>${i > s.era ? `🔬${ERA_PTS[i]}` : i === s.era && i < ERAS.length - 1 ? `🔬${S.eraPts(s)}/${ERA_PTS[i + 1]}` : '✔'}</small></div>`;
   });
   for (const t of Object.values(TECHS)) {
     const p = nodePos(t), st = S.techState(s, t.id), cost = S.techCost(s, t.id);
@@ -440,8 +440,8 @@ function renderTree() {
       nodes += `<div class="or" style="left:${p.x + NW / 2 - 13}px;top:${(y1 + y2) / 2 - 11}px">⚖️</div>`;
     }
     const unl = Object.values(B).filter((d) => d.tech === t.id).map((d) => `<span class="u${d.cat === 'wonder' ? ' w' : ''}" title="${d.name}">${d.icon}</span>`).join('');
-    const can = st === 'ok' && s.res.know >= cost;
-    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span><span class="tc">${st === 'done' ? '✔' : st === 'excl' ? '✖' : `💡${fmt(cost)}`}</span><span class="un">${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
+    const rc = S.techRes(s, t.id), can = st === 'ok' && s.res.know >= cost && S.canAfford(s, rc);
+    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span><span class="tc">${st === 'done' ? '✔' : st === 'excl' ? '✖' : `💡${fmt(cost)}`}</span>${st === 'done' || st === 'excl' ? '' : `<span class="rc">${costHTML(rc)}<i>🔬+${S.techPts(t.id)}</i></span>`}<span class="un">${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
   }
   setHTML($('#tree'), `<div class="tw" style="width:${W}px;height:${H}px">${heads}<svg width="${W}" height="${H}">${svg}</svg>${nodes}</div>`);
 }
@@ -450,6 +450,13 @@ function openTech() {
   renderTree();
   const cur = $('#tree .eh.cur');
   if (cur) $('#tree').scrollLeft = cur.offsetLeft - 80;
+}
+
+/** 時代が進んだときの祝い（行列・花火・時代の絵・曲の切り替え・特性の選択） */
+function celebrateEra() {
+  setTimeout(() => { if (s && !s.over) parade(); }, 4500); hayashiAt = performance.now() + 9600;
+  Bt.onEra(s); sfx.era(); view.fireworks(10); view.stage.celebrate(60); setTimeout(() => sfx.festival(), 3400);
+  eraFlash(); music.era(s.era); holdModal = performance.now() + 3300; setTimeout(() => s && showPending(), 3350);
 }
 
 // ---------- モーダル ----------
@@ -553,12 +560,12 @@ const TUT = [
   { text: '💡知識が貯まったら 🔬 を開いて技術を研究しよう。まずは「石器」。新しい建物が解放される。', go: () => ($('#tech').hidden ? '#btnTech' : '#tree [data-tech="tools"]'), done: () => !!s.techs.tools },
   { text: '解放された「伐採所」を建てよう。森の隣にしか置けない。木材はほとんどの建設に使う。', go: () => (!$('#tech').hidden ? '#tech [data-close]' : buildStep('material', 'woodcutter')()), count: 'woodcutter' },
   { text: '画面上の帯は迫っている災厄。⏳が 0 になるまでに条件（ここでは食料の備蓄）を満たせば被害を受けない。', go: () => '#crisis' },
-  { text: 'ここが次の時代への条件。人口・技術・資源がそろうと光るので押して進もう。進むたびに特性を1つ選べる。', go: () => '#btnEra' },
+  { text: 'ここが次の時代までの進み具合。技術を研究するとポイント（🔬）がたまり、そろうと自動で次の時代へ進む。進むたびに特性を1つ選べる。', go: () => '#btnEra' },
   { text: '📜 は依頼。達成すると報酬がもらえる。何を建てるか迷ったときの目安にもなる。', go: () => '#quest' },
   { text: '働き手が足りないときは、分野ごとに ⏸停止 / ▶通常 / ⏩残業 を切り替えて人手を回せる。', go: () => (cat !== 'food' ? '#cats [data-cat="food"]' : '#work') },
   { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、石切り場や工場があると減る。水辺や森の隣も好まれる。建てる前に枠と ▲▼ で確認できる。', go: () => null },
   { text: 'これが主人公。押して選び、地面をクリック（右クリックでも可）で歩かせよう。そばの建物は産出+25%、そばの兵と塔は強くなる。', go: () => '#army [data-unit="hero"]', done: () => s.units.some((u) => u.type === 'hero' && u.path && u.path.length) },
-  { text: '領土の外に ☠️ 敵の拠点ができ、壊すまで敵を送り続ける。放っておくと人をさらわれて滅びる。🛡️ の見張り台や柵で守り、集落を押して兵を訓練し、兵を選んで拠点を壊しに行く。建物と兵には 👷 働き手が要る。', go: () => (cat !== 'infra' ? '#cats [data-cat="infra"]' : null) },
+  { text: '領土の外に ☠️ 敵の拠点ができ、壊すまで敵を送り続ける。放っておくと人をさらわれて滅びる。🛡️ の見張り台や柵で守り、主人公は科学者で戦えないので、集落を押して部族の戦士を増やし、戦士を選んで拠点を壊しに行く。建物と兵には 👷 働き手が要る。', go: () => (cat !== 'infra' ? '#cats [data-cat="infra"]' : null) },
   { text: '🛣️ の道で集落とつないだ建物は産出・収容+15%。資源には上限があり、あふれた分は捨てられるので、使い切るか貯蔵庫を建てよう。数字にカーソルを合わせると説明が出る。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '建物をクリックすると改築や撤去ができる。あとは自由に。300年のうちに時空船を飛ばせば帰れる。', go: () => null, last: true },
 ];
@@ -854,13 +861,14 @@ document.addEventListener('click', (e) => {
   if (d.tech) {
     if (touchTap && armedTech !== d.tech) { armedTech = d.tech; sfx.click(); for (const n of document.querySelectorAll('#tree .tn.armed')) n.classList.toggle('armed', false); t.classList.add('armed'); return showHint(t); }
     armedTech = null; $('#hint').hidden = true;
-    if (S.research(s, d.tech)) { sfx.tech(); view.sync(s); renderAll(); toasts(); save(); }
+    const era0 = s.era;
+    if (S.research(s, d.tech)) { sfx.tech(); if (s.era > era0) { $('#tech').hidden = true; celebrateEra(); } view.sync(s); renderAll(); toasts(); save(); }
     else sfx.bad();
     return;
   }
   if (t.id === 'btnEra') {
     if (s.era < ERAS.length - 1) {
-      if (S.advance(s)) { setTimeout(() => { if (s && !s.over) parade(); }, 4500); hayashiAt = performance.now() + 9600; Bt.onEra(s); sfx.era(); view.fireworks(10); view.stage.celebrate(60); setTimeout(() => sfx.festival(), 3400); eraFlash(); music.era(s.era); holdModal = performance.now() + 3300; setTimeout(() => s && showPending(), 3350); after(true); } else sfx.bad();
+      sfx.click(); openTech();   /* 時代は技術のポイントで自動的に進む。押すと技術ツリーを開く */
     } else if (S.launch(s)) { sfx.era(); after(true); } else sfx.bad();
     return;
   }
@@ -971,7 +979,7 @@ const bldLine = (d) => {
 function techHint(id) {
   const t = TECHS[id], st = S.techState(s, id), cost = S.techCost(s, id);
   const unl = Object.values(B).filter((d) => d.tech === id), fx = fxWords(t.fx);
-  let h = `<b>${t.icon} ${t.name}</b><small>${ERAS[t.era].icon}${ERAS[t.era].name} 💡${fmt(cost)}</small>`;
+  let h = `<b>${t.icon} ${t.name}</b><small>${ERAS[t.era].icon}${ERAS[t.era].name}</small><p>費用：💡${fmt(cost)} ${costHTML(S.techRes(s, id))}　時代のポイント 🔬+${S.techPts(id)}</p>`;
   if (unl.length) h += `<p>建てられるようになる</p><p>${unl.map(bldLine).join('<br>')}</p>`;
   if (fx.length) h += `<p>効果：${fx.join('、')}</p>`;
   if (!unl.length && !fx.length) h += '<p>次の技術へ進むための土台。</p>';
@@ -979,7 +987,6 @@ function techHint(id) {
   if (t.excl) h += `<p class="ng">⚖️ ${TECHS[t.excl].icon}${TECHS[t.excl].name} とはどちらか一方だけ</p>`;
   if (st === 'done') h += '<p>✔ 研究済み</p>';
   else if (st === 'ok' && s.res.know < cost) h += `<p class="ng">💡 あと ${fmt(cost - s.res.know)}</p>`;
-  else if (st === 'era') h += '<p class="ng">まだ先の時代の技術</p>';
   return h;
 }
 function hintText(key) {
@@ -1100,7 +1107,7 @@ function frame(now) {
   }
   if (s && !s.raid?.live && !s.over && speed > 0 && $('#modal').hidden && performance.now() > drumAt && s.b.some((b) => b && b.fire)) { drumAt = performance.now() + 1100; sfx.crackle(); }
   if (s && !$('#hud').hidden) {
-    sfx.ambient({ era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
+    sfx.ambient({ rain: !!s.rainy, fire: s.b.some((b) => b && b.fire), era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
     view.setWeather(cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.winter ? 'snow' : view.autoWeather);
     s.rainy = view.weather === 'rain' && view.wetK > 0.5;

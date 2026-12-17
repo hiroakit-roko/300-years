@@ -30,6 +30,19 @@ export const ERAS = [
 
 // 3工程で建造。stage: 各工程のコスト / time: 1工程の所要ティック
 // 主人公の寿命と時間の進み方
+// 時代は、研究した技術のポイント（技術の時代+1）の合計で自動的に進む。ERA_PTS[n] は時代 n に入るのに要る合計
+export const ERA_PTS = [0, 3, 11, 22, 36, 54, 76, 100];
+// 技術の研究に使う資源（知識の費用に対する倍率。技術の時代ごと）
+export const TECH_RES = [
+  { food: 1.5, wood: 1 },
+  { food: 1.2, wood: 1, stone: 0.4 },
+  { wood: 0.8, stone: 0.8, gold: 0.4 },
+  { stone: 1, gold: 0.8, metal: 0.4 },
+  { gold: 0.8, metal: 0.5 },
+  { gold: 0.6, metal: 0.4 },
+  { gold: 0.5, metal: 0.3 },
+  { gold: 0.5, metal: 0.3 },
+];
 export const LIFE = { years: 300, ticksPerYear: 7 };
 // 物語（短く、事実だけ）
 export const STORY = {
@@ -80,6 +93,7 @@ export const STORY = {
     wave: '陽菜の髪留め。あの朝、玄関で拾ったままだ。',
     slab: '誰かが石に花を置いていった。二人のことは、誰にも話していないのに。',
     slabRoof: '石に屋根がかかった。雨の日も、二人は濡れない。',
+    tribe: '私は科学者だ。槍は持てない。代わりに、この部族が戦ってくれる。',
     ambush: '先に打って出た。こんな決断をする人間ではなかったはずだ。',
   },
   win: { img: 'img/story-2.jpg', text: '船は時を越えた。玄関の灯りがついている。「おかえり」' },
@@ -107,8 +121,8 @@ export const STORY = {
 export const STORE_BASE = [150, 500, 1000, 2000, 5000, 12000, 30000, 60000];
 // 兵（時代で自動的に装備が変わる）。cost は1体の訓練費、keep は毎秒の維持費
 export const UNITS = {
-  hero: { name: '主人公', icon: '🧑‍🔬', hp: 90, dmg: 5, r: 0.6, cd: 0.8, sp: 1.3, tip: '近くの建物の産出+25%、近くの兵と塔の攻撃+30%。倒れても集落で起き上がる。' },
-  warrior: { name: '戦士', icon: '🪓', hp: 40, dmg: 5, r: 0.5, cd: 0.8, sp: 1.2, cost: { food: 30 }, keep: { food: 0.15 } },
+  hero: { name: '主人公', icon: '🧑‍🔬', hp: 90, dmg: 0, r: 0.6, cd: 0.8, sp: 1.3, tip: '科学者。自分では戦わず、その時代の部族を率いる。近くの建物の産出+25%、近くの戦士と塔の攻撃+50%。倒れても集落で起き上がる。' },
+  warrior: { name: '戦士', icon: '🪓', hp: 55, dmg: 6, r: 0.5, cd: 0.8, sp: 1.2, cost: { food: 30 }, keep: { food: 0.15 } },
   spearman: { name: '槍兵', icon: '🛡️', hp: 90, dmg: 11, r: 0.6, cd: 0.8, sp: 1.2, cost: { food: 50, metal: 10 }, keep: { food: 0.2 } },
   knight: { name: '騎士', icon: '⚔️', hp: 260, dmg: 28, r: 0.6, cd: 0.8, sp: 1.3, cost: { food: 80, metal: 40, gold: 30 }, keep: { food: 0.3, gold: 0.1 } },
   musketeer: { name: '銃兵', icon: '🔫', hp: 300, dmg: 60, r: 2.2, cd: 1.6, sp: 1.2, shot: 'bullet', cost: { food: 100, metal: 60, gold: 80 }, keep: { food: 0.3, gold: 0.3 } },
@@ -118,7 +132,7 @@ export const UNITS = {
 };
 export const UNIT_OF_ERA = ['warrior', 'spearman', 'knight', 'musketeer', 'musketeer', 'rifleman', 'tank', 'mech'];
 // 兵舎などが養える兵の数
-export const UNIT_CAP = { center: 2, barracks: 3, castle: 5 };
+export const UNIT_CAP = { center: 4, barracks: 3, castle: 5 };
 // 敵。bd: 建物への威力 / fly: 壁を無視して飛ぶ
 export const FOES = {
   wolf: { name: '狼', icon: '🐺', hp: 22, dmg: 4, bd: 3, r: 0.5, cd: 0.8, sp: 1.3 },
@@ -158,7 +172,7 @@ export const TIPS = {
   power: '電力の供給 / 需要。足りないと電気を使う建物が止まる。',
   poll: '汚染。多いと幸福が下がる。公園で減らせる。',
   flow: '道の流れ。道1マスで建物2軒ぶん。つないだ建物に対して道が少ないと混雑し、道の効果（+15%）が薄れる。道を延ばすと解消する。',
-  army: '兵の数 / 養える数。兵舎や城を建てると増やせる。',
+  army: '部族の戦士の数 / 養える数。兵舎や城を建てると増やせる。主人公は科学者で自分では戦わず、その時代の部族を率いる。',
   life: '主人公の残り寿命。0になる前に時空船を飛ばす。⏱ は次の時代の自己最速までの年数（過ぎると ▼）。',
 };
 export const SHIP = { name: '時空船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 20000, metal: 5000, know: 30000 }, time: 45, techs: ['rocketry', 'lifesupport'] };
@@ -178,7 +192,7 @@ export const CATS = {
 const T = TERRAIN;
 // adj: 隣接ボーナス {t:地形}|{b:建物}|{cat:カテゴリ} per=1つあたり max=上限 / need: 隣接必須の地形
 export const BUILDINGS = {
-  center: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, cost: {}, housing: 6, happy: 5, defense: 2, prod: { food: 0.5, wood: 0.2, know: 0.25 } },
+  center: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, cost: {}, housing: 9, happy: 5, defense: 2, prod: { food: 0.5, wood: 0.2, know: 0.25 } },
 
   tent: { name: 'テント', icon: '⛺', cat: 'house', era: 0, cost: { wood: 10 }, housing: 4, up: 'hut' },
   hut: { name: '家', icon: '🛖', cat: 'house', era: 1, tech: 'building', cost: { wood: 25, stone: 10 }, housing: 8, up: 'stonehouse' },

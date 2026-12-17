@@ -83,15 +83,15 @@
   "files": [
    "upgrade.m4a"
   ],
-  "sec": 1,
+  "sec": 0.802,
   "lumina": [
    "drive-fence-stake",
-   "custom:upgrade"
+   "craft-item-complete"
   ],
-  "note": "hammer tap into rising chime run",
+  "note": "hammer tap into short rising wooden/string chime",
   "peakDb": -3,
-  "rmsDb": -16.5,
-  "gain": 0.67
+  "rmsDb": -15.2,
+  "gain": 0.58
  },
  "story": {
   "files": [
@@ -123,28 +123,28 @@
   "files": [
    "warn.m4a"
   ],
-  "sec": 0.586,
+  "sec": 0.59,
   "lumina": [
-   "custom:warn"
+   "urgent-door-knock"
   ],
-  "note": "double wooden knock with faint ring",
-  "peakDb": -3.4,
-  "rmsDb": -18.6,
-  "gain": 0.85
+  "note": "soft wooden door knocks",
+  "peakDb": -3.2,
+  "rmsDb": -18.4,
+  "gain": 0.83
  },
  "season": {
   "files": [
    "season.m4a"
   ],
-  "sec": 1.643,
+  "sec": 1.384,
   "lumina": [
    "wide-product-reveal-swell",
-   "custom:seasonChime"
+   "sheep-bell-jingle"
   ],
-  "note": "air swell with three soft chimes",
-  "peakDb": -3.2,
-  "rmsDb": -20.2,
-  "gain": 1.02
+  "note": "air swell with a faint small bell",
+  "peakDb": -3.4,
+  "rmsDb": -24.4,
+  "gain": 1.25
  },
  "build_wood": {
   "files": [
@@ -248,14 +248,16 @@
   "files": [
    "crisis_start.m4a"
   ],
-  "sec": 1.69,
+  "sec": 1.514,
   "lumina": [
-   "custom:crisisStart"
+   "recording:heavy-metal-door-slam",
+   "recording:isolated-hardwood-basketball",
+   "distant-blast-roll"
   ],
-  "note": "deep drum hit under low dissonant horns",
-  "peakDb": -3,
-  "rmsDb": -16.4,
-  "gain": 0.66
+  "note": "deep slowed slam with low blast rumble (no horn)",
+  "peakDb": -3.3,
+  "rmsDb": -20.5,
+  "gain": 1.06
  },
  "crisis_ok": {
   "files": [
@@ -274,14 +276,19 @@
   "files": [
    "festival.m4a"
   ],
-  "sec": 2.889,
+  "sec": 2.756,
   "lumina": [
-   "custom:festival"
+   "recording:isolated-hardwood-basketball",
+   "recording:heavy-metal-door-slam",
+   "recording:wooden-chest-shut",
+   "recording:hatchet-greenwood",
+   "recording:blacksmith-anvil-strike",
+   "recording:isolated-atlas-firecracker"
   ],
-  "note": "taiko, hand gong and shaker burst ending in a cheer",
-  "peakDb": -3,
-  "rmsDb": -17.7,
-  "gain": 0.77
+  "note": "recorded drum, wood and anvil groove ending in firecracker pops (no cheer)",
+  "peakDb": -2.9,
+  "rmsDb": -24.4,
+  "gain": 1.25
  },
  "hayashi": {
   "files": [
@@ -289,12 +296,15 @@
   ],
   "sec": 1.6,
   "lumina": [
-   "custom:hayashi"
+   "recording:isolated-hardwood-basketball",
+   "recording:wooden-chest-shut",
+   "recording:hatchet-greenwood",
+   "recording:blacksmith-anvil-strike"
   ],
-  "note": "one bar: taiko, shime drum, kane gong, bamboo flute",
-  "peakDb": -3,
-  "rmsDb": -16.3,
-  "gain": 0.65
+  "note": "one bar: recorded low drum thumps, wood rim clicks, anvil hand-gong (no flute)",
+  "peakDb": -2.9,
+  "rmsDb": -24.6,
+  "gain": 1.25
  },
  "hayashi_brass": {
   "files": [
@@ -400,14 +410,15 @@
   "files": [
    "dusk_drum.m4a"
   ],
-  "sec": 2.19,
+  "sec": 2.01,
   "lumina": [
-   "custom:duskDrum"
+   "recording:isolated-hardwood-basketball",
+   "recording:heavy-metal-door-slam"
   ],
-  "note": "three slow low drum hits",
-  "peakDb": -3,
-  "rmsDb": -15.4,
-  "gain": 0.59
+  "note": "three slow low recorded drum thumps",
+  "peakDb": -2.9,
+  "rmsDb": -25.5,
+  "gain": 1.25
  },
  "dusk_bell": {
   "files": [
@@ -439,14 +450,14 @@
   "files": [
    "visit.m4a"
   ],
-  "sec": 1.297,
+  "sec": 1.05,
   "lumina": [
-   "custom:visit"
+   "sheep-bell-jingle"
   ],
-  "note": "two small soft bells",
-  "peakDb": -2.8,
-  "rmsDb": -14.3,
-  "gain": 0.52
+  "note": "small bell jingle",
+  "peakDb": -3.8,
+  "rmsDb": -23.5,
+  "gain": 1.25
  },
  "thunder": {
   "files": [
@@ -500,7 +511,7 @@
   "note": "mechanical alarm bell ringing",
   "peakDb": -2.9,
   "rmsDb": -20,
-  "gain": 1.0
+  "gain": 1
  },
  "crackle": {
   "files": [
@@ -548,12 +559,14 @@
   ],
   "sec": 2,
   "lumina": [
-   "custom:warDrums"
+   "recording:heavy-metal-door-slam",
+   "recording:isolated-hardwood-basketball",
+   "recording:urgent-door-knock"
   ],
-  "note": "one bar of low war drums",
-  "peakDb": -3,
-  "rmsDb": -15,
-  "gain": 0.56
+  "note": "one bar of war drums from recorded slam, thump and knock hits",
+  "peakDb": -2.9,
+  "rmsDb": -20.1,
+  "gain": 1.01
  },
  "sword": {
   "files": [
@@ -709,30 +722,33 @@
   "files": [
    "camp_spawn.m4a"
   ],
-  "sec": 1.649,
+  "sec": 1.624,
   "lumina": [
-   "custom:taiko",
+   "recording:heavy-metal-door-slam",
+   "recording:isolated-hardwood-basketball",
    "custom:hornFar"
   ],
-  "note": "two low drum hits with distant horn",
-  "peakDb": -3,
-  "rmsDb": -15.5,
-  "gain": 0.6
+  "note": "two deep recorded drum hits with faint distant (synth) horn",
+  "peakDb": -2.9,
+  "rmsDb": -19,
+  "gain": 0.89
  },
  "camp_destroyed": {
   "files": [
    "camp_destroyed.m4a"
   ],
-  "sec": 1.832,
+  "sec": 1.625,
   "lumina": [
    "wooden-gate-collapse",
    "masonry-rubble-settling",
-   "custom:victoryHit"
+   "recording:isolated-hardwood-basketball",
+   "recording:heavy-metal-door-slam",
+   "recording:blacksmith-anvil-strike"
   ],
-  "note": "wood collapse then drum-and-brass victory hit",
+  "note": "wood collapse then recorded double drum hit and anvil ring",
   "peakDb": -3.4,
-  "rmsDb": -21.4,
-  "gain": 1.17
+  "rmsDb": -21.9,
+  "gain": 1.24
  },
  "chirp": {
   "files": [
@@ -883,5 +899,126 @@
   "peakDb": -2.8,
   "rmsDb": -12,
   "gain": 0.45
+ },
+ "amb_wind": {
+  "files": [
+   "amb_wind.m4a"
+  ],
+  "sec": 7.54,
+  "lumina": [
+   "wind-at-a-saltmarsh-boardwalk-sustained-current-loop"
+  ],
+  "note": "steady open wind loop",
+  "peakDb": -9.5,
+  "rmsDb": -22,
+  "gain": 1,
+  "loop": [
+   0.3,
+   7.24
+  ]
+ },
+ "amb_winter": {
+  "files": [
+   "amb_winter.m4a"
+  ],
+  "sec": 7.99,
+  "lumina": [
+   "wind-in-a-bare-orchard-crown-sustained-current-loop"
+  ],
+  "note": "stronger wind in bare branches loop",
+  "peakDb": -9.4,
+  "rmsDb": -22,
+  "gain": 1,
+  "loop": [
+   0.3,
+   7.69
+  ]
+ },
+ "amb_rain": {
+  "files": [
+   "amb_rain.m4a"
+  ],
+  "sec": 7.26,
+  "lumina": [
+   "canopy-rain-on-broad-banana-leaves-continuous-patter-loop"
+  ],
+  "note": "steady rain on leaves loop",
+  "peakDb": -1.4,
+  "rmsDb": -22.3,
+  "gain": 1,
+  "loop": [
+   0.3,
+   6.96
+  ]
+ },
+ "amb_night": {
+  "files": [
+   "amb_night.m4a"
+  ],
+  "sec": 10.6,
+  "lumina": [
+   "autumn-meadow-edge-after-dusk-loop"
+  ],
+  "note": "night crickets/insects over dry stalks loop",
+  "peakDb": -8.4,
+  "rmsDb": -22.1,
+  "gain": 1,
+  "loop": [
+   0.3,
+   10.3
+  ]
+ },
+ "amb_fire": {
+  "files": [
+   "amb_fire.m4a"
+  ],
+  "sec": 8.4,
+  "lumina": [
+   "burning-pallet-stack-in-a-loading-yard-sustained-burn-loop"
+  ],
+  "note": "burning wood stack loop",
+  "peakDb": -1.9,
+  "rmsDb": -22.1,
+  "gain": 1,
+  "loop": [
+   0.3,
+   8.1
+  ]
+ },
+ "amb_city": {
+  "files": [
+   "amb_city.m4a"
+  ],
+  "sec": 9.6,
+  "lumina": [
+   "rooftop-dusk-air-loop",
+   "city-bus-engine-idle-loop",
+   "electric-metro-far-side-of-street-loop"
+  ],
+  "note": "approximation: rooftop air with distant bus idle and far tram/metro rumble loop",
+  "peakDb": -9,
+  "rmsDb": -22.1,
+  "gain": 1,
+  "loop": [
+   0.3,
+   9.3
+  ]
+ },
+ "amb_market": {
+  "files": [
+   "amb_market.m4a"
+  ],
+  "sec": 9.6,
+  "lumina": [
+   "farm-market-between-customers-loop"
+  ],
+  "note": "market stall activity bed without voices (not a crowd murmur)",
+  "peakDb": -8.9,
+  "rmsDb": -22,
+  "gain": 1,
+  "loop": [
+   0.3,
+   9.3
+  ]
  }
 }

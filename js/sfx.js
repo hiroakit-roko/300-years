@@ -1,5 +1,5 @@
 // 効果音と環境音。音は sfx/ の録音・設計音（Lumina SFX で書き出したもの）を鳴らす。
-// 風・街・人のざわめきの「地の音」だけは、音量を連続で変えるために WebAudio で作る。
+// 風・雨・夜・火・街の「地の音」も録音のループ。人のざわめきだけは録音の素材が無いので WebAudio で作る。
 const BASE = new URL('../sfx/', import.meta.url);
 let ctx = null, out = null, wet = null, noiseBuf = null, on = true;
 let amb = null;
@@ -154,12 +154,22 @@ const bark = one('bark', 0.25), hammer = one('hammer', 0.25), rooster = one('roo
 const honk = one('honk', 0.18), bikebell = one('bikebell', 0.25), blip = one('blip', 0.2);
 const LIFE_SOUNDS = { bark, hammer, rooster, chime, honk, bikebell, blip };
 
-function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, near = 0 } = {}) {
+// 地の音：録音のループを鳴らしっぱなしにして、音量だけを状況に合わせて動かす
+function bed(key) {
+  const m = man?.[key], b = m && bufs.get(m.files[0]);
+  if (!b) return null;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = b; src.loop = true;
+  if (m.loop) { src.loopStart = m.loop[0]; src.loopEnd = m.loop[1]; }
+  g.gain.value = 0;
+  src.connect(g).connect(out); src.start(0, m.loop ? m.loop[0] : 0);
+  return { g, k: m.gain ?? 1 };
+}
+const BEDS = ['amb_wind', 'amb_winter', 'amb_rain', 'amb_night', 'amb_fire', 'amb_city', 'amb_market'];
+function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, near = 0, rain = false, fire = false } = {}) {
   if (!ok()) return;
   if (!amb) {
-    // 風と街のざわめきは鳴らしっぱなしで音量だけ変える
-    const mk = (f, q, type) => { const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(); return g; };
-    // 人のざわめき：声の帯域を3つに分け、それぞれを話す速さ（毎秒3〜6回）で別々に揺らす
+    // 人のざわめき（録音の素材が無いので、声の帯域のノイズを話す速さで揺らして作る）
     const babble = () => {
       const master = ctx.createGain(); master.gain.value = 0; master.connect(out);
       [[430, 3, 3.1, 1], [1050, 3, 4.3, 0.8], [2100, 3.5, 5.7, 0.5]].forEach(([f, q, rate, lv], i) => {
@@ -171,14 +181,22 @@ function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, ne
       });
       return master;
     };
-    amb = { wind: mk(380, 0.4, 'lowpass'), city: mk(170, 0.8, 'lowpass'), crowd: babble(), next: 0, life: 0, heard: {} };
+    amb = { crowd: babble(), beds: {}, lv: {}, next: 0, life: 0, heard: {} };
   }
-  const t = ctx.currentTime, urban = Math.max(0, (era - 3) / 4);
-  amb.wind.gain.setTargetAtTime(active ? (season === 3 ? 0.09 : 0.055) * (1 - urban * 0.6) : 0, t, 0.8);
-  amb.city.gain.setTargetAtTime(active ? 0.13 * urban : 0, t, 0.8);
-  // 人のざわめき：人が多いほど、寄るほど大きい。夜は静か
+  for (const k of BEDS) if (!amb.beds[k]) amb.beds[k] = bed(k);   // 復号が済んだものから鳴らし始める
+  const t = ctx.currentTime, urban = Math.max(0, (era - 3) / 4), winter = season === 3;
   const folk = Math.min(1, pop / 150) * near * (1 - night * 0.75);
-  amb.crowd.gain.setTargetAtTime(active ? 0.22 * folk : 0, t, 0.5);
+  const want = {
+    amb_wind: winter ? 0 : 0.5 * (1 - urban * 0.6) * (1 - night * 0.4),
+    amb_winter: winter ? 0.55 * (1 - urban * 0.5) : 0,
+    amb_rain: rain ? 0.6 : 0,
+    amb_night: winter ? 0 : 0.55 * Math.max(0, night - 0.3) / 0.7 * (1 - urban * 0.6),
+    amb_fire: fire ? 0.55 * (0.4 + 0.6 * near) : 0,
+    amb_city: 0.5 * urban,
+    amb_market: 0.5 * folk,
+  };
+  for (const k of BEDS) { const b = amb.beds[k], v = active ? want[k] : 0; amb.lv[k] = v; if (b) b.g.gain.setTargetAtTime(v * b.k, t, 0.9); }
+  amb.crowd.gain.setTargetAtTime(active ? 0.16 * folk : 0, t, 0.5);
   if (active && near > 0.45 && pop >= 8 && night < 0.3 && t > amb.life) {
     amb.life = t + 5 + Math.random() * 9;
     const r = Math.random();
@@ -188,10 +206,10 @@ function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, ne
   if (!active || t < amb.next) return;
   amb.next = t + 0.8 + Math.random() * 3.5;
   const wild = Math.random() < 1 - urban * 0.7;
-  if (season === 3) { if (Math.random() < 0.45) gust(); }                       // 冬は鳥も虫も静か
-  else if (night > 0.5) { if (season === 2) suzu(); else cricket(); }
+  if (winter) { if (Math.random() < 0.45) gust(); }                             // 冬は鳥も虫も静か
+  else if (night > 0.5) { if (Math.random() < 0.3) (season === 2 ? suzu : cricket)(); }   // 夜は虫のループが主役。ときどき近くで鳴く
   else if (season === 1 && wild && Math.random() < 0.5) { cicada(); amb.next += 1.5; }
-  else if (wild) { chirp(); if (season === 0 && Math.random() < 0.6) setTimeout(() => ok() && chirp(), 350); }  // 春は鳥がにぎやか
+  else if (wild && !rain) { chirp(); if (season === 0 && Math.random() < 0.6) setTimeout(() => ok() && chirp(), 350); }  // 春は鳥がにぎやか
 }
 
 function guard(fn) { return (...a) => { if (!ok()) return; try { fn(...a); } catch { /* 音が出せない環境 */ } }; }
@@ -199,7 +217,7 @@ export const sfx = Object.fromEntries(Object.entries(S).map(([k, f]) => [k, guar
 sfx.ambient = setAmbient;
 // 自然の音を単独で鳴らす（確認用）
 sfx.nature = Object.fromEntries(Object.entries({ chirp, cricket, cicada, gust, suzu, bark, hammer, rooster, chime, honk, bikebell, blip }).map(([k, f]) => [k, guard(f)]));
-sfx.ambState = () => (amb ? { crowd: amb.crowd.gain.value, wind: amb.wind.gain.value, heard: { ...amb.heard } } : null);
+sfx.ambState = () => (amb ? { crowd: amb.crowd.gain.value, wind: amb.lv.amb_wind ?? 0, beds: { ...amb.lv }, playing: BEDS.filter((k) => amb.beds[k]), heard: { ...amb.heard } } : null);
 sfx.setOn = (v) => { on = v; if (out) out.gain.setTargetAtTime(v ? 0.9 : 0, ctx.currentTime, 0.05); };
 // 確認用：読み込めた音の数と、鳴らせなかった鍵
 sfx.state = () => ({ keys: man ? Object.keys(man).length : 0, files: raw.size, decoded: bufs.size, ctx: ctx?.state || null });

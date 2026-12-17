@@ -1,7 +1,7 @@
 // シミュレーション本体（DOM非依存）
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, RARITY,
-  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS } from './data.js';
+  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS , ERA_PTS, TECH_RES } from './data.js';
 
 const rnd = Math.random;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -167,9 +167,9 @@ export function newGame(opt = {}) {
     b: new Array(m.w * m.h).fill(null), mapVer: 0,
     res: { food: 60, wood: 50, stone: 10, metal: 0, gold: 0, know: 8 },
     rate: { food: 0, wood: 0, stone: 0, metal: 0, gold: 0, know: 0 },
-    pop: 5, growth: 0, era: 0, techs: {}, perks: [], year: ERAS[0].year, tick: 0,
+    pop: 8, growth: 0, era: 0, techs: {}, perks: [], year: ERAS[0].year, tick: 0,
     mods: [], nextEvent: 70, crises: [{ i: 0, at: CRISES[0].delay }], crisesWon: 0, crisesLost: 0,
-    pend: [], log: [], seq: 0, over: null, peak: 5, ruins: 0, quest: null, questAt: 25, questsDone: 0,
+    pend: [], log: [], seq: 0, over: null, peak: 8, ruins: 0, quest: null, questAt: 25, questsDone: 0,
   };
   for (const k in LEADERS[leader].start) s.res[k] += LEADERS[leader].start[k];
   s.b[s.cy * s.w + s.cx] = { id: 'center' };
@@ -516,39 +516,41 @@ export function techState(s, id) {
   const t = TECHS[id];
   if (s.techs[id]) return 'done';
   if (t.excl && s.techs[t.excl]) return 'excl';
-  if (t.era > s.era) return 'era';
   if (t.req && !t.req.every((r) => s.techs[r])) return 'req';
   return 'ok';
 }
 export function research(s, id) {
   if (techState(s, id) !== 'ok') return false;
-  const c = techCost(s, id);
-  if (s.res.know < c) return false;
-  s.res.know -= c;
+  const c = techCost(s, id), rc = techRes(s, id);
+  if (s.res.know < c || !canAfford(s, rc)) return false;
+  s.res.know -= c; pay(s, rc);
   s.techs[id] = 1;
   log(s, TECHS[id].icon, TECHS[id].name, 'tech');
   recalc(s);
+  while (advance(s)) { /* ポイントがそろえば、時代は自動で進む */ }
   return true;
 }
+/** 研究に使う資源（知識とは別に払う） */
+export function techRes(s, id) {
+  const t = TECHS[id], c = techCost(s, id), out = {};
+  for (const k in TECH_RES[t.era]) out[k] = Math.max(1, Math.round((c * TECH_RES[t.era][k]) / 5) * 5);
+  return out;
+}
+export const techPts = (id) => TECHS[id].era + 1;
+export const eraPts = (s) => Object.keys(s.techs).reduce((a, id) => a + techPts(id), 0);
 export const eraTechCount = (s, era) => Object.keys(s.techs).filter((id) => TECHS[id].era === era).length;
 
 // ---------- 時代 ----------
 export function advanceInfo(s) {
   if (s.era >= ERAS.length - 1) return null;
-  const need = ERAS[s.era + 1].need;
-  const checks = [
-    { icon: '👥', have: s.pop, need: need.pop },
-    { icon: '🔬', have: eraTechCount(s, s.era), need: need.techs },
-  ];
-  for (const k in need.cost) checks.push({ icon: RES[k].icon, have: Math.floor(s.res[k]), need: need.cost[k] });
+  const checks = [{ icon: '🔬', have: eraPts(s), need: ERA_PTS[s.era + 1] }];
   for (const c of checks) c.ok = c.have >= c.need;
   return { next: s.era + 1, checks, ok: checks.every((c) => c.ok) };
 }
 export function advance(s) {
   const a = advanceInfo(s);
   if (!a || !a.ok) return false;
-  pay(s, ERAS[a.next].need.cost);
-  s.era = a.next;
+  s.era = a.next; s.eraUp = (s.eraUp || 0) + 1;
   s.year = Math.max(s.year, ERAS[s.era].year);
   (s.eraAt ||= [0])[s.era] = Math.floor(age(s));
   log(s, ERAS[s.era].icon, ERAS[s.era].name, 'era');
