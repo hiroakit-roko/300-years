@@ -126,6 +126,7 @@ function renderArmy() {
   const el = $('#unit'), list = s.units.filter((u) => selU.includes(u.uid));
   selU = list.map((u) => u.uid);
   view.selUnits = selU;
+  view.war.selFoe = selE;
   /* 敵や敵の拠点を選んだとき：その相手の情報を同じ帯に出す */
   if (!list.length && selE) {
     const f = selE.foe != null ? s.foes.find((q) => q.uid === selE.foe && !q.dead) : null, c = selE.camp != null ? s.camps.find((q) => q.uid === selE.camp && !q.dead) : null;

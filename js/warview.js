@@ -265,6 +265,12 @@ export class WarView {
       r.visible = !!u;
       if (u) { r.position.set(u.x + ox, 0.03, u.y + oz); r.scale.setScalar(1 + Math.sin(this.t * 5) * 0.06); }
     });
+    /* 選んだ敵・敵の拠点の赤い輪 */
+    { const q = this.selFoe, f = q && q.foe != null ? s.foes.find((x) => x.uid === q.foe && !x.dead) : null, c = q && q.camp != null ? s.camps.find((x) => x.uid === q.camp && !x.dead) : null;
+      if (!this.foeRing) { this.foeRing = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: '#ff5a4a', transparent: true, opacity: 0.95, depthTest: false })); this.foeRing.renderOrder = 4; this.campSel = new THREE.Mesh(new THREE.RingGeometry(1.26, 1.34, 48).rotateX(-Math.PI / 2), this.foeRing.material); this.campSel.renderOrder = 4; this.g.add(this.foeRing, this.campSel); }
+      this.foeRing.visible = !!f; this.campSel.visible = !f && !!c;
+      if (f) { this.foeRing.position.set(f.x + ox, 0.03, f.y + oz); this.foeRing.scale.setScalar(1.15 + Math.sin(this.t * 5) * 0.07); }
+      else if (c) { this.campSel.position.set(c.x + 0.5 + ox, 0.05, c.y + 0.5 + oz); this.campSel.scale.setScalar(1 + Math.sin(this.t * 4) * 0.04); } }
     if (this.banner && this.banner.visible) { this.banner.userData.animate?.(this.t); if (this.t > this.bannerUntil) this.banner.visible = false; }
     // 弾
     for (let i = this.shots.length - 1; i >= 0; i--) {
