@@ -299,7 +299,10 @@ function disNear() {
 }
 function disEvents() {
   for (const e of Dz.events.splice(0)) {
-    if (e.t === 'start') { sfx.disStart(e.k); renderDis(); tell('dis_' + e.k); if (e.d.x != null && e.k !== 'drought') view.war.flag?.(e.d.x, e.d.y, view.ox, view.oz); }
+    if (e.t === 'start') { sfx.disStart(e.k); renderDis(); tell('dis_' + e.k);
+      /* 眺めるモードのカメラは災害を追う（竜巻と吹雪は動くので追いかける） */
+      { const d = e.d, mv = e.k === 'tornado' || e.k === 'blizzard', off = mv ? 0 : 0.5;
+        view.direct({ get x() { return d.x + off; }, get z() { return d.y + off; } }, e.k === 'tornado' ? 14 : e.k === 'meteor' ? 10 : 8.5, e.k === 'tornado' ? Math.min(40, d.life) : e.k === 'meteor' ? 9 : e.k === 'quake' ? 9 : 14, 4); } if (e.d.x != null && e.k !== 'drought') view.war.flag?.(e.d.x, e.d.y, view.ox, view.oz); }
     else if (e.t === 'end') { if (e.k !== 'meteor') sfx.disEnd(e.k); renderDis(); }
     else if (e.t === 'hit') {
       sfx.disHit(e.k, e.big);
