@@ -122,7 +122,7 @@ function renderArmy() {
 function selectUnits(uids, add) {
   selU = add ? [...new Set([...selU, ...uids])] : uids;
   if (selU.length) { if (tool) setTool(tool); sel = null; sfx.select(); } else sfx.click();
-  renderArmy(); renderInfo();
+  renderArmy(); renderInfo(); routeHint();
 }
 function moveUnits(pt) {
   if (!Bt.order(s, selU, pt.x, pt.y)) return;
@@ -295,6 +295,7 @@ function warEvents() {
     else if (e.t === 'down') { sfx.bad(); tell('down'); }
     else if (e.t === 'up') { sfx.revive(); for (const w of [0, 250]) setTimeout(() => view.burst(e.x - 0.5, e.y - 0.5, 10, '#9dffb0'), w); }
     // 眺めるモード：予告は旗へ、開戦したら先頭の敵を追う
+    if (e.t === 'camp' || e.t === 'campDown') routeHint();
     if (e.t === 'camp' || e.t === 'campDown') view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 7, 7, 3);
     else if (e.t === 'wave' && !e.guard) view.direct({ get x() { return (s.foes[0] || s.units[0] || { x: s.cx + 0.5 }).x; }, get z() { return (s.foes[0] || s.units[0] || { y: s.cy + 0.5 }).y; } }, 6.5, 30, 3);
     else if (e.t === 'loot') sfx.coin();
@@ -638,6 +639,7 @@ function after(ok, snd = 'build', arg) {
   view.sync(s);
   renderAll(); toasts(); showPending();
   if (tool) refreshSites();
+  routeHint();
   save();
 }
 function setCine(on) {
@@ -735,6 +737,8 @@ function routeHint() {
   const d = B[tool];
   view.showRoute(s && d && (d.road || d.cat === 'house' || festive(d)) ? view.ambient.route(s).map((i) => [i % s.w, (i / s.w) | 0]) : null);
   view.showSlabRange(s && d && d.cat === 'house' ? s.mementos || [] : null, SLAB_R);
+  // 守りの建物を選んでいる間と、兵を選んでいる間は、敵の通り道を見せる（壁や塔を置くと道すじが変わる）
+  view.showFoeRoute(s && !s.over && ((d && (d.tw || d.wall)) || selU.length) ? Bt.foeRoutes(s) : null);
 }
 function onHover(x, y, px, py) {
   lastHov = x == null ? null : [x, y];

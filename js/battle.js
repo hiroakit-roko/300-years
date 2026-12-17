@@ -195,6 +195,23 @@ function hurtCamp(s, c, dmg) {
   events.push({ t: 'campDown', x: c.x, y: c.y, tier: c.tier, gold });
   s.campIn = Math.max(s.campIn, CAMP.every[0] * 0.6);
 }
+/** 表示用：それぞれの拠点から集落まで、敵が歩く道すじ（マスの並び） */
+export function foeRoutes(s) {
+  FIELD.delete(s);   /* 建てた直後でも、いまの配置で引き直す */
+  const d = field(s), out = [];
+  for (const c of s.camps || []) {
+    let x = c.x, y = c.y;
+    for (let k = 0; k < 90 && !(x === s.cx && y === s.cy); k++) {
+      let bi = -1, bv = d[y * s.w + x];
+      for (const [dx, dy] of D4) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const v = d[ny * s.w + nx]; if (v < bv) { bv = v; bi = ny * s.w + nx; } }
+      if (bi < 0) break;
+      x = bi % s.w; y = (bi / s.w) | 0;
+      const b = s.b[bi];
+      out.push([x, y, !!(b && !B[b.id].road)]);   /* 3つめ：建物にぶつかるマス（壊しにくる） */
+    }
+  }
+  return out;
+}
 /** 表示用：拠点と敵の数、集落にいちばん近い拠点 */
 export function raidInfo(s) {
   const cs = s.camps || [];

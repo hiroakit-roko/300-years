@@ -800,6 +800,21 @@ export class View {
     for (const [x, y] of tiles || []) { if (n >= 240) break; m4.makeTranslation(x + 0.5 + this.ox, 0.075, y + 0.5 + this.oz); this.routeMark.setMatrixAt(n++, m4); }
     this.routeMark.count = n; this.routeMark.instanceMatrix.needsUpdate = true;
   }
+  /** 敵の通り道を赤い点で示す。建物にぶつかるマスは大きく */
+  showFoeRoute(tiles) {
+    if (!this.foeMark) {
+      const geo = new THREE.CircleGeometry(0.11, 12); geo.rotateX(-Math.PI / 2);
+      this.foeMark = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ff4040', transparent: true, opacity: 0.85, depthWrite: false, depthTest: false }), 360);
+      this.foeMark.renderOrder = 3; this.foeMark.frustumCulled = false; this.foeMark.count = 0;
+      this.scene.add(this.foeMark);
+    }
+    const key = tiles ? tiles.map((q) => q[0] + q[1] * 64 + (q[2] ? 5000 : 0)).join(',') : '';
+    if (key === this.foeKey) return;
+    this.foeKey = key;
+    const m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), qt = new THREE.Quaternion(), ps = new THREE.Vector3(); let n = 0;
+    for (const [x, y, hit] of tiles || []) { if (n >= 360) break; ps.set(x + 0.5 + this.ox, hit ? 0.9 : 0.08, y + 0.5 + this.oz); sc.setScalar(hit ? 2.2 : 1); m4.compose(ps, qt, sc); this.foeMark.setMatrixAt(n++, m4); }
+    this.foeMark.count = n; this.foeMark.instanceMatrix.needsUpdate = true;
+  }
   showRange(x, y, r, good = true) {
     this.rangeRing.visible = r != null;
     if (r == null) return;
