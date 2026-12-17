@@ -933,6 +933,30 @@ export class View {
     const sky = C('#9fc9ea').lerp(C('#f2b48a'), low * 0.7).lerp(C('#2a3a66'), night);
     this.night = night;
     this.glow.visible = night > 0.02;
+    // 朝もや：夜明けから朝のうち、領域内の水辺に薄い霧が立ち、ゆっくり流れて消える
+    if (s) {
+      const mk = d > 0.94 ? (d - 0.94) / 0.06 : d < 0.11 ? 1 - d / 0.11 : 0;
+      if (mk > 0.01) {
+        if (!this.mist) {
+          const geo = new THREE.SphereGeometry(0.5, 20, 10); geo.scale(1, 0.14, 1);
+          this.mist = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#eef3f6', transparent: true, opacity: 0, depthWrite: false }), 48);
+          this.mist.frustumCulled = false; this.mist.renderOrder = 2; this.mist.count = 0; this.scene.add(this.mist);
+        }
+        if (!this.mistOn) {
+          // 朝ごとに、水のマスから場所を選び直す
+          this.mistOn = true; this.mistAt = [];
+          const R = terrR(s) + 1.5, W = [];
+          for (let i = 0; i < s.terrain.length; i++) if (s.terrain[i] === T.WATER && Math.hypot((i % s.w) - s.cx, ((i / s.w) | 0) - s.cy) <= R) W.push(i);
+          for (let k = 0, n = Math.min(48, Math.ceil(W.length * 0.7)); k < n; k++) {   /* 枚数は水の広さに合わせる */ const i = W[Math.floor(Math.random() * W.length)]; this.mistAt.push([(i % s.w) + Math.random(), ((i / s.w) | 0) + Math.random(), 0.9 + Math.random() * 1.1, Math.random() * 6.28]); }
+          this.mist.count = this.mistAt.length;
+        }
+        const m4 = this.mistM ||= new THREE.Matrix4(), tt = this.t || performance.now() / 1000;
+        this.mistAt.forEach(([x, z, sc, ph], i) => { const w = 1 + 0.12 * Math.sin(tt * 0.3 + ph); m4.makeScale(sc * w, sc * (0.8 + 0.2 * mk), sc * w).setPosition(x + this.ox + Math.sin(tt * 0.11 + ph) * 0.35, 0.1 + 0.05 * Math.sin(tt * 0.2 + ph), z + this.oz + Math.cos(tt * 0.09 + ph) * 0.35); this.mist.setMatrixAt(i, m4); });
+        this.mist.instanceMatrix.needsUpdate = true;
+        this.mist.material.opacity = 0.12 * mk * (1 - (this.wetK || 0) * 0.5);
+        this.mist.visible = true;
+      } else if (this.mist) { this.mist.visible = false; this.mistOn = false; }
+    }
     this.glow.material.opacity = night * (0.85 + Math.sin(t * 2.3) * 0.04);
     sky.lerp(C('#7d8894'), (this.wetK || 0) * 0.55 * (1 - night * 0.6));
     this.scene.background.copy(sky);
