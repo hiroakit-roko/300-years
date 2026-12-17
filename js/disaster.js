@@ -6,7 +6,7 @@
 //   疫病   家から隣の家へうつる。井戸のそば・病院のそばにはうつらない。主人公がそばにいれば早く治る
 //   干ばつ 水辺から離れた畑と採集場の産出が落ちる
 //   吹雪   冬だけ。雪雲の下の建物は産出が落ち、兵は傷む
-import { BUILDINGS as B, TERRAIN as T, DIFFS, CRISES } from './data.js';
+import { BUILDINGS as B, TERRAIN as T, FEAT, DIFFS, CRISES } from './data.js';
 import { recalc, log, terrR, inTerr, season, heroOf, panicHit } from './sim.js';
 import { hurtBld, hurtUnit, ignite, watered, bldMaxHp } from './battle.js';
 
@@ -188,6 +188,8 @@ const STEP = {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = (d.y + dy) * s.w + d.x + dx; if (s.b[j] && rnd() < 0.6) ignite(s, j); }
     for (const u of s.units || []) if (!u.down && Math.hypot(u.x - d.x - 0.5, u.y - d.y - 0.5) < 1.8) hurtUnit(s, u, 40 * Math.pow(s.era + 1, 1.8));
     if (s.terrain[i] === T.FOREST) { s.terrain[i] = T.GRASS; s.mapVer++; }
+    /* 爪痕：落ちた跡に鉱脈が残る（となりの採石場が潤う） */
+    if (s.terrain[i] === T.GRASS && !s.b[i] && s.feat[i] === FEAT.NONE) { s.feat[i] = FEAT.ORE; s.mapVer++; events.push({ t: 'scar', k: 'meteor', tiles: [[d.x, d.y]] }); log(s, '☄️', '→ ⛏️✨', 'good'); }
     d.dead = dead;
     events.push({ t: 'hit', k: 'meteor', x: d.x, y: d.y });
   },
@@ -246,10 +248,17 @@ const STEP = {
     if (ch) recalc(s);
   },
 };
+const SILT_MAX = 6;
 function end(s, d) {
   // 残した印を外す
   let ch = false;
   for (const b of s.b) if (b && ((d.k === 'flood' && b.flood) || (d.k === 'drought' && b.dry) || (d.k === 'blizzard' && b.cold) || (d.k === 'panic' && b.panic))) { delete b[{ flood: 'flood', drought: 'dry', blizzard: 'cold', panic: 'panic' }[d.k]]; ch = true; }   /* 自分の印だけ外す（重なったほかの災害の印は残す） */
+  /* 恵み：水が引いたあとの空き地は肥えた土になる（畑・採集場 +50%。ただし次の洪水でもまた浸かる） */
+  if (d.k === 'flood') {
+    const got = [];
+    for (const [x, y] of d.tiles || []) { const i = y * s.w + x; if (got.length < SILT_MAX && s.terrain[i] === T.GRASS && !s.b[i] && s.feat[i] === FEAT.NONE && rnd() < 0.55) { s.feat[i] = FEAT.FERTILE; got.push([x, y]); } }
+    if (got.length) { s.mapVer++; ch = true; events.push({ t: 'scar', k: 'flood', tiles: got }); log(s, '🌊', `→ 🌱×${got.length}`, 'good'); }
+  }
   if (ch) recalc(s);
   if (d.k === 'plague' && d.dead) log(s, DIS.plague.icon, `疫病がおさまった 👥-${d.dead}`, '');
   events.push({ t: 'end', k: d.k, d });

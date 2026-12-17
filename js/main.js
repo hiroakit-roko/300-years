@@ -392,6 +392,7 @@ function disEvents() {
       { const d = e.d, mv = e.k === 'tornado' || e.k === 'blizzard', off = mv ? 0 : 0.5;
         view.direct({ get x() { return d.x + off; }, get z() { return d.y + off; } }, e.k === 'tornado' ? 14 : e.k === 'meteor' ? 10 : 8.5, e.k === 'tornado' ? Math.min(40, d.life) : e.k === 'meteor' ? 9 : e.k === 'quake' ? 9 : 14, 4); } if (e.d.x != null && e.k !== 'drought') view.war.flag?.(e.d.x, e.d.y, view.ox, view.oz); }
     else if (e.t === 'end') { if (e.k !== 'meteor') sfx.disEnd(e.k); renderDis(); }
+    else if (e.t === 'scar') { e.tiles.forEach(([tx, ty], n) => setTimeout(() => { view.burst(tx, ty, 14, e.k === 'flood' ? '#8fe07a' : '#ffd27a'); view.popIcon(ty * s.w + tx, e.k === 'flood' ? '🌱' : '⛏️'); }, 500 + n * 180)); setTimeout(() => sfx.play(e.k === 'flood' ? 'plant' : 'windchime', { vol: 0.7, rev: 0.3 }), 500); }
     else if (e.t === 'hit') {
       sfx.disHit(e.k, e.big);
       if (e.k === 'quake') { view.shake(e.big ? 1.6 : 0.8); view.burst(e.x, e.y, e.big ? 40 : 16, '#a89878'); }
