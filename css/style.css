@@ -414,3 +414,6 @@ body.cine #dis { display: none; }
 .rk { display: inline-flex; align-items: center; gap: 3px; opacity: 0.9; }
 .rk i { width: 11px; height: 11px; border: 2px solid #58b7ff; border-radius: 2px; box-sizing: border-box; display: inline-block; }
 .rk i.no { border-style: dashed; border-color: #8a8f99; }
+
+/* スマホ幅：建物のカードは印だけにして、災厄の表示と重ならないようにする */
+@media (max-width: 720px) { #card .tipline { display: none; } }
