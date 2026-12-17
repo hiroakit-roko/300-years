@@ -715,6 +715,11 @@ export class View {
     tg.x += (f.x + this.ox - tg.x) * k; tg.z += (f.z + this.oz - tg.z) * k;
     const off = this.camera.position.clone().sub(tg), d = off.length();
     off.multiplyScalar((d + (c.dist - d) * Math.min(1, dt * 0.6)) / d);
+    // 真上からでなく斜めに見下ろす（寄るほど低く。屋根ばかりでなく街並みと人が見える角度へゆっくり寄せる）
+    const sph = this.cineSph ||= new THREE.Spherical(); sph.setFromVector3(off);
+    const want = c.dist < 8 ? 1.02 : c.dist < 12 ? 0.9 : 0.78;
+    sph.phi += (want - sph.phi) * Math.min(1, dt * 0.5);
+    off.setFromSpherical(sph);
     this.camera.position.copy(tg).add(off);
   }
   /** 橋の向き：東西に道か陸があれば 0、南北なら 90度。道（橋）を陸より優先する */
