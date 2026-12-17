@@ -320,6 +320,7 @@ function builtEvents() {
   for (const [i, id] of s.built.splice(0)) {
     const x = i % s.w, y = (i / s.w) | 0, d = B[id];
     view.burst(x, y, d.cat === 'wonder' ? 30 : 14);
+    tell(d.shelter ? 'shelter' : 'built');
     view.build.leave(s, x, y, d.cat === 'wonder' ? 3 : S.buildTime(s, id) > 12 ? 2 : 1);
     if (performance.now() - builtAt > 250) { builtAt = performance.now(); sfx.build(d.cat); sfx.play('build_done', { vol: 0.5, rev: 0.2 }); }
     if (d.cat === 'wonder') { view.fireworks(6); view.direct({ x: x + 0.5, z: y + 0.5 }, 6, 8, 2); }
@@ -335,6 +336,7 @@ function foundEvents() {
     if (camp) sfx.bad(); else if (!sfx.play('discover', { vol: 0.7, rev: 0.3 })) sfx.quest();
     view.burst(e.x, e.y, 22, camp ? '#ff6a5a' : '#ffe9a8');
     pings.push({ x: e.x + 0.5, y: e.y + 0.5, at: performance.now(), c: camp ? '#ff5a4a' : '#ffe08a' });
+    tell(camp ? 'found_camp' : 'found_ruin');
     renderSide();
   }
 }
@@ -1005,7 +1007,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'btnSound') { meta.sound = !meta.sound; writeJSON(META, meta); music.setOn(meta.sound); sfx.setOn(meta.sound); t.textContent = meta.sound ? '🔊' : '🔇'; return; }
   if (d.act && sel) {
     if (d.act === 'close') sel = null;
-    else if (d.act === 'train') { const ok = Bt.train(s, sel.x, sel.y); return after(ok, 'train'); }
+    else if (d.act === 'train') { const hungry = trainHungry(Bt.trainInfo(s)); const ok = Bt.train(s, sel.x, sel.y); if (ok && hungry && (s.hungryAt ?? -99) < s.tick - 60) { s.hungryAt = s.tick; S.log(s, '⚠️', '食料が尽きそうだ。尽きると人が減る', 'bad'); } return after(ok, 'train'); }
     else if (d.act === 'up') { const ok = S.upgrade(s, sel.x, sel.y); if (ok) view.burst(sel.x, sel.y, 12); return after(ok, 'upgrade'); }
     else if (d.act === 'upall') return after(S.upgradeAll(s, s.b[sel.y * s.w + sel.x].id) > 0, 'upgrade');
     else if (d.act === 'demolish') { S.demolish(s, sel.x, sel.y); sfx.boom(); view.burst(sel.x, sel.y, 20, '#8a8478'); sel = null; view.sync(s); renderAll(); save(); }
