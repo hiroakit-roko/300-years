@@ -577,6 +577,32 @@ export class View {
       this.#emit(p, color, 0.22 + Math.random() * 0.2, 0.25 + Math.random() * 0.5, 0.7 + Math.random() * 0.6, 0.3);
     }
   }
+  /** 祭りの提灯：道のタイル（[x,y] の並び）に沿って sec 秒のあいだ灯す。道の向きに合わせて両脇に立てる */
+  lanterns(tiles, sec = 60) {
+    if (this.lant) { this.scene.remove(this.lant.g); this.lant.g.traverse((o) => o.isInstancedMesh && o.dispose()); this.lant = null; }
+    if (!tiles?.length) return 0;
+    const set = new Set(tiles.map(([x, y]) => x + ',' + y)), spots = [];
+    for (const [x, y] of tiles) {
+      // 道が東西に延びていれば南北の縁に、南北なら東西の縁に
+      const ew = set.has((x + 1) + ',' + y) || set.has((x - 1) + ',' + y);
+      for (const sgn of [-1, 1]) spots.push([x + 0.5 + (ew ? 0 : sgn * 0.44), y + 0.5 + (ew ? sgn * 0.44 : 0)]);
+    }
+    const n = spots.length, g = new THREE.Group();
+    this.lantGeo ||= { pole: new THREE.CylinderGeometry(0.008, 0.01, 0.26, 5), lamp: new THREE.SphereGeometry(0.038, 8, 6), halo: new THREE.SphereGeometry(0.085, 8, 6) };
+    const pole = new THREE.InstancedMesh(this.lantGeo.pole, new THREE.MeshStandardMaterial({ color: '#4a3526', roughness: 0.9 }), n);
+    const lamp = new THREE.InstancedMesh(this.lantGeo.lamp, new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true }), n);
+    const halo = new THREE.InstancedMesh(this.lantGeo.halo, new THREE.MeshBasicMaterial({ color: '#ff9a3c', transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }), n);
+    const m = new THREE.Matrix4();
+    spots.forEach(([x, z], i) => {
+      m.makeTranslation(x + this.ox, 0.13, z + this.oz); pole.setMatrixAt(i, m);
+      m.makeScale(1, 1.25, 1).setPosition(x + this.ox, 0.27, z + this.oz); lamp.setMatrixAt(i, m);
+      m.makeTranslation(x + this.ox, 0.27, z + this.oz); halo.setMatrixAt(i, m);
+    });
+    g.add(pole, lamp, halo); g.scale.y = 0.01;
+    this.scene.add(g);
+    this.lant = { g, lamp, halo, life: sec, age: 0, n };
+    return n;
+  }
   /** 屋根の上に舞う紙吹雪（小さく、色とりどり。煙に見えない大きさ） */
   cheer(x, y, n = 16) {
     const p = new THREE.Vector3(), cols = ['#ff5d73', '#ffd166', '#ffffff', '#7bdff2', '#ff9ecb', '#9be564'];
@@ -948,6 +974,15 @@ export class View {
       }
       this.rain.position.set(tg.x, 0, tg.z); this.snow.position.set(tg.x, 0, tg.z);
       this.rain.material.opacity = this.wetK * 0.5; this.snow.material.opacity = this.wetK * 0.95;
+    }
+    if (this.lant) {
+      const L = this.lant; L.age += dt; L.life -= dt;
+      // 立ち上がり、最後の3秒で縮んで片付く。夜ほど明るく、ゆらゆら瞬く
+      L.g.scale.y = Math.max(0.01, Math.min(1, L.age / 0.8, L.life / 3));
+      const nt = this.night || 0;
+      L.lamp.material.color.setHSL(0.085, 1, 0.56 + 0.1 * nt + Math.sin(this.time * 5.3) * 0.03);
+      L.halo.material.opacity = (0.12 + 0.4 * nt) * (0.85 + Math.sin(this.time * 3.1) * 0.15);
+      if (L.life <= 0) { this.scene.remove(L.g); L.g.traverse((o) => o.isInstancedMesh && o.dispose()); this.lant = null; }
     }
     if (this.bolts) for (let i = this.bolts.length - 1; i >= 0; i--) { const q = this.bolts[i]; q.life -= dt; q.m.material.opacity = Math.min(1, Math.max(0, q.life / 0.25)) * (Math.random() < 0.25 ? 0.5 : 1); if (q.life <= 0) { this.scene.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); this.bolts.splice(i, 1); } }
     // 虹：昼に雨が上がると、しばらく空にかかる

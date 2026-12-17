@@ -606,6 +606,9 @@ function parade() {
   const n = view.ambient.parade(s);
   if (!n) return 0;
   view.direct(view.ambient.lastParade, 5.5, 22, 1);
+  // 通り道に提灯。行列が歩き終えるころまで（道が長いほど長く）
+  const rt = view.ambient.lastRoute || [];
+  view.lanterns(rt.map((i) => [i % s.w, (i / s.w) | 0]), Math.min(90, 20 + rt.length * 5.5));
   const seen = new Set();
   for (const i of view.ambient.lastRoute || []) {
     const x = i % s.w, y = (i / s.w) | 0;
