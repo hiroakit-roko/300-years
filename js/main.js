@@ -64,6 +64,7 @@ function defChips(def) {
   if (def.id === 'mine') out.push('🔶+50%');
   out.push(...S.fxChips(def.fx));
   /* 弱い災害：青い枠のマスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
+  if (!def.road && !def.bridge && !def.site && def.cost) out.push(`⏳${S.buildTime(s, def.id)}`);   /* 建てるのにかかる秒数（職人が歩く時間は別） */
   if (def.shelter) out.push(`⛑️${def.shelter}`);
   if (def.levee) out.push('<span class="rk"><i></i>✖</span>');
   else if (!def.road && !def.bridge && !def.wall && def.need == null && !def.water) out.push('<span class="rk"><i></i>🌊</span>');
