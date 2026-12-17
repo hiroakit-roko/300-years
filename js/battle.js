@@ -353,6 +353,13 @@ export function covered(s, u) {
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const nb = s.b[ny * s.w + nx]; if (nb && B[nb.id].wall) return true; }
   return false;
 }
+/** 飛び道具の兵は、山のとなり（斜めも）にいると高台から撃つ：射程 +1（物陰とは重ならず、どちらか一方） */
+export function highGround(s, u) {
+  if (roleOf(u.type) !== 'ranged') return false;
+  const x = Math.floor(u.x), y = Math.floor(u.y);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; if (s.terrain[ny * s.w + nx] === T.MOUNTAIN) return true; }
+  return false;
+}
 export function hurtUnit(s, u, dmg) {
   if (roleOf(u.type) === 'melee') dmg *= ROLE.melee.guard;
   else if (covered(s, u)) dmg *= ROLE.ranged.cover;
@@ -584,7 +591,7 @@ export function step(s, dt) {
       if (!tf && !tc) { u.tgt = null; u.path = null; u.post = [u.x, u.y]; }
       else {
         const gx = tf ? tf.x : tc.x + 0.5, gy = tf ? tf.y : tc.y + 0.5;
-        if (Math.hypot(gx - u.x, gy - u.y) <= def.r + (covered(s, u) ? ROLE.ranged.reach : 0) + (tc ? 0.45 : 0)) u.path = null;
+        if (Math.hypot(gx - u.x, gy - u.y) <= def.r + (covered(s, u) || highGround(s, u) ? ROLE.ranged.reach : 0) + (tc ? 0.45 : 0)) u.path = null;
         else { u.rp = (u.rp || 0) - dt; if (u.rp <= 0) { u.rp = 0.7; u.path = findPath(s, u.x, u.y, gx, gy); } }
       }
     }
@@ -604,7 +611,7 @@ export function step(s, dt) {
       if (walk(s, u, u.path[0][0], u.path[0][1], def.sp, dt)) u.path.shift();
       continue;
     }
-    const cov = covered(s, u) ? ROLE.ranged.reach : 0;
+    const cov = covered(s, u) || highGround(s, u) ? ROLE.ranged.reach : 0;
     let f = tf || (tc ? null : nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8 + cov)));
     let camp = tc;
     if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 };

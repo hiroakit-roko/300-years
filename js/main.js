@@ -110,7 +110,7 @@ function defChips(def) {
   if (S.CROWD.ids.includes(def.id)) out.push(`<span class="rk">${def.icon}${def.icon} ⭕2 −20%</span>`);   /* 近くに同じ建物があると獲物を分け合う */                              /* 水辺からつなぐ */
   if (def.tw) out.push('<span class="rk">🧱🎯+</span>');
   if (def.tw) out.push('<span class="rk">🗼✖️🗼→🐢</span>');                                 /* 射程を重ねると十字砲火で敵の足が止まる */                                     /* 壁のとなりで射程が伸びる */
-  if (def.gar && Bt.roleOf(def.gar) === 'ranged') out.push('<span class="rk">🧱🎯+1</span>');  /* 壁のとなりで物陰から撃つ */
+  if (def.gar && Bt.roleOf(def.gar) === 'ranged') out.push('<span class="rk">🧱⛰️🎯+1</span>');  /* 壁のとなりで物陰から撃つ */
   return out;
 }
 
@@ -189,7 +189,7 @@ function renderArmy() {
   if (one) {
     const hero1 = one.type === 'hero', df = hero1 ? Bt.tribeOf(s) : UNITS[one.type], dmg = hero1 ? df.dmg * Bt.BAND : Bt.unitDmg(s, one.type);
     chips.push(`❤️${fmt(Math.max(0, one.hp))}/${fmt(hpMax)}`, `⚔️${fmt(dmg)}`, df.r > 1 ? `🎯${df.r.toFixed(1)}` : '🗡️近接', `👟${(hero1 ? Math.max(UNITS.hero.sp, df.sp) : df.sp).toFixed(1)}`);
-    if (!hero1 && Bt.roleOf(one.type)) { const ro = Bt.roleOf(one.type), R = ROLE[ro]; chips.push(`<span data-tip="role:${ro}">${R.icon} ${R.name}${Bt.covered(s, one) ? ' 🧱' : ''}</span>`); }
+    if (!hero1 && Bt.roleOf(one.type)) { const ro = Bt.roleOf(one.type), R = ROLE[ro]; chips.push(`<span data-tip="role:${ro}">${R.icon} ${R.name}${Bt.covered(s, one) ? ' 🧱' : Bt.highGround(s, one) ? ' ⛰️' : ''}</span>`); }
     if (!hero1 && Bt.vet(s, one.type) > 1) chips.push(`🎖️×${Bt.vet(s, one.type).toFixed(1)}`);
     if (one.home != null && s.b[one.home]) chips.push(`${B[s.b[one.home].id].icon} ${B[s.b[one.home].id].name}`);
     chips.push(one.down ? '💫 倒れている' : one.explore ? '🧭 探索中' : one.act === 'attack' && !(one.drill > 0) ? '⚔️ 戦闘中' : one.act === 'walk' && one.path ? '🚶 移動中' : one.drill > 0 ? '🎯 稽古' : '⛺ 待機');
@@ -1273,7 +1273,7 @@ function hintText(key) {
     const k = key.slice(4), r = RES[k];
     return `<b>${r.icon} ${r.name}</b>${k === 'know' ? '' : `<small>上限 ${fmt(s.st.store)}</small>`}<p>${r.tip}</p>${k !== 'know' && s.res[k] >= s.st.store - 0.5 ? '<p class="ng">上限に達している。使うか、🛣️ の貯蔵庫を建てよう。</p>' : ''}${s.st.keep[k] ? `<p>維持費 -${fmtRate(s.st.keep[k])}/秒</p>` : ''}`;
   }
-  if (key.startsWith('role:')) { const R = ROLE[key.slice(5)]; return `<b>${R.icon} ${R.name}</b><p>${{ melee: '受ける傷が 3/4 になる。前に立たせて、後ろの兵を守る。', ranged: '離れて撃つ。壁・門のとなりに立つと物陰から撃てる（🧱）：射程 +1、受ける傷が 6 割になる。', mounted: '飛び道具を使う敵に 1.6 倍の傷を与える。', siege: '敵の拠点に 2.5 倍。当たったまわりの敵にも半分の傷。' }[key.slice(5)]}</p>`; }
+  if (key.startsWith('role:')) { const R = ROLE[key.slice(5)]; return `<b>${R.icon} ${R.name}</b><p>${{ melee: '受ける傷が 3/4 になる。前に立たせて、後ろの兵を守る。', ranged: '離れて撃つ。壁・門のとなりに立つと物陰から撃てる（🧱）：射程 +1、受ける傷が 6 割になる。山のとなりに立つと高台から撃てる（⛰️）：射程 +1。', mounted: '飛び道具を使う敵に 1.6 倍の傷を与える。', siege: '敵の拠点に 2.5 倍。当たったまわりの敵にも半分の傷。' }[key.slice(5)]}</p>`; }
   if (key === 'hero') return `<b>🧑‍🔬 主人公</b><p>${UNITS.hero.tip}</p><p>押すと選択（H キー）。</p>`;
   if (key === 'army') return `<b>⚔️ 兵</b><p>${TIPS.army}</p><p>押すと全員を選択（G キー）。</p>`;
 if (key === 'raid') return '<b>☠️ 敵の拠点</b><p>壊すまで敵を送り続ける。放っておくほど強くなる（▲）。兵と主人公を送って壊すと金が手に入る。</p><p>敵は壁を避けてすき間や道を通り、ふさがれると壊しにくる。家を壊されると住民を失い、集落に取りつかれると資源と人をさらわれる。</p><p>押すと拠点を映す。</p>';
