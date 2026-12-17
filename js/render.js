@@ -698,7 +698,7 @@ export class View {
     for (const m of list) {
       const k = m.x.toFixed(2) + ',' + m.y.toFixed(2); keep.add(k);
       let g = M.get(k);
-      if (!g) { g = createMemento('slab'); g.userData.sc = 1.6; g.userData.st = -1; g.position.set(m.x + this.ox, 0.02, m.y + this.oz); g.rotation.y = (m.x * 7.3 + m.y * 3.1) % 6.28; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.scene.add(g); M.set(k, g); }
+      if (!g) { g = createMemento('slab'); g.userData.sc = 1.6; g.userData.st = -1; g.position.set(m.x + this.ox, 0.02, m.y + this.oz); g.rotation.y = Math.atan2(this.s.cx + 0.5 - m.x, this.s.cy + 0.5 - m.y) + ((m.x * 7.3 + m.y * 3.1) % 0.5) - 0.25; /* 絵の面を集落のほうへ */ g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.scene.add(g); M.set(k, g); }
       if (g.userData.st !== m.st) { if (g.userData.st >= 0) g.userData.grow = 0.5; g.userData.st = m.st; g.userData.setStage?.(m.st); }
     }
     for (const [k, g] of M) if (!keep.has(k)) { this.scene.remove(g); M.delete(k); }
