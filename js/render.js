@@ -331,7 +331,7 @@ export class View {
       const g = c.getContext('2d');
       g.fillStyle = 'rgba(20,24,32,.82)';
       g.beginPath(); g.arc(48, 48, 44, 0, 7); g.fill();
-      g.strokeStyle = '#ff6b6b'; g.lineWidth = 6; g.stroke();
+      g.strokeStyle = emoji === '🌥️' ? '#8aa0c0' : '#ff6b6b'; g.lineWidth = 6; g.stroke();   /* 日陰は警告ではないので、輪を灰青にする */
       g.font = '50px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(emoji, 48, 52);
       const t = new THREE.CanvasTexture(c);
@@ -444,7 +444,7 @@ export class View {
         if (m.icon) { m.g.remove(m.icon); m.icon = null; }
         if (why) {
           m.icon = new THREE.Sprite(this.#icon(why));
-          m.icon.scale.setScalar(0.42);
+          m.icon.scale.setScalar(why === '🌥️' ? 0.3 : 0.42);
           m.iy = m.id === 'center' ? (m.g.userData.height || 1.6) + 0.35 : 1.2; m.icon.position.y = m.iy; if (m.id === 'center') m.icon.position.set(-0.5, m.iy, -0.5);   /* 集落は背が高いので、てっぺんの上に出す */
           m.icon.renderOrder = 5;
           m.g.add(m.icon);
