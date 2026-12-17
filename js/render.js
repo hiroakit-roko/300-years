@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASONS, SEASON_TICKS } from './data.js';
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
-import { terrR, inTerr, windOf } from './sim.js';
+import { terrR, inTerr, windOf, DISTRICT } from './sim.js';
 import { Ambient } from './ambient.js';
 import { Stage } from './stage.js';
 import { WarView } from './warview.js';
@@ -337,6 +337,9 @@ export class View {
   /** 建物・地形の差分反映 */
   sync(s, instant) {
     this.wind = windOf(s);
+    { const m4 = new THREE.Matrix4(), col = new THREE.Color(); let n = 0;
+      for (let i = 0; i < s.b.length && n < 400; i++) { const b = s.b[i]; if (!b || !b.dist) continue; m4.makeTranslation((i % s.w) + 0.5 + this.ox, 0, ((i / s.w) | 0) + 0.5 + this.oz); this.pave.setMatrixAt(n, m4); this.pave.setColorAt(n, col.set(DISTRICT[b.dist.k].color)); n++; }
+      this.pave.count = n; this.pave.instanceMatrix.needsUpdate = true; if (this.pave.instanceColor) this.pave.instanceColor.needsUpdate = true; }
     this.s = s;
     if (s.mapVer !== this.mapVer) {
       this.mapVer = s.mapVer;
@@ -438,6 +441,9 @@ export class View {
     /* 洪水で浸かるマスの印（建てる道具を持っている間だけ） */
     this.risk = new THREE.InstancedMesh(new THREE.RingGeometry(0.3, 0.42, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#58b7ff', transparent: true, opacity: 0.75, depthWrite: false }), 600);
     this.risk.count = 0; this.risk.renderOrder = 3; this.risk.frustumCulled = false; this.risk.position.y = 0.045; this.scene.add(this.risk);
+    /* 街区の石畳：街になった建物の足もとに色のついた敷石 */
+    this.pave = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.34, 1.34).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }), 400);
+    this.pave.count = 0; this.pave.renderOrder = 1; this.pave.frustumCulled = false; this.pave.position.y = 0.03; this.scene.add(this.pave);
     // 住環境の影響表示（範囲の枠と、影響を受ける住居のマーカー）
     // 住みやすさの色分け（空き地1マスに1枚）
     this.heat = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.68, depthWrite: false }), 4096);

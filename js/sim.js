@@ -356,6 +356,26 @@ const usesRoad = (def) => !def.road && !def.wall && !def.tw && !def.fixed && (de
 export const heroOf = (s) => (s.units || []).find((u) => u.type === 'hero' && !u.down);
 export const season = (s) => Math.floor(s.tick / SEASON_TICKS) % 4;
 const nearB = (s, x, y, id, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.b[ny * s.w + nx]?.id === id && Math.hypot(dx, dy) <= r + 0.3) return true; } return false; };
+/** 街区：同じ働きの建物が 3 軒以上つながると街になり、産出が上がる（3 軒 +15%、5 軒 +30%） */
+export const DISTRICT = { know: { icon: '🎓', name: '学術街', color: '#6fa8ff' }, gold: { icon: '🏪', name: '市場通り', color: '#ffc94a' }, craft: { icon: '🏭', name: '工業区', color: '#c98a5a' } };
+export const DISTRICT_AT = [[5, 0.3], [3, 0.15]];
+export const districtKey = (def) => (!def || def.fixed || def.cat === 'wonder' || !def.prod ? null : def.prod.know ? 'know' : def.prod.gold ? 'gold' : def.cat === 'material' || def.pollution > 0 ? 'craft' : null);
+/** (x,y) に def があるとしたときの街区 { k, n, add }（街でなければ null） */
+export function districtOf(s, def, x, y) {
+  const k = districtKey(def);
+  if (!k) return null;
+  const seen = new Set([y * s.w + x]), q = [y * s.w + x];
+  for (let h = 0; h < q.length && seen.size < 8; h++) {
+    const i = q[h], cx = i % s.w, cy = (i / s.w) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy, j = ny * s.w + nx;
+      if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || seen.has(j) || !s.b[j] || districtKey(B[s.b[j].id]) !== k) continue;
+      seen.add(j); q.push(j);
+    }
+  }
+  const tier = DISTRICT_AT.find(([n]) => seen.size >= n);
+  return tier ? { k, n: seen.size, add: tier[1] } : null;
+}
 export function siteInfo(s, def, x, y) {
   let need = 0, bonus = 0, ore = 0, nF = 0, nM = 0, nW = 0, nB = 0;
   eachAdj(s, x, y, (i) => {
@@ -388,10 +408,12 @@ export function siteInfo(s, def, x, y) {
     if (R.waterfront && def.housing && nW > 0) m *= 1.3;
     if (R.compact) m *= nB >= 4 ? 1.2 : nB === 0 ? 0.9 : 1;
   }
+  const dist = districtOf(s, def, x, y);
+  if (dist) m *= 1 + dist.add;
   const h = heroOf(s);
   const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
   if (led) m *= 1.25;
-  return { ok: def.need == null || need > 0, m, rd, rdd, led };
+  return { ok: def.need == null || need > 0, m, rd, rdd, led, dist };
 }
 
 // ---------- 集計 ----------
@@ -417,7 +439,7 @@ export function recalc(s) {
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
     if (inTerr(s, i % s.w, (i / s.w) | 0)) delete b.out; else b.out = 1;
-    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led;
+    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
     if (def.power < 0) powerD -= def.power;
