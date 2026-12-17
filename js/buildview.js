@@ -1,6 +1,8 @@
 // 建設の描画：集落の中心から敷地へ歩く職人を置いて動かすだけ（モデルは Astra の construct.js）
 import * as THREE from 'three';
 import { createBuilder } from './construct.js';
+import { createBuilder2 } from './people4.js';   /* Astra 6.3 作 */
+const builder2 = (id) => createBuilder2(id) || createBuilder(id);
 
 export const eraKind = (era) => (era < 1 ? 'primitive' : era < 2 ? 'classical' : era < 4 ? 'medieval' : era < 5 ? 'industrial' : era < 6 ? 'modern' : 'future');
 
@@ -11,7 +13,7 @@ export class BuildView {
   leave(s, x, y, n = 1) {
     this.back ||= []; if (this.back.length > 8) return;
     const kind = 'builder_' + eraKind(s.era), men = [];
-    for (let k = 0; k < n; k++) { const m = createBuilder(kind); m.scale.setScalar(1.9); this.g.add(m); men.push(m); }
+    for (let k = 0; k < n; k++) { const m = builder2(kind); m.scale.setScalar(1.9); this.g.add(m); men.push(m); }
     this.back.push({ men, f: 0, x, y });
   }
   update(dt, s, ox, oz) {
@@ -26,7 +28,7 @@ export class BuildView {
       if (!c) {
         // 高い建物ほど人数が多い（1〜3人）。少しずつ間をあけて一列で歩く
         const n = b.need > 30 ? 3 : b.need > 12 ? 2 : 1, men = [];
-        for (let k = 0; k < n; k++) { const m = createBuilder(kind); m.scale.setScalar(1.9); this.g.add(m); men.push(m); }
+        for (let k = 0; k < n; k++) { const m = builder2(kind); m.scale.setScalar(1.9); this.g.add(m); men.push(m); }
         c = { men, f: 0, x: i % s.w, y: (i / s.w) | 0 }; this.crews.set(i, c);
       }
       const want = 1 - Math.max(0, b.walk) / b.walk0;

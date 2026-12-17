@@ -8,6 +8,8 @@ import { inTerr } from './sim.js';
 
 import { createActor2, createHeroScene2, createHeroKeepsake2 } from './life2.js';   /* Astra 6.3 作：等身と丸みのある住民・動物・主人公 */
 import { createActor3 } from './life3.js';   /* Astra 6.3 作：乗り物・船・鳥・飛行機 */
+import { createParade2 } from './people4.js';   /* Astra 6.3 作：行列と職人 */
+const parade2 = (id) => createParade2(id) || createParade(id);
 const actor = (id) => createActor2(id) || createActor3(id) || createActor(id);
 
 const rnd = Math.random;
@@ -122,7 +124,7 @@ export class Ambient {
       if (!a) return;
       a.slot = 'land';
       this.g.remove(a.obj);
-      a.obj = createParade(id); a.obj.scale.setScalar(0.01); this.g.add(a.obj);
+      a.obj = parade2(id); a.obj.scale.setScalar(0.01); this.g.add(a.obj);
       a.parade = id; a.speed = 0.2; a.sc = 1.25;
       a.road = true; a.rt = far; a.prev = null; a.off = 0; a.go = false; a.wait = k * 2.6; a.until = this.t + 40 + route.length * 6;   // 道の長さぶん歩ききれるだけ
       a.x = (far % s.w) + 0.5; a.z = ((far / s.w) | 0) + 0.5;
