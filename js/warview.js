@@ -105,7 +105,7 @@ export class WarView {
     for (const o of list) {
       let e = this.ents.get(o.uid);
       if (e && e.type !== o.type) { this.g.remove(e.obj, e.base); e.bar.dispose(this.g); e = null; }
-      if (!e) { e = this.#make(o, foe); this.ents.set(o.uid, e); }
+      if (!e) { e = this.#make(o, foe); e.born = this.t; this.ents.set(o.uid, e); }
       seen.add(o.uid);
       const obj = e.obj, x = o.x + ox, z = o.y + oz;
       let df = (o.a ?? e.rot) - e.rot;
@@ -116,7 +116,9 @@ export class WarView {
       obj.rotation.y = e.rot;
       /* 引くほど大きく描く（最大1.7倍）。寄ったときは元の大きさ */
       const zf = this.zf ?? 1;
-      obj.scale.setScalar(e.sc * zf);
+      /* 出てきたとき：小さいところから、少し行きすぎてから元の大きさへ */
+      const age = (this.t - e.born) / 0.45, pop = age >= 1 || !(this.t > 1) ? 1 : 1 + 2.7 * Math.pow(age - 1, 3) + 1.7 * Math.pow(age - 1, 2);
+      obj.scale.setScalar(e.sc * zf * Math.max(0.05, pop));
       if (!foe && o.type !== 'hero') { const h = this.hero; e.base.material = h && Math.hypot(h.x - o.x, h.y - o.y) <= LEAD_R ? BASE_MAT.led : BASE_MAT.unit; }
       e.base.position.set(x, FOES[o.type]?.fly ? 0.03 : 0.028, z); e.base.scale.setScalar((BIG[o.type] ? 1.5 : 1) * (0.8 + zf * 0.5)); e.base.visible = !o.down;
       const act = o.down ? 'idle' : o.act || 'idle';
