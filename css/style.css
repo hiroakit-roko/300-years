@@ -410,3 +410,7 @@ body.flashing #top, body.flashing #side, body.flashing #toasts, body.flashing #a
 body.cine #dis { display: none; }
 
 @media (max-width: 720px) { #dis { top: 44%; left: auto; right: 8px; align-items: flex-end; } #dis button { padding: 4px 10px 4px 7px; font-size: 12px; } }
+
+.rk { display: inline-flex; align-items: center; gap: 3px; opacity: 0.9; }
+.rk i { width: 11px; height: 11px; border: 2px solid #58b7ff; border-radius: 2px; box-sizing: border-box; display: inline-block; }
+.rk i.no { border-style: dashed; border-color: #8a8f99; }

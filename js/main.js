@@ -62,6 +62,10 @@ function defChips(def) {
   if (def.id === 'farm' || def.id === 'gatherer') out.push('🌼+50%');
   if (def.id === 'mine') out.push('🔶+50%');
   out.push(...S.fxChips(def.fx));
+  /* 弱い災害：青い枠のマスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
+  if (!def.road && !def.bridge && !def.wall && def.need == null && !def.water) out.push('<span class="rk"><i></i>🌊</span>');
+  if (def.id === 'farm' || def.id === 'gatherer' || def.id === 'mill') out.push('<span class="rk"><i class="no"></i>🏜️</span>');
+  if (def.housing && !def.fixed) out.push('<span class="rk">💧✖🤒</span>');
   return out;
 }
 
