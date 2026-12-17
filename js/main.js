@@ -447,7 +447,7 @@ function renderCrisis() {
     el.classList.toggle('soon', c.live || c.left < 40); el.dataset.gate = c.gates[0] ? `${c.gates[0].x},${c.gates[0].y}` : '';
     return;
   }
-  setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b>${c.def.name}</b><span class="${c.ok ? 'ok' : 'ng'}">${c.icon} ${fmt(c.val)} ${c.less ? '≤' : '/'} ${fmt(c.need)}</span></div><div class="bar"><i style="width:${p}%"></i></div></div><span class="left">⏳${c.left}</span>`);
+  setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b>${c.def.name}</b><span class="${c.ok ? 'ok' : 'ng'}">${c.hint ? c.hint : `${c.icon} ${fmt(c.val)}${c.live && !c.less ? '' : ` ${c.less ? '≤' : '/'} ${fmt(c.need)}`}`}</span></div><div class="bar"><i style="width:${p}%"></i></div></div><span class="left">⏳${c.left}</span>`);
   el.classList.toggle('soon', c.left < 40 && !c.ok);
 }
 
@@ -724,7 +724,7 @@ const TUT = [
   { text: '時間の進む速さはここで変えられる。▶▶ を押してみよう（Space キーで一時停止）。', go: () => '#speed [data-sp="3"]', done: () => speed >= 3 },
   { text: '💡知識が貯まったら 🔬 を開いて技術を研究しよう。まずは「石器」。新しい建物が解放される。', go: () => ($('#tech').hidden ? '#btnTech' : '#tree [data-tech="tools"]'), done: () => !!s.techs.tools },
   { text: '解放された「伐採所」を建てよう。森の隣にしか置けない。木材はほとんどの建設に使う。', go: () => (!$('#tech').hidden ? '#tech [data-close]' : buildStep('material', 'woodcutter')()), count: 'woodcutter' },
-  { text: '画面上の帯は迫っている災厄。⏳が 0 になるまでに条件（ここでは食料の備蓄）を満たせば被害を受けない。', go: () => '#crisis' },
+  { text: '画面上の帯は迫っている災厄。⏳が 0 になると集落じゅうが吹雪に覆われ、建物がほとんど働かなくなる。食料を蓄え、🔥 焚き火を建物のそばに置いて備えよう。', go: () => '#crisis' },
   { text: 'ここが次の時代までの進み具合。技術を研究するとポイント（🔬）がたまり、そろうと自動で次の時代へ進む。進むたびに特性を1つ選べる。', go: () => '#btnEra' },
   { text: '📜 は依頼。達成すると報酬がもらえる。何を建てるか迷ったときの目安にもなる。', go: () => '#quest' },
   { text: '働き手が足りないときは、分野ごとに ⏸停止 / ▶通常 / ⏩残業 を切り替えて人手を回せる。', go: () => (cat !== 'food' ? '#cats [data-cat="food"]' : '#work') },

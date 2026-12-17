@@ -701,6 +701,8 @@ export function crisisInfo(s) {
     const h = s.horde, live = !!(h && h.n), dirs = (c.from || []).map((g) => DIR8[(Math.round(Math.atan2(g.y - s.cy, g.x - s.cx) / (Math.PI / 4)) + 8) % 8]).join('');
     return { def, icon: '👹', horde: true, live, dirs, gates: c.from || [], need: live ? h.n : 0, val: live ? (h.left ?? h.n) : 0, ok: false, left: live ? Math.max(0, h.until - s.tick) : Math.max(0, c.at - s.tick), total: live ? def.horde.time : def.delay };
   }
+  if (def.board && s.ordeal && s.ordeal.live) { const o = s.ordeal; return { def, icon: o.k === 'plague' ? '⚰️' : '🍖', board: true, live: true, need: o.need, val: o.val, ok: !!o.ok, left: o.left, total: o.total, less: o.k === 'plague' }; }
+  if (def.board === 'plague') return { def, icon: '⛲', hint: '⛲🧑‍🔬', need: 0, val: 0, ok: false, left: Math.max(0, c.at - s.tick), total: def.delay };   /* 予告のあいだ：備えになるもの（井戸と科学者） */
   let need, val;
   switch (def.stat) {
     case 'food': need = Math.ceil((def.base + def.per * s.pop) * d); val = Math.floor(s.res.food); break;
@@ -724,7 +726,12 @@ function resolveCrisis(s) {
     if (!s.horde) { s.horde = { want: true }; return; }
     if (!s.horde.done) return;
   }
+  if (CRISES[s.crises[0].i].board) {   /* 大寒波・黒死病も盤面で決着する（起こすのは disaster.js） */
+    if (!s.ordeal) { s.ordeal = { i: s.crises[0].i, k: CRISES[s.crises[0].i].board, want: true }; return; }
+    if (!s.ordeal.done) return;
+  }
   const ci = crisisInfo(s), def = ci.def;
+  if (def.board) { ci.ok = s.ordeal.done === 'ok'; ci.val = s.ordeal.val; ci.need = s.ordeal.need; s.ordeal = null; }
   if (def.horde) { ci.ok = s.horde.done === 'ok'; ci.need = s.horde.n || 0; ci.val = ci.need - (s.horde.left || 0); s.horde = null; }
   s.crises.shift();
   const res = { type: 'crisis', i: CRISES.indexOf(def), ok: ci.ok, val: ci.val, need: ci.need, loss: [] };
@@ -824,7 +831,7 @@ export function pendingView(s) {
     return { type: 'event', icon: e.icon, title: e.name, desc: e.desc, bad: e.bad, options: e.opts(s).map((o) => ({ label: o.label, icon: o.icon, give: o.give, get: o.get, can: o.can })) };
   }
   const c = CRISES[p.i];
-  return { type: 'crisis', icon: c.icon, title: c.name, desc: c.desc, ok: p.ok, stat: c.horde ? '👹' : STAT_ICON[c.stat], val: p.val, need: p.need, loss: p.loss, options: [{ icon: p.ok ? '✔' : '✖', can: true }] };
+  return { type: 'crisis', icon: c.icon, title: c.name, desc: c.desc, ok: p.ok, stat: c.horde ? '👹' : c.board === 'plague' ? '⚰️' : STAT_ICON[c.stat], val: p.val, need: p.need, loss: p.loss, options: [{ icon: p.ok ? '✔' : '✖', can: true }] };
 }
 export function choose(s, idx) {
   const p = s.pend[0];

@@ -6,7 +6,7 @@
 //   疫病   家から隣の家へうつる。井戸のそば・病院のそばにはうつらない。主人公がそばにいれば早く治る
 //   干ばつ 水辺から離れた畑と採集場の産出が落ちる
 //   吹雪   冬だけ。雪雲の下の建物は産出が落ち、兵は傷む
-import { BUILDINGS as B, TERRAIN as T, DIFFS } from './data.js';
+import { BUILDINGS as B, TERRAIN as T, DIFFS, CRISES } from './data.js';
 import { recalc, log, terrR, inTerr, season, heroOf } from './sim.js';
 import { hurtBld, hurtUnit, ignite, watered, bldMaxHp } from './battle.js';
 
@@ -29,6 +29,10 @@ const tileB = (s, x, y) => (x < 0 || y < 0 || x >= s.w || y >= s.h ? null : s.b[
 const isHouse = (b) => b && B[b.id].housing && !B[b.id].fixed;
 const waterNear = (s, x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.terrain[ny * s.w + nx] === T.WATER && !s.b[ny * s.w + nx]) return Math.max(Math.abs(dx), Math.abs(dy)); } return 0; };
 function eachB(s, fn) { for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b) fn(b, i % s.w, (i / s.w) | 0, i); } }
+/** 火のそば（焚き火・発電所から 2 マス以内）は吹雪でも凍らない */
+export const WARM_R = 2;
+const HEAT = { campfire: 1, coalplant: 1, fusion: 1 };
+export function warm(s, x, y) { for (let dy = -WARM_R; dy <= WARM_R; dy++) for (let dx = -WARM_R; dx <= WARM_R; dx++) { const b = tileB(s, x + dx, y + dy); if (b && HEAT[b.id] && Math.hypot(dx, dy) <= WARM_R + 0.3) return true; } return false; }
 /** 避難所が届いているか */
 export const SHELTER_R = 3;
 export function sheltered(s, x, y) { for (let dy = -SHELTER_R; dy <= SHELTER_R; dy++) for (let dx = -SHELTER_R; dx <= SHELTER_R; dx++) { const b = tileB(s, x + dx, y + dy); if (b && B[b.id].shelter && Math.hypot(dx, dy) <= SHELTER_R + 0.5) return true; } return false; }
@@ -231,7 +235,7 @@ const STEP = {
     d.hitAt = 1;
     const on = d.t < d.life - 1.2;
     let ch = false;
-    eachB(s, (b, x, y) => { const c = on && Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) <= d.r; if (!!b.cold !== c) { if (c) b.cold = 1; else delete b.cold; ch = true; } if (c && b.fire) b.fire = Math.min(b.fire, 1); });
+    eachB(s, (b, x, y) => { const c = on && Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) <= d.r && !warm(s, x, y); if (!!b.cold !== c) { if (c) b.cold = 1; else delete b.cold; ch = true; } if (c && b.fire) b.fire = Math.min(b.fire, 1); });
     for (const u of s.units || []) if (on && !u.down && u.type !== 'hero' && Math.hypot(u.x - d.x, u.y - d.y) <= d.r) hurtUnit(s, u, 2 * Math.pow(s.era + 1, 1.6));
     if (ch) recalc(s);
   },
@@ -246,8 +250,34 @@ function end(s, d) {
 }
 
 /** dt 秒ぶん災害を進める（ゲーム内の秒） */
+/** 時代の危機のうち、盤面で起きるもの（大寒波・黒死病）。sim.js が s.ordeal を立て、ここで起こして決着を付ける */
+function ordeal(s) {
+  const o = s.ordeal;
+  if (!o || o.done) return;
+  const def = CRISES[o.i];
+  if (o.want) {
+    o.want = false;
+    let d = null;
+    if (o.k === 'blizzard') d = { x: s.cx + 0.5, y: s.cy + 0.5, vx: 0, vy: 0, r: terrR(s) + 3, life: def.time, hitAt: 0, big: true };
+    else if (o.k === 'plague') {
+      const c = []; eachB(s, (b, x, y, i) => { if (isHouse(b) && !watered(s, x, y)) c.push(i); });
+      if (c.length) { const sick = {}; for (let k = 0; k < Math.min(def.seeds, c.length); k++) sick[c.splice(Math.floor(rnd() * c.length), 1)[0]] = 16; d = { sick, done: {}, life: def.time, tickAt: 0, dead: 0, x: s.cx, y: s.cy, big: true }; }
+    }
+    if (!d) { o.done = 'ok'; o.val = 0; o.need = 0; return; }
+    d.k = o.k; d.uid = (s.uid = (s.uid || 1) + 1); d.t = 0;
+    s.dis.push(d); o.uid = d.uid; o.total = def.time; o.live = true;
+    log(s, def.icon, def.name, 'bad');
+    events.push({ t: 'start', k: o.k, d, big: true });
+  }
+  const d = s.dis.find((q) => q.uid === o.uid);
+  if (o.k === 'blizzard') { if (s.starving) o.starved = true; o.val = Math.floor(s.res.food); o.need = 0; o.ok = !o.starved; }
+  else { if (d) o.dead = d.dead || 0; o.val = o.dead || 0; o.need = def.maxDead; o.ok = o.val <= o.need; }
+  o.left = d ? Math.ceil(Math.max(0, d.life - d.t)) : 0;
+  if (!d) { o.done = o.ok ? 'ok' : 'fail'; o.live = false; }
+}
 export function step(s, dt) {
   s.dis ||= [];
+  ordeal(s);
   s.disIn ??= DIS_TIME.first;
   s.disIn -= dt;
   if (s.disIn <= 0) {

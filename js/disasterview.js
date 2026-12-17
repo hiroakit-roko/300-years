@@ -43,6 +43,7 @@ export class DisasterView {
         o.m.userData.animate(t, clamp(d.t / d.warn) * clamp(left / 3) * (0.55 + 0.45 * (d.pow ?? 1)));
       } else if (d.k === 'blizzard') {
         o.m ||= add('blizzard');
+        if (d.big && !o.big) { o.big = true; o.m.scale.set(1.9, 1.5, 1.9); }   /* 大寒波：領土を覆う大きな吹雪 */
         o.m.position.set(d.x + ox, 0, d.y + oz);
         o.m.userData.animate(t, clamp(d.t / 3) * clamp(left / 3));
       } else if (d.k === 'quake') {
