@@ -325,6 +325,13 @@ function tell(key) {
 /* 建設現場の音：時代ごとの道具（音がまだ無い鍵は金づちで代える） */
 const BUILD_SND = [['hammer'], ['hammer', 'build_chisel'], ['hammer', 'build_chisel', 'build_rope'], ['hammer', 'build_chisel', 'build_rope'], ['hammer', 'build_steam', 'build_rivet'], ['build_rivet', 'build_ratchet', 'hammer'], ['build_ratchet', 'build_servo', 'build_rivet'], ['build_servo', 'build_servo', 'build_ratchet']];
 let buildSndAt = 0, hammerAt = 0, shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false, heatOn = false, heatAt = 0;
+function warmFade(then) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:60;pointer-events:none;opacity:0;transition:opacity 1.1s ease;background:radial-gradient(circle at 50% 55%, #fff1cf 0%, #ffcf8a 45%, #f2a65a 100%)';
+  document.body.appendChild(d);
+  requestAnimationFrame(() => { d.style.opacity = '0.92'; });
+  setTimeout(() => { then(); d.style.transition = 'opacity 1.8s ease'; d.style.opacity = '0'; setTimeout(() => d.remove(), 1900); }, 1300);
+}
 const SCENE_SOUND = { smithy: 1, factory_shift: 1, haggling: 1, street_cafe: 1, open_air_lesson: 1, seminar: 1 };
 let sceneAt = 0;
 let hayashiAt = 0, hayashiN = 0, lastHeroPose = null, keepsakeN = 0, memKey = '';
@@ -1363,7 +1370,10 @@ function frame(now) {
         if (tool && s.tick % 3 === 0) refreshSites();
         if (s.tick % 10 < n) save();
         if (s.over === 'lose' || s.over === 'time') showEnd();
-        if (s.over === 'win' && !ending) { ending = true; if (tool) setTool(tool); sfx.launch(); view.launchRocket(() => { view.fireworks(14); showEnd(); }); }
+        if (s.over === 'win' && !ending) { ending = true; if (tool) setTool(tool); sfx.launch();
+          /* 見送り：発射台のまわりに人が集まって手を振り、歓声が上がる。昇りきったら、画面が玄関の灯りの色に包まれてから結末へ */
+          { const sp = view.shipObj ? view.shipObj.position : view.controls.target; view.stage.sendoff(s, sp.x - view.ox, sp.z - view.oz); if (view.cine) view.direct({ x: sp.x - view.ox, z: sp.z - view.oz }, 9, 9, 3); else view.focus(sp.x - view.ox, sp.z - view.oz);   /* カメラも発射台へ */ for (const w of [900, 2400, 4200]) setTimeout(() => sfx.cheer(0.8), w); }
+          view.launchRocket(() => { view.fireworks(14); warmFade(showEnd); }); }
       }
     }
     const px = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);

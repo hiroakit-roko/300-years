@@ -76,6 +76,14 @@ export class Stage {
       if (a) { a.fireAt = at; n++; }
     }
   }
+  /** 船の見送り：発射台のまわりの空き地に、船の方を向いて手を振る人々を出す */
+  sendoff(s, x, y, sec = 14, max = 14) {
+    const c = [];
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const d = Math.hypot(dx, dy); if (d < 1.4 || d > 3.3) continue; const nx = Math.floor(x) + dx, ny = Math.floor(y) + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const j = ny * s.w + nx; if ((s.b[j] && s.b[j].id !== 'road') || s.terrain[j] === T.WATER || s.terrain[j] === T.MOUNTAIN) continue; c.push([nx, ny, dx, dy]); }
+    let n = 0;
+    while (c.length && n < Math.ceil(max * this.k)) { const [nx, ny, dx, dy] = c.splice(Math.floor(rnd() * c.length), 1)[0]; if (this.#add(pick(['cheer_pair', 'cheer_family', 'cheer_kids']), nx + 0.5, ny + 0.5, { life: sec, rot: Math.atan2(-dx, -dy), sc: 1.6, key: 'parade' })) n++; }
+    return n;
+  }
   /** 建物を建てた瞬間に、足場と職人を数秒出す */
   construct(x, y, era) {
     this.#add(era >= 4 ? 'builders_modern' : 'builders_wood', x + 0.5, y + 0.5, { life: 4.5, rot: Math.floor(rnd() * 4) * (Math.PI / 2), sc: 1, key: 'build' });
