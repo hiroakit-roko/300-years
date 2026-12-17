@@ -223,7 +223,7 @@ function leaveSlab() {
   if (L.length > 3) L.shift();
 }
 // 花や屋根のついた石板には、ときどき住民が立ち寄る
-let visitAt = 0, visitN = 0, lastHov = null, wasNight = null, dayCues = 0;
+let visitAt = 0, visitN = 0, lastHov = null, wasNight = null, dayCues = 0, cueAt = 0;
 function slabVisit() {
   const now = performance.now();
   if (!s || s.over || speed <= 0 || now < visitAt) return;
@@ -995,7 +995,7 @@ function frame(now) {
   }
   syncSlabs(); slabVisit();
   // 夜明けと日暮れの合図
-  if (s && !s.over && $('#title').hidden) { const nt = (view.night || 0) > (wasNight ? 0.4 : 0.6); if (wasNight != null && nt !== wasNight && speed > 0 && $('#modal').hidden) { if (nt) sfx.dusk(s.era); else sfx.dawn(); dayCues++; } wasNight = nt; }
+  if (s && !s.over && $('#title').hidden) { const nt = (view.night || 0) > (wasNight ? 0.4 : 0.6); if (wasNight != null && nt !== wasNight && speed > 0 && $('#modal').hidden && performance.now() > cueAt) { cueAt = performance.now() + 45000; if (nt) sfx.dusk(s.era); else sfx.dawn(); dayCues++; }   /* 早送り中でも 45 秒に 1 回まで */ wasNight = nt; }
   // 主人公が家族を思う姿になった瞬間：眺めるモードなら寄って映し、小さな音を鳴らす
   if (s && view.war.heroPose !== lastHeroPose) {
     const hp = view.war.heroPose, was = lastHeroPose; lastHeroPose = hp;
@@ -1040,4 +1040,4 @@ renderTitle();
 requestAnimationFrame(frame);
 
 // デバッグ用フック
-window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, nearSlab: (x, y) => nearSlab(x, y), get hover() { return lastHov; }, get visitN() { return visitN; }, get dayCues() { return dayCues; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame };
+window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, nearSlab: (x, y) => nearSlab(x, y), get hover() { return lastHov; }, get visitN() { return visitN; }, get dayCues() { return dayCues; }, set cueAt(v) { cueAt = v; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame };
