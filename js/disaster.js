@@ -29,6 +29,9 @@ const tileB = (s, x, y) => (x < 0 || y < 0 || x >= s.w || y >= s.h ? null : s.b[
 const isHouse = (b) => b && B[b.id].housing && !B[b.id].fixed;
 const waterNear = (s, x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.terrain[ny * s.w + nx] === T.WATER && !s.b[ny * s.w + nx]) return Math.max(Math.abs(dx), Math.abs(dy)); } return 0; };
 function eachB(s, fn) { for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b) fn(b, i % s.w, (i / s.w) | 0, i); } }
+/** 避難所が届いているか */
+export const SHELTER_R = 3;
+export function sheltered(s, x, y) { for (let dy = -SHELTER_R; dy <= SHELTER_R; dy++) for (let dx = -SHELTER_R; dx <= SHELTER_R; dx++) { const b = tileB(s, x + dx, y + dy); if (b && B[b.id].shelter && Math.hypot(dx, dy) <= SHELTER_R + 0.5) return true; } return false; }
 function losePop(s, n) { n = Math.min(Math.max(0, s.pop - 4), n); s.pop -= n; return n; }
 
 // ---------- 起こす ----------
@@ -147,7 +150,7 @@ const STEP = {
     if (hurtAround(s, d.x, d.y, 1.15, 0.2 * (d.pow ?? 1), 0.5)) events.push({ t: 'hit', k: 'tornado', x: d.x, y: d.y });
     for (const u of s.units || []) if (!u.down && Math.hypot(u.x - d.x, u.y - d.y) < 1.1) hurtUnit(s, u, (u.max || 60) * 0.08 + 6 * (s.era + 1));
     const cx = Math.floor(d.x), cy = Math.floor(d.y), b = tileB(s, cx, cy);
-    if (isHouse(b) && rnd() < 0.25) losePop(s, 1);
+    if (isHouse(b) && rnd() < 0.25 && !sheltered(s, cx, cy)) losePop(s, 1);
   },
   quake(s, d) {
     // 1.2秒で本震、4.2秒で余震
@@ -155,7 +158,7 @@ const STEP = {
     if (jolt === d.jolt) return;
     d.jolt = jolt;
     const n = hurtAround(s, d.x + 0.5, d.y + 0.5, d.r, jolt === 1 ? 0.7 : 0.25, 0.9);
-    if (jolt === 1) { let dead = 0; eachB(s, (b, x, y) => { if (isHouse(b) && Math.hypot(x - d.x, y - d.y) <= d.r * 0.5 && rnd() < 0.3) dead += losePop(s, 1); }); d.dead = dead; }
+    if (jolt === 1) { let dead = 0; eachB(s, (b, x, y) => { if (isHouse(b) && Math.hypot(x - d.x, y - d.y) <= d.r * 0.5 && rnd() < 0.3 && !sheltered(s, x, y)) dead += losePop(s, 1); }); d.dead = dead; }
     events.push({ t: 'hit', k: 'quake', x: d.x, y: d.y, big: jolt === 1, n });
   },
   flood(s, d, dt) {
@@ -175,7 +178,7 @@ const STEP = {
     d.hit = true;
     const i = d.y * s.w + d.x, b = s.b[i];
     let dead = 0;
-    if (b && !B[b.id].fixed) { if (isHouse(b)) dead += losePop(s, Math.ceil(B[b.id].housing * 0.3)); hurtBld(s, i, 1e9); }
+    if (b && !B[b.id].fixed) { if (isHouse(b) && !sheltered(s, d.x, d.y)) dead += losePop(s, Math.ceil(B[b.id].housing * 0.3)); hurtBld(s, i, 1e9); }
     hurtAround(s, d.x + 0.5, d.y + 0.5, 2.1, 0.6, 0.8);
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = (d.y + dy) * s.w + d.x + dx; if (s.b[j] && rnd() < 0.6) ignite(s, j); }
     for (const u of s.units || []) if (!u.down && Math.hypot(u.x - d.x - 0.5, u.y - d.y - 0.5) < 1.8) hurtUnit(s, u, 40 * Math.pow(s.era + 1, 1.8));

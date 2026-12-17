@@ -350,6 +350,8 @@ export class Ambient {
           if (ed > qr) continue;
           const k = 2.2 / Math.max(ed, 0.05);
           a.tx = Math.max(1, Math.min(s.w - 1, Math.round(a.x + ex * k))); a.tz = Math.max(1, Math.min(s.h - 1, Math.round(a.z + ez * k)));
+          /* 近くに避難所があれば、そこへ走る */
+          if (a.slot === 'person' && this.shelters) { let bd = 6.5; for (const [hx, hz] of this.shelters) { const hd = Math.hypot(hx - a.x, hz - a.z); if (hd < bd) { bd = hd; a.tx = hx; a.tz = hz + 0.45; } } }
           a.go = true; a.road = false; a.pref = null; a.flee = this.t + 1.2;
           break;
         }

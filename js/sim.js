@@ -325,6 +325,7 @@ export function recalc(s) {
     const b = s.b[i];
     if (!b) continue;
     counts[b.id] = (counts[b.id] || 0) + 1;
+    if (b.of) counts[b.of] = (counts[b.of] || 0) + 1;   /* 建設中も数に入れる（1つだけの建物・上限・依頼） */
     addFx(fx, B[b.id].fx);
   }
   s.fx = fx;
@@ -469,11 +470,38 @@ export function place(s, id, x, y) {
   pay(s, costOf(s, id));
   if (s.terrain[i] === T.FOREST) { s.terrain[i] = T.GRASS; s.res.wood += 15; s.mapVer++; }
   if (s.feat[i] === FEAT.FERTILE) { if (id !== 'farm' && id !== 'gatherer') s.feat[i] = 0; s.mapVer++; }
-  s.b[i] = { id };
-  if (B[id].cat === 'wonder') log(s, B[id].icon, B[id].name, 'good');
+  // すぐには建たない：職人が集落の中心から歩いて来て、時間をかけて建てる（道・橋・柵はその場で）
+  if (s.instant || B[id].road || B[id].bridge) { s.b[i] = { id }; if (B[id].cat === 'wonder') log(s, B[id].icon, B[id].name, 'good'); }
+  else { const walk = Math.hypot(x - s.cx, y - s.cy) / BUILDER_SPEED; s.b[i] = { id: 'site', of: id, t: 0, need: buildTime(s, id), walk, walk0: walk }; }
   recalc(s);
   return c;
 }
+/** 職人の歩く速さ（マス/秒）と、建てるのにかかる時間（秒）。高い建物ほど長い */
+export const BUILDER_SPEED = 1.5;
+export function buildTime(s, id) {
+  const c = costOf(s, id); let sum = 0;
+  for (const k in c) sum += c[k];
+  return Math.round(Math.min(70, (B[id].wall ? 3 : 5) + Math.sqrt(sum) * 0.9) * (B[id].cat === 'wonder' ? 1.5 : 1));
+}
+/** 建設を1秒ぶん進める。建ち上がった敷地は s.built に [タイル番号, 建物ID] を積む（画面と音のため） */
+function buildStep(s) {
+  const rate = s.st?.wrc?.site ?? 1;
+  let done = false;
+  for (let i = 0; i < s.b.length; i++) {
+    const b = s.b[i];
+    if (!b || b.id !== 'site') continue;
+    if (b.walk > 0) { b.walk -= 1; continue; }
+    b.t += rate;
+    if (b.t >= b.need) {
+      s.b[i] = { id: b.of }; done = true;
+      (s.built ||= []).push([i, b.of]);
+      if (B[b.of].cat === 'wonder') log(s, B[b.of].icon, B[b.of].name, 'good');
+    }
+  }
+  if (done) recalc(s);
+}
+/** 表示用：建設の進み具合 0〜1 と、職人が向かっている途中か */
+export function siteInfoOf(b) { return b && b.id === 'site' ? { of: b.of, p: Math.min(1, b.t / b.need), walking: b.walk > 0, walk: b.walk0 ? 1 - Math.max(0, b.walk) / b.walk0 : 1, left: Math.ceil(Math.max(0, b.walk) + b.need - b.t) } : null; }
 export const PLANT_COST = { food: 15 };
 /** 植林: 空いた草原を森にする */
 export function canPlant(s, x, y) {
@@ -492,8 +520,8 @@ export function plant(s, x, y) {
 export function demolish(s, x, y) {
   const i = y * s.w + x, b = s.b[i];
   if (!b || B[b.id].fixed) return false;
-  const c = costOf(s, b.id);
-  for (const k in c) s.res[k] += Math.floor(c[k] * 0.3);
+  const c = costOf(s, b.of || b.id);
+  for (const k in c) s.res[k] += Math.floor(c[k] * (b.of ? 0.8 : 0.3));   /* 建設中にやめれば、ほとんど戻る */
   s.b[i] = null;
   if (s.feat[i] === FEAT.FERTILE) s.mapVer++;
   recalc(s);
@@ -684,48 +712,48 @@ const k2 = (s) => (s.era + 1) * (s.era + 1);
 const EVENTS = [
   { id: 'harvest', icon: '🌞', name: '豊作', w: 3, auto(s) { const a = Math.round(20 + s.pop * 1.5); s.res.food += a; return `🍖+${a}`; } },
   { id: 'vein', icon: '💎', name: '鉱脈', w: 2, min: 1, auto(s) { const a = 15 * k2(s); s.res.metal += a; s.res.stone += a; return `⚙️+${a} 🪨+${a}`; } },
-  { id: 'merchant', icon: '🐫', name: '商人', w: 3, min: 1, opts(s) {
+  { id: 'merchant', desc: '旅の商人が来た。食料を金に、金を木と石に替えられる。', icon: '🐫', name: '商人', w: 3, min: 1, opts(s) {
     const f = Math.round(s.pop * 2), g = Math.round(s.pop * 0.8 * s.era), w = Math.round(g * 1.5);
     return [
-      { icon: '🍖', give: `🍖-${f}`, get: `💰+${g}`, can: s.res.food >= f, run() { s.res.food -= f; s.res.gold += g; } },
-      { icon: '🪵', give: `💰-${g}`, get: `🪵+${w} 🪨+${w}`, can: s.res.gold >= g, run() { s.res.gold -= g; s.res.wood += w; s.res.stone += w; } },
-      { icon: '👋', get: '', can: true, run() {} },
+      { label: '食料を売る', icon: '🍖', give: `🍖-${f}`, get: `💰+${g}`, can: s.res.food >= f, run() { s.res.food -= f; s.res.gold += g; } },
+      { label: '木と石を買う', icon: '🪵', give: `💰-${g}`, get: `🪵+${w} 🪨+${w}`, can: s.res.gold >= g, run() { s.res.gold -= g; s.res.wood += w; s.res.stone += w; } },
+      { label: '断る', icon: '👋', get: '', can: true, run() {} },
     ];
   } },
-  { id: 'cave', icon: '🕳️', name: '洞窟', w: 2, max: 3, opts(s) {
+  { id: 'cave', desc: '領土のはずれに洞窟が見つかった。調べれば知識が手に入るかもしれないが、人を失うこともある。', icon: '🕳️', name: '洞窟', w: 2, max: 3, opts(s) {
     const a = 12 * k2(s);
     return [
-      { icon: '🔦', get: `65% 💡+${a}`, give: '35% 👥-2', can: true, run() { if (rnd() < 0.65) { s.res.know += a; return `💡+${a}`; } s.pop = Math.max(1, s.pop - 2); return '👥-2'; } },
-      { icon: '👋', get: '', can: true, run() {} },
+      { label: '調べる', icon: '🔦', get: `65% 💡+${a}`, give: '35% 👥-2', can: true, run() { if (rnd() < 0.65) { s.res.know += a; return `💡+${a}`; } s.pop = Math.max(1, s.pop - 2); return '👥-2'; } },
+      { label: '断る', icon: '👋', get: '', can: true, run() {} },
     ];
   } },
-  { id: 'wanderers', icon: '🧳', name: '流れ者', w: 3, opts(s) {
+  { id: 'wanderers', desc: 'よその土地から人が流れて来た。食料を分ければ住民になる。', icon: '🧳', name: '流れ者', w: 3, opts(s) {
     const n = Math.ceil(s.pop * 0.12) + 1, f = n * 6;
     return [
-      { icon: '🤝', give: `🍖-${f}`, get: `👥+${n}`, can: s.res.food >= f, run() { s.res.food -= f; s.pop += n; } },
-      { icon: '👋', get: '', can: true, run() {} },
+      { label: '迎える', icon: '🤝', give: `🍖-${f}`, get: `👥+${n}`, can: s.res.food >= f, run() { s.res.food -= f; s.pop += n; } },
+      { label: '断る', icon: '👋', get: '', can: true, run() {} },
     ];
   } },
-  { id: 'genius', icon: '✨', name: '天才', w: 2, opts(s) {
+  { id: 'genius', desc: '集落に飛び抜けて賢い子が生まれた。何をさせるか選ぶ。', icon: '✨', name: '天才', w: 2, opts(s) {
     const a = 15 * k2(s);
     return [
-      { icon: '📖', get: `💡+${a}`, can: true, run() { s.res.know += a; } },
-      { icon: '🔧', get: `🪵+${a * 2} 🪨+${a * 2}`, can: true, run() { s.res.wood += a * 2; s.res.stone += a * 2; } },
-      { icon: '🎨', get: '😊+10 ⏱60', can: true, run() { addMod(s, { k: 'happy', add: 10, icon: '🎨' }, 60); } },
+      { label: '学ばせる', icon: '📖', get: `💡+${a}`, can: true, run() { s.res.know += a; } },
+      { label: '道具を作らせる', icon: '🔧', get: `🪵+${a * 2} 🪨+${a * 2}`, can: true, run() { s.res.wood += a * 2; s.res.stone += a * 2; } },
+      { label: '絵を描かせる', icon: '🎨', get: '😊+10 ⏱60', can: true, run() { addMod(s, { k: 'happy', add: 10, icon: '🎨' }, 60); } },
     ];
   } },
-  { id: 'festival', icon: '🎉', name: '祭り', w: 2, opts(s) {
+  { id: 'festival', desc: '住民が祭りを開きたがっている。食料を出せば、しばらく幸福が上がる。', icon: '🎉', name: '祭り', w: 2, opts(s) {
     const f = Math.round(s.pop * 2);
     return [
-      { icon: '🍻', give: `🍖-${f}`, get: '😊+12 ⏱60', can: s.res.food >= f, run() { s.res.food -= f; addMod(s, { k: 'happy', add: 12, icon: '🎉' }, 60); } },
-      { icon: '👋', get: '', can: true, run() {} },
+      { label: '祭りを開く', icon: '🍻', give: `🍖-${f}`, get: '😊+12 ⏱60', can: s.res.food >= f, run() { s.res.food -= f; addMod(s, { k: 'happy', add: 12, icon: '🎉' }, 60); } },
+      { label: '断る', icon: '👋', get: '', can: true, run() {} },
     ];
   } },
-  { id: 'inventor', icon: '🧑‍🔬', name: '発明家', w: 2, min: 3, opts(s) {
+  { id: 'inventor', desc: '発明家が金を出してほしいと言っている。出せば知識になる。', icon: '🧑‍🔬', name: '発明家', w: 2, min: 3, opts(s) {
     const g = 40 * k2(s);
     return [
-      { icon: '💰', give: `💰-${g}`, get: `💡+${g * 2}`, can: s.res.gold >= g, run() { s.res.gold -= g; s.res.know += g * 2; } },
-      { icon: '👋', get: '', can: true, run() {} },
+      { label: '金を出す', icon: '💰', give: `💰-${g}`, get: `💡+${g * 2}`, can: s.res.gold >= g, run() { s.res.gold -= g; s.res.know += g * 2; } },
+      { label: '断る', icon: '👋', get: '', can: true, run() {} },
     ];
   } },
   { id: 'relic', icon: '🏺', name: '遺物', w: 0.6, min: 1, auto(s) { s.pend.push({ type: 'perk', opts: rollPerks(s) }); return ''; } },
@@ -752,10 +780,10 @@ export function pendingView(s) {
   }
   if (p.type === 'event') {
     const e = EV[p.id];
-    return { type: 'event', icon: e.icon, title: e.name, bad: e.bad, options: e.opts(s).map((o) => ({ icon: o.icon, give: o.give, get: o.get, can: o.can })) };
+    return { type: 'event', icon: e.icon, title: e.name, desc: e.desc, bad: e.bad, options: e.opts(s).map((o) => ({ label: o.label, icon: o.icon, give: o.give, get: o.get, can: o.can })) };
   }
   const c = CRISES[p.i];
-  return { type: 'crisis', icon: c.icon, title: c.name, ok: p.ok, stat: STAT_ICON[c.stat], val: p.val, need: p.need, loss: p.loss, options: [{ icon: p.ok ? '✔' : '✖', can: true }] };
+  return { type: 'crisis', icon: c.icon, title: c.name, desc: c.desc, ok: p.ok, stat: STAT_ICON[c.stat], val: p.val, need: p.need, loss: p.loss, options: [{ icon: p.ok ? '✔' : '✖', can: true }] };
 }
 export function choose(s, idx) {
   const p = s.pend[0];
@@ -830,6 +858,7 @@ function tickQuest(s) {
 // ---------- 1ティック ----------
 export function tick(s) {
   if (s.over || s.pend.length) return;
+  buildStep(s);
   const st = recalc(s), fx = s.fx;
   const before = { ...s.res };
   const hm = 0.7 + 0.4 * (st.happy / 100);

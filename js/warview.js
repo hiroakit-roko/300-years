@@ -6,7 +6,8 @@ import { createScaffold } from './scaffold.js';
 import { createScene } from './scenes.js';
 import { createActor } from './life.js';
 import { createKeepsake } from './keepsake.js';
-import { BUILDINGS as B, UNITS, FOES } from './data.js';
+import { BUILDINGS as B, UNITS, FOES, UNIT_OF_ERA } from './data.js';
+import { visible as fogVis, seen as fogSeen } from './fog.js';
 import { unitMaxHp, bldMaxHp } from './battle.js';
 
 const SC = 2.3;   // 兵の見やすさ（建物の間でも目立つ大きさ）
@@ -88,7 +89,7 @@ export class WarView {
       const keep = { photo: createKeepsake('hero_photo'), sketch: createKeepsake('hero_sketch'), wave: createKeepsake('hero_wave') };
       for (const k of Object.values(keep)) { k.scale.setScalar(1.05); k.visible = false; }
       obj.add(walk, pose, mark, ...Object.values(keep));
-      obj.userData = { walk, pose, mark, keep, still: 0 };
+      obj.userData = { walk, pose, mark, keep, still: 0, esc: [], escType: null };
     } else obj = createWar(o.type);
     const sc = SC * (BIG[o.type] ? BIG[o.type] / 1.3 : 1);
     obj.scale.setScalar(sc);
@@ -117,6 +118,15 @@ export class WarView {
       const act = o.down ? 'idle' : o.act || 'idle';
       if (o.type === 'hero') {
         const u = obj.userData, moving = act === 'walk';
+        // 率いている部族：その時代の戦士が3人、主人公の左右と後ろについて一緒に動く（時代が進むと装備が替わる）
+        { const tt = UNIT_OF_ERA[s.era];
+          if (u.escType !== tt) {
+            for (const q of u.esc) obj.remove(q);
+            const big = BIG[tt] ? 0.42 : 0.9, sp = BIG[tt] ? 0.2 : 0.14;
+            u.esc = [[-sp, 0.02], [sp, 0.02], [0, -sp * 1.1]].map(([ex, ez]) => { const q = createWar(tt); q.scale.setScalar(big); q.position.set(ex, 0, ez); obj.add(q); return q; });
+            u.escType = tt;
+          }
+          u.esc.forEach((q, k) => { q.visible = !o.down; q.userData.animate?.(this.t + k * 0.21, act); }); }
         // 立ち止まって 6 秒で、夜は写真を見つめる。昼は 14 秒で絵か遠望（立ち止まるたびにどちらか）。侵攻中や倒れている間は出さない
         if (moving || o.down || s.raid?.live) { u.still = 0; u.dayPose = null; } else u.still += dt;
         let show = u.pose;
@@ -135,6 +145,8 @@ export class WarView {
       } else obj.userData.animate?.(this.t + (o.uid % 7) * 0.13, act);
       // 撃退の直後、兵は跳ねて喜ぶ
       if (this.t < (this.cheerUntil || 0) && !o.down && !foe) obj.position.y = Math.abs(Math.sin(this.t * 9 + o.uid)) * 0.14;
+      const inView = !foe || fogVis(s, o.x, o.y);   /* 視界の外の敵は見えない */
+      obj.visible = inView; if (!inView) e.base.visible = false;
       const max = foe ? o.max : unitMaxHp(s, o), k = o.hp / max;
       const top = ((foe ? (FOES[o.type].fly ? 0.5 : 0.3) : 0.32) * e.sc + (BIG[o.type] ? 0.25 : 0)) * zf;
       e.bar.set(x, top, z, k, !o.down && (k < 0.999 || (sel && sel.includes(o.uid))));
@@ -145,6 +157,14 @@ export class WarView {
     let best = null, bd = r;
     for (const u of s.units || []) { const d = Math.hypot(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; } }
     return best;
+  }
+  /** 押した場所の敵か敵の拠点 */
+  pickEnemy(s, x, y) {
+    let best = null, bd = 0.75;
+    for (const f of s.foes || []) { if (f.dead || !fogVis(s, f.x, f.y)) continue; const d = Math.hypot(f.x - x, f.y - y); if (d < bd) { bd = d; best = { foe: f.uid }; } }
+    if (best) return best;
+    for (const c of s.camps || []) if (!c.dead && fogSeen(s, c.x + 0.5, c.y + 0.5) && Math.hypot(c.x + 0.5 - x, c.y + 0.5 - y) < 1) return { camp: c };
+    return null;
   }
   /** 移動先の旗を少しの間立てる */
   flag(x, y, ox, oz) {
@@ -199,6 +219,16 @@ export class WarView {
     this.t += dt;
     { const v = this.view, d = v.camera.position.distanceTo(v.controls.target); this.zf = Math.max(1, Math.min(1.7, d / 11)); }
     this.hero = s.units.find((u) => u.type === 'hero' && !u.down) || null;
+    // 選んだ兵が狙っている的に、赤い輪を出す
+    { this.aims ||= []; let n = 0; const done = new Set();
+      for (const u of s.units) {
+        if (!u.tgt || !sel || !sel.includes(u.uid)) continue;
+        const key = u.tgt.f != null ? 'f' + u.tgt.f : 'c' + u.tgt.cx + ',' + u.tgt.cy; if (done.has(key)) continue; done.add(key);
+        const f = u.tgt.f != null ? s.foes.find((q) => q.uid === u.tgt.f) : null; if (u.tgt.f != null && !f) continue;
+        let m = this.aims[n]; if (!m) { m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.9, depthWrite: false, depthTest: false })); m.renderOrder = 6; this.g.add(m); this.aims[n] = m; }
+        n++; m.visible = true; m.position.set((f ? f.x : u.tgt.cx + 0.5) + ox, 0.06, (f ? f.y : u.tgt.cy + 0.5) + oz); m.scale.setScalar((f ? 0.34 : 0.7) * (1 + 0.12 * Math.sin(this.t * 8)) * this.zf); m.rotation.y = this.t;
+      }
+      for (let k = n; k < this.aims.length; k++) this.aims[k].visible = false; }
     // 率いている範囲の輪：戦士か敵が近くにいるとき、または主人公を選んでいるときに出す
     if (!this.lead) { this.lead = new THREE.Mesh(LEAD_GEO, new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0, depthWrite: false })); this.lead.renderOrder = 2; this.lead.scale.setScalar(LEAD_R); this.g.add(this.lead); }
     { const h = this.hero, near = h && (s.units.some((u) => u !== h && Math.hypot(u.x - h.x, u.y - h.y) <= LEAD_R) && s.foes.some((f) => Math.hypot(f.x - h.x, f.y - h.y) <= 7) || (sel && sel.includes(h.uid)));
@@ -269,9 +299,10 @@ export class WarView {
       const pulse = 0.5 + 0.5 * Math.sin(this.t * (c.alert || c.cd < 3 ? 9 : 3));
       e.ring.position.set(c.x + 0.5 + ox, 0.03, c.y + 0.5 + oz); e.ring.scale.setScalar(1 + pulse * 0.08); e.ring.material.opacity = 0.45 + 0.4 * pulse;
       e.beam.position.set(c.x + 0.5 + ox, 0, c.y + 0.5 + oz); e.beam.material.opacity = 0.14 + 0.16 * pulse;
+      { const sv = fogSeen(s, c.x + 0.5, c.y + 0.5); e.obj.visible = e.ring.visible = e.beam.visible = sv; e.hid = !sv; }
       e.obj.userData.setDamage?.(1 - c.hp / c.max); e.obj.userData.setAlert?.(!!c.alert || c.cd < 3);
       e.obj.userData.animate?.(this.t);
-      e.bar.set(c.x + 0.5 + ox, (e.obj.userData.height || 0.8) * CAMP_SC + 0.25, c.y + 0.5 + oz, c.hp / c.max, true, 0.9);
+      e.bar.set(c.x + 0.5 + ox, (e.obj.userData.height || 0.8) * CAMP_SC + 0.25, c.y + 0.5 + oz, c.hp / c.max, !e.hid, 0.9);
       if (c.hp < c.max * 0.6 && Math.random() < dt * 3) this.view.smoke(c.x + 0.5, c.y + 0.5, c.hp < c.max * 0.3);
     }
     for (const [id, e] of this.camps) if (!seenC.has(id)) { this.g.remove(e.obj, e.ring, e.beam); e.ring.material.dispose(); e.beam.material.dispose(); e.bar.dispose(this.g); this.camps.delete(id); }

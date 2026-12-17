@@ -129,7 +129,7 @@ export const STORY = {
 export const STORE_BASE = [150, 500, 1000, 2000, 5000, 12000, 30000, 60000];
 // 兵（時代で自動的に装備が変わる）。cost は1体の訓練費、keep は毎秒の維持費
 export const UNITS = {
-  hero: { name: '主人公', icon: '🧑‍🔬', hp: 90, dmg: 0, r: 0.6, cd: 0.8, sp: 1.3, tip: '科学者。自分では戦わず、その時代の部族を率いる。近くの建物の産出+25%、近くの戦士と塔の攻撃+50%。疫病の家のそばにいると、3倍の速さで治り、うつらなくなる。倒れても集落で起き上がる。' },
+  hero: { name: '主人公', icon: '🧑‍🔬', hp: 90, dmg: 0, r: 0.6, cd: 0.8, sp: 1.3, tip: '科学者。自分では戦わないが、その時代の部族の戦士3人をいつも連れていて、1つの部隊として動き、戦う。部族の装備は時代が進むと新しくなる。近くの建物の産出+25%、近くの兵と塔の攻撃+50%。疫病の家のそばにいると、3倍の速さで治り、うつらなくなる。倒れても集落で起き上がる。' },
   warrior: { name: '戦士', icon: '🪓', hp: 55, dmg: 6, r: 0.5, cd: 0.8, sp: 1.2, cost: { food: 30 }, keep: { food: 0.15 } },
   spearman: { name: '槍兵', icon: '🛡️', hp: 90, dmg: 11, r: 0.6, cd: 0.8, sp: 1.2, cost: { food: 50, metal: 10 }, keep: { food: 0.2 } },
   knight: { name: '騎士', icon: '⚔️', hp: 260, dmg: 28, r: 0.6, cd: 0.8, sp: 1.3, cost: { food: 80, metal: 40, gold: 30 }, keep: { food: 0.3, gold: 0.1 } },
@@ -180,21 +180,21 @@ export const TIPS = {
   power: '電力の供給 / 需要。足りないと電気を使う建物が止まる。',
   poll: '汚染。多いと幸福が下がる。公園で減らせる。',
   flow: '道の流れ。道1マスで建物2軒ぶん。つないだ建物に対して道が少ないと混雑し、道の効果（+15%）が薄れる。道を延ばすと解消する。',
-  army: '部族の戦士の数 / 養える数。兵舎や城を建てると増やせる。主人公は科学者で自分では戦わず、その時代の部族を率いる。',
+  army: '部族の戦士の数 / 養える数。兵舎や城を建てると増やせる。主人公は部族の戦士3人を連れた1つの部隊で、兵の数には入らない。兵を選び、敵や敵の拠点を右クリックすると攻撃する。',
   life: '主人公の残り寿命。0になる前に時空船を飛ばす。⏱ は次の時代の自己最速までの年数（過ぎると ▼）。',
 };
 export const SHIP = { name: '時空船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 20000, metal: 5000, know: 30000 }, time: 45, techs: ['rocketry', 'lifesupport'] };
 
-export const WORK_ORDER = ['food', 'infra', 'logi', 'material', 'economy', 'culture', 'wonder', 'house'];
+export const WORK_ORDER = ['site', 'food', 'infra', 'logi', 'material', 'economy', 'culture', 'wonder', 'house'];
 export const CATS = {
-  house: { name: '住居', icon: '🏠' },
-  food: { name: '食料', icon: '🍖' },
-  material: { name: '資源', icon: '⛏️' },
-  culture: { name: '文化', icon: '🎭' },
-  economy: { name: '経済', icon: '💰' },
-  infra: { name: '防衛・電力', icon: '🛡️' },
-  logi: { name: '道・倉庫', icon: '🛣️' },
-  wonder: { name: '遺産', icon: '🏆' },
+  house: { name: '住居', icon: '🏠', tip: '人が住む建物。住める人数が人口の上限になり、人口は働き手になる。' },
+  food: { name: '食料', icon: '🍖', tip: '採集・狩り・畑・漁など。食料が足りないと人が減る。地形のそばに置くと多く採れる。' },
+  material: { name: '資源', icon: '⛏️', tip: '木・石・金属を集める建物。森や山のとなりに置く。' },
+  culture: { name: '文化', icon: '🎭', tip: '幸福と知識を生む建物。幸福が高いほど産出が増え、知識で技術を研究する。' },
+  economy: { name: '経済', icon: '💰', tip: '金を稼ぐ建物。金は技術の研究、兵、後の時代の建物に使う。' },
+  infra: { name: '防衛・電力', icon: '🛡️', tip: '塔・柵・門・兵舎と、後の時代の発電所。敵の拠点から集落を守る。' },
+  logi: { name: '道・備え', icon: '🛣️', tip: '道、貯蔵庫、井戸（火事と疫病）、堤防（洪水）、避難所（竜巻・地震・隕石）、開拓地（領土を広げる）。' },
+  wonder: { name: '遺産', icon: '🏆', tip: 'それぞれ1つだけ建てられる大きな建物。高いが、文明全体に効く。' },
 };
 
 const T = TERRAIN;
@@ -259,6 +259,9 @@ export const BUILDINGS = {
   bridge: { name: '橋', icon: '🌉', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 14 }, hp: 9999, road: true, bridge: true, water: true, tip: '水の上に道を通す。対岸を道でつなぐ近道になり、兵も渡れる。ただし敵も渡ってくる。' },
   outpost: { name: '開拓地', icon: '🚩', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 40, food: 30 }, workers: 2, hp: 260, claim: 4, keep: { food: 0.2 }, tip: 'まわり4マスを領土にする。領土の中にしか建てられないので、端に置いて外へ広げる。壊されると領土が縮み、領土の外に残った建物は止まる。時代+2か所まで。' },
   levee: { name: '堤防', icon: '🧱', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 12, stone: 6 }, levee: true, hp: 300, tip: 'となりの8マスを洪水から守る。水辺に沿って並べると、内側を広く守れる。堤防そのものは水に浸からない。' },
+  shelter: { name: '避難所', icon: '⛑️', cat: 'logi', era: 0, tech: 'fire', cost: { wood: 30, stone: 20 }, workers: 1, shelter: 3, hp: 500, tip: 'まわり3マスの家は、竜巻・地震・隕石で人を失わない（建物は壊れる）。災害のとき、近くの人はここへ走る。' },
+  /* 建設中の敷地：職人が集落から歩いて来て建てる。建ち上がると of の建物に置き換わる */
+  site: { name: '建設中', icon: '🏗️', cat: 'site', era: 0, workers: 1, hp: 120, site: true, tip: '職人が集落の中心から来て建てている。遠いほど着くのに時間がかかり、働き手が足りないと遅くなる。' },
   storehouse: { name: '貯蔵庫', icon: '📦', cat: 'logi', era: 0, workers: 1, cost: { wood: 25 }, store: 250, up: 'warehouse', tip: '資源の上限を増やす。上限を超えた分は捨てられる。' },
   warehouse: { name: '倉庫', icon: '🏚️', cat: 'logi', era: 2, tech: 'guilds', workers: 2, cost: { wood: 120, stone: 80 }, store: 1500, keep: { gold: 0.1 }, up: 'depot', tip: '資源の上限を増やす。' },
   depot: { name: '物流倉庫', icon: '🏗️', cat: 'logi', era: 4, tech: 'steam', cost: { stone: 300, metal: 200 }, store: 8000, keep: { gold: 0.5 }, up: 'vault', tip: '資源の上限を増やす。' },
@@ -393,13 +396,13 @@ export const DIFFS = [
 
 // 時代ごとの大災厄  stat: 判定に使う値 / need: 必要量（pop倍率はper）
 export const CRISES = [
-  { name: '大寒波', icon: '❄️', stat: 'food', per: 8, base: 30, fail: { pop: 0.3 }, delay: 200 },
-  { name: '大侵攻', icon: '⚔️', stat: 'defense', base: 24, fail: { pop: 0.2, loot: 0.4 }, delay: 170 },
-  { name: '黒死病', icon: '☠️', stat: 'happy', base: 62, fail: { pop: 0.35 }, delay: 170 },
-  { name: '大飢饉', icon: '🥀', stat: 'food', per: 12, base: 0, fail: { pop: 0.25 }, delay: 170 },
-  { name: '大恐慌', icon: '📉', stat: 'gold', base: 3500, fail: { goldLoss: 0.6, sad: 15 }, delay: 180 },
-  { name: 'パンデミック', icon: '🦠', stat: 'hospital', per: 1 / 180, base: 0, fail: { pop: 0.3 }, delay: 200 },
-  { name: '気候危機', icon: '🌡️', stat: 'clean', base: 25, fail: { pop: 0.15, famine: 1 }, delay: 200 },
+  { name: '大寒波', desc: '長い冬が来た。食料の蓄えが足りていれば乗り切れる。', icon: '❄️', stat: 'food', per: 8, base: 30, fail: { pop: 0.3 }, delay: 200 },
+  { name: '大侵攻', desc: '大軍が押し寄せた。防衛力（塔・柵・兵）が足りていれば追い返せる。', icon: '⚔️', stat: 'defense', base: 24, fail: { pop: 0.2, loot: 0.4 }, delay: 170 },
+  { name: '黒死病', desc: '病が広がった。幸福が高い集落は持ちこたえる。', icon: '☠️', stat: 'happy', base: 62, fail: { pop: 0.35 }, delay: 170 },
+  { name: '大飢饉', desc: '作物が実らない年が続いた。食料の蓄えが足りていれば乗り切れる。', icon: '🥀', stat: 'food', per: 12, base: 0, fail: { pop: 0.25 }, delay: 170 },
+  { name: '大恐慌', desc: '市場が崩れた。金の蓄えが足りていれば持ちこたえる。', icon: '📉', stat: 'gold', base: 3500, fail: { goldLoss: 0.6, sad: 15 }, delay: 180 },
+  { name: 'パンデミック', desc: '世界中に病が広がった。人口に見合う数の病院があれば抑え込める。', icon: '🦠', stat: 'hospital', per: 1 / 180, base: 0, fail: { pop: 0.3 }, delay: 200 },
+  { name: '気候危機', desc: '気候が荒れた。汚染が少なければ（きれいさが高ければ）乗り切れる。', icon: '🌡️', stat: 'clean', base: 25, fail: { pop: 0.15, famine: 1 }, delay: 200 },
 ];
 export const STAT_ICON = { food: '🍖', defense: '🛡️', happy: '😊', gold: '💰', hospital: '🏥', clean: '☁️' };
 

@@ -22,7 +22,11 @@ export function towerRange(s, def, x, y) {
   mt = Math.min(2, mt); fo = Math.min(4, fo);
   return { r: Math.max(1.5, def.tw.r + mt * 0.8 - fo * 0.3), mt, fo };
 }
-export const unitMaxHp = (s, u) => (u.type === 'hero' ? heroHp(s.era) : UNITS[u.type].hp);
+/** 主人公は、その時代の部族の戦士たち（TRIBE人）と1つの部隊として動く。強さは時代の兵に合わせて上がる */
+export const TRIBE = 3;
+export const tribeOf = (s) => UNITS[UNIT_OF_ERA[s.era]];
+const bandDef = (s) => { const t = tribeOf(s); return { ...UNITS.hero, dmg: t.dmg * TRIBE, r: t.r, cd: t.cd, shot: t.shot, sp: Math.max(UNITS.hero.sp, t.sp) }; };
+export const unitMaxHp = (s, u) => (u.type === 'hero' ? heroHp(s.era) + tribeOf(s).hp * TRIBE : UNITS[u.type].hp);
 export const bldMaxHp = (def) => def.hp || 60 * (def.era + 1) * (def.era + 1);
 const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.MOUNTAIN && (s.terrain[y * s.w + x] !== T.WATER || !!(s.b[y * s.w + x] && B[s.b[y * s.w + x].id].bridge));
 const onRoad = (s, x, y) => { const b = s.b[Math.floor(y) * s.w + Math.floor(x)]; return b && B[b.id].road; };
@@ -37,9 +41,7 @@ export function init(s) {
   s.camps ||= [];
   s.campIn ??= Math.max(20, CAMP.first - (s.tick || 0));
   if (!s.units.some((u) => u.type === 'hero')) {
-    s.units.push({ uid: s.uid++, type: 'hero', x: s.cx + 0.5, y: s.cy + 1.45, hp: heroHp(s.era) });
-    /* 新しく始めたときは、部族の戦士が2人ついている */
-    if (!s.tick) for (const dx of [-0.6, 0.6]) s.units.push({ uid: s.uid++, type: UNIT_OF_ERA[s.era], x: s.cx + 0.5 + dx, y: s.cy + 1.7, hp: UNITS[UNIT_OF_ERA[s.era]].hp });
+    const h = { uid: s.uid++, type: 'hero', x: s.cx + 0.5, y: s.cy + 1.45, hp: 1 }; s.units.push(h); h.hp = unitMaxHp(s, h);
   }
   recalc(s);
 }
@@ -99,8 +101,14 @@ export function order(s, uids, x, y) {
     const ring = Math.ceil(Math.sqrt(k + 1)) - 1, a = k * 2.4;
     const tx = x + Math.cos(a) * ring * 0.32, ty = y + Math.sin(a) * ring * 0.32;
     u.path = findPath(s, u.x, u.y, passable(s, Math.floor(tx), Math.floor(ty)) ? tx : x, passable(s, Math.floor(tx), Math.floor(ty)) ? ty : y);
-    u.hold = false; u.post = null; u.pat = null; u.idle = 0;
+    u.hold = false; u.post = null; u.pat = null; u.idle = 0; u.tgt = null;
   });
+  return list.length;
+}
+/** 攻撃の指示：敵（foe の uid）か敵の拠点（camp）を狙わせる。倒すまで追う */
+export function attack(s, uids, target) {
+  const list = s.units.filter((u) => uids.includes(u.uid) && !u.down);
+  for (const u of list) { u.tgt = target.foe != null ? { f: target.foe } : { cx: target.camp.x, cy: target.camp.y }; u.path = null; u.rp = 0; u.post = null; u.pat = null; u.idle = 0; }
   return list.length;
 }
 
@@ -377,19 +385,30 @@ export function step(s, dt) {
 
   // 主人公と兵
   for (const u of s.units) {
-    const def = UNITS[u.type], max = unitMaxHp(s, u);
+    const def = u.type === 'hero' ? bandDef(s) : UNITS[u.type], max = unitMaxHp(s, u);
     if (u.down) { u.down -= dt; if (u.down <= 0) { u.down = 0; u.hp = max * 0.5; u.x = s.cx + 0.5; u.y = s.cy + 1.45; events.push({ t: 'up', x: u.x, y: u.y }); } continue; }
     if (calm && u.hp < max) u.hp = Math.min(max, u.hp + max * 0.03 * dt);
     u.cd = Math.max(0, (u.cd || 0) - dt);
     u.act = 'idle';
+    // 指示された的：届くまで道をたどって追い、届いたらそれだけを攻める
+    let tf = null, tc = null;
+    if (u.tgt) {
+      if (u.tgt.f != null) tf = s.foes.find((q) => q.uid === u.tgt.f && !q.dead) || null; else tc = s.camps.find((c) => !c.dead && c.x === u.tgt.cx && c.y === u.tgt.cy) || null;
+      if (!tf && !tc) { u.tgt = null; u.path = null; u.post = [u.x, u.y]; }
+      else {
+        const gx = tf ? tf.x : tc.x + 0.5, gy = tf ? tf.y : tc.y + 0.5;
+        if (Math.hypot(gx - u.x, gy - u.y) <= def.r + (tc ? 0.45 : 0)) u.path = null;
+        else { u.rp = (u.rp || 0) - dt; if (u.rp <= 0) { u.rp = 0.7; u.path = findPath(s, u.x, u.y, gx, gy); } }
+      }
+    }
     if (u.path && u.path.length) {
       u.act = 'walk';
       if (walk(s, u, u.path[0][0], u.path[0][1], def.sp, dt)) u.path.shift();
       continue;
     }
-    if (u.type === 'hero') continue;   /* 科学者は戦わない。そばの部族と塔を強くする */
-    let f = nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8));
-    let camp = null;
+    let f = tf || (tc ? null : nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8)));
+    let camp = tc;
+    if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 };
     if (!f) { camp = nearCamp(s, u.x, u.y, Math.max(3, def.r + 0.8)); if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 }; }
     if (!f) {
       // 平時の見回り：兵は持ち場（最後に止まった場所）のまわりを、ときどき歩いて回る
@@ -411,7 +430,7 @@ export function step(s, dt) {
     u.act = 'attack';
     if (u.cd <= 0) {
       u.cd = def.cd;
-      const dmg = (u.type === 'hero' ? heroDmg(s.era) : def.dmg * lead(u.x, u.y)) * weak;
+      const dmg = (u.type === 'hero' ? def.dmg : def.dmg * lead(u.x, u.y)) * weak;   /* 主人公の部隊は、率いている部族が戦う */
       if (camp) hurtCamp(s, camp, dmg); else hurtFoe(s, f, dmg);
       events.push({ t: 'shot', kind: def.shot || 'melee', x: u.x, y: u.y, tx: f.x, ty: f.y, h: 0.12, camp: !!camp });
     }

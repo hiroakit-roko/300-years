@@ -1,0 +1,37 @@
+// 建設の描画：集落の中心から敷地へ歩く職人を置いて動かすだけ（モデルは Astra の construct.js）
+import * as THREE from 'three';
+import { createBuilder } from './construct.js';
+
+export const eraKind = (era) => (era < 1 ? 'primitive' : era < 2 ? 'classical' : era < 4 ? 'medieval' : era < 5 ? 'industrial' : era < 6 ? 'modern' : 'future');
+
+export class BuildView {
+  constructor(scene) { this.g = new THREE.Group(); scene.add(this.g); this.crews = new Map(); this.t = 0; }
+  clear() { for (const c of this.crews.values()) for (const m of c.men) this.g.remove(m); this.crews.clear(); }
+  update(dt, s, ox, oz) {
+    this.t += dt;
+    if (!s) return;
+    const seen = new Set(), kind = 'builder_' + eraKind(s.era);
+    for (let i = 0; i < s.b.length; i++) {
+      const b = s.b[i];
+      if (!b || b.id !== 'site' || !(b.walk > 0) || !b.walk0) continue;
+      seen.add(i);
+      let c = this.crews.get(i);
+      if (!c) {
+        // 高い建物ほど人数が多い（1〜3人）。少しずつ間をあけて一列で歩く
+        const n = b.need > 30 ? 3 : b.need > 12 ? 2 : 1, men = [];
+        for (let k = 0; k < n; k++) { const m = createBuilder(kind); m.scale.setScalar(1.9); this.g.add(m); men.push(m); }
+        c = { men, f: 0, x: i % s.w, y: (i / s.w) | 0 }; this.crews.set(i, c);
+      }
+      const want = 1 - Math.max(0, b.walk) / b.walk0;
+      c.f += (want - c.f) * Math.min(1, dt * 1.2);
+      const ax = s.cx + 0.5, az = s.cy + 0.9, bx = c.x + 0.5, bz = c.y + 0.5, len = Math.hypot(bx - ax, bz - az) || 1;
+      c.men.forEach((m, k) => {
+        const f = Math.max(0, Math.min(1, c.f - (k * 0.45) / len)), side = (k % 2 ? 0.16 : -0.16) * (k ? 1 : 0);
+        m.position.set(ax + (bx - ax) * f + ((bz - az) / len) * side + ox, 0, az + (bz - az) * f - ((bx - ax) / len) * side + oz);
+        m.rotation.y = Math.atan2(bx - ax, bz - az);
+        m.userData.animate(this.t + k * 0.37, f > 0 && f < 1);
+      });
+    }
+    for (const [i, c] of this.crews) if (!seen.has(i)) { for (const m of c.men) this.g.remove(m); this.crews.delete(i); }
+  }
+}

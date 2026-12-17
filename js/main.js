@@ -2,6 +2,7 @@
 import * as S from './sim.js';
 import { RES, RES_KEYS, ERAS, CATS, BUILDINGS as B, TECHS, PERKS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, TIPS, UNIT_CAP, SEASONS, ERA_PTS } from './data.js';
 import * as Bt from './battle.js';
+import * as Fog from './fog.js';
 import * as Dz from './disaster.js';
 const DIS_TIP = { tornado: '領土を横切り、通り道の建物を壊す。森は風よけになり、木をなぎ倒すたびに弱まる。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。主人公がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
 import { View } from './render.js';
@@ -63,6 +64,7 @@ function defChips(def) {
   if (def.id === 'mine') out.push('🔶+50%');
   out.push(...S.fxChips(def.fx));
   /* 弱い災害：青い枠のマスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
+  if (def.shelter) out.push(`⛑️${def.shelter}`);
   if (def.levee) out.push('<span class="rk"><i></i>✖</span>');
   else if (!def.road && !def.bridge && !def.wall && def.need == null && !def.water) out.push('<span class="rk"><i></i>🌊</span>');
   if (def.id === 'farm' || def.id === 'gatherer' || def.id === 'mill') out.push('<span class="rk"><i class="no"></i>🏜️</span>');
@@ -124,7 +126,7 @@ function renderArmy() {
   for (const u of list) (groups[u.type] ||= []).push(u);
   setHTML(el, `<div class="hd"><b>${list.length === 1 ? UNITS[list[0].type].name : `${list.length} 体`}</b><button class="ibtn sm" data-unit="none">✕</button></div><div class="ks">`
     + Object.entries(groups).map(([t, g]) => `<span class="k">${UNITS[t].icon}${g.length > 1 ? `×${g.length}` : ''} ❤️${fmt(g.reduce((a, u) => a + Math.max(0, u.hp), 0))}</span>`).join('')
-    + `</div><p class="tipline">${matchMedia('(pointer: coarse)').matches ? '地面をタップで移動' : '右クリックか、地面をクリックで移動'}</p>`);
+    + `</div><p class="tipline">${matchMedia('(pointer: coarse)').matches ? '地面をタップで移動、敵や敵の拠点をタップで攻撃' : '右クリックで移動。敵や敵の拠点を右クリックで攻撃'}</p>`);
 }
 function selectUnits(uids, add) {
   selU = add ? [...new Set([...selU, ...uids])] : uids;
@@ -132,6 +134,8 @@ function selectUnits(uids, add) {
   renderArmy(); renderInfo(); routeHint();
 }
 function moveUnits(pt) {
+  const en = view.war.pickEnemy(s, pt.x, pt.y);
+  if (en) { if (Bt.attack(s, selU, en)) { sfx.move(); tell('attack'); } return; }
   if (!Bt.order(s, selU, pt.x, pt.y)) return;
   view.war.flag(pt.x, pt.y, view.ox, view.oz);
   sfx.move();
@@ -151,7 +155,8 @@ function drawMini(now) {
   g.fillStyle = '#0b1220'; g.fillRect(0, 0, cv.width, cv.height);
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
     const i = y * s.w + x, b = s.b[i];
-    g.globalAlpha = S.inTerr(s, x, y) ? 1 : 0.42;
+    if (!s.seen?.[i]) continue;   /* まだ見ていない場所は黒いまま */
+    g.globalAlpha = S.inTerr(s, x, y) ? 1 : Fog.visible(s, x, y) ? 0.6 : 0.32;
     g.fillStyle = MINI_T[s.terrain[i]] || MINI_T[0];
     g.fillRect(x * k, y * k, k + 0.5, k + 0.5);
     if (!b) continue;
@@ -162,7 +167,7 @@ function drawMini(now) {
   g.globalAlpha = 1;
   const dot = (x, y, c, r) => { g.fillStyle = c; g.beginPath(); g.arc(x * k, y * k, r, 0, 6.3); g.fill(); };
   for (const u of s.units || []) if (!u.down) dot(u.x, u.y, u.type === 'hero' ? '#ffd166' : '#5dff8a', u.type === 'hero' ? 4.5 : 3.5);
-  for (const f of s.foes || []) dot(f.x, f.y, '#ff4040', 3.5);
+  for (const f of s.foes || []) if (Fog.visible(s, f.x, f.y)) dot(f.x, f.y, '#ff4040', 3.5);
   if (Math.floor(now / 300) % 2) for (let i = 0; i < s.b.length; i++) if (s.b[i]?.fire) dot((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, '#ffb020', 4);
   for (const m of s.mementos || []) dot(m.x, m.y, '#ffe9c4', 2.5);   // 描き残した石板
   // 祭りの間：行列の通り道（橙の線）と、行列のいる場所
@@ -174,7 +179,7 @@ function drawMini(now) {
     for (const q of pas) if (q.go) dot(q.x, q.z, '#ff5d73', 3);
   }
   const r = Bt.raidInfo(s);
-  for (const c of s.camps || []) { dot(c.x + 0.5, c.y + 0.5, '#200808', 7); dot(c.x + 0.5, c.y + 0.5, Math.floor(now / 400) % 2 ? '#ff4040' : '#ff9a6a', 5); }
+  for (const c of s.camps || []) if (Fog.seen(s, c.x + 0.5, c.y + 0.5)) { dot(c.x + 0.5, c.y + 0.5, '#200808', 7); dot(c.x + 0.5, c.y + 0.5, Math.floor(now / 400) % 2 ? '#ff4040' : '#ff9a6a', 5); }
   for (const f of s.foes || []) dot(f.x, f.y, '#ff4040', 2.5);
   /* 災害：点滅する橙の点（竜巻・吹雪は動く。洪水・干ばつ・疫病はマスごと） */
   for (const d of Dz.active(s)) {
@@ -304,6 +309,18 @@ function disNear() {
   }
   return o;
 }
+/** 建ち上がった建物：音と土ぼこり、遺産なら花火 */
+let builtAt = 0;
+function builtEvents() {
+  if (!s.built || !s.built.length) return;
+  for (const [i, id] of s.built.splice(0)) {
+    const x = i % s.w, y = (i / s.w) | 0, d = B[id];
+    view.burst(x, y, d.cat === 'wonder' ? 30 : 14);
+    if (performance.now() - builtAt > 250) { builtAt = performance.now(); sfx.build(d.cat); }
+    if (d.cat === 'wonder') { view.fireworks(6); view.direct({ x: x + 0.5, z: y + 0.5 }, 6, 8, 2); }
+  }
+  view.sync(s); renderAll(); if (tool) refreshSites();
+}
 function disEvents() {
   for (const e of Dz.events.splice(0)) {
     if (e.t === 'start') { sfx.disStart(e.k); renderDis(); tell('dis_' + e.k);
@@ -382,10 +399,10 @@ function renderSide() {
 function renderBar() {
   const cats = Object.keys(CATS).filter((c) => Object.values(B).some((d) => d.cat === c && S.unlocked(s, d.id)));
   if (!cats.includes(cat)) cat = cats[0];
-  setHTML($('#cats'), cats.map((c) => { const m = s.work?.[c] ?? 1; return `<button data-cat="${c}" class="${c === cat ? 'on' : ''}" title="${CATS[c].name}">${CATS[c].icon}${m !== 1 ? `<i>${m ? '⏩' : '⏸'}</i>` : ''}</button>`; }).join(''));
+  setHTML($('#cats'), cats.map((c) => { const m = s.work?.[c] ?? 1; return `<button data-cat="${c}" class="${c === cat ? 'on' : ''}" data-tip="cat:${c}">${CATS[c].icon}${m !== 1 ? `<i>${m ? '⏩' : '⏸'}</i>` : ''}</button>`; }).join(''));
   const list = Object.values(B).filter((d) => d.cat === cat && S.unlocked(s, d.id));
   const mode = s.work?.[cat] ?? 1, need = s.st.need[cat] || 0;
-  const work = need ? `<div id="work" title="労働">${[['0', '⏸'], ['1', '▶'], ['2', '⏩']].map(([m, ic]) => `<button data-work="${m}" class="${+m === mode ? 'on' : ''}">${ic}</button>`).join('')}<small class="${s.st.wrc[cat] < 0.99 ? 'lack' : ''}">👷${fmt(Math.round(need * mode * Math.min(1, s.st.wrc[cat])))}/${fmt(need * mode)}</small></div>` : '';
+  const work = need ? `<div id="work" data-tip="workmode">${[['0', '⏸'], ['1', '▶'], ['2', '⏩']].map(([m, ic]) => `<button data-work="${m}" class="${+m === mode ? 'on' : ''}">${ic}</button>`).join('')}<small class="${s.st.wrc[cat] < 0.99 ? 'lack' : ''}">👷${fmt(Math.round(need * mode * Math.min(1, s.st.wrc[cat])))}/${fmt(need * mode)}</small></div>` : '';
   setHTML($('#builds'), work + list.map((d) => {
     const cost = S.costOf(s, d.id), built = d.unique && s.st.counts[d.id];
     return `<button class="b${tool === d.id ? ' on' : ''}${built ? ' built' : !S.canAfford(s, cost) || S.workNeed(s, d.id) > s.st.free ? ' na' : ''}" data-b="${d.id}"><span class="ic">${d.icon}</span><span class="nm">${d.name}</span><span class="cost">${built ? '✔' : costHTML(cost) + workHTML(S.workNeed(s, d.id))}</span></button>`;
@@ -419,6 +436,7 @@ function renderInfo() {
   if (!b) { sel = null; return; }
   const d = B[b.id], out = S.outputOf(s, b), up = S.upgradeInfo(s, sel.x, sel.y);
   const chips = [];
+  { const si = S.siteInfoOf(b); if (si) chips.push(`${B[si.of].icon} ${B[si.of].name}`, si.walking ? '🚶 向かっている' : `🔨 ${Math.round(si.p * 100)}%`, `⏳${si.left}`); }
   for (const r in out) chips.push(`${RES[r].icon}+${fmtRate(out[r])}`);
   if (d.housing) chips.push(`🏠${d.housing}`);
   if (d.happy) chips.push(`😊+${Math.round(d.happy * b.eff)}`);
@@ -529,9 +547,9 @@ function showPending() {
   if (v.type === 'perk') {
     h = `<div class="mh"><span class="big">${v.icon}</span></div><div class="opts">` + v.options.map((o, i) => `<button class="perkcard r${o.r}" data-opt="${i}"><span class="big">${o.icon}</span><b>${o.label}</b><span class="rar">${RARITY[o.r].name}</span><div class="ks">${chipsHTML(o.chips)}</div></button>`).join('') + '</div>';
   } else if (v.type === 'event') {
-    h = `<div class="mh${v.bad ? ' bad' : ''}"><span class="big">${v.icon}</span><b>${v.title}</b></div><div class="opts">` + v.options.map((o, i) => `<button class="opt${o.can ? '' : ' na'}" data-opt="${i}"><span class="big">${o.icon}</span>${o.give ? `<span class="give">${o.give}</span>` : ''}${o.get ? `<span class="get">${o.get}</span>` : ''}</button>`).join('') + '</div>';
+    h = `<div class="mh${v.bad ? ' bad' : ''}"><span class="big">${v.icon}</span><b>${v.title}</b></div>${v.desc ? `<p class="mdesc">${v.desc}</p>` : ''}<div class="opts">` + v.options.map((o, i) => `<button class="opt${o.can ? '' : ' na'}" data-opt="${i}"><span class="big">${o.icon}</span>${o.label ? `<b>${o.label}</b>` : ''}${o.can ? '' : '<small class="ng">足りない</small>'}${o.give ? `<span class="give">${o.give}</span>` : ''}${o.get ? `<span class="get">${o.get}</span>` : ''}</button>`).join('') + '</div>';
   } else {
-    h = `<div class="mh ${v.ok ? 'good' : 'bad'}"><span class="big">${v.icon}</span><b>${v.title}</b></div><div class="res ${v.ok ? 'ok' : 'ng'}"><span class="big">${v.ok ? '✔' : '✖'}</span><span>${v.stat} ${fmt(v.val)} / ${fmt(v.need)}</span></div><div class="ks ctr">${chipsHTML(v.loss, v.ok ? 'plus' : 'minus')}</div><div class="opts"><button class="opt" data-opt="0">OK</button></div>`;
+    h = `<div class="mh ${v.ok ? 'good' : 'bad'}"><span class="big">${v.icon}</span><b>${v.title}</b></div><p class="mdesc">${v.desc || ''} ${v.ok ? '乗り切った。' : '足りなかった。下の分を失う。'}</p><div class="res ${v.ok ? 'ok' : 'ng'}"><span class="big">${v.ok ? '✔' : '✖'}</span><span>${v.stat} ${fmt(v.val)} / ${fmt(v.need)}</span></div><div class="ks ctr">${chipsHTML(v.loss, v.ok ? 'plus' : 'minus')}</div><div class="opts"><button class="opt" data-opt="0">OK</button></div>`;
   }
   const key = JSON.stringify(s.pend[0]) + s.pend.length;
   if ($('#modalBox').dataset.key !== key) {
@@ -614,8 +632,8 @@ const TUT = [
   { text: '📜 は依頼。達成すると報酬がもらえる。何を建てるか迷ったときの目安にもなる。', go: () => '#quest' },
   { text: '働き手が足りないときは、分野ごとに ⏸停止 / ▶通常 / ⏩残業 を切り替えて人手を回せる。', go: () => (cat !== 'food' ? '#cats [data-cat="food"]' : '#work') },
   { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、石切り場や工場があると減る。水辺や森の隣も好まれる。建てる前に枠と ▲▼ で確認できる。', go: () => null },
-  { text: 'これが主人公。押して選び、地面をクリック（右クリックでも可）で歩かせよう。' + (matchMedia('(pointer: coarse)').matches ? '⚔️ を押すと兵をまとめて選べる。' : '兵は左ドラッグで囲んでまとめて選べる。') + 'そばの建物は産出+25%、そばの兵と塔は強くなる。', go: () => '#army [data-unit="hero"]', done: () => s.units.some((u) => u.type === 'hero' && u.path && u.path.length) },
-  { text: '領土の外に ☠️ 敵の拠点ができ、壊すまで敵を送り続ける。放っておくと人をさらわれて滅びる。🛡️ の見張り台や柵で守り、主人公は科学者で戦えないので、集落を押して部族の戦士を増やし、戦士を選んで拠点を壊しに行く。建物と兵には 👷 働き手が要る。', go: () => (cat !== 'infra' ? '#cats [data-cat="infra"]' : null) },
+  { text: 'これが主人公。押して選び、地面をクリック（右クリックでも可）で歩かせよう。' + (matchMedia('(pointer: coarse)').matches ? '⚔️ を押すと兵をまとめて選べる。' : '兵は左ドラッグで囲んでまとめて選べる。') + '主人公はいつも部族の戦士を連れていて、一緒に戦う。そばの建物は産出+25%、そばの兵と塔は強くなる。', go: () => '#army [data-unit="hero"]', done: () => s.units.some((u) => u.type === 'hero' && u.path && u.path.length) },
+  { text: '領土の外に ☠️ 敵の拠点ができ、壊すまで敵を送り続ける。放っておくと人をさらわれて滅びる。🛡️ の見張り台や柵で守り、主人公の部隊（科学者と部族の戦士3人が1つになって動く）で拠点を壊しに行く。集落を押すと兵を増やせる。建物と兵には 👷 働き手が要る。', go: () => (cat !== 'infra' ? '#cats [data-cat="infra"]' : null) },
   { text: '🛣️ の道で集落とつないだ建物は産出・収容+15%。資源には上限があり、あふれた分は捨てられるので、使い切るか貯蔵庫を建てよう。数字にカーソルを合わせると説明が出る。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '災害は置き場所で被害が変わる。青い枠のマスは洪水で浸かる（🧱 堤防のとなりは浸からない）。井戸の届かない家は疫病がうつる。森は竜巻を弱める。🚩 開拓地を端に建てると領土が広がる。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '建物をクリックすると改築や撤去ができる。あとは自由に。300年のうちに時空船を飛ばせば帰れる。', go: () => null, last: true },
@@ -715,8 +733,9 @@ function onTile(x, y) {
   const i = y * s.w + x;
   if (B[tool]) {
     const c = S.place(s, tool, x, y);
-    after(c.ok, 'build', B[tool].road ? 'road' : B[tool].cat);
-    if (c.ok) { const pd = B[tool]; if (pd?.bridge) tell('bridge'); else if (pd?.claim) tell('outpost'); else if (pd?.tw) tell('tower'); else if (pd?.cat === 'wonder') tell('wonder'); view.direct({ x: x + 0.5, z: y + 0.5 }, 5, 6, 1); view.stage.construct(x, y, s.era); view.burst(x, y, B[tool].cat === 'wonder' ? 26 : 12); if (B[tool].cat === 'wonder') view.fireworks(5); }
+    const inst = c.ok && s.b[i]?.id !== 'site';   /* 道と橋はその場で。ほかは職人が来てから建つ */
+    if (c.ok && !inst) { sfx.move(); view.sync(s); renderAll(); save(); } else after(c.ok, 'build', B[tool].road ? 'road' : B[tool].cat);
+    if (c.ok) { const pd = B[tool]; if (pd?.bridge) tell('bridge'); else if (pd?.claim) tell('outpost'); else if (pd?.tw) tell('tower'); else if (pd?.cat === 'wonder') tell('wonder'); view.direct({ x: x + 0.5, z: y + 0.5 }, 5, 6, 1); if (inst) view.burst(x, y, 12); }
     if (!c.ok) flashTip(whyText(c, tool), x, y);
     if (c.ok && B[tool].unique) setTool(tool);
     return;
@@ -807,7 +826,7 @@ function onHover(x, y, px, py) {
   routeHint();
   const tip = $('#tip');
   if (x == null || !B[tool]) view.showAura([], null);
-  if (hoverRange && !(x != null && (B[tool]?.tw || B[tool]?.well))) { hoverRange = false; view.showRange(0, 0, null); }
+  if (hoverRange && !(x != null && (B[tool]?.tw || B[tool]?.well || B[tool]?.shelter))) { hoverRange = false; view.showRange(0, 0, null); }
   if (x == null) { view.setHover(null); tip.hidden = true; return; }
   const i = y * s.w + x;
   let txt = '';
@@ -816,6 +835,7 @@ function onHover(x, y, px, py) {
     view.setHover(x, y, c.ok ? 'ok' : 'bad');
     const au = c.ok || c.why === 'cost' ? S.auraPreview(s, tool, x, y) : [];
     if (d.tw) { const tr = Bt.towerRange(s, d, x, y); view.showAura([], null); view.showRange(x, y, tr.r, tr.r >= d.tw.r); hoverRange = true; }
+    else if (d.shelter) { view.showAura([], null); view.showRange(x, y, Dz.SHELTER_R + 0.5, true); hoverRange = true; }
     else if (d.well) { view.showAura([], null); view.showRange(x, y, Bt.WELL_R + 0.5, true); hoverRange = true; }
     else view.showAura(au, S.auraOf(d) || d.cat === 'wonder' || (d.housing && !d.fixed) ? { x, y, r: S.AURA_R, good: S.auraOf(d) >= 0 } : null);
     if (c.ok && d.tw) { const tr = Bt.towerRange(s, d, x, y); txt = `🎯${tr.r.toFixed(1)}` + (tr.mt ? ` ⛰️+${(tr.mt * 0.8).toFixed(1)}` : '') + (tr.fo ? ` 🌲-${(tr.fo * 0.3).toFixed(1)}` : ''); }
@@ -823,6 +843,7 @@ function onHover(x, y, px, py) {
     else txt = whyText(c, tool);
     if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) txt += ` 🔥${fr}`; else if (!d.well && !d.road && !d.wall && !d.tw && Bt.watered(s, x, y)) txt += ' 💧'; }
     /* 災害に弱い場所：水辺から2マスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
+    if (c.ok && d.housing && !d.fixed && Dz.sheltered(s, x, y)) txt += ' ⛑️';
     if (c.ok) { if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if (d.id === 'farm' || d.id === 'gatherer' || d.id === 'mill') txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; }
     // 行列の通り道に面した家
     if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) txt += festive(d) ? ' 🏮+2' : ' 🏮';
@@ -884,7 +905,7 @@ function onHover(x, y, px, py) {
       const u = view.war.pickUnit(s, pt.x, pt.y);
       if (u) return selectUnits(selU.length === 1 && selU[0] === u.uid ? [] : [u.uid], e.shiftKey);
       const ti = Math.floor(pt.y) * s.w + Math.floor(pt.x);
-      if (selU.length && !s.b[ti] && s.feat[ti] !== FEAT.RUINS) return moveUnits(pt);
+      if (selU.length && (view.war.pickEnemy(s, pt.x, pt.y) || (!s.b[ti] && s.feat[ti] !== FEAT.RUINS))) return moveUnits(pt);
       if (selU.length) { selU = []; renderArmy(); }
     }
     const p = view.pick(e.clientX, e.clientY);
@@ -1064,6 +1085,10 @@ function techHint(id) {
 }
 function hintText(key) {
   if (key.startsWith('tech:')) return techHint(key.slice(5));
+  if (key.startsWith('cat:')) { const c = key.slice(4), m = s.work?.[c] ?? 1, list = Object.values(B).filter((d) => d.cat === c && !d.site && S.unlocked(s, d.id)).map((d) => d.icon).slice(0, 12).join(' '); return `<b>${CATS[c].icon} ${CATS[c].name}</b><p>${CATS[c].tip}</p>${list ? `<p>${list}</p>` : ''}${m !== 1 ? `<p class="ng">${m ? '⏩ 残業中（働き手2倍・産出1.5倍）' : '⏸ 止めている'}</p>` : ''}`; }
+  if (key === 'workmode') return '<b>👷 働き方</b><p>この分野の建物の働き方。⏸ 止める（働き手を使わない）／▶ ふつう／⏩ 残業（働き手2倍で産出1.5倍）。働き手が足りないときは、止める分野を選ぶ。</p>';
+  if (key === 'tool:plant') return `<b>🌱 植林</b><p>空いた草地を森にする（🍖${S.PLANT_COST.food}）。森は木材の採れる場所になり、竜巻を弱める。塔のまわりの森は射程を縮める。</p>`;
+  if (key === 'tool:demolish') return '<b>🧨 撤去</b><p>建物を壊して空き地に戻す。費用の3割が戻る（建設中なら8割）。</p>';
   if (key.startsWith('dis:')) return `<b>${Dz.DIS[key.slice(4)].icon} ${Dz.DIS[key.slice(4)].name}</b><p>${DIS_TIP[key.slice(4)]}</p>`;
   if (key.startsWith('res:')) {
     const k = key.slice(4), r = RES[k];
@@ -1112,7 +1137,7 @@ addEventListener('keydown', (e) => {
 // ---------- ループ ----------
 let last = performance.now();
 let edge = null;
-addEventListener('pointermove', (e) => { edge = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null; });
+addEventListener('pointermove', (e) => { edge = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY, map: e.target === $('#view') && !(e.buttons & 1) } : null; });
 document.documentElement.addEventListener('pointerleave', () => { edge = null; });
 addEventListener('blur', () => { edge = null; });
 function frame(now) {
@@ -1131,6 +1156,7 @@ function frame(now) {
       Bt.step(s, Math.min(0.25, dt * speed));
       Dz.step(s, Math.min(0.25, dt * speed));
       disEvents();
+      builtEvents();
       warEvents();
       if (!n && (s.foes.length || selU.length)) { renderRaid(); if (performance.now() % 300 < 20) renderArmy(); }
       if (n) {
@@ -1149,8 +1175,10 @@ function frame(now) {
     if (px || pz) view.pan(px * dt * 60, pz * dt * 60);
     /* マウスを画面の端へ寄せると、その向きへ動く */
     else if (edge && $('#modal').hidden && $('#tech').hidden && document.hasFocus()) {
-      const E = 10, ex = edge.x < E ? -1 : edge.x > innerWidth - E ? 1 : 0, ez = edge.y < E ? -1 : edge.y > innerHeight - E ? 1 : 0;
-      if (ex || ez) view.pan(ex * dt * 32, ez * dt * 32);
+      /* 端から60pxで動き始め、端に近いほど速い。ボタンなどの上では、端ぎりぎり（6px）のときだけ動く */
+      const E = edge.map ? 60 : 6, k = (d) => (d < E ? Math.min(1, 0.35 + 0.65 * (1 - d / E)) : 0);
+      const ex = k(innerWidth - edge.x) - k(edge.x), ez = k(innerHeight - edge.y) - k(edge.y);
+      if (ex || ez) view.pan(ex * dt * 34, ez * dt * 34);
     }
   }
   view.update(dt, s && !s.over && $('#modal').hidden ? speed : 0.3);
