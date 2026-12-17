@@ -1372,7 +1372,7 @@ function frame(now) {
         if (s.over === 'lose' || s.over === 'time') showEnd();
         if (s.over === 'win' && !ending) { ending = true; if (tool) setTool(tool); sfx.launch();
           /* 見送り：発射台のまわりに人が集まって手を振り、歓声が上がる。昇りきったら、画面が玄関の灯りの色に包まれてから結末へ */
-          { const sp = view.shipObj ? view.shipObj.position : view.controls.target; view.stage.sendoff(s, sp.x - view.ox, sp.z - view.oz); if (view.cine) view.direct({ x: sp.x - view.ox, z: sp.z - view.oz }, 9, 9, 3); else view.focus(sp.x - view.ox, sp.z - view.oz);   /* カメラも発射台へ */ for (const w of [900, 2400, 4200]) setTimeout(() => sfx.cheer(0.8), w); }
+          { const ci = s.b.findIndex((b) => b && b.id === 'spacecenter'), px = ci >= 0 ? (ci % s.w) + 0.5 : s.cx + 0.5, py = ci >= 0 ? ((ci / s.w) | 0) + 0.5 : s.cy + 0.5; view.stage.sendoff(s, px, py); if (view.cine) view.direct({ x: px, z: py }, 9, 9, 3); else view.focus(px, py);   /* カメラも発射台へ */ for (const w of [900, 2400, 4200]) setTimeout(() => sfx.cheer(0.8), w); }
           view.launchRocket(() => { view.fireworks(14); warmFade(showEnd); }); }
       }
     }
