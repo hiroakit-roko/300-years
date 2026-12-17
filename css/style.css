@@ -353,3 +353,15 @@ body.cine #btnHeat { display: none; }
 #eraChip .life .ghost { position: absolute; top: -5px; width: 3px; height: 8px; margin-left: -1px; border-radius: 1px; background: #fff; box-shadow: 0 0 3px #000; }
 #eraChip small.pace.soon { animation: paceSoon 0.9s ease-in-out infinite; }
 @keyframes paceSoon { 50% { opacity: 0.45; } }
+
+/* チュートリアルの吹き出しが出ている間（スマホ幅）：災厄・襲撃の表示を吹き出しの上へ */
+@media (max-width: 720px) {
+  body.coaching #crisis { bottom: calc(128px + var(--coachH, 110px) + 8px); }
+  body.coaching #raid { bottom: calc(128px + var(--coachH, 110px) + 60px); }
+}
+
+/* スマホ幅：上の帯が 3 行以上になっても、左の列と通知を帯の下へ */
+@media (max-width: 720px) {
+  #side { top: max(150px, var(--topB, 150px)); }
+  #toasts { top: max(150px, var(--topB, 150px)); }
+}

@@ -561,15 +561,21 @@ function tutNext() {
   if (!s.tut) return;
   s.tut = s.tut.i + 1 < TUT.length ? { i: s.tut.i + 1 } : null;
 }
+// 上の帯（資源・人口）の下端を CSS に渡す：行が増えても、左の列や通知が下に重ならないようにする
+new ResizeObserver(() => document.body.style.setProperty('--topB', Math.round($('#top').getBoundingClientRect().bottom + 8) + 'px')).observe($('#top'));
+// 物語や選択の画面が開閉したら、チュートリアルの吹き出しをすぐ出し直す（画面の上に重ねない）
+new MutationObserver(() => { if (s) renderCoach(); }).observe($('#modal'), { attributes: true, attributeFilter: ['hidden'] });
 function renderCoach() {
   const el = $('#coach'), ring = $('#ring');
-  if (!s || !s.tut || s.over || !TUT[s.tut.i] || !$('#modal').hidden || !$('#title').hidden) { el.hidden = ring.hidden = true; return; }
+  if (!s || !s.tut || s.over || s.intro != null || !TUT[s.tut.i] || !$('#modal').hidden || !$('#title').hidden) { el.hidden = ring.hidden = true; document.body.classList.remove('coaching'); return; }
   let st = TUT[s.tut.i];
   if (st.count) { s.tut.base ??= s.st.counts[st.count] || 0; st = { ...st, done: () => (s.st.counts[st.count] || 0) > s.tut.base }; }
   if (st.done && st.done()) { tutNext(); sfx.good(); return renderCoach(); }
   const html = `<div class="ct">${st.text}</div><div class="cb"><span>${s.tut.i + 1}/${TUT.length}</span><button data-coach="skip">スキップ</button>${st.done ? '' : `<button data-coach="next" class="go">${st.last ? 'OK' : '次へ ▶'}</button>`}</div>`;
   if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
   el.hidden = false;
+  // スマホ幅では災厄と襲撃の表示が下にあるので、吹き出しの高さぶん上へよける
+  document.body.classList.add('coaching'); document.body.style.setProperty('--coachH', el.offsetHeight + 'px');
   const sel = st.go(), tg = sel && document.querySelector(sel), r = tg && !tg.hidden && tg.getBoundingClientRect();
   if (!r || !r.width) { ring.hidden = true; return; }
   ring.hidden = false;
