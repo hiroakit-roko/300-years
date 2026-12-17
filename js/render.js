@@ -396,13 +396,14 @@ export class View {
       if (b.out || b.flood || b.dry || b.cold) why = b.out ? '🚫' : b.flood ? '🌊' : b.dry ? '🏜️' : '❄️';
       else if (b.id === 'site' && b.wait) why = '💤';   /* 職人の順番待ち */   /* 領土の外・災害で止まっている */
       else if (b.eff !== undefined && b.eff < 0.5) why = !b.ok ? TERRAIN_ICON[def.need] : def.workers && (s.work?.[def.cat] ?? 1) === 0 ? '⏸' : def.power < 0 && s.st.pr < 0.5 ? '⚡' : def.workers && s.st.wrc[def.cat] < 0.5 ? '👷' : def.cons ? '💰' : null;
+      if (def.part) why = '';   /* 集落の残りのマスには印を出さない */
       if (why !== m.why) {
         m.why = why;
         if (m.icon) { m.g.remove(m.icon); m.icon = null; }
         if (why) {
           m.icon = new THREE.Sprite(this.#icon(why));
           m.icon.scale.setScalar(0.42);
-          m.icon.position.y = 1.25;
+          m.iy = m.id === 'center' ? (m.g.userData.height || 1.6) + 0.35 : 1.2; m.icon.position.y = m.iy; if (m.id === 'center') m.icon.position.set(-0.5, m.iy, -0.5);   /* 集落は背が高いので、てっぺんの上に出す */
           m.icon.renderOrder = 5;
           m.g.add(m.icon);
         }
@@ -540,7 +541,8 @@ export class View {
     p.material.map = this.popTex[emoji];
     p.material.needsUpdate = true;
     p.visible = true;
-    p.position.set(m.g.position.x, 0.7, m.g.position.z);
+    if (m.id === 'center') p.position.set(m.g.position.x - 0.5, (m.g.userData.height || 1.6) + 0.1, m.g.position.z - 0.5);   /* 集落は 2×2 で背が高い：真ん中のてっぺんから */
+    else p.position.set(m.g.position.x, 0.7, m.g.position.z);
     p.userData.age = 0;
     this.pops.push(p);
   }
@@ -1068,7 +1070,7 @@ export class View {
         const heavy = m.id === 'factory' || m.id === 'coalplant' || m.id === 'steelworks';
         this.#emit(wp, heavy ? '#5c5a58' : '#c9c4bb', heavy ? 0.36 : 0.2, heavy ? 0.5 : 0.35, heavy ? 2.6 : 1.6);
       }
-      if (m.icon) m.icon.position.y = 1.2 + Math.sin(t * 3) * 0.05;
+      if (m.icon) m.icon.position.y = (m.iy || 1.2) + Math.sin(t * 3) * 0.05;
     }
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i], u = p.userData;
