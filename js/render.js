@@ -401,7 +401,7 @@ export class View {
     for (const [i, m] of this.models) {
       const b = s.b[i], def = B[m.id];
       /* 電気の届かない建物は、夜になっても窓が灯らない */
-      { const dark = !!b.nowire; if (!!m.dark !== dark) { m.dark = dark; const from = dark ? WINDOW_MAT : DARK_WINDOW, to = dark ? DARK_WINDOW : WINDOW_MAT; m.g.traverse((o) => { if (o.material === from) o.material = to; else if (Array.isArray(o.material)) o.material = o.material.map((q) => (q === from ? to : q)); }); } }
+      { const dark = !!b.nowire || (def.power < 0 && !(s.st.powerS > 0));   /* 発電所が 1 つも動いていないときも暗い */ if (!!m.dark !== dark) { m.dark = dark; const from = dark ? WINDOW_MAT : DARK_WINDOW, to = dark ? DARK_WINDOW : WINDOW_MAT; m.g.traverse((o) => { if (o.material === from) o.material = to; else if (Array.isArray(o.material)) o.material = o.material.map((q) => (q === from ? to : q)); }); } }
       let why = null;
       if (b.out || b.flood || b.dry || b.cold || b.panic || b.nowire) why = b.out ? '🚫' : b.flood ? '🌊' : b.dry ? '🏜️' : b.panic ? '📉' : b.nowire ? '🔌' : '❄️';
       else if (b.id === 'site' && b.wait) why = '💤';   /* 職人の順番待ち */   /* 領土の外・災害で止まっている */
@@ -718,7 +718,7 @@ export class View {
     for (const [i, m] of this.models) {
       if (k >= 600) break;
       const def = B[m.id], x = i % s.w, y = (i / s.w) | 0;
-      if (def.road || def.wall || (s.b[i] && s.b[i].nowire)) continue;   /* 電気の届かない建物は灯らない */
+      if (def.road || def.wall || (s.b[i] && s.b[i].nowire) || (def.power < 0 && !(s.st.powerS > 0))) continue;   /* 電気の届かない建物は灯らない */
       pos.setXYZ(k, x + 0.5 + this.ox + (h2(x, y) - 0.5) * 0.3, 0.16 + Math.min(0.5, def.era * 0.07), y + 0.5 + this.oz + (h2(y, x) - 0.5) * 0.3);
       c.set(def.era <= 3 ? '#ff9a3c' : def.era <= 5 ? '#ffd58a' : '#9fd8ff');
       col.setXYZ(k, c.r, c.g, c.b);

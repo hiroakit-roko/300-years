@@ -89,7 +89,7 @@ const START = {
   },
 };
 /** 建てる場所の危なさ（表示用）：洪水で浸かるマスか（1=水辺の隣, 2=その外） */
-export function floodRisk(s, def, x, y) { return def.bridge || def.road || def.levee || def.canal || def.need === T.WATER || s.terrain[y * s.w + x] === T.WATER || leveed(s, x, y) ? 0 : waterNear(s, x, y, 2); }
+export function floodRisk(s, def, x, y) { return def.bridge || def.road || def.levee || def.canal || def.wall || def.need === T.WATER || s.terrain[y * s.w + x] === T.WATER || leveed(s, x, y) ? 0 : waterNear(s, x, y, 2); }
 /** となりに堤防があるか */
 export function leveed(s, x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const b = tileB(s, x + dx, y + dy); if (b && B[b.id].levee) return true; } return false; }
 /** いま起こせる災害と重み */
@@ -171,7 +171,7 @@ const STEP = {
     for (const [x, y, dist] of d.tiles) {
       const b = tileB(s, x, y);
       if (b && !b.flood && leveed(s, x, y)) continue;   /* 洪水の途中で堤防を置いても効く */
-      if (!b || B[b.id].bridge || B[b.id].need === T.WATER || B[b.id].road || B[b.id].canal) continue;
+      if (!b || B[b.id].bridge || B[b.id].need === T.WATER || B[b.id].road || B[b.id].canal || B[b.id].wall) continue;   /* 壁・門は水に浸かっても平気 */
       const on = d.rise > (dist === 1 ? 0.3 : 0.75);
       if (on !== !!b.flood) { if (on) b.flood = 1; else delete b.flood; d.dirty = true; }
       if (on) hurtBld(s, y * s.w + x, bldMaxHp(B[b.id]) * (dist === 1 ? 0.035 : 0.012) * dt);
