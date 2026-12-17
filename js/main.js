@@ -159,6 +159,14 @@ function drawMini(now) {
   for (const u of s.units || []) if (!u.down) dot(u.x, u.y, u.type === 'hero' ? '#ffd166' : '#5dff8a', u.type === 'hero' ? 4.5 : 3.5);
   for (const f of s.foes || []) dot(f.x, f.y, '#ff4040', 3.5);
   if (Math.floor(now / 300) % 2) for (let i = 0; i < s.b.length; i++) if (s.b[i]?.fire) dot((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, '#ffb020', 4);
+  // 祭りの間：行列の通り道（橙の線）と、行列のいる場所
+  const pas = view.ambient.list.filter((q) => q.parade && !q.dead);
+  if (pas.length && view.ambient.lastRoute?.length) {
+    g.strokeStyle = '#ffb347'; g.lineWidth = 2; g.globalAlpha = 0.9; g.beginPath();
+    view.ambient.lastRoute.forEach((j, n) => { const px = ((j % s.w) + 0.5) * k, py = (((j / s.w) | 0) + 0.5) * k; if (n) g.lineTo(px, py); else g.moveTo(px, py); });
+    g.lineTo((s.cx + 0.5) * k, (s.cy + 0.5) * k); g.stroke(); g.globalAlpha = 1;
+    for (const q of pas) if (q.go) dot(q.x, q.z, '#ff5d73', 3);
+  }
   const r = Bt.raidInfo(s);
   if (r && !r.live && Math.floor(now / 400) % 2) dot(r.x + 0.5, r.y + 0.5, '#ff4040', 6);
   // いま見ている場所
