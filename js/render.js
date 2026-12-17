@@ -578,15 +578,16 @@ export class View {
     }
   }
   /** 祭りの提灯：道のタイル（[x,y] の並び）に沿って sec 秒のあいだ灯す。道の向きに合わせて両脇に立てる */
-  lanterns(tiles, sec = 60) {
+  lanterns(tiles, sec = 60, isRoad = null) {
     if (this.lant) { this.scene.remove(this.lant.g); this.lant.g.traverse((o) => o.isInstancedMesh && o.dispose()); this.lant = null; }
     if (!tiles?.length) return 0;
     const set = new Set(tiles.map(([x, y]) => x + ',' + y)), spots = [];
+    const road = (x, y) => set.has(x + ',' + y) || !!isRoad?.(x, y);
     for (const [x, y] of tiles) {
-      // 道が東西に延びていれば南北の縁に、南北なら東西の縁に
-      const ew = set.has((x + 1) + ',' + y) || set.has((x - 1) + ',' + y);
-      for (const sgn of [-1, 1]) spots.push([x + 0.5 + (ew ? 0 : sgn * 0.44), y + 0.5 + (ew ? sgn * 0.44 : 0)]);
+      // 道が続いていない側の縁にだけ立てる（まっすぐなら両脇、曲がり角なら外側の二辺、交差点には立てない）
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!road(x + dx, y + dy)) spots.push([x + 0.5 + dx * 0.44, y + 0.5 + dy * 0.44]);
     }
+    if (!spots.length) return 0;
     const n = spots.length, g = new THREE.Group();
     this.lantGeo ||= { pole: new THREE.CylinderGeometry(0.008, 0.01, 0.26, 5), lamp: new THREE.SphereGeometry(0.038, 8, 6), halo: new THREE.SphereGeometry(0.085, 8, 6) };
     const pole = new THREE.InstancedMesh(this.lantGeo.pole, new THREE.MeshStandardMaterial({ color: '#4a3526', roughness: 0.9 }), n);

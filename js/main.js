@@ -608,7 +608,7 @@ function parade() {
   view.direct(view.ambient.lastParade, 5.5, 22, 1);
   // 通り道に提灯。行列が歩き終えるころまで（道が長いほど長く）
   const rt = view.ambient.lastRoute || [];
-  view.lanterns(rt.map((i) => [i % s.w, (i / s.w) | 0]), Math.min(90, 20 + rt.length * 5.5));
+  view.lanterns(rt.map((i) => [i % s.w, (i / s.w) | 0]), Math.min(90, 20 + rt.length * 5.5), (x, y) => { const q = s.b[y * s.w + x]; return !!q && (B[q.id].road || B[q.id].gate || (x === s.cx && y === s.cy)); });
   const seen = new Set();
   for (const i of view.ambient.lastRoute || []) {
     const x = i % s.w, y = (i / s.w) | 0;
