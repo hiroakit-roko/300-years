@@ -11,10 +11,13 @@ const distSeen = new WeakMap();
 let fxTick = -1;
 const wetSeen = new WeakMap();
 const wireSeen = new WeakMap();
+const wetSet = new WeakMap();
 function canalFx() {
-  let n = 0; for (const b of s.b) if (b && b.wet) n++;
+  let n = 0, fresh = -1; const old = wetSet.get(s) || new Set(), now = new Set();
+  for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && b.wet) { n++; now.add(i); if (!old.has(i) && (fresh < 0 || b.wet > s.b[fresh].wet)) fresh = i; } }   /* 新しく水の届いた先（いちばん下流） */
+  wetSet.set(s, now);
   const was = wetSeen.get(s); wetSeen.set(s, n);
-  if (was != null && n > was) { sfx.play('splash', { vol: 0.6, rev: 0.3, gap: 1 }); tell('canal'); const i = s.b.findIndex((b) => b && b.wet === 1); if (i >= 0) view.direct({ x: (i % s.w) + 0.5, z: ((i / s.w) | 0) + 0.5 }, 6.5, 7, 2); }
+  if (was != null && n > was) { sfx.play('splash', { vol: 0.6, rev: 0.3, gap: 1 }); tell('canal'); const i = fresh; if (i >= 0) view.direct({ x: (i % s.w) + 0.5, z: ((i / s.w) | 0) + 0.5 }, 6.5, 7, 2); }
   /* 停電・復電：電気が届かなくなった／届いた建物に火花と音 */
   { let cut = wireSeen.get(s); const first = !cut; if (!cut) wireSeen.set(s, cut = new Set());
     const off = [], on = [];
