@@ -1,6 +1,7 @@
 // 災害の描画：状態（s.dis）を読んで、Astra のモデル（calamity.js）を置いて動かすだけ
 import * as THREE from 'three';
 import { createCalamity } from './calamity.js';
+import { createRubble } from './rubble.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // 隕石が落ちる場所の印（赤い輪が縮んでいく）
@@ -12,11 +13,20 @@ export class DisasterView {
     this.g = new THREE.Group(); scene.add(this.g);
     this.objs = new Map();     // 災害の uid → { k, parts… }
     this.scars = [];           // 終わったあとに残す跡（地割れ・クレーター）
+    this.rub = [];             // がれき
     this.t = 0;
   }
   #make(id) { const m = createCalamity(id); this.g.add(m); return m; }
   #drop(o) { for (const m of o.all) this.g.remove(m); }
-  clear() { for (const o of this.objs.values()) this.#drop(o); this.objs.clear(); for (const c of this.scars) this.g.remove(c.m); this.scars = []; }
+  /** 壊れた建物の跡にがれきを残す（era で見た目が変わる。90秒で沈んで消える。同じマスに建て直すとすぐ消える） */
+  rubble(x, y, era, ox, oz) {
+    const kind = era < 2 ? 'wood' : era < 4 ? 'stone' : 'modern';
+    const m = createRubble(`rubble_${kind}_${(x * 7 + y * 13) % 2 ? 'a' : 'b'}`);
+    m.position.set(x + 0.5 + ox, 0, y + 0.5 + oz); m.rotation.y = ((x * 3 + y * 5) % 4) * Math.PI / 2;
+    this.g.add(m); this.rub.push({ m, x, y, left: 90 });
+    if (this.rub.length > 60) { const o = this.rub.shift(); this.g.remove(o.m); }
+  }
+  clear() { for (const r of this.rub) this.g.remove(r.m); this.rub = []; for (const o of this.objs.values()) this.#drop(o); this.objs.clear(); for (const c of this.scars) this.g.remove(c.m); this.scars = []; }
 
   update(dt, s, ox, oz) {
     this.t += dt;
@@ -83,6 +93,14 @@ export class DisasterView {
       if (o.k === 'quake' && o.m) { this.scars.push({ m: o.m, left: 40 }); o.all = []; }
       this.#drop(o); this.objs.delete(uid);
     }
+    for (const r of this.rub) {
+      r.left -= dt;
+      if (s && s.b[r.y * s.w + r.x]) r.left = Math.min(r.left, 0.6);   /* 建て直された */
+      r.m.userData.animate(t, clamp((r.left - 60) / 30));
+      r.m.position.y = -0.35 * (1 - clamp(r.left / 4));
+      if (r.left <= 0) this.g.remove(r.m);
+    }
+    if (this.rub.length && this.rub.some((r) => r.left <= 0)) this.rub = this.rub.filter((r) => r.left > 0);
     for (const c of this.scars) { c.left -= dt; c.m.userData.animate(t, clamp(c.left / 12)); if (c.left <= 0) this.g.remove(c.m); }
     if (this.scars.length && this.scars[0].left <= 0) this.scars = this.scars.filter((c) => c.left > 0);
   }

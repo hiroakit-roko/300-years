@@ -324,7 +324,7 @@ function warEvents() {
     view.war.event(e, s, view.ox, view.oz);
     if (e.t === 'shot') { const now = performance.now(); if (now - shotAt > 70) { shotAt = now; sfx.shot(e.kind, e.bld); } }
     else if (e.t === 'die') sfx.fall(e.foe);
-    else if (e.t === 'raze') { razed = true; sfx.boom(); view.shake(0.5); }
+    else if (e.t === 'raze') { razed = true; if (!B[e.id]?.road && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
     else if (e.t === 'wave') { if (!e.guard) sfx.horn(); }
     else if (e.t === 'campDown') { sfx.campDown(); view.shake(0.7); view.fireworks(4); view.stage.celebrate(20); tell('raid'); for (const w of [0, 200, 420]) setTimeout(() => view.burst(e.x, e.y, 16, '#ffb14a'), w); }
@@ -442,8 +442,11 @@ function toasts() {
   for (const l of s.log) {
     if (l.n <= lastSeq) continue;
     lastSeq = l.n;
+    /* 同じ知らせが続いたら、1枚にまとめて ×n と数える */
+    const same = $('#toasts').firstElementChild;
+    if (same && !same.classList.contains('out') && same.dataset.key === l.icon + l.msg && l.kind !== 'story') { same.dataset.n = +(same.dataset.n || 1) + 1; same.querySelector('.cnt')?.remove(); same.insertAdjacentHTML('beforeend', `<b class="cnt"> ×${same.dataset.n}</b>`); continue; }
     const d = document.createElement('div');
-    d.className = 'toast ' + l.kind;
+    d.className = 'toast ' + l.kind; d.dataset.key = l.icon + l.msg;
     d.innerHTML = `<span class="ic">${l.icon}</span>${l.msg}`;
     if (l.icon === '📜') sfx.quest();
     if (l.icon === '🌾' && s.feast === l.t) { if (!parade()) { view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 8, 12, 1); setTimeout(() => sfx.festival(), 600); } view.stage.celebrate(30); view.fireworks(3); }
