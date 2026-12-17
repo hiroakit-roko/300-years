@@ -711,6 +711,7 @@ function eraFlash() {
 function routeHint() {
   const d = B[tool];
   view.showRoute(s && d && (d.road || d.cat === 'house' || festive(d)) ? view.ambient.route(s).map((i) => [i % s.w, (i / s.w) | 0]) : null);
+  view.showSlabRange(s && d && d.cat === 'house' ? s.mementos || [] : null, SLAB_R);
 }
 function onHover(x, y, px, py) {
   routeHint();

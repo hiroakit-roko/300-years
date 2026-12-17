@@ -778,6 +778,14 @@ export class View {
   }
   /** 塔の射程の円（r=null で消す） */
   /** 行列の通り道を地面に示す（道・家・祭りの場を建てるとき）。tiles は [x,y] の並び、null で消す */
+  /** 石板の効く範囲を地面の輪で示す。list: [{x, y}]、r: 半径（マス）。null で消す */
+  showSlabRange(list, r = 2.5) {
+    const G = this.slabRings ||= [];
+    const n = list ? list.length : 0;
+    while (G.length < n) { const geo = new THREE.RingGeometry(0.96, 1, 48); geo.rotateX(-Math.PI / 2); const ring = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffd9a0', transparent: true, opacity: 0.85, depthWrite: false })); ring.renderOrder = 3; this.scene.add(ring); G.push(ring); }
+    G.forEach((ring, i) => { ring.visible = i < n; if (i < n) { ring.position.set(list[i].x + this.ox, 0.07, list[i].y + this.oz); ring.scale.setScalar(r); } });
+    return n;
+  }
   showRoute(tiles) {
     if (!this.routeMark) {
       const geo = new THREE.CircleGeometry(0.13, 12); geo.rotateX(-Math.PI / 2);
