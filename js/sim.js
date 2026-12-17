@@ -472,7 +472,7 @@ export function place(s, id, x, y) {
   if (s.feat[i] === FEAT.FERTILE) { if (id !== 'farm' && id !== 'gatherer') s.feat[i] = 0; s.mapVer++; }
   // すぐには建たない：職人が集落の中心から歩いて来て、時間をかけて建てる（道・橋・柵はその場で）
   if (s.instant || B[id].road || B[id].bridge) { s.b[i] = { id }; if (B[id].cat === 'wonder') log(s, B[id].icon, B[id].name, 'good'); }
-  else { const d = dispatch(s, id, x, y); s.b[i] = { id: 'site', of: id, t: 0, need: buildTime(s, id), walk: d.walk, walk0: d.walk, from: d.from, n: (s.siteN = (s.siteN || 0) + 1), wait: 1 }; }
+  else { const d = dispatch(s, id, x, y); s.b[i] = { id: 'site', of: id, t: 0, need: buildTime(s, id), walk: d.walk, walk0: d.walk, from: d.from, n: (s.siteN = (s.siteN || 0) + 1) }; if (crewBusy(s) > crewCap(s)) s.b[i].wait = 1; }
   recalc(s);
   return c;
 }
@@ -513,7 +513,7 @@ function buildStep(s) {
   let done = false;
   // 手の空いた組を、置いた順に待っている敷地へ回す
   { let free = crewCap(s) - crewBusy(s);
-    if (free > 0) { const q = s.b.filter((b) => b && b.id === 'site' && b.wait).sort((a, b) => (a.n || 0) - (b.n || 0)); for (const b of q) { if (free-- <= 0) break; delete b.wait; } } }
+    if (free > 0) { const q = s.b.filter((b) => b && b.id === 'site' && b.wait).sort((a, b) => (a.n || 0) - (b.n || 0)); for (const b of q) { if (free-- <= 0) break; delete b.wait; (s.begun ||= []).push(s.b.indexOf(b)); } } }
   for (let i = 0; i < s.b.length; i++) {
     const b = s.b[i];
     if (!b || b.id !== 'site') continue;

@@ -318,6 +318,8 @@ function disNear() {
 /** 建ち上がった建物：音と土ぼこり、遺産なら花火 */
 let builtAt = 0;
 function builtEvents() {
+  /* 順番待ちだった敷地に職人が向かい始めた：小さな土ぼこりと音で知らせる */
+  if (s.begun && s.begun.length) { let n = 0; for (const i of s.begun.splice(0)) { if (i < 0) continue; view.burst(i % s.w, (i / s.w) | 0, 8, '#ffd166'); n++; } if (n) { sfx.play('ui_tick') || sfx.move(); view.sync(s); renderAll(); } }
   if (!s.built || !s.built.length) return;
   for (const [i, id] of s.built.splice(0)) {
     const x = i % s.w, y = (i / s.w) | 0, d = B[id];
