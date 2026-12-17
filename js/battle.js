@@ -312,7 +312,11 @@ function hurtCamp(s, c, dmg) {
   s.campIn = Math.max(s.campIn, CAMP.every[0] * 0.6);
 }
 /** 表示用：それぞれの拠点から集落まで、敵が歩く道すじ（マスの並び） */
+const ROUTES = new WeakMap();
 export function foeRoutes(s) {
+  /* 盤面（建物の並び・拠点）が変わったときだけ引き直す。マウスを動かすたびに全マップを計算しない */
+  let sig = s.mapVer * 31; for (const c of s.camps || []) sig = (sig * 33 + c.x * 131 + c.y) | 0; for (let i = 0; i < s.b.length; i++) if (s.b[i]) sig = (sig * 33 + i + s.b[i].id.length) | 0;
+  const c0 = ROUTES.get(s); if (c0 && c0.sig === sig) return c0.out;
   FIELD.delete(s); FIELD2.delete(s);   /* 建てた直後でも、いまの配置で引き直す */
   const d = field(s), out = [];
   for (const c of s.camps || []) {
@@ -326,6 +330,7 @@ export function foeRoutes(s) {
       out.push([x, y, !!(b && !walkOn(B[b.id]))]);   /* 3つめ：建物にぶつかるマス（壊しにくる） */
     }
   }
+  ROUTES.set(s, { sig, out });
   return out;
 }
 /** 表示用：拠点と敵の数、集落にいちばん近い拠点 */
