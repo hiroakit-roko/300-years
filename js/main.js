@@ -171,6 +171,7 @@ function drawMini(now) {
   for (const f of s.foes || []) if (Fog.visible(s, f.x, f.y)) dot(f.x, f.y, '#ff4040', 3.5);
   if (Math.floor(now / 300) % 2) for (let i = 0; i < s.b.length; i++) if (s.b[i]?.fire) dot((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, '#ffb020', 4);
   for (let n = pings.length - 1; n >= 0; n--) { const q = pings[n], a = (now - q.at) / 5000; if (a > 1) { pings.splice(n, 1); continue; } g.strokeStyle = q.c; g.lineWidth = 2; g.globalAlpha = 1 - a; g.beginPath(); g.arc(q.x * k, q.y * k, 4 + ((a * 5) % 1) * 12, 0, 6.3); g.stroke(); g.globalAlpha = 1; }
+  for (const c of s.caches || []) if (Fog.seen(s, c.x, c.y)) dot(c.x, c.y, '#ffd84a', 2.8);   // 見つけた物資
   for (const m of s.mementos || []) dot(m.x, m.y, '#ffe9c4', 2.5);   // 描き残した石板
   // 祭りの間：行列の通り道（橙の線）と、行列のいる場所
   const pas = view.ambient.list.filter((q) => q.parade && !q.dead);
@@ -333,6 +334,7 @@ const pings = [];
 function foundEvents() {
   for (const e of Fog.found.splice(0)) {
     const camp = e.t === 'camp';
+    if (e.t === 'cache') { pings.push({ x: e.x, y: e.y, at: performance.now(), c: '#ffe08a' }); continue; }
     S.log(s, camp ? '☠️' : '🏛️', camp ? '敵の拠点を見つけた' : '遺跡を見つけた', camp ? 'bad' : 'good');
     if (camp) sfx.bad(); else if (!sfx.play('discover', { vol: 0.7, rev: 0.3 })) sfx.quest();
     view.burst(e.x, e.y, 22, camp ? '#ff6a5a' : '#ffe9a8');
@@ -373,6 +375,7 @@ function warEvents() {
     else if (e.t === 'raze') { razed = true; if (!B[e.id]?.road && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
     else if (e.t === 'wave') { if (!e.guard) sfx.horn(); }
+    else if (e.t === 'cache') { if (!sfx.play('discover', { vol: 0.6, rev: 0.25 })) sfx.good(); view.burst(Math.floor(e.x), Math.floor(e.y), 20, '#ffe08a'); pings.push({ x: e.x, y: e.y, at: performance.now(), c: '#ffe08a' }); tell('cache'); renderTop(); }
     else if (e.t === 'campDown') { sfx.campDown(); view.shake(0.7); view.fireworks(4); view.stage.celebrate(20); tell('raid'); for (const w of [0, 200, 420]) setTimeout(() => view.burst(e.x, e.y, 16, '#ffb14a'), w); }
     else if (e.t === 'start') { sfx.warn(); music.battle?.(true); }
     else if (e.t === 'end') music.battle?.(false);
@@ -1161,7 +1164,8 @@ addEventListener('keydown', (e) => {
 let last = performance.now();
 let edge = null;
 addEventListener('pointermove', (e) => { edge = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY, map: e.target === $('#view') && !(e.buttons & 1) } : null; });
-document.documentElement.addEventListener('pointerleave', () => { edge = null; });
+/* カーソルが窓の外へ出ても、出た向きへ動かし続ける（戻ってくるか、6秒たつまで） */
+document.documentElement.addEventListener('pointerleave', (e) => { edge = e.pointerType === 'mouse' ? { x: Math.max(0, Math.min(innerWidth, e.clientX)), y: Math.max(0, Math.min(innerHeight, e.clientY)), map: true, out: performance.now() } : null; });
 addEventListener('blur', () => { edge = null; });
 function frame(now) {
   requestAnimationFrame(frame);   // 先に次の予約を入れ、途中で例外が出ても進行が止まらないようにする
@@ -1200,9 +1204,13 @@ function frame(now) {
     /* マウスを画面の端へ寄せると、その向きへ動く */
     else if (edge && $('#modal').hidden && $('#tech').hidden && document.hasFocus()) {
       /* 端から60pxで動き始め、端に近いほど速い。ボタンなどの上では、端ぎりぎり（6px）のときだけ動く */
-      const E = edge.map ? 60 : 6, k = (d) => (d < E ? Math.min(1, 0.35 + 0.65 * (1 - d / E)) : 0);
-      const ex = k(innerWidth - edge.x) - k(edge.x), ez = k(innerHeight - edge.y) - k(edge.y);
-      if (ex || ez) view.pan(ex * dt * 34, ez * dt * 34);
+      if (edge.out && performance.now() - edge.out > 6000) edge = null;
+      else {
+        /* 端から80pxで動き始め、端に近いほど速い。ボタンなどの上では18px。窓の外へ出たら、出た辺の向きへ全速 */
+        const E = edge.out ? 4 : edge.map ? 80 : 18, k = (d) => (d < E ? (edge.out ? 1 : Math.min(1, 0.3 + 0.7 * (1 - d / E))) : 0);
+        const ex = k(innerWidth - edge.x) - k(edge.x), ez = k(innerHeight - edge.y) - k(edge.y);
+        if (ex || ez) view.pan(ex * dt * 38, ez * dt * 38);
+      }
     }
   }
   view.update(dt, s && !s.over && $('#modal').hidden ? speed : 0.3);

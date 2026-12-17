@@ -21,6 +21,7 @@ export function update(s) {
   for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && B[b.id].tw) stamp(s, v, (i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, SIGHT.tower); }
   for (const u of s.units || []) if (!u.down) stamp(s, v, u.x, u.y, u.type === 'hero' ? SIGHT.hero : SIGHT.unit);
   for (const c of s.camps || []) if (!c.dead && !c.spot && s.seen[c.y * s.w + c.x]) { c.spot = 1; if (s.fogInit) found.push({ t: 'camp', x: c.x, y: c.y }); }
+  for (const c of s.caches || []) if (!c.spot && s.seen[Math.floor(c.y) * s.w + Math.floor(c.x)]) { c.spot = 1; if (s.fogInit) found.push({ t: 'cache', x: c.x, y: c.y }); }
   s.fogInit = 1;
   return v;
 }

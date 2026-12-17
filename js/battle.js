@@ -43,7 +43,35 @@ export function init(s) {
   if (!s.units.some((u) => u.type === 'hero')) {
     const h = { uid: s.uid++, type: 'hero', x: s.cx + 0.5, y: s.cy + 1.45, hp: 1 }; s.units.push(h); h.hp = unitMaxHp(s, h);
   }
+  if (!s.caches) spawnCaches(s);
   recalc(s);
+}
+/** 未踏の地に眠る物資の山：兵が近づくと拾える。量は拾ったときの時代で増える */
+export const CACHE = { food: { icon: '🍖', n: 60 }, wood: { icon: '🪵', n: 50 }, stone: { icon: '🪨', n: 40 }, metal: { icon: '⚙️', n: 25 }, gold: { icon: '💰', n: 30 }, know: { icon: '💡', n: 20 } };
+export const cacheAmount = (s, k) => Math.round(CACHE[k].n * (1 + s.era) * (1 + s.era * 0.5));
+function spawnCaches(s) {
+  s.caches = [];
+  const R = terrR(s) + 2.5, kinds = ['food', 'wood', 'stone', 'food', 'know', 'gold', 'wood', 'metal', 'stone', 'know', 'gold', 'food', 'metal', 'know'];
+  let guard = 0;
+  while (s.caches.length < kinds.length && guard++ < 6000) {
+    const x = 1 + Math.floor(rnd() * (s.w - 2)), y = 1 + Math.floor(rnd() * (s.h - 2)), i = y * s.w + x;
+    if (s.terrain[i] !== T.GRASS || s.feat[i] || s.b[i] || Math.hypot(x - s.cx, y - s.cy) < R) continue;
+    if (s.caches.some((c) => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 3.5)) continue;
+    s.caches.push({ id: s.caches.length + 1, k: kinds[s.caches.length], x: x + 0.5, y: y + 0.5 });
+  }
+}
+function pickCaches(s) {
+  if (!s.caches || !s.caches.length) return;
+  for (const u of s.units) {
+    if (u.down) continue;
+    for (let n = s.caches.length - 1; n >= 0; n--) {
+      const c = s.caches[n];
+      if (Math.hypot(c.x - u.x, c.y - u.y) > 0.7) continue;
+      const a = cacheAmount(s, c.k); s.res[c.k] += a; s.caches.splice(n, 1);
+      events.push({ t: 'cache', x: c.x, y: c.y, k: c.k, a });
+      log(s, CACHE[c.k].icon, `物資を見つけた ${CACHE[c.k].icon}+${a}`, 'good');
+    }
+  }
 }
 
 // ---------- 兵 ----------
@@ -70,28 +98,57 @@ export function onEra(s) {
     u.hp = unitMaxHp(s, u);
   }
 }
-/** 経路（タイル中心の列）。水と山は通れない。届かなければ一番近いところまで */
+/** まっすぐ歩けるか：線分の上と、その左右すこし外側が通れる（角をかすめない） */
+function clearLine(s, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy);
+  if (d < 1e-6) return true;
+  const n = Math.ceil(d / 0.2), px = (-dy / d) * 0.22, py = (dx / d) * 0.22;
+  for (let k = 1; k <= n; k++) {
+    const x = x0 + (dx * k) / n, y = y0 + (dy * k) / n;
+    if (!passable(s, Math.floor(x), Math.floor(y)) || !passable(s, Math.floor(x + px), Math.floor(y + py)) || !passable(s, Math.floor(x - px), Math.floor(y - py))) return false;
+  }
+  return true;
+}
+/** 経路。水と山は通れない。届かなければ一番近いところまで。
+ *  8方向（斜めは角を切らない）で最短を探し、見通せる角まで一直線に結び直すので、斜めにもまっすぐ歩く */
+const D8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
 function findPath(s, x0, y0, x1, y1) {
-  const sx = Math.floor(x0), sy = Math.floor(y0), gx = Math.floor(x1), gy = Math.floor(y1);
+  const sx = Math.floor(x0), sy = Math.floor(y0), gx = Math.floor(x1), gy = Math.floor(y1), W = s.w;
   if (!passable(s, sx, sy)) return [];
-  const prev = new Int32Array(s.w * s.h).fill(-1), q = [sy * s.w + sx];
-  prev[q[0]] = q[0];
-  let best = q[0], bd = Math.hypot(sx - gx, sy - gy);
-  for (let h = 0; h < q.length; h++) {
-    const i = q[h], x = i % s.w, y = (i / s.w) | 0;
-    const d = Math.hypot(x - gx, y - gy);
-    if (d < bd) { bd = d; best = i; }
-    if (x === gx && y === gy) break;
-    for (const [dx, dy] of D4) {
-      const nx = x + dx, ny = y + dy, j = ny * s.w + nx;
-      if (passable(s, nx, ny) && prev[j] < 0) { prev[j] = i; q.push(j); }
+  const N = W * s.h, dist = new Float32Array(N).fill(1e9), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+  const heap = [], start = sy * W + sx, goal = gy * W + gx;
+  const push = (i, d) => { heap.push([d, i]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+  dist[start] = 0; prev[start] = start; push(start, 0);
+  let best = start, bd = Math.hypot(sx - gx, sy - gy);
+  while (heap.length) {
+    const [d0, i] = pop();
+    if (done[i]) continue;
+    done[i] = 1;
+    const x = i % W, y = (i / W) | 0, dg = Math.hypot(x - gx, y - gy);
+    if (dg < bd) { bd = dg; best = i; }
+    if (i === goal) break;
+    for (const [dx, dy, c] of D8) {
+      const nx = x + dx, ny = y + dy;
+      if (!passable(s, nx, ny)) continue;
+      if (dx && dy && (!passable(s, x + dx, y) || !passable(s, x, y + dy))) continue;   /* 斜めは、両どなりが空いているときだけ */
+      const j = ny * W + nx, nd = d0 + c;
+      if (nd < dist[j] - 1e-6) { dist[j] = nd; prev[j] = i; push(j, nd); }
     }
   }
-  const out = [];
-  for (let i = best; prev[i] !== i; i = prev[i]) out.push([(i % s.w) + 0.5, ((i / s.w) | 0) + 0.5]);
-  out.reverse();
+  const raw = [];
+  for (let i = best; prev[i] !== i; i = prev[i]) raw.push([(i % W) + 0.5, ((i / W) | 0) + 0.5]);
+  raw.reverse();
   // 目的地のタイルに届いたときは、押した地点そのものを終点にする
-  if (best === gy * s.w + gx) { if (out.length) out[out.length - 1] = [x1, y1]; else out.push([x1, y1]); }
+  if (best === goal) { if (raw.length) raw[raw.length - 1] = [x1, y1]; else raw.push([x1, y1]); }
+  // 見通せるいちばん先の点へ結び直す
+  const out = [];
+  let cx = x0, cy = y0, k = 0;
+  while (k < raw.length) {
+    let far = k;
+    for (let m = raw.length - 1; m > k; m--) if (clearLine(s, cx, cy, raw[m][0], raw[m][1])) { far = m; break; }
+    out.push(raw[far]); cx = raw[far][0]; cy = raw[far][1]; k = far + 1;
+  }
   return out;
 }
 /** 選んだ兵に移動を命じる（複数なら少しずつ散らして並べる） */
@@ -379,6 +436,7 @@ export function step(s, dt) {
   const live = s.foes.some((f) => !f.rout && inTerr(s, Math.floor(f.x), Math.floor(f.y)));   /* 領土に踏み込まれている間が「戦い」 */
   if (live !== !!r.live) { r.live = live; events.push({ t: live ? 'start' : 'end', win: true }); }
 
+  pickCaches(s);
   const weak = s.unpaid ? 0.5 : 1;
   const lead = (x, y) => (hero && !hero.down && Math.hypot(hero.x - x, hero.y - y) <= 2.5 ? 1.5 : 1);
   const calm = !s.foes.length;
@@ -470,9 +528,12 @@ export function step(s, dt) {
     if (!def.fly) {
       // 距離の場を下る
       let bi = -1, bv = fd[cy * s.w + cx] ?? 1e9;
-      for (const [dx, dy] of D4) {
+      /* 斜めにも下る（両どなりが通れて、建物でふさがれていないときだけ。角は切らない） */
+      const openT = (x, y) => passable(s, x, y) && !(s.b[y * s.w + x] && !B[s.b[y * s.w + x].id].road);
+      for (const [dx, dy] of D8) {
         const nx = cx + dx, ny = cy + dy;
         if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
+        if (dx && dy && (!openT(cx + dx, cy) || !openT(cx, cy + dy) || !openT(nx, ny))) continue;
         const v = fd[ny * s.w + nx];
         if (v < bv) { bv = v; bi = ny * s.w + nx; }
       }

@@ -14,6 +14,7 @@ import { createWell } from './well.js';
 import * as Fog from './fog.js';
 import { createSite } from './construct.js';
 import { BuildView, eraKind } from './buildview.js';
+import { CacheView } from './cacheview.js';
 import { createShelter } from './shelter.js';
 import { createLevee } from './levee.js';
 import { DisasterView } from './disasterview.js';
@@ -148,7 +149,7 @@ export class View {
     this.world.clear();
     for (const m of this.models.values()) this.bgroup.remove(m.g);
     this.models.clear();
-    this.ambient.reset(); this.stage.reset(); this.war.reset(); this.dis.clear(); this.build.clear();
+    this.ambient.reset(); this.stage.reset(); this.war.reset(); this.dis.clear(); this.build.clear(); this.cachev.clear();
     this.terrU.value.set(s.cx + 0.5 + this.ox, s.cy + 0.5 + this.oz, terrR(s));
     this.claimR = [];
     this.#buildTerrain(s);
@@ -483,6 +484,7 @@ export class View {
     this.dis = new DisasterView(this.scene);
     this.build = new BuildView(this.scene);
     this.fogv = new Fog.FogView(this.scene);
+    this.cachev = new CacheView(this.scene);
     // 夜の灯り
     const gg = new THREE.BufferGeometry();
     gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(600 * 3), 3));
@@ -1192,6 +1194,7 @@ export class View {
     this.ambient.update(dt, sp, this.s, this.ox, this.oz);
     this.stage.update(dt, sp, this.s, this.ox, this.oz, this.night);
     if (this.s) { this.fogT = (this.fogT || 0) - dt; if (this.fogT <= 0) { this.fogT = 0.15; Fog.update(this.s); } this.fogv.update(dt, this.s, this.ox, this.oz); }
+    this.cachev.update(dt, this.s, this.ox, this.oz);
     this.war.update(dt, sp, this.s, this.ox, this.oz, this.selUnits);
     this.dis.update(dt * (sp > 0 ? 1 : 0), this.s, this.ox, this.oz);
     { const dg = []; for (const d of (this.s && this.s.dis) || []) { if (d.k === 'tornado' && d.t > d.warn - 2) dg.push([d.x, d.y, 3.2]); else if (d.k === 'meteor' && !d.hit) dg.push([d.x + 0.5, d.y + 0.5, 3]); else if (d.k === 'quake' && d.t < 5) dg.push([d.x + 0.5, d.y + 0.5, d.r * 0.5]); } this.ambient.dangers = dg.length ? dg : null; if (dg.length) { const sh = []; this.s.b.forEach((b, i) => { if (b && B[b.id].shelter) sh.push([(i % this.s.w) + 0.5, ((i / this.s.w) | 0) + 0.5]); }); this.ambient.shelters = sh.length ? sh : null; } }
