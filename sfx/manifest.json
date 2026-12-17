@@ -1538,5 +1538,35 @@
   "rmsDb": -21.3,
   "note": "water receding, then a hole dibbed and soil patted",
   "gain": 1.16
+ },
+ "power_off": {
+  "files": [
+   "power_off.m4a"
+  ],
+  "lumina": [
+   "hardware-mains-relay-power-off",
+   "micro-gravity-work-lamp-loses-power",
+   "broken-relay-chatters-then-dies"
+  ],
+  "sec": 1.685,
+  "peakDb": -3.2,
+  "rmsDb": -17.7,
+  "note": "mains relay drops out, a lamp loses power, a relay chatters and dies",
+  "gain": 0.77
+ },
+ "power_on": {
+  "files": [
+   "power_on.m4a"
+  ],
+  "lumina": [
+   "physical-light-switch",
+   "micro-gravity-work-lamp-connects",
+   "workshop-electric-utility-cart-first-power-under-load"
+  ],
+  "sec": 1.436,
+  "peakDb": -2.8,
+  "rmsDb": -18.2,
+  "note": "light switch, a lamp connects, a motor takes first load",
+  "gain": 0.81
  }
 }

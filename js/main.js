@@ -9,11 +9,17 @@ import * as Dz from './disaster.js';
 const distSeen = new WeakMap();
 /* 水路に水が来た瞬間：水音（流れ込む様子は盤面側で順に見せる） */
 const wetSeen = new WeakMap();
+const wireSeen = new WeakMap();
 function canalFx() {
   let n = 0; for (const b of s.b) if (b && b.wet) n++;
   const was = wetSeen.get(s); wetSeen.set(s, n);
   if (was != null && n > was) { sfx.play('splash', { vol: 0.6, rev: 0.3, gap: 1 }); tell('canal'); }
-  if (s.era >= 4 && s.tick % 5 === 0 && s.b.some((b) => b && b.nowire)) tell('nowire');
+  /* 停電・復電：電気が届かなくなった／届いた建物に火花と音 */
+  { let cut = wireSeen.get(s); const first = !cut; if (!cut) wireSeen.set(s, cut = new Set());
+    const off = [], on = [];
+    for (let i = 0; i < s.b.length; i++) { const b = s.b[i], nw = !!(b && b.nowire); if (nw && !cut.has(i)) { cut.add(i); off.push(i); } else if (!nw && cut.has(i)) { cut.delete(i); if (b && B[b.id].power < 0) on.push(i); } }
+    if (!first && off.length) { sfx.play('power_off', { vol: 0.9, rev: 0.2, gap: 2 }); tell('nowire'); for (const i of off.slice(0, 6)) view.burst(i % s.w, (i / s.w) | 0, 8, '#8a8f98'); }
+    else if (!first && on.length) { sfx.play('power_on', { vol: 0.9, rev: 0.2, gap: 2 }); for (const i of on.slice(0, 6)) { view.burst(i % s.w, (i / s.w) | 0, 12, '#ffe680'); view.popIcon(i, '⚡'); } } }
 }
 function districtFx() {
   let seen = distSeen.get(s); const first = !seen; if (!seen) distSeen.set(s, seen = new Map());
