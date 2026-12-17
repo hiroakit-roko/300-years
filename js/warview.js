@@ -14,6 +14,10 @@ const CAMP_ID = ['den', 'warcamp', 'fort', 'outpost', 'hive'], CAMP_SC = 1.7;
 // 兵と敵の足もとの印（味方は青、主人公は金、敵は赤）。引いた画面でも見分けられる
 const BASE_GEO = new THREE.CircleGeometry(0.2, 20).rotateX(-Math.PI / 2);
 const BASE_MAT = { foe: new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.55, depthWrite: false }), unit: new THREE.MeshBasicMaterial({ color: '#4aa8ff', transparent: true, opacity: 0.55, depthWrite: false }), hero: new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.6, depthWrite: false }) };
+// 主人公が率いている範囲（この中の戦士と塔は強くなる）と、率いられている戦士の印
+const LEAD_R = 2.5;
+const LEAD_GEO = new THREE.RingGeometry(0.975, 1, 64).rotateX(-Math.PI / 2);
+BASE_MAT.led = new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.7, depthWrite: false });
 const CAMP_RING = new THREE.RingGeometry(0.78, 0.9, 40).rotateX(-Math.PI / 2);
 const CAMP_BEAM = new THREE.CylinderGeometry(0.05, 0.16, 3.2, 10, 1, true).translate(0, 1.6, 0);
 const BIG = { tank: 1.15, mech: 1.1, ram: 1.15, armored: 1.15, warmech: 1.1, horseman: 1.3 };
@@ -105,6 +109,7 @@ export class WarView {
       /* 引くほど大きく描く（最大1.7倍）。寄ったときは元の大きさ */
       const zf = this.zf ?? 1;
       obj.scale.setScalar(e.sc * zf);
+      if (!foe && o.type !== 'hero') { const h = this.hero; e.base.material = h && Math.hypot(h.x - o.x, h.y - o.y) <= LEAD_R ? BASE_MAT.led : BASE_MAT.unit; }
       e.base.position.set(x, FOES[o.type]?.fly ? 0.03 : 0.028, z); e.base.scale.setScalar((BIG[o.type] ? 1.5 : 1) * (0.8 + zf * 0.5)); e.base.visible = !o.down;
       const act = o.down ? 'idle' : o.act || 'idle';
       if (o.type === 'hero') {
@@ -190,6 +195,12 @@ export class WarView {
     if (!s || !s.units) return;
     this.t += dt;
     { const v = this.view, d = v.camera.position.distanceTo(v.controls.target); this.zf = Math.max(1, Math.min(1.7, d / 11)); }
+    this.hero = s.units.find((u) => u.type === 'hero' && !u.down) || null;
+    // 率いている範囲の輪：戦士か敵が近くにいるとき、または主人公を選んでいるときに出す
+    if (!this.lead) { this.lead = new THREE.Mesh(LEAD_GEO, new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0, depthWrite: false })); this.lead.renderOrder = 2; this.lead.scale.setScalar(LEAD_R); this.g.add(this.lead); }
+    { const h = this.hero, near = h && (s.units.some((u) => u !== h && Math.hypot(u.x - h.x, u.y - h.y) <= LEAD_R) && s.foes.some((f) => Math.hypot(f.x - h.x, f.y - h.y) <= 7) || (sel && sel.includes(h.uid)));
+      const m = this.lead.material; m.opacity += ((near ? 0.55 + 0.2 * Math.sin(this.t * 3) : 0) - m.opacity) * Math.min(1, dt * 5);
+      this.lead.visible = m.opacity > 0.02; if (h) this.lead.position.set(h.x + ox, 0.035, h.y + oz); }
     const seen = new Set();
     this.#syncList(s.units, false, s, ox, oz, dt, sel, seen);
     this.#syncList(s.foes, true, s, ox, oz, dt, null, seen);
