@@ -376,6 +376,14 @@ export function districtOf(s, def, x, y) {
   const tier = DISTRICT_AT.find(([n]) => seen.size >= n);
   return tier ? { k, n: seen.size, add: tier[1] } : null;
 }
+/** 人の集まる場所：焚き火・神殿・公園などは、2 マス以内の家 1 軒ごとに効き目 +10%（5 軒まで） */
+export const AUDIENCE = { r: 2, per: 0.1, max: 5 };
+export function audience(s, x, y) {
+  let n = 0;
+  for (let dy = -AUDIENCE.r; dy <= AUDIENCE.r; dy++) for (let dx = -AUDIENCE.r; dx <= AUDIENCE.r; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && isHome(B[b.id])) n++; }
+  n = Math.min(AUDIENCE.max, n);
+  return { n, mult: 1 + n * AUDIENCE.per };
+}
 /** 獲物の取り合い：狩猟小屋・漁場は、2 マス以内に同じ建物があるほど獲れる量が減る（1 軒ごとに ×0.8、下限 ×0.5） */
 export const CROWD = { ids: ['hunter', 'fisher'], r: 2, per: 0.8, min: 0.5 };
 export function crowdOf(s, def, x, y) {
@@ -522,12 +530,14 @@ export function recalc(s) {
   }
   const pr = powerD ? Math.min(1, powerS / powerD) : 1;
   let amenity = 0, defense = 0, poll = 0, hospitals = 0;
-  for (const b of s.b) {
+  for (let bi = 0; bi < s.b.length; bi++) {
+    const b = s.b[bi];
     if (!b) continue;
     const def = B[b.id];
     b.e0 = (b.ok ? 1 : 0) * wOf(def) * (def.power < 0 ? (b.nowire ? 0 : pr) : 1) * (b.dry ? 0.4 : 1) * (b.cold ? 0.3 : 1) * (b.panic ? 0.1 : 1);   /* 干ばつ・吹雪 */
     b.eff = b.e0 * (def.cons ? b.cr ?? 1 : 1);
-    amenity += (def.happy || 0) * b.eff * (def.id === 'temple' ? fx.mult.temple || 1 : 1);
+    if (def.happy > 0 && !def.fixed && def.cat !== 'wonder') b.aud = audience(s, bi % s.w, (bi / s.w) | 0);   /* 家に囲まれた場所ほど人が集まる */
+    amenity += (def.happy || 0) * b.eff * (b.aud ? b.aud.mult : 1) * (def.id === 'temple' ? fx.mult.temple || 1 : 1);
     defense += (def.defense || 0) * b.eff;
     if (def.pollution) poll += def.pollution > 0 ? def.pollution * b.eff : def.pollution;
     if (def.id === 'hospital' && b.eff > 0.5) hospitals++;
