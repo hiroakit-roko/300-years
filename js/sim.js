@@ -231,15 +231,15 @@ export function windTiles(s, px, py) {
   }
   return out;
 }
-/** (x,y) に風上から流れてくる煙の元の数 */
+/** (x,y) に風上から流れてくる煙の元の数。さえぎるのは、(x,y) と同じ列の風上にある森・山（windTiles と同じ決まり） */
 function windSmoke(s, x, y) {
   const [wx, wy] = windOf(s);
   let n = 0;
-  for (const lat of [-1, 0, 1]) for (let k = 1; k <= WIND_LEN; k++) {
-    const nx = x - wx * k + wy * lat, ny = y - wy * k - wx * lat;   /* 風上へさかのぼる */
-    if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || windStop(s, ny * s.w + nx)) break;
-    const nb = s.b[ny * s.w + nx];
-    if (k > AURA_R && nb && B[nb.id].pollution > 0) n++;
+  for (let k = 1; k <= WIND_LEN; k++) {
+    const ux = x - wx * k, uy = y - wy * k;   /* 風上へさかのぼる */
+    if (ux < 0 || uy < 0 || ux >= s.w || uy >= s.h) break;
+    if (k > AURA_R) for (const lat of [-1, 0, 1]) { const sx = ux + wy * lat, sy = uy - wx * lat; if (sx < 0 || sy < 0 || sx >= s.w || sy >= s.h) continue; const nb = s.b[sy * s.w + sx]; if (nb && B[nb.id].pollution > 0) n++; }
+    if (windStop(s, uy * s.w + ux)) break;
   }
   return n;
 }
@@ -359,7 +359,7 @@ const nearB = (s, x, y, id, r) => { for (let dy = -r; dy <= r; dy++) for (let dx
 /** 街区：同じ働きの建物が 3 軒以上つながると街になり、産出が上がる（3 軒 +15%、5 軒 +30%） */
 export const DISTRICT = { know: { icon: '🎓', name: '学術街', color: '#6fa8ff' }, gold: { icon: '🏪', name: '市場通り', color: '#ffc94a' }, craft: { icon: '🏭', name: '工業区', color: '#c98a5a' } };
 export const DISTRICT_AT = [[5, 0.3], [3, 0.15]];
-export const districtKey = (def) => (!def || def.fixed || def.cat === 'wonder' || !def.prod ? null : def.prod.know ? 'know' : def.prod.gold ? 'gold' : def.cat === 'material' || def.pollution > 0 ? 'craft' : null);
+export const districtKey = (def) => (!def || def.fixed || def.cat === 'wonder' || !def.prod || !def.workers ? null : def.cat === 'material' || def.pollution > 0 ? 'craft' : def.prod.know ? 'know' : def.prod.gold ? 'gold' : null);   /* 働き手のいる建物だけ。煙を出す建物は金を生んでも工業区 */
 /** (x,y) に def があるとしたときの街区 { k, n, add }（街でなければ null） */
 export function districtOf(s, def, x, y) {
   const k = districtKey(def);
@@ -414,7 +414,7 @@ export function siteInfo(s, def, x, y) {
   const h = heroOf(s);
   const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
   if (led) m *= 1.25;
-  return { ok: def.need == null || need > 0, m, rd, rdd, led, dist };
+  return { ok: def.need == null || need > 0 || (def.id === 'quarry' && ore > 0), m, rd, rdd, led, dist };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
 }
 
 /** 水路：水辺（か、水の来ている水路）にとなり合う水路に水が流れる。b.wet を付け直す */
@@ -443,9 +443,9 @@ const GRID = new WeakMap();
 /** 発電所から道づたいに電気が通る道のマス（集落につながっていなくてもよい） */
 function gridMap(s) {
   const on = new Uint8Array(s.w * s.h), q = [], plants = [], D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  const isRoad = (j) => s.b[j] && (B[s.b[j].id].road || B[s.b[j].id].gate || B[s.b[j].id].bridge);
+  const isRoad = (j) => s.b[j] && (B[s.b[j].id].road || B[s.b[j].id].gate || B[s.b[j].id].bridge || B[s.b[j].id].fixed);   /* 集落の広場も電気を通す */
   const spread = (i) => { const x = i % s.w, y = (i / s.w) | 0; for (const [dx, dy] of D4) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && !on[j] && isRoad(j)) { on[j] = 1; q.push(j); } } };
-  for (let i = 0; i < s.b.length; i++) if (s.b[i] && B[s.b[i].id].power > 0) { plants.push(i); spread(i); }
+  for (let i = 0; i < s.b.length; i++) if (s.b[i] && B[s.b[i].id].power > 0 && !s.b[i].flood && !s.b[i].out) { plants.push(i); spread(i); }   /* 水に浸かった・領土の外の発電所は送れない */
   for (let h = 0; h < q.length; h++) spread(q[h]);
   const g = { on, plants };
   GRID.set(s, g);
@@ -509,7 +509,7 @@ export function recalc(s) {
   for (const b of s.b) {
     if (!b) continue;
     const def = B[b.id];
-    if (def.power > 0) powerS += def.power * wOf(def) * fx.power * multOf(fx, def) * (b.cr ?? 1);
+    if (def.power > 0 && b.ok) powerS += def.power * wOf(def) * fx.power * multOf(fx, def) * (b.cr ?? 1);
   }
   const pr = powerD ? Math.min(1, powerS / powerD) : 1;
   let amenity = 0, defense = 0, poll = 0, hospitals = 0;

@@ -171,7 +171,7 @@ const STEP = {
     for (const [x, y, dist] of d.tiles) {
       const b = tileB(s, x, y);
       if (b && !b.flood && leveed(s, x, y)) continue;   /* 洪水の途中で堤防を置いても効く */
-      if (!b || B[b.id].bridge || B[b.id].need === T.WATER || B[b.id].road) continue;
+      if (!b || B[b.id].bridge || B[b.id].need === T.WATER || B[b.id].road || B[b.id].canal) continue;
       const on = d.rise > (dist === 1 ? 0.3 : 0.75);
       if (on !== !!b.flood) { if (on) b.flood = 1; else delete b.flood; d.dirty = true; }
       if (on) hurtBld(s, y * s.w + x, bldMaxHp(B[b.id]) * (dist === 1 ? 0.035 : 0.012) * dt);
@@ -233,7 +233,7 @@ const STEP = {
   },
   drought(s, d) {
     const on = d.t < d.life - 0.5;
-    for (const [x, y] of d.tiles) { const b = tileB(s, x, y); if (b && !!b.dry !== on) { if (on) b.dry = 1; else delete b.dry; d.dirty = true; } }
+    for (const [x, y] of d.tiles) { const b = tileB(s, x, y), dry = on && !canalNear(s, x, y, 2); if (b && !!b.dry !== dry) { if (dry) b.dry = 1; else delete b.dry; d.dirty = true; } }   /* 途中で水路を引けば、そこから潤う */
     if (d.dirty) { d.dirty = false; recalc(s); }
   },
   blizzard(s, d, dt) {

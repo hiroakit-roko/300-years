@@ -8,6 +8,7 @@ import * as Dz from './disaster.js';
 /* 街ができた・育った瞬間：敷石の色の粉と印、煉瓦と小銭の音 */
 const distSeen = new WeakMap();
 /* 水路に水が来た瞬間：水音（流れ込む様子は盤面側で順に見せる） */
+let fxTick = -1;
 const wetSeen = new WeakMap();
 const wireSeen = new WeakMap();
 function canalFx() {
@@ -416,7 +417,7 @@ function disEvents() {
       { const d = e.d, mv = e.k === 'tornado' || e.k === 'blizzard', off = mv ? 0 : 0.5;
         view.direct({ get x() { return d.x + off; }, get z() { return d.y + off; } }, e.k === 'tornado' ? 14 : e.k === 'meteor' ? 10 : 8.5, e.k === 'tornado' ? Math.min(40, d.life) : e.k === 'meteor' ? 9 : e.k === 'quake' ? 9 : 14, 4); } if (e.d.x != null && e.k !== 'drought') view.war.flag?.(e.d.x, e.d.y, view.ox, view.oz); }
     else if (e.t === 'end') { if (e.k !== 'meteor') sfx.disEnd(e.k); renderDis(); }
-    else if (e.t === 'scar') { tell('scar'); e.tiles.forEach(([tx, ty], n) => setTimeout(() => { view.burst(tx, ty, 14, e.k === 'flood' ? '#8fe07a' : '#ffd27a'); view.popIcon(ty * s.w + tx, e.k === 'flood' ? '🌱' : '⛏️'); }, 500 + n * 180)); setTimeout(() => sfx.play(e.k === 'flood' ? 'silt' : 'ore_find', { vol: 0.8, rev: 0.3 }), 500); }
+    else if (e.t === 'scar') { tell('scar'); e.tiles.forEach(([tx, ty], n) => setTimeout(() => { view.burst(tx, ty, 14, e.k === 'flood' ? '#8fe07a' : '#ffd27a'); }, 500 + n * 180)); setTimeout(() => sfx.play(e.k === 'flood' ? 'silt' : 'ore_find', { vol: 0.8, rev: 0.3 }), 500); }
     else if (e.t === 'hit') {
       sfx.disHit(e.k, e.big);
       if (e.k === 'quake') { view.shake(e.big ? 1.6 : 0.8); view.burst(e.x, e.y, e.big ? 40 : 16, '#a89878'); }
@@ -535,7 +536,7 @@ function renderInfo() {
   el.hidden = !b;
   document.body.classList.toggle('infoOpen', !!b);
   // 選んだ塔の射程を地面に出す（建設中のプレビューが優先）
-  if (!hoverRange) { if (b && B[b.id].well) view.showRange(sel.x, sel.y, Bt.WELL_R + 0.5, true); else if (b && b.id === 'campfire') view.showRange(sel.x, sel.y, Dz.WARM_R + 0.5, true); else if (b && B[b.id].power > 0) view.showRange(sel.x, sel.y, S.GRID_R + 0.5, true); else if (b && B[b.id].tw) { const tr = Bt.towerRange(s, B[b.id], sel.x, sel.y); view.showRange(sel.x, sel.y, tr.r, tr.r >= B[b.id].tw.r); } else view.showRange(0, 0, null); }
+  if (!hoverRange) { if (b && B[b.id].well) view.showRange(sel.x, sel.y, Bt.WELL_R + 0.5, true); else if (b && b.id === 'campfire') view.showRange(sel.x, sel.y, Dz.WARM_R + 0.5, true); else if (b && B[b.id].power > 0) view.showRange(sel.x, sel.y, S.GRID_R, true); else if (b && B[b.id].tw) { const tr = Bt.towerRange(s, B[b.id], sel.x, sel.y); view.showRange(sel.x, sel.y, tr.r, tr.r >= B[b.id].tw.r); } else view.showRange(0, 0, null); }
   if (!b) { sel = null; return; }
   const d = B[b.id], out = S.outputOf(s, b), up = S.upgradeInfo(s, sel.x, sel.y);
   const chips = [];
@@ -969,7 +970,7 @@ function onHover(x, y, px, py) {
     else if (d.shelter) { view.showAura([], null); view.showRange(x, y, Dz.SHELTER_R + 0.5, true); hoverRange = true; }
     else if (d.well) { view.showAura([], null); view.showRange(x, y, Bt.WELL_R + 0.5, true); hoverRange = true; }
     else if (d.id === 'campfire') { view.showRange(x, y, Dz.WARM_R + 0.5, true); hoverRange = true; }
-    else if (d.power > 0) { view.showAura(au, null); view.showRange(x, y, S.GRID_R + 0.5, true); hoverRange = true; }   /* 発電所：電気が届く範囲 */   /* 火のそば：吹雪でも凍らない範囲 */
+    else if (d.power > 0) { view.showAura(d.pollution > 0 && (c.ok || c.why === 'cost') ? [...au, ...S.windTiles(s, x, y).filter(([wx, wy]) => !au.some((q) => q.x === wx && q.y === wy)).map(([wx, wy]) => ({ x: wx, y: wy, d: -0.01 }))] : au, null); view.showRange(x, y, S.GRID_R, true); hoverRange = true; }   /* 発電所：電気が届く範囲 */   /* 火のそば：吹雪でも凍らない範囲 */
     else view.showAura(d.pollution > 0 && (c.ok || c.why === 'cost') ? [...au, ...S.windTiles(s, x, y).filter(([wx, wy]) => !au.some((q) => q.x === wx && q.y === wy)).map(([wx, wy]) => ({ x: wx, y: wy, d: -0.01 }))] : au, S.auraOf(d) || d.cat === 'wonder' || (d.housing && !d.fixed) ? { x, y, r: S.AURA_R, good: S.auraOf(d) >= 0 } : null);
     if (c.ok && d.tw) { const tr = Bt.towerRange(s, d, x, y); txt = `🎯${tr.r.toFixed(1)}` + (tr.mt ? ` ⛰️+${(tr.mt * 0.8).toFixed(1)}` : '') + (tr.fo ? ` 🌲-${(tr.fo * 0.3).toFixed(1)}` : '') + (tr.wl ? ` 🧱+${(tr.wl * Bt.WALL_REACH).toFixed(1)}` : ''); }
     else if (c.ok) txt = (Math.abs(c.m - 1) > 0.001 ? `×${c.m.toFixed(2)}` : '') + (au.some((q) => q.d > 0) ? ` ▲${au.filter((q) => q.d > 0).length}` : '') + (au.some((q) => q.d < 0) ? ` ▼${au.filter((q) => q.d < 0).length}` : '');
@@ -1317,7 +1318,7 @@ function frame(now) {
       }
       Bt.step(s, Math.min(0.25, dt * speed));
       Dz.step(s, Math.min(0.25, dt * speed));
-      disEvents(); districtFx(); canalFx();
+      disEvents(); if (fxTick !== s.tick) { fxTick = s.tick; districtFx(); canalFx(); }
       builtEvents();
       foundEvents();
       warEvents();

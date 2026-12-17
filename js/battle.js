@@ -313,7 +313,7 @@ function hurtCamp(s, c, dmg) {
 }
 /** 表示用：それぞれの拠点から集落まで、敵が歩く道すじ（マスの並び） */
 export function foeRoutes(s) {
-  FIELD.delete(s);   /* 建てた直後でも、いまの配置で引き直す */
+  FIELD.delete(s); FIELD2.delete(s);   /* 建てた直後でも、いまの配置で引き直す */
   const d = field(s), out = [];
   for (const c of s.camps || []) {
     let x = c.x, y = c.y;
@@ -444,7 +444,7 @@ export function hurtBld(s, i, dmg, burn) {
   events.push({ t: 'raze', x: i % s.w, y: (i / s.w) | 0, id: b.id, burn: !!burn });
   log(s, '🔥', `${def.name} が${burn ? '焼け落ちた' : '壊された'}`, 'bad');
   recalc(s);
-  FIELD.delete(s);
+  FIELD.delete(s); FIELD2.delete(s);
 }
 /** 集落に取りついた敵が資源と人をさらっていく */
 function loot(s, f) {
@@ -566,7 +566,7 @@ export function step(s, dt) {
       if (!tf && !tc) { u.tgt = null; u.path = null; u.post = [u.x, u.y]; }
       else {
         const gx = tf ? tf.x : tc.x + 0.5, gy = tf ? tf.y : tc.y + 0.5;
-        if (Math.hypot(gx - u.x, gy - u.y) <= def.r + (tc ? 0.45 : 0)) u.path = null;
+        if (Math.hypot(gx - u.x, gy - u.y) <= def.r + (covered(s, u) ? ROLE.ranged.reach : 0) + (tc ? 0.45 : 0)) u.path = null;
         else { u.rp = (u.rp || 0) - dt; if (u.rp <= 0) { u.rp = 0.7; u.path = findPath(s, u.x, u.y, gx, gy); } }
       }
     }
@@ -590,7 +590,7 @@ export function step(s, dt) {
     let f = tf || (tc ? null : nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8 + cov)));
     let camp = tc;
     if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 };
-    if (!f) { camp = nearCamp(s, u.x, u.y, Math.max(3, def.r + 0.8)); if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 }; }
+    if (!f) { camp = nearCamp(s, u.x, u.y, Math.max(3, def.r + 0.8 + cov)); if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 }; }
     if (!f) {
       // 平時の見回り：兵は持ち場（最後に止まった場所）のまわりを、ときどき歩いて回る
       if (!calm || u.type === 'hero') { u.pat = null; continue; }
@@ -630,7 +630,7 @@ export function step(s, dt) {
   const sci = s.foes.some((f) => f.ship && !f.dead) ? s.b.findIndex((q) => q && q.id === 'spacecenter') : -1, fdS = sci >= 0 ? field(s, sci) : null;
   for (const f of s.foes) {
     if (f.dead) continue;
-    const toShip = !!(f.ship && fdS), fd = toShip ? fdS : fd0;
+    const toShip = !!(f.ship && fdS && (FOES[f.type].fly || fdS[Math.floor(f.y) * s.w + Math.floor(f.x)] < 1e8)), fd = toShip ? fdS : fd0;   /* 歩いて届かないなら集落へ */
     const def = FOES[f.type];
     f.fly = def.fly;
     f.cd = Math.max(0, f.cd - dt);
@@ -698,7 +698,7 @@ export function step(s, dt) {
       if (cd > 0) { cds.set(i, cd); continue; }
       const f = nearest(s.foes, x, y, towerRange(s, def, i % s.w, (i / s.w) | 0).r);
       if (!f) { cds.set(i, 0); continue; }
-      const k = weak * lead(x, y) * (def.power < 0 ? Math.max(0.3, s.st.pr) : 1) * defBoost(s);
+      const k = weak * lead(x, y) * (def.power < 0 ? (b.nowire ? 0.3 : Math.max(0.3, s.st.pr)) : 1) * defBoost(s);   /* 電気の届かない機銃塔は 3 割 */
       cds.set(i, def.tw.cd / (lead(x, y) > 1 ? 1.15 : 1));
       if (def.tw.splash) { for (const o of s.foes) if (Math.hypot(o.x - f.x, o.y - f.y) <= def.tw.splash) hurtFoe(s, o, def.tw.dmg * k * (o === f ? 1 : 0.6)); }
       else hurtFoe(s, f, def.tw.dmg * k);
@@ -710,6 +710,6 @@ export function step(s, dt) {
   }
   fires(s, dt);
   if (s.foes.some((f) => f.dead)) s.foes = s.foes.filter((f) => !f.dead);
-  if (s.camps.some((c) => c.dead)) { s.camps = s.camps.filter((c) => !c.dead); FIELD.delete(s); }
+  if (s.camps.some((c) => c.dead)) { s.camps = s.camps.filter((c) => !c.dead); FIELD.delete(s); FIELD2.delete(s); }
   if (s.units.some((u) => u.dead)) { s.units = s.units.filter((u) => !u.dead); recalc(s); }
 }
