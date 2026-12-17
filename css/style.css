@@ -426,3 +426,8 @@ body.cine #dis { display: none; }
 #unit .hd [data-unit="explore"] { margin-left: auto; font-size: 13px; }
 #unit .hd [data-unit="explore"] + [data-unit="none"] { margin-left: 6px; }
 #unit .hd [data-unit="explore"].on { background: #2f6f4a; border-color: #6fd08c; }
+/* PC幅でも、上の帯が折り返したぶん左の列と危機の帯を下げる（--topB は上の帯の下端＋8。main.js の layoutVars が入れる） */
+@media (min-width: 721px) {
+  #side { top: max(88px, var(--topB, 88px)); }
+  #crisis { top: max(86px, var(--topB, 86px)); }
+}
