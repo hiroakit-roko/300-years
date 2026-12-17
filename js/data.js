@@ -148,7 +148,7 @@ export const UNITS = {
   archer: { name: '弓兵', icon: '🏹', hp: 38, dmg: 6, r: 2.3, cd: 1.1, sp: 1.2, shot: 'arrow', keep: { food: 0.15 } },
   swordsman: { name: '剣士', icon: '🗡️', hp: 300, dmg: 30, r: 0.55, cd: 0.7, sp: 1.2, keep: { food: 0.25 } },
   crossbow: { name: '弩兵', icon: '🎯', hp: 180, dmg: 46, r: 2.5, cd: 1.6, sp: 1.1, shot: 'bolt', keep: { food: 0.25, gold: 0.05 } },
-  cannon: { name: '大砲', icon: '💣', hp: 240, dmg: 170, r: 3.1, cd: 3, sp: 0.8, shot: 'ball', keep: { gold: 0.3 } },
+  cannon: { name: '大砲', icon: '💣', hp: 300, dmg: 170, r: 3.1, cd: 2.4, sp: 0.8, shot: 'ball', keep: { gold: 0.3 } },
   skydrone: { name: '無人機', icon: '🛸', hp: 1600, dmg: 240, r: 2.7, cd: 0.5, sp: 2.2, shot: 'bullet', keep: { gold: 3 } },
   missile: { name: 'ミサイル車', icon: '🚀', hp: 4200, dmg: 2600, r: 4.2, cd: 3, sp: 1.2, shot: 'rocket', keep: { gold: 8 } },
   mech: { name: '機動兵', icon: '🤖', hp: 9000, dmg: 900, r: 3.2, cd: 0.9, sp: 2, shot: 'laser', cost: { stone: 2500, gold: 4000 }, keep: { gold: 8 } },
@@ -176,7 +176,7 @@ export const FOES_OF_ERA = [['wolf', 'raider'], ['raider', 'raider_spear'], ['ra
 export const RAID = { first: 170, every: [150, 210], warn: 45 };
 // 敵の拠点：first 最初にできるまで / every 次ができるまで / max 時代ごとの同時数 / wave 敵を送り出す間隔
 // squad [基本, 拠点の強さ1段あたり, 時代1つあたり] / grow 強さが1段上がる秒数 / alive 拠点1つが同時に出しておける敵の数
-export const CAMP = { first: 120, every: [70, 110], max: [1, 1, 2, 2, 2, 3, 3, 3], tier: [0, 1, 2, 2, 3, 3, 4, 4], wave: 32, squad: [1.3, 0.45, 0.35], lvHp: 0.08, grow: 110, maxLv: 5, alive: 12, hp: 240, gold: 22, guardEvery: 14, lootCd: 2.4, lootKill: 3 };
+export const CAMP = { first: 120, every: [70, 110], max: [1, 1, 2, 2, 2, 3, 3, 3], tier: [0, 1, 2, 2, 3, 3, 4, 4], wave: 32, squad: [1.3, 0.45, 0.35], lvHp: 0.08, hpEra: [240, 520, 2200, 3600, 9700, 14800, 16000, 40000]   /* 拠点の体力（時代ごと）。主人公＋兵3体で20〜30秒 */, grow: 110, maxLv: 5, alive: 12, hp: 240, gold: 22, guardEvery: 14, lootCd: 2.4, lootKill: 3 };
 // 数値の説明（カーソルを合わせると出る）
 // 季節：35秒（5年）ごとに移る。畑と採集の産出が変わる
 export const SEASONS = [

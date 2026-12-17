@@ -237,7 +237,7 @@ function field(s) {
 // ---------- 敵の拠点 ----------
 // 拠点は領土の外にできて、壊されるまで敵を送り続ける。放っておくほど強くなる（lv）。
 const wealth = (s) => { let a = 0, n = 0; for (const r of RES_KEYS) if (r !== 'know') { a += Math.min(1, s.res[r] / Math.max(1, s.st.store)); n++; } return a / n; };
-export const campMaxHp = (era) => Math.round(CAMP.hp * Math.pow(era + 1, 2.3));
+export const campMaxHp = (era) => CAMP.hpEra[era] ?? Math.round(CAMP.hp * Math.pow(era + 1, 2.3));
 export const campLv = (s, c) => Math.min(CAMP.maxLv, Math.floor((s.tick - c.born) / CAMP.grow));
 const campCap = (s) => CAMP.max[s.era] + (s.diff === 2 ? 1 : 0);
 function newCamp(s) {
