@@ -437,6 +437,7 @@ function renderDis() {
 function warEvents() {
   let razed = false;
   for (const e of Bt.events.splice(0)) {
+    if (e.t === 'ember') { view.burst(e.x, e.y, 6, '#ff9a3a'); setTimeout(() => view.burst(e.tx, e.ty, 10, '#ffb14a'), 350); sfx.play('crackle', { vol: 0.5, gap: 1.5 }); continue; }
     view.war.event(e, s, view.ox, view.oz);
     if (e.t === 'shot') { const now = performance.now(); if (now - shotAt > 70) { shotAt = now; sfx.shot(e.kind, e.bld); } }
     else if (e.t === 'die') sfx.fall(e.foe);

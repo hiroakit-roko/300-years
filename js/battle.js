@@ -1,6 +1,6 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
 import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP } from './data.js';
-import { recalc, log, terrR, inTerr, canAfford, season } from './sim.js';
+import { recalc, log, terrR, inTerr, canAfford, season, windOf } from './sim.js';
 
 const rnd = Math.random;
 const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -371,6 +371,8 @@ function hurtFoe(s, f, dmg) {
  * 水辺の建物はすぐ消え、主人公や兵が近くにいれば消し止める。夏は起きやすく、冬は起きにくい。
  */
 // 現代以降の施設（鉄とコンクリート）は燃えない。住宅はどの時代でも燃える
+/** 火と風：風下へは移りやすく、風上へは移りにくい。火の粉は風下へ 1 マス飛びこえる */
+export const FIRE_WIND = { down: 2.2, up: 0.4, jump: 0.025 };
 const burnable = (def) => !def.road && !def.canal && !def.wall && !def.tw && !def.fixed && !def.well && !def.levee && def.cat !== 'wonder' && (def.era < 5 || def.cat === 'house');
 export const WELL_R = 2;
 /** 井戸がまわり2マス以内にあるか */
@@ -419,15 +421,17 @@ function fires(s, dt) {
   for (let i = 0; i < s.b.length; i++) {
     const b = s.b[i];
     if (!b || !b.fire) continue;
-    const x = i % s.w, y = (i / s.w) | 0;
+    const x = i % s.w, y = (i / s.w) | 0, wind = windOf(s);
     let wet = watered(s, x, y) ? 3 : s.rainy ? 2 : 1, open = 0;   // 雨の日は火が早く消える
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
       const j = ny * s.w + nx;
-      if (s.terrain[j] === T.WATER && !s.b[j]) wet = Math.max(wet, 2.5);
-      else if (s.terrain[j] !== T.MOUNTAIN && (!s.b[j] || s.b[j].id === 'road')) open++;   // 住民が消火に入れる側
-      else if (rnd() < 0.06 * dt && !watered(s, nx, ny)) ignite(s, j);
+      if ((s.terrain[j] === T.WATER && !s.b[j]) || (s.b[j] && s.b[j].wet)) wet = Math.max(wet, 2.5);   /* 水辺・水の流れる水路のとなりは早く消える */
+      else if (s.terrain[j] !== T.MOUNTAIN && (!s.b[j] || s.b[j].id === 'road' || B[s.b[j].id].canal)) open++;   // 住民が消火に入れる側
+      else if (rnd() < 0.06 * dt * (dx === wind[0] && dy === wind[1] ? FIRE_WIND.down : dx === -wind[0] && dy === -wind[1] ? FIRE_WIND.up : 1) && !watered(s, nx, ny)) ignite(s, j);
     }
+    /* 火の粉：風下へ 1 マス飛びこえて移る（あいだが空き地でも） */
+    { const jx = x + wind[0] * 2, jy = y + wind[1] * 2; if (jx >= 0 && jy >= 0 && jx < s.w && jy < s.h && rnd() < FIRE_WIND.jump * dt) { const j = jy * s.w + jx, mid = (y + wind[1]) * s.w + x + wind[0]; if (s.b[j] && !s.b[j].fire && s.terrain[mid] !== T.MOUNTAIN && !(s.terrain[mid] === T.WATER) && !watered(s, jx, jy) && ignite(s, j)) events.push({ t: 'ember', x, y, tx: jx, ty: jy }); } }
     const help = s.units.some((u) => !u.down && Math.hypot(u.x - x - 0.5, u.y - y - 0.5) <= 1.8) ? 5 : 1;
     const room = open >= 2;   // 二方が空いていれば、住民の消火が間に合う
     b.fire -= dt * wet * help * (room ? 1.5 : 1);
