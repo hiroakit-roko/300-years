@@ -1637,5 +1637,20 @@
   "rmsDb": -21.9,
   "note": "two pages turn and a book is shut",
   "gain": 1.24
+ },
+ "door": {
+  "files": [
+   "door-1.m4a",
+   "door-2.m4a"
+  ],
+  "lumina": [
+   "apartment-door-close",
+   "small-door-latch-close"
+  ],
+  "sec": 0.765,
+  "peakDb": -3,
+  "rmsDb": -24.4,
+  "note": "a house door closes at dusk (second take: with the latch dropping)",
+  "gain": 1.25
  }
 }

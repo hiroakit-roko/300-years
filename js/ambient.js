@@ -395,7 +395,7 @@ export class Ambient {
         const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = a.speed * dt * mv * (a.flee > this.t ? 2.8 : a.slot === 'person' && !a.hero && this.rain > 0.6 ? 1.6 : 1);   /* 雨の中は小走り */
         if (d <= step || d < 1e-4) {
           a.x = a.tx; a.z = a.tz;
-          if (a.homing) { a.dead = this.t; continue; }   /* 家に着いた：戸口で消える */
+          if (a.homing) { a.dead = this.t; this.onHome?.(a.x, a.z); continue; }   /* 家に着いた：戸口で消える */
           if (a.road) {
             if (rnd() < (a.slot === 'land' ? 0.04 : 0.12) || !s.b[a.rt] || !this.#nextRoad(s, a)) { a.go = false; a.wait = 1 + rnd() * 3; }
           } else if (a.slot === 'person' || a.slot === 'land') {

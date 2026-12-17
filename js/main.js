@@ -53,6 +53,9 @@ const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); 
 const meta = Object.assign({ lp: 0, unlocked: ['chief'], best: 0, runs: 0, wins: 0, leader: 'chief', diff: 1, sound: true, tut: true }, readJSON(META) || {});
 const view = new View($('#view'));
 /* 名所が建った：粉と音 */
+/* 家に帰り着いた人：カメラの近くなら戸の音（続けて鳴りすぎないよう間をあける） */
+let doorAt = 0;
+view.ambient.onHome = (x, z) => { const now = performance.now(); if (now < doorAt) return; const t = view.controls.target, d = Math.hypot(t.x - view.ox - x, t.z - view.oz - z), zoom = view.camera.position.distanceTo(t), near = Math.max(0, 1 - d / 9) * Math.max(0, Math.min(1, (24 - zoom) / 14)); if (near < 0.1) return; doorAt = now + 700 + Math.random() * 900; sfx.door(near, Math.max(-0.7, Math.min(0.7, (x - (t.x - view.ox)) / 6))); };
 view.stage.onRibbon = () => { sfx.memory?.(); view.war.waveBack = view.war.t + 3.4; };   /* 赤いリボンの子が手を振ったとき：思い出の音をひとつ */
 view.onLandmark = (w) => { view.burst(Math.floor(w.x), Math.floor(w.y), 14, S.DISTRICT[w.k].color); sfx.play('build_done', { vol: 0.7, rev: 0.25, gap: 1 }); tell('landmark'); };
 view.onFirework = () => sfx.firework();
