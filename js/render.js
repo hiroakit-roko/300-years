@@ -698,10 +698,13 @@ export class View {
       c.pri = 0;
       c.next = 11 + Math.random() * 5;
       const opts = [];
-      const hero = this.ambient.list.find((a) => a.hero);
-      if (hero) opts.push({ a: hero, dist: 5.5 }, { a: hero, dist: 7 });
-      for (const a of this.stage.list) if (!a.dead && a.key !== 'build') opts.push({ a, dist: 5 });
-      for (const a of this.ambient.list) if (a.slot === 'land' || a.slot === 'water') opts.push({ a, dist: 7 });
+      // 主人公（動いても追えるよう、位置を都度読む）
+      const hu = s.units?.find((u) => u.type === 'hero' && !u.down);
+      if (hu) { const hf = { get x() { return hu.x; }, get z() { return hu.y; } }; opts.push({ a: hf, dist: 5.5 }, { a: hf, dist: 7 }); }
+      // 情景と乗り物・舟は、集落の領域の中にいるものだけ（街から離れた海や森を映さない）
+      const near = (a) => inTerr(s, a.x - 0.5, a.z - 0.5);
+      for (const a of this.stage.list) if (!a.dead && a.key !== 'build' && near(a)) opts.push({ a, dist: 5 });
+      for (const a of this.ambient.list) if ((a.slot === 'land' || a.slot === 'water') && !a.dead && near(a)) opts.push({ a, dist: 7 });
       const b = [...this.models.keys()];
       for (let k = 0; k < 3 && b.length; k++) { const i = b[Math.floor(Math.random() * b.length)]; opts.push({ a: { x: (i % s.w) + 0.5, z: ((i / s.w) | 0) + 0.5 }, dist: 9 + Math.random() * 5 }); }
       opts.push({ a: { x: s.cx + 0.5, z: s.cy + 0.5 }, dist: 16 });
