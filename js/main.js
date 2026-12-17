@@ -588,7 +588,8 @@ function showLore(id, after) {
   const sparks = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37 + 11) % 100}%;animation-delay:${(i * 0.37) % 3}s;animation-duration:${3 + (i % 4) * 0.7}s"></i>`).join('');
   setHTML($('#loreBox'), `<div class="lart"><img src="img/tech/${id}.jpg" alt="" onerror="this.onerror=null;this.src='img/era-${t.era}.jpg'"><div class="lflash"></div><div class="lsparks">${sparks}</div><div class="lcap"><div class="lring"><span>${t.icon}</span></div><div class="lttl"><div class="lera"><b>発明</b>${ERAS[t.era].icon} ${ERAS[t.era].name}</div><h2>${t.name}</h2></div><div class="lwhen">${L.when}</div></div></div><div class="lbody"><p class="ltext">${L.text}</p>${got ? `<div class="lgot">${got}</div>` : ''}<div class="lrow"><button class="cta" data-lore="ok">▶</button></div></div>`);
   $('#lore').hidden = false;
-  voice.narrate(id);
+  /* 発明の音と絵の出るところを先に聞かせてから、朗読を始める（朗読が始まるとほかの音は小さくなる） */
+  if (voice.narrating) voice.narrate(id); else setTimeout(() => voice.narrate(id), 1400);
 }
 /** 窓を閉じる。朗読は止めない（続きは 🎙️ で飛ばせる） */
 function closeLore() {
