@@ -102,7 +102,7 @@ function renderRaid() {
   el.classList.toggle('live', r.live);
   el.dataset.tip = 'raid';
   const kinds = [...new Set(s.foes.map((f) => f.type))].slice(0, 3).map((k) => FOES[k].icon).join('');
-  setHTML(el, `<span class="ic">☠️</span><b>×${r.camps.length}</b>${r.near ? `<span class="hpbar"><i style="width:${Math.round(100 * r.near.hp / r.near.max)}%"></i></span><span>${'▲'.repeat(Math.min(3, Math.ceil(Bt.campLv(s, r.near) / 2)))}</span>` : ''}${r.foes ? `<span>${kinds}×${r.foes}</span>` : ''}`);
+  setHTML(el, `<span class="ic">${r.camps.length ? '☠️' : '⚔️'}</span>${r.camps.length ? `<b>×${r.camps.length}</b>` : ''}${r.near ? `<span class="hpbar"><i style="width:${Math.round(100 * r.near.hp / r.near.max)}%"></i></span><span>${'▲'.repeat(Math.min(3, Math.ceil(Bt.campLv(s, r.near) / 2)))}</span>` : ''}${r.foes ? `<span>${kinds}×${r.foes}</span>` : ''}`);
 }
 function renderArmy() {
   const hero = s.units.find((u) => u.type === 'hero'), n = Bt.army(s).length;
