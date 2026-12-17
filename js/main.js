@@ -272,6 +272,7 @@ function tell(key) {
   if (s.told[key]) return;
   s.told[key] = 1;
   S.log(s, '🧑‍🔬', STORY.first[key], 'story');
+  voice.tell('story_first_' + key);   /* 声のある一言だけ鳴る（voice/story_first_*.m4a） */
 }
 /** battle.js の出来事を、画面と音に反映する */
 /* 建設現場の音：時代ごとの道具（音がまだ無い鍵は金づちで代える） */
@@ -417,7 +418,7 @@ function warEvents() {
     else if (e.t === 'raze') { razed = true; if (!B[e.id]?.road && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
     else if (e.t === 'wave') { if (!e.guard) sfx.horn(); }
-    else if (e.t === 'gates') { sfx.warn(); sfx.play('firebell', { vol: 0.7, rev: 0.4 }); setTimeout(() => sfx.play('drums', { vol: 0.55, rate: 0.9, rev: 0.4 }), 500); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 5, 2); }
+    else if (e.t === 'gates') { tell('horde'); sfx.warn(); sfx.play('firebell', { vol: 0.7, rev: 0.4 }); setTimeout(() => sfx.play('drums', { vol: 0.55, rate: 0.9, rev: 0.4 }), 500); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 5, 2); }
     else if (e.t === 'horde') { if (e.ship) tell('shipraid'); sfx.horn(); sfx.play('drums', { vol: 0.85, rev: 0.45 }); setTimeout(() => sfx.play('drums', { vol: 0.7, rate: 1.08, rev: 0.45 }), 1900); setTimeout(() => sfx.horn(), 700); view.shake?.(0.5); for (const g of e.gates) view.burst(g.x, g.y, 30, '#ff3b3b'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 6, 3); }
     else if (e.t === 'exploreEnd') { S.log(s, '🧭', e.why === 'hurt' ? '傷ついたので探索をやめて戻る' : '歩いて行ける場所はすべて見た', e.why === 'hurt' ? 'bad' : 'good'); renderArmy(); }
     else if (e.t === 'muster') { view.burst(e.x, e.y, 10, '#9fd0ff'); if (e.first) { tell('garrison'); sfx.play('train') || sfx.select(); } else { sfx.play('train', { vol: 0.5 }) || sfx.select(); S.log(s, UNITS[e.type].icon, `${UNITS[e.type].name}が小屋から戻った`, 'good'); } renderArmy(); if (sel) renderInfo(); }
@@ -1076,7 +1077,7 @@ document.addEventListener('click', (e) => {
     if (S.canBurn(s, d.tech) && burnArm !== d.tech) { burnArm = d.tech; armedTech = d.tech; sfx.click(); return renderTree(); }
     if (S.canBurn(s, d.tech) && burnArm === d.tech) burned = S.burnYears(s, d.tech);
     burnArm = null;
-    if (burned) { sfx.play('dusk_clock', { vol: 0.9, rev: 0.5 }) || sfx.bad(); sfx.play('plague_bell', { vol: 0.35, rate: 0.7, rev: 0.6 }); flashLife(burned); }
+    if (burned) { tell('burn'); sfx.play('dusk_clock', { vol: 0.9, rev: 0.5 }) || sfx.bad(); sfx.play('plague_bell', { vol: 0.35, rate: 0.7, rev: 0.6 }); flashLife(burned); }
     if (S.research(s, d.tech, !!burned)) { sfx.tech(); const up = s.era > era0; view.sync(s); renderAll(); toasts(); save(); showLore(d.tech, up ? () => { $('#tech').hidden = true; celebrateEra(); } : null); }
     else sfx.bad();
     return;
