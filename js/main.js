@@ -222,7 +222,7 @@ function leaveSlab() {
   if (L.length > 3) L.shift();
 }
 // 花や屋根のついた石板には、ときどき住民が立ち寄る
-let visitAt = 0, visitN = 0;
+let visitAt = 0, visitN = 0, lastHov = null;
 function slabVisit() {
   const now = performance.now();
   if (!s || s.over || speed <= 0 || now < visitAt) return;
@@ -230,7 +230,12 @@ function slabVisit() {
   const L = (s.mementos || []).filter((m) => memStage(m) > 0 && !s.raid?.live);
   if (!L.length) return;
   const m = L[Math.floor(Math.random() * L.length)], dx = s.cx + 0.5 - m.x, dy = s.cy + 0.5 - m.y, d = Math.hypot(dx, dy) || 1;
-  if (view.stage.visit(m.x, m.y, dx / d, dy / d)) visitN++;
+  if (view.stage.visit(m.x, m.y, dx / d, dy / d)) {
+    visitN++;
+    // カメラが近いほど聞こえる（遠ければ鳴らさない）
+    const far = Math.hypot(view.controls.target.x - view.ox - m.x, view.controls.target.z - view.oz - m.y) + view.camera.position.distanceTo(view.controls.target) * 0.5;
+    if ($('#modal').hidden) sfx.visit(Math.max(0, Math.min(1, (16 - far) / 10)));
+  }
 }
 // 石板の近く（2.5マス以内）の家。花のついた石板は、近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）
 const SLAB_R = 2.5;
@@ -714,6 +719,7 @@ function routeHint() {
   view.showSlabRange(s && d && d.cat === 'house' ? s.mementos || [] : null, SLAB_R);
 }
 function onHover(x, y, px, py) {
+  lastHov = x == null ? null : [x, y];
   routeHint();
   const tip = $('#tip');
   if (x == null || !B[tool]) view.showAura([], null);
@@ -1027,4 +1033,4 @@ renderTitle();
 requestAnimationFrame(frame);
 
 // デバッグ用フック
-window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, get visitN() { return visitN; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame };
+window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, nearSlab: (x, y) => nearSlab(x, y), get hover() { return lastHov; }, get visitN() { return visitN; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame };

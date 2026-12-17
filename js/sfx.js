@@ -65,6 +65,8 @@ const S = {
   good() { bell(880, 0, 0.1, 0.5); bell(1318, 0.09, 0.1, 0.7); },
   /** 思い出：オルゴールのような、ごく小さな四つの音 */
   memory() { [1047, 1319, 1568, 1319].forEach((f, i) => { tone(f, { at: i * 0.42, d: 0.9, a: 0.004, vol: 0.05, type: 'sine', rev: 0.75 }); tone(f * 2, { at: i * 0.42, d: 0.35, a: 0.004, vol: 0.012, type: 'sine', rev: 0.7 }); }); },
+  /** 石板への立ち寄り：小さな鈴をふたつ。near（0〜1）で音量 */
+  visit(near = 1) { if (near <= 0.05) return; [[2093, 0], [1568, 0.5]].forEach(([f, at]) => { tone(f, { at, d: 1.1, a: 0.003, vol: 0.03 * near, type: 'sine', rev: 0.8 }); tone(f * 2.76, { at, d: 0.25, a: 0.002, vol: 0.008 * near, type: 'sine', rev: 0.7 }); }); },
   /** 復帰：息を吹き返すように、低い音から三つ上がる */
   revive() { [392, 523, 784].forEach((f, i) => tone(f, { at: i * 0.11, d: 0.32, a: 0.03, vol: 0.085, type: 'triangle', rev: 0.5 })); noise({ at: 0.02, d: 0.5, a: 0.2, vol: 0.03, f: 1800, q: 0.8, slide: 900, rev: 0.4, over: false }); },
   coin() { tone(1568, { d: 0.07, vol: 0.09, type: 'square', lp: 6000 }); tone(2093, { at: 0.06, d: 0.3, vol: 0.09, type: 'square', lp: 6000, rev: 0.5 }); },
