@@ -210,7 +210,28 @@ function tell(key) {
 }
 /** battle.js の出来事を、画面と音に反映する */
 let shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false, heatOn = false, heatAt = 0;
-let hayashiAt = 0, hayashiN = 0, lastHeroPose = null, keepsakeN = 0;
+let hayashiAt = 0, hayashiN = 0, lastHeroPose = null, keepsakeN = 0, memKey = '';
+// 描き終えた石板はその場に残る（最大3つ。建物や道の上には残さない）。年が経つと、住民が花を供え、屋根をかける
+const MEM_YEARS = [12, 40];
+const memStage = (m) => { const y = (s.tick - m.t) / LIFE.ticksPerYear; return y >= MEM_YEARS[1] ? 2 : y >= MEM_YEARS[0] ? 1 : 0; };
+function leaveSlab() {
+  const h = s.units.find((u) => u.type === 'hero'); if (!h) return;
+  const L = s.mementos ||= [], tx = Math.floor(h.x), ty = Math.floor(h.y);
+  if (s.b[ty * s.w + tx] || L.some((m) => Math.hypot(m.x - h.x, m.y - h.y) < 1.5)) return;
+  L.push({ x: +(h.x + 0.16).toFixed(2), y: +(h.y + 0.1).toFixed(2), t: s.tick });
+  if (L.length > 3) L.shift();
+}
+function syncSlabs() {
+  if (!s) return;
+  const L = s.mementos ||= [];
+  for (let i = L.length - 1; i >= 0; i--) if (s.b[Math.floor(L[i].y) * s.w + Math.floor(L[i].x)]) L.splice(i, 1);
+  const st = L.map(memStage), key = L.map((m, i) => m.x + ',' + m.y + ':' + st[i]).join('|');
+  if (key === memKey) return;
+  memKey = key;
+  view.mementos(L.map((m, i) => ({ x: m.x, y: m.y, st: st[i] })));
+  // 手が入った瞬間（花が供えられた、屋根がかかった）は小さく知らせる
+  L.forEach((m, i) => { if (st[i] > (m.seen || 0)) { m.seen = st[i]; S.log(s, '🪨', st[i] === 2 ? '🛖' : '🌼', 'good'); sfx.memory(); view.burst(m.x, m.y, 10, '#ffd9a0'); } });
+}
 /** 住みやすさ：領土内の空き地に、家を建てたときの住環境の倍率を色で出す（1秒ごとに更新） */
 function drawHeat(now) {
   if (!heatOn || !s || now < heatAt) return;
@@ -936,9 +957,11 @@ function frame(now) {
     const now = performance.now();
     if (now > drumAt) { drumAt = now + 2000; sfx.drums(); if (s.b.some((b) => b && b.hp != null)) sfx.crackle(); }
   }
+  syncSlabs();
   // 主人公が家族を思う姿になった瞬間：眺めるモードなら寄って映し、小さな音を鳴らす
   if (s && view.war.heroPose !== lastHeroPose) {
-    const hp = view.war.heroPose; lastHeroPose = hp;
+    const hp = view.war.heroPose, was = lastHeroPose; lastHeroPose = hp;
+    if (was === 'sketch' && !s.over) leaveSlab();
     if ((hp === 'photo' || hp === 'sketch' || hp === 'wave') && !s.over && $('#modal').hidden) {
       const h = s.units.find((u) => u.type === 'hero');
       if (h) view.direct({ x: h.x, z: h.y }, 4.2, 12, 1);

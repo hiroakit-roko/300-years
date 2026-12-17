@@ -11,6 +11,7 @@ import { createWar } from './war.js';
 import { createExtra } from './extra.js';
 import { createBridge } from './bridge.js';
 import { createWell } from './well.js';
+import { createMemento } from './memento.js';
 
 const SEG = 4;
 const WATER_Y = -0.1;
@@ -691,6 +692,18 @@ export class View {
     this.controls.autoRotate = !!on;
     this.controls.autoRotateSpeed = 0.7;
   }
+  /** 主人公が描き残した石板。list: [{x, y, st}]（x,y はタイル座標の小数、st は 0〜2 の手の入り具合） */
+  mementos(list) {
+    const M = this.memObjs ||= new Map(), keep = new Set();
+    for (const m of list) {
+      const k = m.x.toFixed(2) + ',' + m.y.toFixed(2); keep.add(k);
+      let g = M.get(k);
+      if (!g) { g = createMemento('slab'); g.userData.sc = 1.6; g.userData.st = -1; g.position.set(m.x + this.ox, 0.02, m.y + this.oz); g.rotation.y = (m.x * 7.3 + m.y * 3.1) % 6.28; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.scene.add(g); M.set(k, g); }
+      if (g.userData.st !== m.st) { if (g.userData.st >= 0) g.userData.grow = 0.5; g.userData.st = m.st; g.userData.setStage?.(m.st); }
+    }
+    for (const [k, g] of M) if (!keep.has(k)) { this.scene.remove(g); M.delete(k); }
+    return M.size;
+  }
   /** カメラから注視点までの間に、視線より高い建物があるか（建物の高さはタイルごとに一度だけ測る） */
   #blocked(tg) {
     const s = this.s, from = this.camera.position, box = this.blkBox ||= new THREE.Box3();
@@ -1025,6 +1038,7 @@ export class View {
       this.rain.position.set(tg.x, 0, tg.z); this.snow.position.set(tg.x, 0, tg.z);
       this.rain.material.opacity = this.wetK * 0.5; this.snow.material.opacity = this.wetK * 0.95;
     }
+    if (this.memObjs) for (const g of this.memObjs.values()) { g.userData.animate?.(this.t || performance.now() / 1000); const k = g.userData.grow = Math.min(1, (g.userData.grow || 0) + dt * 1.6); g.scale.setScalar(g.userData.sc * (0.3 + 0.7 * k * (2 - k))); }
     if (this.lant) {
       const L = this.lant; L.age += dt; L.life -= dt;
       // 立ち上がり、最後の3秒で縮んで片付く。夜ほど明るく、ゆらゆら瞬く
