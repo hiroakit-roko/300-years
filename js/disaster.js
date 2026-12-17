@@ -250,30 +250,38 @@ function end(s, d) {
 }
 
 /** dt 秒ぶん災害を進める（ゲーム内の秒） */
-/** 時代の危機のうち、盤面で起きるもの（大寒波・黒死病）。sim.js が s.ordeal を立て、ここで起こして決着を付ける */
+/** 時代の危機のうち、盤面で起きるもの。sim.js が s.ordeal を立て、ここで起こして決着を付ける */
+const countB = (s) => { let n = 0; for (const b of s.b) if (b && !B[b.id].road && !B[b.id].wall && !B[b.id].part && b.id !== 'site') n++; return n; };
 function ordeal(s) {
   const o = s.ordeal;
   if (!o || o.done) return;
   const def = CRISES[o.i];
   if (o.want) {
     o.want = false;
-    let d = null;
-    if (o.k === 'blizzard') d = { x: s.cx + 0.5, y: s.cy + 0.5, vx: 0, vy: 0, r: terrR(s) + 3, life: def.time, hitAt: 0, big: true };
+    const ds = [];
+    if (o.k === 'blizzard') ds.push({ k: 'blizzard', x: s.cx + 0.5, y: s.cy + 0.5, vx: 0, vy: 0, r: terrR(s) + 3, life: def.time, hitAt: 0, big: true });
     else if (o.k === 'plague') {
       const c = []; eachB(s, (b, x, y, i) => { if (isHouse(b) && !watered(s, x, y)) c.push(i); });
-      if (c.length) { const sick = {}; for (let k = 0; k < Math.min(def.seeds, c.length); k++) sick[c.splice(Math.floor(rnd() * c.length), 1)[0]] = 16; d = { sick, done: {}, life: def.time, tickAt: 0, dead: 0, x: s.cx, y: s.cy, big: true }; }
+      if (c.length) { const sick = {}; for (let k = 0; k < Math.min(def.seeds, c.length); k++) sick[c.splice(Math.floor(rnd() * c.length), 1)[0]] = 16; ds.push({ k: 'plague', sick, done: {}, life: def.time, tickAt: 0, dead: 0, x: s.cx, y: s.cy, big: true }); }
+    } else if (o.k === 'drought') {
+      const tiles = []; eachB(s, (b, x, y) => { if ((b.id === 'farm' || b.id === 'gatherer') && !waterNear(s, x, y, 2)) tiles.push([x, y]); });
+      if (tiles.length) ds.push({ k: 'drought', tiles, life: def.time, x: s.cx, y: s.cy, big: true });
+    } else if (o.k === 'storm') {
+      for (const k of ['tornado', 'tornado', 'flood']) { const q = START[k](s); if (q) { q.k = k; q.big = true; ds.push(q); } }
+      o.b0 = countB(s);
     }
-    if (!d) { o.done = 'ok'; o.val = 0; o.need = 0; return; }
-    d.k = o.k; d.uid = (s.uid = (s.uid || 1) + 1); d.t = 0;
-    s.dis.push(d); o.uid = d.uid; o.total = def.time; o.live = true;
+    if (!ds.length) { o.done = 'ok'; o.val = 0; o.need = 0; return; }
+    o.uids = [];
+    for (const d of ds) { d.uid = (s.uid = (s.uid || 1) + 1); d.t = 0; s.dis.push(d); o.uids.push(d.uid); events.push({ t: 'start', k: d.k, d, big: true }); }
+    o.total = Math.max(...ds.map((d) => d.life)); o.live = true;
     log(s, def.icon, def.name, 'bad');
-    events.push({ t: 'start', k: o.k, d, big: true });
   }
-  const d = s.dis.find((q) => q.uid === o.uid);
-  if (o.k === 'blizzard') { if (s.starving) o.starved = true; o.val = Math.floor(s.res.food); o.need = 0; o.ok = !o.starved; }
-  else { if (d) o.dead = d.dead || 0; o.val = o.dead || 0; o.need = def.maxDead; o.ok = o.val <= o.need; }
-  o.left = d ? Math.ceil(Math.max(0, d.life - d.t)) : 0;
-  if (!d) { o.done = o.ok ? 'ok' : 'fail'; o.live = false; }
+  const live = s.dis.filter((q) => o.uids.includes(q.uid));
+  if (o.k === 'blizzard' || o.k === 'drought') { if (s.starving) o.starved = true; o.val = Math.floor(s.res.food); o.need = 0; o.ok = !o.starved; }
+  else if (o.k === 'plague') { if (live[0]) o.dead = live[0].dead || 0; o.val = o.dead || 0; o.need = def.maxDead; o.ok = o.val <= o.need; }
+  else { o.val = Math.max(0, o.b0 - countB(s), o.val || 0); o.need = def.maxLost; o.ok = o.val <= o.need; }
+  o.left = Math.ceil(Math.max(0, ...live.map((d) => d.life - d.t)));
+  if (!live.length) { o.done = o.ok ? 'ok' : 'fail'; o.live = false; }
 }
 export function step(s, dt) {
   s.dis ||= [];
