@@ -691,6 +691,21 @@ export class View {
     this.controls.autoRotate = !!on;
     this.controls.autoRotateSpeed = 0.7;
   }
+  /** カメラから注視点までの間に、視線より高い建物があるか（建物の高さはタイルごとに一度だけ測る） */
+  #blocked(tg) {
+    const s = this.s, from = this.camera.position, box = this.blkBox ||= new THREE.Box3();
+    for (let q = 0.04; q < 0.96; q += 0.02) {
+      const x = from.x + (tg.x - from.x) * q, y = from.y + (0.12 - from.y) * q, z = from.z + (tg.z - from.z) * q;
+      if (Math.hypot(x - tg.x, z - tg.z) < 0.6) break;
+      const gx = Math.floor(x - this.ox), gz = Math.floor(z - this.oz);
+      if (gx < 0 || gz < 0 || gx >= s.w || gz >= s.h) continue;
+      const m = this.models.get(gz * s.w + gx);
+      if (!m || !m.g) continue;
+      if (m.top == null) m.top = box.setFromObject(m.g).max.y;
+      if (m.top > y + 0.02) return true;
+    }
+    return false;
+  }
   #cinema(dt) {
     const c = this.cine, s = this.s;
     c.next -= dt;
@@ -717,8 +732,11 @@ export class View {
     off.multiplyScalar((d + (c.dist - d) * Math.min(1, dt * 0.6)) / d);
     // 真上からでなく斜めに見下ろす（寄るほど低く。屋根ばかりでなく街並みと人が見える角度へゆっくり寄せる）
     const sph = this.cineSph ||= new THREE.Spherical(); sph.setFromVector3(off);
-    const want = c.dist < 8 ? 1.02 : c.dist < 12 ? 0.9 : 0.78;
-    sph.phi += (want - sph.phi) * Math.min(1, dt * 0.5);
+    // 対象との間に建物が入ったら、カメラを持ち上げて避ける（0.4 秒ごとに調べ、空いたらゆっくり戻す）
+    c.chk = (c.chk || 0) - dt;
+    if (c.chk <= 0) { c.chk = 0.4; c.lift = Math.max(0, Math.min(1, (c.lift || 0) + (this.#blocked(tg) ? 0.22 : -0.06))); }
+    const want = (c.dist < 8 ? 1.02 : c.dist < 12 ? 0.9 : 0.78) - (c.lift || 0) * 0.62;
+    sph.phi += (want - sph.phi) * Math.min(1, dt * (c.lift ? 1.1 : 0.5));
     off.setFromSpherical(sph);
     this.camera.position.copy(tg).add(off);
   }
