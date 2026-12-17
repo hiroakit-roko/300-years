@@ -76,6 +76,20 @@ const S = {
     for (let t = 0.7; t < 3.8; t += 0.32 + Math.random() * 0.25) cat === 'material' || cat === 'infra' ? clang(t, 500 + Math.random() * 200, 0.035) : knock(t, 170 + Math.random() * 90, 0.07);
   },
   /** 祭りの囃子：太鼓と笛が数小節 */
+  /** 見物人の歓声：わっと上がって引く声のかたまりと、掛け声が二つ三つ */
+  cheer(near = 1) {
+    const v = 0.3 + 0.7 * near;
+    // 声のかたまり（母音の帯を2つ、ふくらんで引く）
+    noise({ d: 1.1, a: 0.28, vol: 0.2 * v, f: 780, q: 1.1, slide: 260, rev: 0.45, over: false });
+    noise({ d: 1.0, a: 0.32, vol: 0.13 * v, f: 1500, q: 1.4, slide: 380, rev: 0.45, over: false });
+    // 掛け声：上がって下がる短い声を、高さを変えて重ねる
+    for (let i = 0; i < 4; i++) {
+      const at = 0.05 + i * 0.16 + Math.random() * 0.08, f = 300 + Math.random() * 260;
+      tone(f, { at, d: 0.26, a: 0.04, vol: 0.075 * v, type: 'sawtooth', slide: f * 0.35, lp: 1500, rev: 0.4, over: false });
+    }
+    // 拍手のぱらぱら
+    for (let i = 0; i < 9; i++) noise({ at: 0.25 + Math.random() * 0.9, d: 0.02, vol: 0.1 * v, f: 2400 + Math.random() * 900, q: 1.5, rev: 0.2, over: false });
+  },
   /** 行列の囃子を1小節（1.6秒）。near は 0〜1、brass なら楽隊の行進曲 */
   hayashi(near = 1, brass = false) {
     const v = 0.25 + 0.75 * near, b = 0.2;

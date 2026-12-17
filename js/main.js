@@ -911,8 +911,11 @@ function frame(now) {
     if (pa) {
       hayashiAt = performance.now() + 1600;
       const t = view.controls.target, far = Math.hypot(t.x - view.ox - pa.x, t.z - view.oz - pa.z) + view.camera.position.distanceTo(t) * 0.6;
-      sfx.hayashi(Math.max(0, Math.min(1, (26 - far) / 20)), pa.parade === 'band' || pa.parade === 'float');
+      const near = Math.max(0, Math.min(1, (26 - far) / 20));
+      sfx.hayashi(near, pa.parade === 'band' || pa.parade === 'float');
       hayashiN++;
+      // 見物人がいれば、3〜4小節に一度の歓声
+      if (hayashiN % 3 === 2 && Math.random() < 0.8 && view.stage.list.some((a) => a.key === 'parade' && !a.dead)) setTimeout(() => sfx.cheer(near), 300 + Math.random() * 500);
     } else hayashiAt = performance.now() + 400;
   }
   if (s && !s.raid?.live && !s.over && speed > 0 && $('#modal').hidden && performance.now() > drumAt && s.b.some((b) => b && b.fire)) { drumAt = performance.now() + 1100; sfx.crackle(); }
