@@ -265,19 +265,45 @@ export function auraPreview(s, id, x, y) {
 const ROADS = new WeakMap();
 /** 集落から道づたいに届くタイル（道そのもの）の集合を作り直す */
 function roadMap(s) {
-  const ok = new Uint8Array(s.w * s.h), q = [s.cy * s.w + s.cx];
-  ok[q[0]] = 1;
-  while (q.length) {
-    const i = q.pop(), x = i % s.w, y = (i / s.w) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx, ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
-      const j = ny * s.w + nx;
-      if (!ok[j] && s.b[j] && (B[s.b[j].id].road || B[s.b[j].id].gate)) { ok[j] = 1; q.push(j); }
+  /* ok[i] = 集落（か、つながった市場・倉庫）から道を何マス歩くか + 1。0 は届かない */
+  const ok = new Uint16Array(s.w * s.h), D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const flood = (q) => {
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % s.w, y = (i / s.w) | 0;
+      for (const [dx, dy] of D4) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
+        const j = ny * s.w + nx;
+        if (s.b[j] && (B[s.b[j].id].road || B[s.b[j].id].gate) && (!ok[j] || ok[j] > ok[i] + 1)) { ok[j] = ok[i] + 1; q.push(j); }
+      }
     }
+  };
+  ok[s.cy * s.w + s.cx] = 1;
+  flood([s.cy * s.w + s.cx]);
+  /* 道につながった市場・倉庫は荷の中継点：そこから数え直す */
+  for (let i = 0; i < s.b.length; i++) {
+    const b = s.b[i];
+    if (!b || !ROAD_HUB(B[b.id])) continue;
+    const x = i % s.w, y = (i / s.w) | 0, q = [];
+    for (const [dx, dy] of D4) { const j = (y + dy) * s.w + x + dx; if (x + dx >= 0 && y + dy >= 0 && x + dx < s.w && y + dy < s.h && ok[j] > 2 && s.b[j] && B[s.b[j].id].road) { ok[j] = 2; q.push(j); } }
+    if (q.length) flood(q);
   }
   ROADS.set(s, ok);
   return ok;
+}
+export const ROAD_HUB = (def) => def.id === 'market' || !!def.store;
+/** 道の効き目：集落や中継点から道で近いほど大きい（6 マスまで +20%、20 マスより先は +5%） */
+export const ROAD_NEAR = 6, ROAD_FAR = 20;
+export const roadBonus = (d) => 0.05 + 0.15 * Math.max(0, Math.min(1, 1 - (d - ROAD_NEAR) / (ROAD_FAR - ROAD_NEAR)));
+/** (x,y) のとなりの道までの歩数（つながっていなければ -1） */
+export function roadDist(s, x, y) {
+  const ok = ROADS.get(s) || roadMap(s);
+  let best = -1;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const nx = x + dx, ny = y + dy;
+    if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && ok[ny * s.w + nx] && (best < 0 || ok[ny * s.w + nx] - 1 < best)) best = ok[ny * s.w + nx] - 1;
+  }
+  return best;
 }
 /** (x,y) が集落か、つながった道に接しているか */
 export function roadLinked(s, x, y) {
@@ -309,11 +335,12 @@ export function siteInfo(s, def, x, y) {
   m = isHome(def) ? auraMult(s, def, x, y) : Math.max(0.2, m + auraMult(s, def, x, y) - 1);
   if (def.id === 'farm' || def.id === 'gatherer') m *= SEASONS[season(s)].food;
   const rd = usesRoad(def) && roadLinked(s, x, y);
-  if (rd) m *= 1 + 0.15 * (s.st?.flow ?? 1);   // 道が混むと効果が薄れる
+  const rdd = rd ? roadDist(s, x, y) : -1;
+  if (rd) m *= 1 + roadBonus(rdd);   // 集落や市場・倉庫から道で近いほど効く
   const h = heroOf(s);
   const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
   if (led) m *= 1.25;
-  return { ok: def.need == null || need > 0, m, rd, led };
+  return { ok: def.need == null || need > 0, m, rd, rdd, led };
 }
 
 // ---------- 集計 ----------
@@ -339,7 +366,7 @@ export function recalc(s) {
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
     if (inTerr(s, i % s.w, (i / s.w) | 0)) delete b.out; else b.out = 1;
-    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.led = si.led;
+    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
     if (def.power < 0) powerD -= def.power;
@@ -389,7 +416,7 @@ export function recalc(s) {
   // 交通：道1マスで建物2軒ぶんをさばける。足りないと混雑して道の効果が落ちる
   let roadN = 0, linked = 0;
   for (const b of s.b) { if (!b) continue; if (B[b.id].road) roadN++; else if (b.rd) linked++; }
-  const flow = linked ? Math.min(1, (roadN * 2) / linked) : 1;
+  const flow = 1;   /* 混雑は廃止：道の効き目は距離で決まる（roadBonus） */
   let store = STORE_BASE[s.era], ucap = 0;
   const keep = {};
   for (const b of s.b) {
@@ -433,7 +460,9 @@ export function outputOf(s, b) {
 // ---------- コスト ----------
 export function costOf(s, id) {
   const def = B[id], out = {};
-  const m = s.fx.cost * (def.cat === 'wonder' ? s.fx.wonder : 1);
+  /* def.more：同じ建物を建てるたびに高くなる（井戸：水を引くほど遠くなる） */
+  const have = def.more ? s.b.reduce((n, b) => n + (b && (b.id === id || (b.id === 'site' && b.of === id)) ? 1 : 0), 0) : 0;
+  const m = s.fx.cost * (def.cat === 'wonder' ? s.fx.wonder : 1) * (def.more ? Math.pow(def.more, have) : 1);
   for (const k in def.cost) out[k] = Math.max(1, Math.round(def.cost[k] * m));
   return out;
 }

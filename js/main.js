@@ -100,7 +100,7 @@ function renderTop() {
   h += `<span class="chip${st.happy < 40 ? ' warn' : ''}" data-tip="happy">${face}<b>${st.happy}</b></span>`;
   h += `<span class="chip" data-tip="defense">🛡️<b>${st.defense}</b></span>`;
   if (st.powerS || st.powerD) h += `<span class="chip${st.pr < 0.99 ? ' warn' : ''}" data-tip="power">⚡<b>${st.powerS}</b><small>/${st.powerD}</small></span>`;
-  if (st.linked) h += `<span class="chip${st.flow < 0.99 ? ' warn' : ''}" data-tip="flow">${st.flow < 0.6 ? '🚧' : '🛣️'}<b>${Math.round(st.flow * 100)}%</b></span>`;
+
   if (st.poll > 0) h += `<span class="chip" data-tip="poll">☁️<b>${Math.round(st.poll)}</b></span>`;
   if (s.starving) h += '<span class="chip warn">🍖✖</span>';
   for (const m of s.mods) h += `<span class="chip mod">${m.icon || '⏱'}<small>${m.until - s.tick}</small></span>`;
@@ -521,7 +521,7 @@ function renderInfo() {
   /* 下の帯：左に絵、中に名前と数字、右に操作 */
   let h = `<div class="pt">${d.icon}</div><div class="bd"><div class="hd"><b>${d.name}</b><small>${ERAS[d.era].icon} ${CATS[d.cat]?.icon || ''}</small></div>`;
   if (d.workers || d.need != null || d.power < 0 || d.cons) h += `<div class="eff"><i style="width:${Math.round(b.eff * 100)}%" class="${b.eff < 0.5 ? 'low' : ''}"></i></div>`;
-  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}${(d.cat === 'house' || festive(d)) && onRoute(sel.x, sel.y) ? `<span class="k plus" data-tip="parade">🏮${festive(d) ? '+2' : ''}</span>` : ''}${d.cat === 'house' && nearSlab(sel.x, sel.y) ? '<span class="k plus" data-tip="slab">🖼️</span>' : ''}${Bt.fireRisk(s, d, sel.x, sel.y) ? `<span class="k minus" data-tip="fire">🔥${Bt.fireRisk(s, d, sel.x, sel.y)}</span>` : ''}${b.rd ? `<span class="k plus" data-tip="road">🛣️+${Math.round(15 * s.st.flow)}%</span>` : ''}${d.tw ? (() => { const tr = Bt.towerRange(s, d, sel.x, sel.y); return `<span class="k ${tr.r > d.tw.r ? 'plus' : tr.r < d.tw.r ? 'minus' : ''}" data-tip="range">🎯${tr.r.toFixed(1)}${tr.mt ? ' ⛰️' : ''}${tr.fo ? ' 🌲' : ''}</span>`; })() : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div></div><div class="acts">`;
+  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${b.rd && b.rdd >= 0 ? `<span class="k" data-tip="road">🛣️+${Math.round(S.roadBonus(b.rdd) * 100)}%</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}${(d.cat === 'house' || festive(d)) && onRoute(sel.x, sel.y) ? `<span class="k plus" data-tip="parade">🏮${festive(d) ? '+2' : ''}</span>` : ''}${d.cat === 'house' && nearSlab(sel.x, sel.y) ? '<span class="k plus" data-tip="slab">🖼️</span>' : ''}${Bt.fireRisk(s, d, sel.x, sel.y) ? `<span class="k minus" data-tip="fire">🔥${Bt.fireRisk(s, d, sel.x, sel.y)}</span>` : ''}${b.rd ? `<span class="k plus" data-tip="road">🛣️+${Math.round(15 * s.st.flow)}%</span>` : ''}${d.tw ? (() => { const tr = Bt.towerRange(s, d, sel.x, sel.y); return `<span class="k ${tr.r > d.tw.r ? 'plus' : tr.r < d.tw.r ? 'minus' : ''}" data-tip="range">🎯${tr.r.toFixed(1)}${tr.mt ? ' ⛰️' : ''}${tr.fo ? ' 🌲' : ''}</span>`; })() : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div></div><div class="acts">`;
   if (up) {
     h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<em>${B[up.to].name}へ改築</em><span class="cost">${costHTML(up.cost)}${workHTML(up.work)}</span></button>`;
     if (same > 1) h += `<button data-act="upall" class="${up.ok ? '' : 'na'}">⬆×${same}<em>まとめて</em></button>`;
@@ -731,7 +731,7 @@ const TUT = [
   { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、石切り場や工場があると減る。水辺や森の隣も好まれる。建てる前に枠と ▲▼ で確認できる。', go: () => null },
   { text: 'これが主人公。押して選び、地面をクリック（右クリックでも可）で歩かせよう。' + (matchMedia('(pointer: coarse)').matches ? '⚔️ を押すと兵をまとめて選べる。' : '兵は左ドラッグで囲んでまとめて選べる。') + '主人公はいつも部族の護衛を連れていて、一緒に戦う。見えるのは領土と部隊のまわりだけで、歩かせると黒い場所が晴れていく。', go: () => '#army [data-unit="hero"]', done: () => s.units.some((u) => u.type === 'hero' && u.path && u.path.length) },
   { text: '領土の外に ☠️ 敵の拠点ができ、壊すまで敵を送り続ける。放っておくと人をさらわれて滅びる。🛡️ の見張り台や柵で守り、主人公の部隊を選び、敵や拠点を' + (matchMedia('(pointer: coarse)').matches ? 'タップ' : '右クリック') + 'して攻撃する。拠点は探して見つけるまで見えない。主人公の部隊だけでは守りきれないので、⚔️ から兵の小屋を建てよう。小屋1つに兵が1体つき、倒れても小屋から戻る。建物と兵には 👷 働き手が要る。', go: () => (cat !== 'army' ? '#cats [data-cat="army"]' : null) },
-  { text: '🛣️ の道で集落とつないだ建物は産出・収容+15%。道ぞいの敷地へは職人も速く着く。資源には上限があり、あふれた分は捨てられるので、使い切るか貯蔵庫を建てよう。数字にカーソルを合わせると説明が出る。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
+  { text: '🛣️ の道で集落とつないだ建物は産出・収容が増える（近いほど大きく、最大+20%）。道ぞいの敷地へは職人も速く着く。資源には上限があり、あふれた分は捨てられるので、使い切るか貯蔵庫を建てよう。数字にカーソルを合わせると説明が出る。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '災害は置き場所で被害が変わる。青い枠のマスは洪水で浸かる（🧱 堤防のとなりは浸からない）。井戸の届かない家は疫病がうつる。森は竜巻を弱める。🚩 開拓地を端に建てると領土が広がる。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '建物をクリックすると改築や撤去ができる。あとは自由に。300年のうちに時空船を飛ばせば帰れる。', go: () => null, last: true },
 ];
@@ -1216,7 +1216,7 @@ function hintText(key) {
   if (key === 'hero') return `<b>🧑‍🔬 主人公</b><p>${UNITS.hero.tip}</p><p>押すと選択（H キー）。</p>`;
   if (key === 'army') return `<b>⚔️ 兵</b><p>${TIPS.army}</p><p>押すと全員を選択（G キー）。</p>`;
 if (key === 'raid') return '<b>☠️ 敵の拠点</b><p>壊すまで敵を送り続ける。放っておくほど強くなる（▲）。兵と主人公を送って壊すと金が手に入る。</p><p>敵は壁を避けてすき間や道を通り、ふさがれると壊しにくる。家を壊されると住民を失い、集落に取りつかれると資源と人をさらわれる。</p><p>押すと拠点を映す。</p>';
-  if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
+  if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。近いほど効く：道を 6 マス歩くまでは産出・収容 +20%、遠くなるほど減って 20 マスより先は +5%。</p><p>道につながった 🏪 市場・貯蔵庫は中継点になり、そこから数え直す。</p>';
   if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
   if (key === 'slab') return '<b>🖼️ 石板のそば</b><p>主人公が描き残した石板。12年で花、40年で屋根がつく。近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）。建物を上に建てると失われる。</p>';
   if (key === 'parade') return '<b>🏮 沿道</b><p>祝いの行列が前を通る。収穫祭と時代が進んだとき、沿道の家2軒につき幸福+1、焚き火・神殿・公園・大聖堂は1軒で+2（合わせて最大+15）。行列は集落からいちばん遠い道の端から来る。</p>';
