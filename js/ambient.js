@@ -59,16 +59,14 @@ export class Ambient {
   }
 
   /** 隊商：集落からいちばん遠い道の端に荷車の列を出し、しばらく道を進ませる */
-  /** 祝いの行列：いちばん遠い道から集落まで、神輿や楽隊がゆっくり練り歩く */
-  parade(s) {
+  /** 行列の通り道：集落からいちばん遠い道の端から、集落までの道のタイル（なければ空） */
+  route(s) {
     const c = this.cen;
-    if (!c || c.roads.length < 4) return 0;
-    if (this.list.some((a) => a.parade && !a.dead)) return 0;
+    if (!c || c.roads.length < 4) return [];
     const rd = this.#roadDist(s);
     let far = null, fd = 2;
     for (const r of c.roads) if (rd[r] > fd) { fd = rd[r]; far = r; }
-    if (far == null) return 0;
-    // 通り道（いちばん遠い道から集落まで）を控えておく
+    if (far == null) return [];
     const route = [far];
     for (let i = far, guard = 0; rd[i] > 2 && guard < 400; guard++) {
       const x = i % s.w, y = (i / s.w) | 0;
@@ -76,6 +74,15 @@ export class Ambient {
       if (nx == null) break;
       route.push(nx); i = nx;
     }
+    return route;
+  }
+  /** 祝いの行列：いちばん遠い道から集落まで、神輿や楽隊がゆっくり練り歩く */
+  parade(s) {
+    const c = this.cen;
+    if (!c || c.roads.length < 4) return 0;
+    if (this.list.some((a) => a.parade && !a.dead)) return 0;
+    const route = this.route(s), far = route[0];
+    if (far == null) return 0;
     this.lastRoute = route;
     const ids = Object.keys(PARADES).filter((id) => s.era >= PARADES[id].eraMin && s.era <= PARADES[id].eraMax);
     const lead = s.era >= 5 ? 'float' : s.era >= 4 ? 'band' : 'mikoshi';

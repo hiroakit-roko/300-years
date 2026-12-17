@@ -653,6 +653,8 @@ function onHover(x, y, px, py) {
     else if (c.ok) txt = (Math.abs(c.m - 1) > 0.001 ? `×${c.m.toFixed(2)}` : '') + (au.some((q) => q.d > 0) ? ` ▲${au.filter((q) => q.d > 0).length}` : '') + (au.some((q) => q.d < 0) ? ` ▼${au.filter((q) => q.d < 0).length}` : '');
     else txt = whyText(c, tool);
     if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) txt += ` 🔥${fr}`; else if (!d.well && !d.road && !d.wall && !d.tw && Bt.watered(s, x, y)) txt += ' 💧'; }
+    // 行列の通り道に面した家
+    if (c.ok && d.cat === 'house' && view.ambient.route(s).some((r) => Math.abs((r % s.w) - x) + Math.abs(((r / s.w) | 0) - y) === 1)) txt += ' 🏮';
     tip.className = c.ok ? 'ok' : 'bad';
   } else if (tool === 'plant') {
     view.setHover(x, y, S.canPlant(s, x, y) ? 'ok' : 'bad');
