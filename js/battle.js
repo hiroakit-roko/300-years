@@ -10,17 +10,19 @@ export const events = [];
 const heroHp = (era) => Math.round(UNITS.hero.hp * Math.pow(era + 1, 1.7));
 const heroDmg = (era) => UNITS.hero.dmg * Math.pow(era + 1, 1.9);
 /** 塔の射程。山ぎわは高台として +0.8（最大2つ）、まわりの森は見通しをさえぎり -0.3（最大4つ） */
+export const WALL_REACH = 0.5;
 export function towerRange(s, def, x, y) {
-  let mt = 0, fo = 0;
+  let mt = 0, fo = 0, wl = 0;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     if (!dx && !dy) continue;
     const nx = x + dx, ny = y + dy;
     if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
     const t = s.terrain[ny * s.w + nx];
     if (t === T.MOUNTAIN) mt++; else if (t === T.FOREST && !s.b[ny * s.w + nx]) fo++;
+    const nb = s.b[ny * s.w + nx]; if (nb && (B[nb.id].wall || B[nb.id].gate)) wl++;   /* 壁の上から撃つ：となりの壁・門ごとに射程が伸びる */
   }
-  mt = Math.min(2, mt); fo = Math.min(4, fo);
-  return { r: Math.max(1.5, def.tw.r + mt * 0.8 - fo * 0.3), mt, fo };
+  mt = Math.min(2, mt); fo = Math.min(4, fo); wl = Math.min(2, wl);
+  return { r: Math.max(1.5, def.tw.r + mt * 0.8 - fo * 0.3 + wl * WALL_REACH), mt, fo, wl };
 }
 /** 主人公は、その時代の部族の戦士たち（TRIBE人）と1つの部隊として動く。強さは時代の兵に合わせて上がる */
 export const TRIBE = 3;
