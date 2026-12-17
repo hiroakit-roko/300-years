@@ -124,7 +124,9 @@ export class Stage {
           if (b.id === 'road') { if (Math.abs(dx) + Math.abs(dy) === 1) road = true; continue; }
           if (b.dist && near[b.dist.k] && (!k || k === b.dist.k)) { k = b.dist.k; if (dy < 0) front = true; } }
         if (k) near[k][road ? 0 : front ? 1 : 2].push(i); }
-      for (const id in DISTRICT_SCENES) { const n3 = near[DISTRICT_SCENES[id].district], pool = n3 && (n3[0].length ? n3[0] : n3[1].length ? n3[1] : n3[2]); if (pool?.length) put(id, pool, 2, { life: 35 + rnd() * 25, sc: 1.3 }); } }
+      /* 手前（カメラ側）が森だと木に隠れるので、空いている所を先に使う */
+      const clear = (i) => { const x = i % s.w, y = (i / s.w) | 0; for (const dx of [-1, 0, 1]) { const nx = x + dx, ny = y + 1; if (nx >= 0 && nx < s.w && ny < s.h && s.terrain[ny * s.w + nx] === T.FOREST) return false; } return true; };
+      for (const id in DISTRICT_SCENES) { const n3 = near[DISTRICT_SCENES[id].district], raw = n3 && (n3[0].length ? n3[0] : n3[1].length ? n3[1] : n3[2]), open = raw && raw.filter(clear), pool = open?.length ? open : raw; if (pool?.length) put(id, pool, 2, { life: 35 + rnd() * 25, sc: 1.3 }); } }
     if (markets.length) put('market_stall', free.filter((i) => markets.some((m) => Math.abs((m % s.w) - (i % s.w)) <= 2 && Math.abs(((m / s.w) | 0) - ((i / s.w) | 0)) <= 2)), Math.min(3, markets.length));
     // 季節の情景：その季節のものから、昼に2〜3か所
     if (night < 0.3) { const se = seasonOf(s); for (const id in SEASONAL) if (SEASONAL[id].season === se) put(id, id === 'splash' ? (shore.length ? shore : free) : free, 1, { life: 30 + rnd() * 20 }); }
