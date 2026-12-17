@@ -22,6 +22,7 @@ import { createLodge } from './lodge.js';
 import { createTownhall } from './townhall.js';
 import { createGarrison } from './garrison.js';
 import { createLevee } from './levee.js';
+import { createFarm2 } from './farm2.js';   /* Astra 6.3 作：季節で姿を変える畑 */
 import { createCanal } from './canal.js';   /* Astra 6.3 作 */
 import { createLandmark } from './landmark.js';   /* Astra 6.3 作：5 軒の街の端に建つ小さな名所 */
 import { DisasterView } from './disasterview.js';
@@ -388,7 +389,7 @@ export class View {
       }
       if (b && (!m || key !== m.key)) {
         const def0 = B[b.id];
-        let g = def0.part ? new THREE.Group() : b.id === 'center' ? createTownhall(key) : def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.canal ? createCanal(key, false) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
+        let g = b.id === 'farm' ? createFarm2((i * 7) % 4) : def0.part ? new THREE.Group() : b.id === 'center' ? createTownhall(key) : def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.canal ? createCanal(key, false) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
         if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
         /* 集落は 2×2 マス：右下のマスを基準に、左上へ半マスずらして置く（模型は js/townhall.js、時代ごと） */
         if (b.id === 'center') { const inner = g; inner.position.set(-0.5, 0, -0.5); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
@@ -400,6 +401,7 @@ export class View {
         else if (def.road || def.wall || def.tw || def.fixed) g.rotation.y = 0;
         else if (!def.need && def.cat !== 'wonder') g.rotation.y = Math.floor(h2(x, y) * 4) * Math.PI / 2;
         else if (def.need != null) g.rotation.y = this.#faceTerrain(s, x, y, def.need);
+        if (b.id === 'farm') g.userData.setSeason?.(Math.floor(s.tick / SEASON_TICKS) % 4, true);   /* 畑は季節で姿が変わる */
         this.#snowify(g);
         this.bgroup.add(g);
         const rec = { id: b.id, key, g, icon: null, born: instant || def.road ? -9 : this.time, anim: !!((b.id === 'center' || def.hut || def.lodge || def.store || def.well || def.shelter || def.levee || def.claim) && g.userData.animate) };
@@ -1281,6 +1283,7 @@ export class View {
     for (const [i, m] of this.models) {
       if (m.id === 'site') { const b = this.s && this.s.b[i]; if (b && b.id === 'site') { m.p = (m.p || 0) + (Math.min(1, b.t / b.need) - (m.p || 0)) * Math.min(1, dt * 1.5); m.g.userData.animate(t, m.p); } }
       else if (B[m.id].canal) { const b = this.s && this.s.b[i], w = !!(b && b.wet); if (m.wet === undefined) m.wet = !!m.g.userData.wet0; if (m.wet !== w) { if (w && m.wetAt == null) m.wetAt = this.time + Math.min(4, (b.wet - 1) * 0.16); if (!w || this.time >= m.wetAt) { m.wet = w; m.wetAt = null; m.g.userData.setWet(w); if (w) this.burst(i % this.s.w, (i / this.s.w) | 0, 6, '#7fd0ff'); } } m.g.userData.animate(t, 1); /* 濁った水は茶色に（描く直前に色を掛ける。水面の明滅は模型の側が毎コマ戻す） */ if (m.pool === undefined) { m.pool = null; m.g.traverse((o) => { if (o.isMesh && o.material && o.material.toneMapped === false) m.pool = o; }); if (m.pool) { const pm = m.pool; pm.onBeforeRender = () => { if (pm.userData.mud && pm.material.color.r > 0.8) pm.material.color.multiply(MUD); }; } } if (m.pool) { const mud = !!(b && b.dirty && m.wet); if (m.pool.userData.mud !== mud) { m.pool.userData.mud = mud; /* 水面の青は頂点の色なので、濁りのあいだは外して一色で塗る */ m.pool.material.vertexColors = !mud; m.pool.material.needsUpdate = true; } } }
+      else if (m.id === 'farm' && m.g.userData.setSeason) { const se = this.s ? Math.floor(this.s.tick / SEASON_TICKS) % 4 : 0; if (m.se === undefined) m.se = se; if (m.se !== se) { m.se = se; m.g.userData.setSeason(se); } m.g.userData.animate(t, 1); }
       else if (m.anim) { if (B[m.id].hut) { const b = this.s && this.s.b[i]; m.rdy = (m.rdy ?? 1) + ((b && b.rt > 0 ? 0 : 1) - (m.rdy ?? 1)) * Math.min(1, dt * 2); m.g.userData.animate(t, m.rdy); } else m.g.userData.animate(t, m.id === 'center' ? 1 : m.id === 'lodge' ? (this.busy || 0) : this.alarm); }
     }
     this.build.update(dt * (sp > 0 ? Math.min(sp, 3) : 0), this.s, this.ox, this.oz);
