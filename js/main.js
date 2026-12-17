@@ -324,6 +324,8 @@ function tell(key) {
 /* 建設現場の音：時代ごとの道具（音がまだ無い鍵は金づちで代える） */
 const BUILD_SND = [['hammer'], ['hammer', 'build_chisel'], ['hammer', 'build_chisel', 'build_rope'], ['hammer', 'build_chisel', 'build_rope'], ['hammer', 'build_steam', 'build_rivet'], ['build_rivet', 'build_ratchet', 'hammer'], ['build_ratchet', 'build_servo', 'build_rivet'], ['build_servo', 'build_servo', 'build_ratchet']];
 let buildSndAt = 0, hammerAt = 0, shotAt = 0, drumAt = 0, lastSeason = -1, hoverRange = false, heatOn = false, heatAt = 0;
+const SCENE_SOUND = { smithy: 1, factory_shift: 1, haggling: 1, street_cafe: 1, open_air_lesson: 1, seminar: 1 };
+let sceneAt = 0;
 let hayashiAt = 0, hayashiN = 0, lastHeroPose = null, keepsakeN = 0, memKey = '';
 // 描き終えた石板はその場に残る（最大3つ。建物や道の上には残さない）。年が経つと、住民が花を供え、屋根をかける
 const MEM_YEARS = [12, 40];
@@ -1414,6 +1416,13 @@ function frame(now) {
       // 見物人がいれば、3〜4小節に一度の歓声
       if (hayashiN % 3 === 2 && Math.random() < 0.8 && view.stage.list.some((a) => a.key === 'parade' && !a.dead)) setTimeout(() => sfx.cheer(near), 300 + Math.random() * 500);
     } else hayashiAt = performance.now() + 400;
+  }
+  // 街の情景：カメラを寄せると、いちばん近い場面の物音が聞こえる（金床・小銭・茶碗・本）
+  if (s && !s.raid?.live && !s.over && speed > 0 && $('#modal').hidden && performance.now() > sceneAt) {
+    sceneAt = performance.now() + 2200 + Math.random() * 2600;
+    const t = view.controls.target, zoom = view.camera.position.distanceTo(t); let best = null, bd = 6;
+    if (zoom < 16) for (const a of view.stage.list) { if (a.dead || !SCENE_SOUND[a.id]) continue; const d = Math.hypot(t.x - view.ox - a.x, t.z - view.oz - a.z); if (d < bd) { bd = d; best = a; } }
+    if (best) { const near = Math.max(0, Math.min(1, (16 - zoom) / 9)) * (1 - bd / 6); if (near > 0.08) sfx.scene(best.id, near, Math.max(-0.7, Math.min(0.7, (best.x - (t.x - view.ox)) / 5))); }
   }
   if (s && !s.raid?.live && !s.over && speed > 0 && $('#modal').hidden && performance.now() > drumAt && s.b.some((b) => b && b.fire)) { drumAt = performance.now() + 1100; sfx.crackle(); }
   if (s && !$('#hud').hidden) {

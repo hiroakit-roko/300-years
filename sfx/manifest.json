@@ -1596,5 +1596,46 @@
   "rmsDb": -21.8,
   "note": "two arrows whistle in from different sides and one thuds into wood",
   "gain": 1.23
+ },
+ "scene_anvil": {
+  "files": [
+   "scene_anvil.m4a"
+  ],
+  "lumina": [
+   "blacksmith-anvil-strike"
+  ],
+  "sec": 1.012,
+  "peakDb": -2.5,
+  "rmsDb": -24.8,
+  "note": "a smith strikes the anvil three times, each lighter",
+  "gain": 1.25
+ },
+ "scene_cup": {
+  "files": [
+   "scene_cup.m4a"
+  ],
+  "lumina": [
+   "ceramic-cup-catches-a-spoon",
+   "ceramic-mug-set-down"
+  ],
+  "sec": 0.777,
+  "peakDb": -3,
+  "rmsDb": -24.2,
+  "note": "a spoon rings in a ceramic cup, then the cup is set down",
+  "gain": 1.25
+ },
+ "scene_page": {
+  "files": [
+   "scene_page.m4a"
+  ],
+  "lumina": [
+   "book-page-turn",
+   "book-cover-shut"
+  ],
+  "sec": 1.304,
+  "peakDb": -3.1,
+  "rmsDb": -21.9,
+  "note": "two pages turn and a book is shut",
+  "gain": 1.24
  }
 }

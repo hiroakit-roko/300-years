@@ -108,6 +108,11 @@ const S = {
   festival: P('festival', { vol: 0.85, rev: 0.2, jit: 0 }),
   /** 行列の囃子を1小節（1.6秒）。near は 0〜1、brass なら楽隊 */
   hayashi(near = 1, brass = false) { play(brass ? 'hayashi_brass' : 'hayashi', { vol: 0.2 + 0.6 * near, rev: 0.25 * (1 - near), jit: 0, lp: near < 0.3 ? 2500 : 0 }); },
+  /* 街の情景に寄ったときの小さな物音（near: 0〜1、pan: 左右） */
+  scene(id, near = 1, pan = 0) {
+    const k = { smithy: 'scene_anvil', factory_shift: 'build_ratchet', haggling: 'coin', street_cafe: 'scene_cup', open_air_lesson: 'scene_page', seminar: 'scene_page' }[id];
+    if (k) play(k, { vol: (k === 'coin' ? 0.28 : 0.4) * near, rev: 0.12, jit: 0.08, pan });
+  },
   cheer(near = 1) { play('cheer', { vol: 0.2 + 0.55 * near, rev: 0.3 * (1 - near) + 0.1 }); },
   firework() { play('firework', { vol: 0.7, rev: 0.4, pan: Math.random() * 1.2 - 0.6, jit: 0.1 }); },
   launch: P('launch', { vol: 1, rev: 0.3, jit: 0 }),

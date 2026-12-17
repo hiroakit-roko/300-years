@@ -119,7 +119,7 @@ export class Stage {
     // 街の情景：街になった建物（b.dist）のとなりの空き地に、その街らしい人々を出す（昼だけ・街の種類ごとに2つまで）
     if (night < 0.3) { const near = { know: [], gold: [], craft: [] };
       for (const i of free) { const x = i % s.w, y = (i / s.w) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const d = s.b[ny * s.w + nx]?.dist; if (d && near[d.k]) { near[d.k].push(i); break; } } }
-      for (const id in DISTRICT_SCENES) { const k = DISTRICT_SCENES[id].district; if (near[k]?.length) put(id, near[k], 2, { life: 35 + rnd() * 25, sc: 1.1 }); } }
+      for (const id in DISTRICT_SCENES) { const k = DISTRICT_SCENES[id].district; if (near[k]?.length) put(id, near[k], 2, { life: 35 + rnd() * 25, sc: 1.3 }); } }
     if (markets.length) put('market_stall', free.filter((i) => markets.some((m) => Math.abs((m % s.w) - (i % s.w)) <= 2 && Math.abs(((m / s.w) | 0) - ((i / s.w) | 0)) <= 2)), Math.min(3, markets.length));
     // 季節の情景：その季節のものから、昼に2〜3か所
     if (night < 0.3) { const se = seasonOf(s); for (const id in SEASONAL) if (SEASONAL[id].season === se) put(id, id === 'splash' ? (shore.length ? shore : free) : free, 1, { life: 30 + rnd() * 20 }); }
