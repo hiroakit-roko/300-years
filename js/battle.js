@@ -169,7 +169,7 @@ export function order(s, uids, x, y) {
     const ring = Math.ceil(Math.sqrt(k + 1)) - 1, a = k * 2.4;
     const tx = x + Math.cos(a) * ring * 0.32, ty = y + Math.sin(a) * ring * 0.32;
     u.path = findPath(s, u.x, u.y, passable(s, Math.floor(tx), Math.floor(ty)) ? tx : x, passable(s, Math.floor(tx), Math.floor(ty)) ? ty : y);
-    u.hold = false; u.post = null; u.pat = null; u.idle = 0; u.tgt = null; u.explore = false;
+    u.hold = false; u.post = null; u.pat = null; u.idle = 0; u.tgt = null; u.explore = false; u.drill = 0;
   });
   return list.length;
 }
@@ -515,7 +515,9 @@ export function step(s, dt) {
       // 平時の見回り：兵は持ち場（最後に止まった場所）のまわりを、ときどき歩いて回る
       if (!calm || u.type === 'hero') { u.pat = null; continue; }
       u.post ||= [u.x, u.y];
-      if (u.pat) { u.act = 'walk'; if (walk(s, u, u.pat[0], u.pat[1], def.sp * 0.45, dt)) { u.pat = null; u.idle = 0; u.wait = 4 + rnd() * 7; } continue; }
+      if (u.pat) { u.act = 'walk'; if (walk(s, u, u.pat[0], u.pat[1], def.sp * 0.45, dt)) { u.pat = null; u.idle = 0; u.wait = 4 + rnd() * 7; if (u.home != null && rnd() < 0.55) u.drill = 1.8 + rnd() * 1.6; } continue; }
+      /* 稽古：小屋の兵は、見回りの合間に小屋へ向かって素振りや的当てをする */
+      if (u.drill > 0) { u.drill -= dt; const hx = (u.home % s.w) + 0.5, hy = ((u.home / s.w) | 0) + 0.5; if (Math.hypot(hx - u.x, hy - u.y) < 3) { u.a = Math.atan2(hx - u.x, hy - u.y); u.act = 'attack'; continue; } u.drill = 0; }
       u.idle = (u.idle || 0) + dt;
       if (u.idle > (u.wait ?? 3 + rnd() * 6)) {
         const a = rnd() * 6.283, r = 0.6 + rnd() * 1.1, tx = u.post[0] + Math.cos(a) * r, ty = u.post[1] + Math.sin(a) * r;
