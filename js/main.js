@@ -159,6 +159,7 @@ function drawMini(now) {
   for (const u of s.units || []) if (!u.down) dot(u.x, u.y, u.type === 'hero' ? '#ffd166' : '#5dff8a', u.type === 'hero' ? 4.5 : 3.5);
   for (const f of s.foes || []) dot(f.x, f.y, '#ff4040', 3.5);
   if (Math.floor(now / 300) % 2) for (let i = 0; i < s.b.length; i++) if (s.b[i]?.fire) dot((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, '#ffb020', 4);
+  for (const m of s.mementos || []) dot(m.x, m.y, '#ffe9c4', 2.5);   // 描き残した石板
   // 祭りの間：行列の通り道（橙の線）と、行列のいる場所
   const pas = view.ambient.list.filter((q) => q.parade && !q.dead);
   if (pas.length && view.ambient.lastRoute?.length) {
@@ -257,7 +258,7 @@ function syncSlabs() {
   memKey = key;
   view.mementos(L.map((m, i) => ({ x: m.x, y: m.y, st: st[i] })));
   // 手が入った瞬間（花が供えられた、屋根がかかった）は小さく知らせる
-  L.forEach((m, i) => { if (st[i] > (m.seen || 0)) { m.seen = st[i]; S.log(s, '🖼️', `${st[i] === 2 ? '🛖' : '🌼'} 🏠${slabHomes(m)} 😊+${slabJoy(m)}`, 'good'); sfx.memory(); view.burst(m.x, m.y, 10, '#ffd9a0'); } });
+  L.forEach((m, i) => { if (st[i] > (m.seen || 0)) { m.seen = st[i]; S.log(s, '🖼️', `${st[i] === 2 ? '🛖' : '🌼'} 🏠${slabHomes(m)} 😊+${slabJoy(m)}`, 'good'); sfx.memory(); view.burst(m.x, m.y, 10, '#ffd9a0'); view.direct({ x: m.x, z: m.y }, 4.6, 12, 1); tell(st[i] === 2 ? 'slabRoof' : 'slab'); } });
 }
 /** 住みやすさ：領土内の空き地に、家を建てたときの住環境の倍率を色で出す（1秒ごとに更新） */
 function drawHeat(now) {
