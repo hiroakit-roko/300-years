@@ -618,7 +618,7 @@ function showMenu() {
   $('#modal').hidden = false;
   $('#modalBox').dataset.key = 'menu';
   $('#modalBox').innerHTML = `<div class="mh"><b>#${s.seed}</b><span>${LEADERS[s.leader].icon} ${DIFFS[s.diff].icon}</span></div>
-    ${matchMedia('(pointer: coarse)').matches ? '<div class="keys"><span>👆 ドラッグ ✥</span><span>✌️ つまむ 🔍</span><span>✌️ ひねる ⟳</span><span>⚔️ボタン → 地面をタップ</span></div>' : '<div class="keys"><span>🖱️ 画面の端 / WASD ✥</span><span>🖱️ 左ドラッグ ⚔️を囲む</span><span>🖱️ 右クリック ⚔️を動かす</span><span>🖱️ 右ドラッグ ⟳</span><span>🖱️ ホイール 🔍</span><span>␣ ⏸</span></div>'}
+    ${matchMedia('(pointer: coarse)').matches ? '<div class="keys"><span>👆 ドラッグ ✥</span><span>✌️ つまむ 🔍</span><span>✌️ ひねる ⟳</span><span>⚔️ボタン → 地面をタップ / 敵をタップ</span></div>' : '<div class="keys"><span>🖱️ 画面の端 / WASD ✥</span><span>🖱️ 左ドラッグ ⚔️を囲む</span><span>🖱️ 右クリック ⚔️を動かす / 敵を攻撃</span><span>🗺️ 地図を右クリック ⚔️を動かす</span><span>🖱️ 右ドラッグ ⟳</span><span>🖱️ ホイール 🔍</span><span>␣ ⏸</span></div>'}
     <div class="opts"><button class="opt" data-menu="resume">▶</button><button class="opt danger" data-menu="quit">🏳️</button></div>`;
 }
 
@@ -940,10 +940,13 @@ function onHover(x, y, px, py) {
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
+$('#mini').addEventListener('contextmenu', (e) => e.preventDefault());
 $('#mini').addEventListener('pointerdown', (e) => {
   if (!s) return;
   const r = e.currentTarget.getBoundingClientRect();
   const go = (ev) => view.focus(((ev.clientX - r.left) / r.width) * s.w, ((ev.clientY - r.top) / r.height) * s.h);
+  /* 右クリック：選んでいる兵をそこへ動かす（敵や拠点の上なら攻撃） */
+  if (e.button === 2) { e.stopPropagation(); e.preventDefault(); if (selU.length) moveUnits({ x: ((e.clientX - r.left) / r.width) * s.w, y: ((e.clientY - r.top) / r.height) * s.h }); return; }
   go(e); e.stopPropagation();
   const mv = (ev) => go(ev), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
