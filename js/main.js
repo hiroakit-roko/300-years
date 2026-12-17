@@ -743,8 +743,10 @@ function onHover(x, y, px, py) {
     if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) txt += ` 🔥${fr}`; else if (!d.well && !d.road && !d.wall && !d.tw && Bt.watered(s, x, y)) txt += ' 💧'; }
     // 行列の通り道に面した家
     if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) txt += festive(d) ? ' 🏮+2' : ' 🏮';
-    if (c.ok && d.cat === 'house' && nearSlab(x, y)) txt += ' 🖼️';
-    tip.className = c.ok ? 'ok' : 'bad';
+    const onSlab = (s.mementos || []).some((m) => Math.floor(m.x) === x && Math.floor(m.y) === y);
+    if (c.ok && onSlab) txt += ' 🖼️✖';   // ここに建てると石板が失われる
+    else if (c.ok && d.cat === 'house' && nearSlab(x, y)) txt += ' 🖼️';
+    tip.className = c.ok && !onSlab ? 'ok' : 'bad';
   } else if (tool === 'plant') {
     view.setHover(x, y, S.canPlant(s, x, y) ? 'ok' : 'bad');
   } else if (tool === 'demolish') {
