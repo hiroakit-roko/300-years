@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createWar } from './war.js';
 import { createCamp, createCampRuin } from './camps.js';
+import { createScaffold } from './scaffold.js';
 import { createScene } from './scenes.js';
 import { createActor } from './life.js';
 import { createKeepsake } from './keepsake.js';
@@ -52,6 +53,7 @@ export class WarView {
     this.shots = []; this.pool = {};
     this.props = [];            // { obj, until }
     this.bbars = new Map();     // タイル番号 -> Bar
+    this.scaf = new Map();      // タイル番号 -> 足場
     this.rings = [];
     this.ringGeo = new THREE.RingGeometry(0.24, 0.31, 28).rotateX(-Math.PI / 2);
     this.ringMat = new THREE.MeshBasicMaterial({ color: '#7dd3ff', transparent: true, opacity: 0.95, depthTest: false });
@@ -68,6 +70,7 @@ export class WarView {
     this.props.length = 0;
     for (const b of this.bbars.values()) b.dispose(this.g);
     this.bbars.clear();
+    for (const sc of this.scaf.values()) this.g.remove(sc); this.scaf.clear();
     for (const e of (this.camps || new Map()).values()) { this.g.remove(e.obj, e.ring, e.beam); e.bar.dispose(this.g); }
     this.camps?.clear();
     for (const r of this.ruins || []) this.g.remove(r.obj);
@@ -273,6 +276,7 @@ export class WarView {
     }
     for (const [id, e] of this.camps) if (!seenC.has(id)) { this.g.remove(e.obj, e.ring, e.beam); e.ring.material.dispose(); e.beam.material.dispose(); e.bar.dispose(this.g); this.camps.delete(id); }
     for (let i = (this.ruins ||= []).length - 1; i >= 0; i--) { const r = this.ruins[i]; r.obj.userData.animate?.(this.t); if (this.t > r.until) { this.g.remove(r.obj); this.ruins.splice(i, 1); } }
+    for (const sc of this.scaf.values()) sc.userData.animate(this.t, sc.userData.k);
     this.acc += dt;
     if (this.acc > 0.2) {
       this.acc = 0;
@@ -284,12 +288,21 @@ export class WarView {
         let bar = this.bbars.get(i);
         if (!bar) { bar = new Bar(this.g, '#ffb14a'); this.bbars.set(i, bar); }
         const k = b.hp / bldMaxHp(B[b.id]);
+        // 直している間は足場を組む（戦いの最中・燃えている間・道や壁は除く）
+        { const d0 = B[b.id], want = !s.raid?.live && !b.fire && !b.flood && !d0.road && !d0.wall && !d0.levee && !d0.bridge;
+          let sc = this.scaf.get(i);
+          const kind = s.era < 2 ? 'scaffold_wood' : s.era < 4 ? 'scaffold_timber' : 'scaffold_steel';
+          if (sc && sc.userData.kind !== kind) { this.g.remove(sc); this.scaf.delete(i); sc = null; }   /* 時代が変わったら組み直す */
+          if (want && !sc) { sc = createScaffold(kind); sc.userData.kind = kind; sc.position.set((i % s.w) + 0.5 + ox, 0, ((i / s.w) | 0) + 0.5 + oz); sc.userData.k = k; this.g.add(sc); this.scaf.set(i, sc); }
+          else if (!want && sc) { this.g.remove(sc); this.scaf.delete(i); }
+          if (sc) sc.userData.k = k; }
         bar.set((i % s.w) + 0.5 + ox, 0.95, ((i / s.w) | 0) + 0.5 + oz, k, true, 0.6);
         // 傷んだ建物は煙を上げ、半分を切ると燃える
         if ((k < 0.8 || b.fire) && !B[b.id].road && (k < 0.5 || b.fire || Math.random() < 0.5)) this.view.smoke((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, k < 0.5 || !!b.fire);
         if (b.fire) this.view.blaze((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5);
       }
       for (const [i, bar] of this.bbars) if (!live.has(i)) { bar.dispose(this.g); this.bbars.delete(i); }
+      for (const [i, sc] of this.scaf) if (!live.has(i)) { this.g.remove(sc); this.scaf.delete(i); }
     }
   }
 }
