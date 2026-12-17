@@ -17,6 +17,7 @@ import { BuildView, eraKind } from './buildview.js';
 import { CacheView } from './cacheview.js';
 import { createShelter } from './shelter.js';
 import { createLodge } from './lodge.js';
+import { createGarrison } from './garrison.js';
 import { createLevee } from './levee.js';
 import { DisasterView } from './disasterview.js';
 import { createOutpost } from './outpost.js';
@@ -32,7 +33,7 @@ const h2 = (x, y) => {
 const lerp = (a, b, t) => a + (b - a) * t;
 const C = (hex) => new THREE.Color(hex);
 
-const modelKey = (id, era) => (B[id].site ? 'site_' + eraKind(era) : B[id].lodge ? 'lodge_' + eraKind(era) : B[id].shelter ? (era < 2 ? 'shelter_cave' : era < 4 ? 'shelter_cellar' : 'shelter_bunker') : B[id].levee ? (era < 2 ? 'levee_earth' : era < 5 ? 'levee_stone' : 'levee_concrete') : B[id].claim ? (era < 2 ? 'outpost_stake' : era < 4 ? 'outpost_tower' : era < 6 ? 'outpost_station' : 'outpost_beacon') : B[id].well ? (era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant') : B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : B[id].road ? (era < 2 ? 'road_dirt' : era < 4 ? 'road_stone' : 'road_asphalt') : id);
+const modelKey = (id, era) => (B[id].site ? 'site_' + eraKind(era) : B[id].hut ? 'gar_' + eraKind(B[id].era) + '_' + B[id].role : B[id].lodge ? 'lodge_' + eraKind(era) : B[id].shelter ? (era < 2 ? 'shelter_cave' : era < 4 ? 'shelter_cellar' : 'shelter_bunker') : B[id].levee ? (era < 2 ? 'levee_earth' : era < 5 ? 'levee_stone' : 'levee_concrete') : B[id].claim ? (era < 2 ? 'outpost_stake' : era < 4 ? 'outpost_tower' : era < 6 ? 'outpost_station' : 'outpost_beacon') : B[id].well ? (era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant') : B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : B[id].road ? (era < 2 ? 'road_dirt' : era < 4 ? 'road_stone' : 'road_asphalt') : id);
 
 export class View {
   constructor(canvas) {
@@ -354,7 +355,7 @@ export class View {
       }
       if (b && (!m || key !== m.key)) {
         const def0 = B[b.id];
-        let g = def0.site ? createSite(key) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
+        let g = def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
         if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
         walls = walls || !!(def0.wall || def0.tw);
         const x = i % s.w, y = (i / s.w) | 0;
@@ -366,7 +367,7 @@ export class View {
         else if (def.need != null) g.rotation.y = this.#faceTerrain(s, x, y, def.need);
         this.#snowify(g);
         this.bgroup.add(g);
-        const rec = { id: b.id, key, g, icon: null, born: instant || def.road ? -9 : this.time, anim: !!((def.lodge || def.store || def.well || def.shelter || def.levee || def.claim) && g.userData.animate) };
+        const rec = { id: b.id, key, g, icon: null, born: instant || def.road ? -9 : this.time, anim: !!((def.hut || def.lodge || def.store || def.well || def.shelter || def.levee || def.claim) && g.userData.animate) };
         this.models.set(i, rec);
         if (!instant && !def.road) { g.scale.setScalar(0.01); this.#puff(g.position, 8, '#d8c7a0'); }
       }
@@ -1218,7 +1219,7 @@ export class View {
     if (this.s) { let w = 0; for (const b of this.s.b) if (b && b.id === 'site' && !b.wait) w++; this.busy = (this.busy || 0) + (Math.min(1, w / 2) - (this.busy || 0)) * Math.min(1, dt * 2); }
     for (const [i, m] of this.models) {
       if (m.id === 'site') { const b = this.s && this.s.b[i]; if (b && b.id === 'site') { m.p = (m.p || 0) + (Math.min(1, b.t / b.need) - (m.p || 0)) * Math.min(1, dt * 1.5); m.g.userData.animate(t, m.p); } }
-      else if (m.anim) m.g.userData.animate(t, m.id === 'lodge' ? (this.busy || 0) : this.alarm);
+      else if (m.anim) { if (B[m.id].hut) { const b = this.s && this.s.b[i]; m.rdy = (m.rdy ?? 1) + ((b && b.rt > 0 ? 0 : 1) - (m.rdy ?? 1)) * Math.min(1, dt * 2); m.g.userData.animate(t, m.rdy); } else m.g.userData.animate(t, m.id === 'lodge' ? (this.busy || 0) : this.alarm); }
     }
     this.build.update(dt * (sp > 0 ? Math.min(sp, 3) : 0), this.s, this.ox, this.oz);
     for (let i = this.pops.length - 1; i >= 0; i--) {

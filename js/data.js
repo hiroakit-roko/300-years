@@ -88,6 +88,7 @@ export const STORY = {
     built: '図面はない。それでも彼らは建てた。陽菜の積み木を思い出す。',
     cache: '誰かが置いていった物資だ。ありがたく使わせてもらう。',
     queue: '職人の手が足りない。どれを先に建てるか、決めるのは私だ。',
+    garrison: '兵がついた。倒れても、小屋から戻ってくるらしい。頼もしいが、私の指示ひとつで傷つく人たちだ。',
     lodge: '職人の小屋ができた。教えた道具を、彼らはもう自分で直している。',
     explore: '地図のない土地だ。歩いて確かめるしかない。',
     found_ruin: '遺跡だ。私たちより前に、ここに誰かがいた。',
@@ -135,20 +136,31 @@ export const STORY = {
 };
 // 資源の基本上限（時代ごと）。倉庫で増える。知識は上限なし
 export const STORE_BASE = [150, 500, 1000, 2000, 5000, 12000, 30000, 60000];
-// 兵（時代で自動的に装備が変わる）。cost は1体の訓練費、keep は毎秒の維持費
+// 兵。兵の小屋（BUILDINGS の gar）から1体ずつ出る。keep は毎秒の維持費（cost は使っていない）
 export const UNITS = {
-  hero: { name: '主人公', icon: '🧑‍🔬', hp: 90, dmg: 0, r: 0.6, cd: 0.8, sp: 1.3, tip: '科学者。自分では戦わないが、その時代の部族の戦士3人をいつも連れていて、1つの部隊として動き、戦う。部族の装備は時代が進むと新しくなる。近くの建物の産出+25%、近くの兵と塔の攻撃+50%。疫病の家のそばにいると、3倍の速さで治り、うつらなくなる。倒れても集落で起き上がる。' },
+  hero: { name: '主人公', icon: '🧑‍🔬', hp: 90, dmg: 0, r: 0.6, cd: 0.8, sp: 1.3, tip: '科学者。自分では戦わないが、部族の護衛を連れていて、1つの部隊として動き、戦う。護衛の装備は時代が進むと新しくなる。ただし部隊の強さは兵2体ぶんほどで、ひとりでは集落を守りきれない。⚔️ 兵の小屋を建てて兵をそろえること。近くの建物の産出+25%、近くの兵と塔の攻撃+50%。疫病の家のそばにいると、3倍の速さで治り、うつらなくなる。倒れても集落で起き上がる。' },
   warrior: { name: '戦士', icon: '🪓', hp: 55, dmg: 6, r: 0.5, cd: 0.8, sp: 1.2, cost: { food: 30 }, keep: { food: 0.15 } },
   spearman: { name: '槍兵', icon: '🛡️', hp: 90, dmg: 11, r: 0.6, cd: 0.8, sp: 1.2, cost: { food: 50, metal: 10 }, keep: { food: 0.2 } },
   knight: { name: '騎士', icon: '⚔️', hp: 260, dmg: 28, r: 0.6, cd: 0.8, sp: 1.3, cost: { food: 80, metal: 40, gold: 30 }, keep: { food: 0.3, gold: 0.1 } },
   musketeer: { name: '銃兵', icon: '🔫', hp: 300, dmg: 60, r: 2.2, cd: 1.6, sp: 1.2, shot: 'bullet', cost: { food: 100, metal: 60, gold: 80 }, keep: { food: 0.3, gold: 0.3 } },
   rifleman: { name: '小銃兵', icon: '🪖', hp: 700, dmg: 90, r: 2.6, cd: 0.6, sp: 1.4, shot: 'bullet', cost: { food: 150, metal: 150, gold: 250 }, keep: { food: 0.4, gold: 0.8 } },
   tank: { name: '戦車', icon: '🚜', hp: 3000, dmg: 500, r: 3, cd: 1.8, sp: 1.8, shot: 'ball', cost: { metal: 800, gold: 1200 }, keep: { gold: 3 } },
+  // 兵の小屋から出る、時代ごとの兵（war2.js の模型）
+  archer: { name: '弓兵', icon: '🏹', hp: 38, dmg: 6, r: 2.3, cd: 1.1, sp: 1.2, shot: 'arrow', keep: { food: 0.15 } },
+  swordsman: { name: '剣士', icon: '🗡️', hp: 300, dmg: 30, r: 0.55, cd: 0.7, sp: 1.2, keep: { food: 0.25 } },
+  crossbow: { name: '弩兵', icon: '🎯', hp: 180, dmg: 46, r: 2.5, cd: 1.6, sp: 1.1, shot: 'bolt', keep: { food: 0.25, gold: 0.05 } },
+  cannon: { name: '大砲', icon: '💣', hp: 240, dmg: 170, r: 3.1, cd: 3, sp: 0.8, shot: 'ball', keep: { gold: 0.3 } },
+  medic: { name: '衛生兵', icon: '🩹', hp: 320, dmg: 6, r: 1.6, cd: 1.2, sp: 1.3, heal: 30, keep: { food: 0.3, gold: 0.2 } },
+  artillery: { name: '野砲', icon: '🎇', hp: 650, dmg: 520, r: 3.7, cd: 3, sp: 0.8, shot: 'ball', keep: { gold: 1 } },
+  skydrone: { name: '無人機', icon: '🛸', hp: 1600, dmg: 240, r: 2.7, cd: 0.5, sp: 2.2, shot: 'bullet', keep: { gold: 3 } },
+  missile: { name: 'ミサイル車', icon: '🚀', hp: 4200, dmg: 2600, r: 4.2, cd: 3, sp: 1.2, shot: 'rocket', keep: { gold: 8 } },
   mech: { name: '機動兵', icon: '🤖', hp: 9000, dmg: 900, r: 3.2, cd: 0.9, sp: 2, shot: 'laser', cost: { metal: 2500, gold: 4000 }, keep: { gold: 8 } },
 };
 export const UNIT_OF_ERA = ['warrior', 'spearman', 'knight', 'musketeer', 'musketeer', 'rifleman', 'tank', 'mech'];
 // 兵舎などが養える兵の数
-export const UNIT_CAP = { center: 4, barracks: 3, castle: 5 };
+export const UNIT_CAP = {};   /* 雇う仕組みは廃止。兵は兵の小屋（gar）から出る */
+/** 兵の小屋の兵が倒れてから、戻るまでの秒数 */
+export const GAR_RESPAWN = 30;
 // 敵。bd: 建物への威力 / fly: 壁を無視して飛ぶ
 export const FOES = {
   wolf: { name: '狼', icon: '🐺', hp: 22, dmg: 4, bd: 3, r: 0.5, cd: 0.8, sp: 1.3 },
@@ -184,23 +196,24 @@ export const TIPS = {
   work: '手の空いている働き手 / 人口。建物と兵は働き手を使う。足りないと建てられない。家を建てて人口を増やす。',
   idle: '手の空いている人。働く建物を増やせる。',
   happy: '幸福。高いと産出と人口の伸びが上がる。文化施設で上げ、煙や住宅不足で下がる。',
-  defense: '守りの固さ。大侵攻などの災厄に耐える力。兵舎・城・塔で上がる。',
+  defense: '守りの固さ。大侵攻などの災厄に耐える力。槍兵の兵舎・城・塔で上がる。',
   power: '電力の供給 / 需要。足りないと電気を使う建物が止まる。',
   poll: '汚染。多いと幸福が下がる。公園で減らせる。',
   flow: '道の流れ。道1マスで建物2軒ぶん。つないだ建物に対して道が少ないと混雑し、道の効果（+15%）が薄れる。道を延ばすと解消する。',
-  army: '部族の戦士の数 / 養える数。兵舎や城を建てると増やせる。主人公は部族の戦士3人を連れた1つの部隊で、兵の数には入らない。兵を選び、敵や敵の拠点を右クリックすると攻撃する。',
+  army: 'いま動ける兵の数 / 兵の小屋の数。⚔️ の兵の小屋を1つ建てると兵が1体つき、倒れても30秒ほどで小屋から戻る。主人公の部隊は兵の数に入らない。兵を選び、敵や敵の拠点を右クリックすると攻撃する。',
   life: '主人公の残り寿命。0になる前に時空船を飛ばす。⏱ は次の時代の自己最速までの年数（過ぎると ▼）。',
 };
 export const SHIP = { name: '時空船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 20000, metal: 5000, know: 30000 }, time: 45, techs: ['rocketry', 'lifesupport'] };
 
-export const WORK_ORDER = ['site', 'food', 'infra', 'logi', 'material', 'economy', 'culture', 'wonder', 'house'];
+export const WORK_ORDER = ['site', 'food', 'army', 'infra', 'logi', 'material', 'economy', 'culture', 'wonder', 'house'];
 export const CATS = {
   house: { name: '住居', icon: '🏠', tip: '人が住む建物。住める人数が人口の上限になり、人口は働き手になる。' },
   food: { name: '食料', icon: '🍖', tip: '採集・狩り・畑・漁など。食料が足りないと人が減る。地形のそばに置くと多く採れる。' },
   material: { name: '資源', icon: '⛏️', tip: '木・石・金属を集める建物。森や山のとなりに置く。' },
   culture: { name: '文化', icon: '🎭', tip: '幸福と知識を生む建物。幸福が高いほど産出が増え、知識で技術を研究する。' },
   economy: { name: '経済', icon: '💰', tip: '金を稼ぐ建物。金は技術の研究、兵、後の時代の建物に使う。' },
-  infra: { name: '防衛・電力', icon: '🛡️', tip: '塔・柵・門・兵舎と、後の時代の発電所。敵の拠点から集落を守る。' },
+  infra: { name: '防衛・電力', icon: '🛡️', tip: '塔・柵・門と、後の時代の発電所。敵の拠点から集落を守る。' },
+  army: { name: '兵', icon: '⚔️', tip: '兵の小屋。1つ建てると、その兵が1体つく（兵は働き手を1人使う）。倒れても、しばらくすると小屋から戻ってくる。小屋を壊されると兵もいなくなる。新しい時代の技術で、強い兵の小屋が建てられる。' },
   logi: { name: '道・備え', icon: '🛣️', tip: '道、貯蔵庫、井戸（火事と疫病）、堤防（洪水）、避難所（竜巻・地震・隕石）、開拓地（領土を広げる）。' },
   wonder: { name: '遺産', icon: '🏆', tip: 'それぞれ1つだけ建てられる大きな建物。高いが、文明全体に効く。' },
 };
@@ -244,8 +257,21 @@ export const BUILDINGS = {
   factory: { name: '工場', icon: '🏭', cat: 'economy', era: 4, tech: 'steam', cost: { stone: 300, metal: 200, gold: 300 }, workers: 20, prod: { gold: 10 }, pollution: 8, adj: { b: 'steelworks', per: 0.25, max: 0.5 } },
   telegraph: { name: '電信局', icon: '☎️', cat: 'economy', era: 4, tech: 'electricity', cost: { stone: 200, metal: 200, gold: 300 }, workers: 6, power: -5, prod: { gold: 5, know: 3 } },
 
-  barracks: { name: '兵舎', icon: '🛡️', cat: 'infra', era: 1, tech: 'bronze', cost: { wood: 60, stone: 40 }, workers: 2, defense: 12, cons: { food: 0.3 } },
-  castle: { name: '城', icon: '🏰', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 300, metal: 60 }, workers: 6, defense: 40, happy: 15 },
+  hut_warrior: { name: '戦士の小屋', icon: '🪓', cat: 'army', era: 0, cost: { wood: 20, food: 15 }, hp: 160, gar: 'warrior', role: 'melee', up: 'barracks', hut: true },
+  hut_archer: { name: '弓兵の小屋', icon: '🏹', cat: 'army', era: 0, tech: 'hunting', cost: { wood: 35, food: 20 }, hp: 140, gar: 'archer', role: 'ranged', up: 'hut_crossbow', hut: true },
+  barracks: { name: '槍兵の兵舎', icon: '🛡️', cat: 'army', era: 1, tech: 'bronze', cost: { wood: 60, stone: 40 }, defense: 12, gar: 'spearman', role: 'melee', up: 'hut_sword' },
+  hut_sword: { name: '剣士の兵舎', icon: '🗡️', cat: 'army', era: 2, tech: 'iron', cost: { wood: 80, stone: 40, metal: 15 }, hp: 420, gar: 'swordsman', role: 'melee', hut: true },
+  hut_crossbow: { name: '弩兵の射場', icon: '🎯', cat: 'army', era: 2, tech: 'guilds', cost: { wood: 100, metal: 20, gold: 20 }, hp: 360, gar: 'crossbow', role: 'ranged', up: 'hut_musket', hut: true },
+  hut_musket: { name: '銃兵の屯所', icon: '🔫', cat: 'army', era: 3, tech: 'banking', cost: { wood: 150, metal: 120, gold: 150 }, hp: 700, gar: 'musketeer', role: 'ranged', up: 'hut_rifle', hut: true },
+  hut_cannon: { name: '砲兵の陣地', icon: '💣', cat: 'army', era: 3, tech: 'navigation', cost: { wood: 150, metal: 200, gold: 200 }, hp: 700, gar: 'cannon', role: 'siege', up: 'hut_artillery', hut: true },
+  hut_rifle: { name: '小銃兵の兵営', icon: '🪖', cat: 'army', era: 4, tech: 'steam', cost: { stone: 300, metal: 300, gold: 400 }, hp: 1400, gar: 'rifleman', role: 'ranged', hut: true },
+  hut_medic: { name: '野戦病院', icon: '🩹', cat: 'army', era: 4, tech: 'sanitation', cost: { wood: 300, gold: 500 }, hp: 1200, gar: 'medic', role: 'support', hut: true },
+  hut_tank: { name: '戦車庫', icon: '🚜', cat: 'army', era: 5, tech: 'massprod', cost: { metal: 1500, gold: 2000 }, hp: 3000, gar: 'tank', role: 'mounted', up: 'hut_mech', hut: true },
+  hut_artillery: { name: '野砲の陣地', icon: '🎇', cat: 'army', era: 5, tech: 'science', cost: { metal: 1200, gold: 1500 }, hp: 2600, gar: 'artillery', role: 'siege', up: 'hut_missile', hut: true },
+  hut_drone: { name: '無人機の格納庫', icon: '🛸', cat: 'army', era: 6, tech: 'computer', cost: { metal: 4000, gold: 6000 }, hp: 5000, gar: 'skydrone', role: 'ranged', hut: true },
+  hut_missile: { name: 'ミサイル基地', icon: '🚀', cat: 'army', era: 7, tech: 'rocketry', cost: { metal: 10000, gold: 15000 }, hp: 9000, gar: 'missile', role: 'siege', hut: true },
+  hut_mech: { name: '機動兵の格納庫', icon: '🤖', cat: 'army', era: 7, tech: 'fusion', cost: { metal: 12000, gold: 18000 }, hp: 9000, gar: 'mech', role: 'mounted', hut: true },
+  castle: { name: '城', icon: '🏰', cat: 'army', era: 2, tech: 'castle', cost: { stone: 300, metal: 60 }, workers: 3, defense: 40, happy: 15, gar: 'knight', role: 'mounted' },
   coalplant: { name: '火力発電所', icon: '🔌', cat: 'infra', era: 4, tech: 'electricity', cost: { stone: 300, metal: 300, gold: 400 }, workers: 10, power: 50, pollution: 12, cons: { gold: 1 } },
   solar: { name: '太陽光発電', icon: '☀️', cat: 'infra', era: 6, tech: 'renewable', cost: { metal: 600, gold: 1500 }, workers: 3, power: 40 },
   fusion: { name: '核融合炉', icon: '⚛️', cat: 'infra', era: 7, tech: 'fusion', cost: { metal: 3000, gold: 12000 }, workers: 30, power: 300 },

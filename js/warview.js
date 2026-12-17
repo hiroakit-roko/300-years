@@ -1,6 +1,9 @@
 // 侵攻と防衛の表示：主人公・兵・敵・弾・体力バー・選択の輪（モデルは war.js）
 import * as THREE from 'three';
-import { createWar } from './war.js';
+import { createWar as createWar1 } from './war.js';
+import { WAR2, createWar2 } from './war2.js';
+/** 兵の模型：新しい兵（war2.js）と、もとからの兵・敵（war.js） */
+const createWar = (id) => (WAR2[id] ? createWar2(id) : createWar1(id));
 import { createCamp, createCampRuin } from './camps.js';
 import { createScaffold } from './scaffold.js';
 import { createScene } from './scenes.js';
@@ -23,7 +26,7 @@ const LEAD_GEO = new THREE.RingGeometry(0.975, 1, 64).rotateX(-Math.PI / 2);
 BASE_MAT.led = new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.7, depthWrite: false });
 const CAMP_RING = new THREE.RingGeometry(0.78, 0.9, 40).rotateX(-Math.PI / 2);
 const CAMP_BEAM = new THREE.CylinderGeometry(0.05, 0.16, 3.2, 10, 1, true).translate(0, 1.6, 0);
-const BIG = { tank: 1.15, mech: 1.1, ram: 1.15, armored: 1.15, warmech: 1.1, horseman: 1.3 };
+const BIG = { cannon: 1.1, artillery: 1.15, missile: 1.15, tank: 1.15, mech: 1.1, ram: 1.15, armored: 1.15, warmech: 1.1, horseman: 1.3 };
 let white = null;
 const tex = () => (white ||= new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)) && ((white.needsUpdate = true), white);
 

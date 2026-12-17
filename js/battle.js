@@ -1,5 +1,5 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
-import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, DIFFS, RES_KEYS } from './data.js';
+import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, DIFFS, RES_KEYS, GAR_RESPAWN } from './data.js';
 import { recalc, log, terrR, inTerr, canAfford, season } from './sim.js';
 
 const rnd = Math.random;
@@ -24,9 +24,11 @@ export function towerRange(s, def, x, y) {
 }
 /** 主人公は、その時代の部族の戦士たち（TRIBE人）と1つの部隊として動く。強さは時代の兵に合わせて上がる */
 export const TRIBE = 3;
+/** 部隊の強さ：その時代の兵の何体ぶんか（見た目の護衛は TRIBE 人のまま） */
+export const BAND = 2;
 export const tribeOf = (s) => UNITS[UNIT_OF_ERA[s.era]];
-const bandDef = (s) => { const t = tribeOf(s); return { ...UNITS.hero, dmg: t.dmg * TRIBE, r: t.r, cd: t.cd, shot: t.shot, sp: Math.max(UNITS.hero.sp, t.sp) }; };
-export const unitMaxHp = (s, u) => (u.type === 'hero' ? heroHp(s.era) + tribeOf(s).hp * TRIBE : UNITS[u.type].hp);
+const bandDef = (s) => { const t = tribeOf(s); return { ...UNITS.hero, dmg: t.dmg * BAND, r: t.r, cd: t.cd, shot: t.shot, sp: Math.max(UNITS.hero.sp, t.sp) }; };
+export const unitMaxHp = (s, u) => (u.type === 'hero' ? heroHp(s.era) + tribeOf(s).hp * BAND : UNITS[u.type].hp);
 export const bldMaxHp = (def) => def.hp || 60 * (def.era + 1) * (def.era + 1);
 const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.MOUNTAIN && (s.terrain[y * s.w + x] !== T.WATER || !!(s.b[y * s.w + x] && B[s.b[y * s.w + x].id].bridge));
 const onRoad = (s, x, y) => { const b = s.b[Math.floor(y) * s.w + Math.floor(x)]; return b && B[b.id].road; };
@@ -75,6 +77,25 @@ function pickCaches(s) {
 }
 
 // ---------- 兵 ----------
+/** 兵の小屋：建っている小屋1つにつき兵が1体。倒れたら小屋でしばらくして戻る。小屋がなくなれば兵も去る（1秒ごと） */
+function garrisons(s) {
+  const at = new Map(); let changed = false;
+  for (const u of s.units) if (u.home != null && !u.dead) at.set(u.home, u);
+  for (let i = 0; i < s.b.length; i++) {
+    const b = s.b[i]; if (!b) continue;
+    const d = B[b.id]; if (!d.gar) continue;
+    const u = at.get(i);
+    if (u) { at.delete(i); if (u.type !== d.gar) { u.type = d.gar; u.hp = UNITS[d.gar].hp; } continue; }
+    if (b.rt > 0) { b.rt -= 1; if (b.rt > 0) continue; }
+    const x = i % s.w, y = (i / s.w) | 0, first = b.rt === undefined;
+    s.units.push({ uid: s.uid++, type: d.gar, x: x + 0.5, y: y + 1.05, hp: UNITS[d.gar].hp, home: i });
+    b.rt = 0; changed = true; events.push({ t: 'muster', x, y, type: d.gar, first });
+  }
+  for (const u of at.values()) { u.dead = true; changed = true; }   /* 小屋が壊れた・撤去された */
+  if (changed) recalc(s);
+}
+/** 小屋 i の兵のようす：{ unit, wait }（wait は戻るまでの秒数） */
+export function garrisonOf(s, i) { const b = s.b[i]; if (!b || !B[b.id].gar) return null; return { unit: s.units.find((u) => u.home === i && !u.dead) || null, wait: Math.ceil(b.rt || 0), type: B[b.id].gar }; }
 export const army = (s) => s.units.filter((u) => u.type !== 'hero');
 export function trainInfo(s) {
   const type = UNIT_OF_ERA[s.era], def = UNITS[type], n = army(s).length;
@@ -94,7 +115,6 @@ export function train(s, x, y) {
 /** 時代が進んだら兵の装備を新しくし、全員を回復する */
 export function onEra(s) {
   for (const u of s.units) {
-    if (u.type !== 'hero') u.type = UNIT_OF_ERA[s.era];
     u.hp = unitMaxHp(s, u);
   }
 }
@@ -314,7 +334,7 @@ export function hurtUnit(s, u, dmg) {
   u.hp -= dmg;
   if (u.hp > 0) return;
   if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '主人公が倒れた', 'bad'); }
-  else { u.dead = true; events.push({ t: 'die', x: u.x, y: u.y, foe: false }); }
+  else { u.dead = true; events.push({ t: 'die', x: u.x, y: u.y, foe: false }); const hb = u.home != null && s.b[u.home]; if (hb && B[hb.id].gar) hb.rt = GAR_RESPAWN; }
 }
 function hurtFoe(s, f, dmg) {
   if (f.dead) return;
@@ -449,6 +469,7 @@ function towers(s) {
 /** dt 秒ぶん戦いを進める（ゲーム内の秒。1 tick = 1 秒） */
 export function step(s, dt) {
   if (!s.units) init(s);
+  s.garT = (s.garT || 0) + dt; if (s.garT >= 1) { s.garT -= 1; garrisons(s); }
   const r = s.raid, hero = s.units.find((u) => u.type === 'hero');
   camps(s, dt);
   const live = s.foes.some((f) => !f.rout && inTerr(s, Math.floor(f.x), Math.floor(f.y)));   /* 領土に踏み込まれている間が「戦い」 */
@@ -464,6 +485,8 @@ export function step(s, dt) {
     const def = u.type === 'hero' ? bandDef(s) : UNITS[u.type], max = unitMaxHp(s, u);
     if (u.down) { u.down -= dt; if (u.down <= 0) { u.down = 0; u.hp = max * 0.5; u.x = s.cx + 0.5; u.y = s.cy + 1.45; events.push({ t: 'up', x: u.x, y: u.y }); } continue; }
     if (calm && u.hp < max) u.hp = Math.min(max, u.hp + max * 0.03 * dt);
+    /* 衛生兵：まわりの傷ついた味方を治す */
+    if (def.heal) for (const o of s.units) { if (o === u || o.down || o.dead) continue; const om = unitMaxHp(s, o); if (o.hp < om && Math.hypot(o.x - u.x, o.y - u.y) <= 1.8) o.hp = Math.min(om, o.hp + def.heal * dt); }
     u.cd = Math.max(0, (u.cd || 0) - dt);
     u.act = 'idle';
     // 指示された的：届くまで道をたどって追い、届いたらそれだけを攻める

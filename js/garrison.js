@@ -1,0 +1,569 @@
+// One-tile guard posts. Dimensions in thousandths of a tile, gate facing +Z.
+import * as THREE from 'three';
+
+const eras = {
+  primitive:  {name:'狩人の陣幕', build:primitive, ground:0xc09659},
+  classical:  {name:'石造りの詰所', build:classical, ground:0xd7b77d},
+  medieval:   {name:'衛兵の番所', build:medieval, ground:0xb19a76},
+  industrial: {name:'煉瓦の兵舎', build:industrial, ground:0x998879, paved:true},
+  modern:     {name:'野営基地', build:modern, ground:0xa4b0b6, paved:true},
+  future:     {name:'前線基地', build:future, ground:0x556c83, paved:true},
+};
+const roles = {
+  melee:   {name:'近接兵', build:melee},
+  ranged:  {name:'射撃兵', build:ranged},
+  mounted: {name:'機動兵', build:mounted},
+  siege:   {name:'攻城兵', build:siege},
+  support: {name:'支援兵', build:support},
+};
+
+export const GARRISONS = {};
+for (const [eraKind,era] of Object.entries(eras)) {
+  for (const [role,unit] of Object.entries(roles)) {
+    GARRISONS[`garrison_${eraKind}_${role}`] = {name:unit.name+'・'+era.name, eraKind, role};
+  }
+}
+
+const blue = 0x1966e5, navy = 0x203d77, ice = 0x81cbff, cyan = 0x42faff;
+const bronze = 0xbc7736, shade = 0x222439, green = 0x08b768, slate = 0x465f77;
+const cache = new Map();
+const {sin, cos, PI} = Math, signs = [-1,1];
+const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
+const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
+const gold = 0xffbc36, orange = 0xf48a18, cream = 0xffedbd;
+const glass = 0x367c99, white = 0xfff9e9;
+const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85});
+const cloth = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide, toneMapped:false});
+const glow = new THREE.MeshStandardMaterial({vertexColors:true, emissive:0xff9108, toneMapped:false});
+
+function rect(x,y,z,w,d) {
+  return [[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2]];
+}
+
+function ring(x,y,z,r,n,offset=.5) {
+  return Array.from({length:n}, (_,i) => {
+    const a = (i+offset)*2*PI/n;
+    return [x+r*sin(a),y,z+r*cos(a)];
+  });
+}
+
+class Part {
+  positions = [];
+  colors = [];
+  color = new THREE.Color();
+
+  face(color, points) {
+    const rgb = this.color.setHex(color).toArray();
+    for (let i=2; i<points.length; i++) {
+      this.positions.push(...points[0], ...points[i-1], ...points[i]);
+      this.colors.push(...rgb, ...rgb, ...rgb);
+    }
+  }
+
+  loft(color, rings, cap=null, base=null) {
+    if (base != null) this.face(base,rings[0].slice().reverse());
+    for (let i=1; i<rings.length; i++) {
+      const a = rings[i-1], b = rings[i];
+      const c = Array.isArray(color) ? color[i-1] : color;
+      for (let j=0; j<a.length; j++) {
+        const k = (j+1)%a.length;
+        this.face(c,[a[j],a[k],b[k],b[j]]);
+      }
+    }
+    if (cap != null) this.face(cap,rings.at(-1));
+  }
+
+  box(c,x,y,z,w,h,d) {
+    this.loft(c,[rect(x,y-h/2,z,w,d),rect(x,y+h/2,z,w,d)],c,c);
+  }
+
+  // Omit the underside of resting blocks.
+  block(c,x,y,z,w,h,d,top=c) {
+    this.loft(c,[rect(x,y,z,w,d),rect(x,y+h,z,w,d)],top);
+  }
+
+  // Negative width winds the marking toward the rear.
+  front(c,x,y,z,w,h) {
+    this.face(c,[[x-w/2,y,z],[x+w/2,y,z],[x+w/2,y+h,z],[x-w/2,y+h,z]]);
+  }
+
+  rod(c,a,b,r,n=4,cap=null) {
+    const dir = new THREE.Vector3().fromArray(b).sub(new THREE.Vector3().fromArray(a)).normalize();
+    const rot = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+    const v = new THREE.Vector3();
+    this.loft(c,[a,b].map(([x,y,z]) => ring(0,0,0,r,n).map(([u,,w]) => {
+      v.set(u,0,w).applyQuaternion(rot);
+      return [x+v.x,y+v.y,z+v.z];
+    })),cap,cap);
+  }
+
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    g.computeVertexNormals();
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+// Circular sections facing the open yard.
+function disc(x,y,z,r,n) {
+  return ring(0,0,0,r,n).map(([u,,v]) => [x+v,y+u,z]);
+}
+
+const mastX=322, mastZ=78, mastHeight=766;
+const lampX=308, lampZ=306;
+
+function build(era,role) {
+  const body=new Part(), flag=new Part(), tail=new Part(), lamp=new Part();
+  yard(body,era);
+  era.build(body);
+  role.build(body,era.paved);
+  standard(body,flag,tail,era.paved);
+  beacon(body,lamp,era.paved);
+  return {body:body.geometry(), flag:flag.geometry(), tail:tail.geometry(), lamp:lamp.geometry()};
+}
+
+export function createGarrison(eraKind,role) {
+  if (!Object.hasOwn(eras,eraKind)) eraKind='primitive';
+  if (!Object.hasOwn(roles,role)) role='melee';
+  const key=`garrison_${eraKind}_${role}`;
+  if (!cache.has(key)) cache.set(key,build(eras[eraKind],roles[role]));
+  const model=cache.get(key);
+  const group=new THREE.Group(), root=new THREE.Group();
+  group.add(root);
+  root.scale.setScalar(.001);
+  function add(name,material,parent=root) {
+    const mesh=new THREE.Mesh(model[name],material);
+    mesh.name=name;
+    mesh.castShadow=mesh.receiveShadow=material===matte;
+    parent.add(mesh);
+    return mesh;
+  }
+  add('body',matte);
+  const flag=add('flag',cloth), tail=add('tail',cloth,flag), lamp=add('lamp',glow.clone());
+  flag.position.set(mastX,0,mastZ);
+  tail.position.x=-163;
+  lamp.position.set(lampX,126,lampZ);
+  const fire=!eras[eraKind].paved;
+  group.userData.height=mastHeight*.001;
+  group.userData.animate=(t,ready=1) => {
+    flag.position.y=mastHeight*.5+(mastHeight*.5-120)*ready;
+    flag.rotation.y=.22+.16*sin(4*t)+.06*cos(7*t);
+    flag.rotation.z=.048*sin(3*t);
+    tail.rotation.y=.39*sin(4*t-1.2);
+    tail.rotation.z=.063*sin(5*t);
+    const busy=1-ready, flicker=.29*sin(17*t)+.18*cos(29*t);
+    lamp.material.emissiveIntensity=.16+busy*(1.29+flicker);
+    if (fire) {
+      lamp.scale.y=.39+busy*(.75+.55*flicker);
+      lamp.rotation.z=.14*busy*sin(13*t);
+    }
+  };
+  group.userData.animate(0,1);
+  return group;
+}
+
+function standard(p,flag,tail,paved) {
+  const x=mastX,z=mastZ;
+  p.block(paved ? steel : bark,x,8,z,87,62,87);
+  p.loft([paved ? iron : oak,gold,paved ? silver : timber,blue,gold],
+    [[70,22],[119,19],[136,19],[697,13],[717,18],[733,18]].map(([y,r]) => ring(x,y,z,r,6)),gold);
+  p.loft(gold,[rect(x,733,z,33,33),rect(x,mastHeight,z,4,4)],gold);
+  // The white diamond and gold piping match the soldiers' shields.
+  flag.front(blue,-82,-70,0,164,140);
+  for (const s of signs) {
+    flag.front(gold,-82,s*75-5,0,164,10);
+    for (const [r,c,d] of [[53,white,2],[26,gold,4]]) {
+      flag.face(c,[[-83,-r,s*d],[-83+r,0,s*d],[-83,r,s*d],[-83-r,0,s*d]]);
+    }
+    tail.face(blue,[[0,0,0],[0,70*s,0],[-146,60*s,18],[-73,0,8]]);
+    tail.face(gold,[[0,80*s,0],[0,70*s,0],[-146,60*s,18],[-157,69*s,18]]);
+  }
+}
+
+function beacon(p,lamp,paved) {
+  const x=lampX,z=lampZ;
+  const base=paved ? [[8,55],[30,51],[109,38],[126,48]] : [[8,48],[28,28],[70,27],[126,62]];
+  p.loft([iron,paved ? blue : bark,iron],base.map(([y,r]) => ring(x,y,z,r,7)),shade);
+  if (paved) {
+    lamp.loft(orange,[ring(0,0,0,38,8),ring(0,68,0,38,8)],gold);
+    p.loft(iron,[ring(x,194,z,49,8),ring(x,210,z,31,8)],silver);
+  } else {
+    for (const [u,v,h,r] of [[-21,-6,82,23],[12,0,116,30],[7,22,63,21]]) {
+      lamp.loft([orange,gold],[ring(u,0,v,r*.72,5),ring(u,h*.41,v,r,5),ring(u-10,h,v,2,5)],cream);
+    }
+  }
+}
+
+function yard(p,era) {
+  const edge=era.paved ? iron : bark, rail=era.paved ? silver : timber;
+  const outline=[[-386,430],[386,430],[430,386],[430,-386],[386,-430],[-386,-430],[-430,-386],[-430,386]];
+  p.loft(edge,[0,8].map(y => outline.map(([x,z]) => [x,y,z])),era.ground);
+  for (const s of signs) {
+    // Rails stop either side of a clear central gate.
+    for (const [x,z] of [[396,-342],[396,-41],[396,173],[396,395],[113,395]]) {
+      p.block(edge,x*s,8,z,34,118,34,rail);
+    }
+    p.box(rail,s*396,76,27,19,32,744);
+    p.box(rail,s*252,76,395,288,32,18);
+    p.box(blue,s*113,114,395,39,24,39);
+    p.box(gold,s*113,130,395,40,8,40);
+    if (era.paved) {
+      for (let i=0; i<4; i++) p.face(white,rect(87*s,9,60+96*i,10,56));
+    }
+  }
+  if (!era.paved) {
+    for (let i=0; i<6; i++) p.face(i%2 ? 0xd7b47e : 0xdfbe8c,rect(0,9,30+i*65,156,59));
+  }
+}
+
+function primitive(p) {
+  // Hide field tent with a split entry, crossed poles and guy ropes.
+  const x=-41;
+  for (const s of signs) {
+    const u=x+s*300;
+    for (let i=0; i<4; i++) {
+      const z=-400+i*95;
+      const end=d => [[x,347,d],[u,15,d],[u,32,d],[x,364,d]];
+      const sections=[end(z),end(z+95)];
+      if (s<0) sections.reverse();
+      p.loft(0xbc783c,sections,oak,oak);
+      const panel=[[x,365,z],[x,365,z+94],[u,33,z+94],[u,33,z]];
+      p.face(i===2 ? blue : i%2 ? 0xe69d49 : 0xf1b869,s>0 ? panel : panel.reverse());
+    }
+    for (const z of [-391,-26]) {
+      p.rod(bark,[u,11,z],[x-s*51,415,z],16,5,pine);
+      p.rod(rope,[x,352,z],[x+s*333,13,z],5);
+      p.block(oak,x+s*333,8,z,22,49,22,pine);
+    }
+    const flap=[[x,352,-19],[x+s*278,19,-19],[x+s*105,19,-19]];
+    p.face(pine,s<0 ? flap : flap.reverse());
+  }
+  p.face(shade,[[x-288,12,-49],[x+288,12,-49],[x,346,-49]]);
+  p.face(bark,[[x+291,12,-396],[x-291,12,-396],[x,346,-396]]);
+  p.rod(oak,[x,352,-414],[x,352,7],22,6,pine);
+  p.box(rope,x,355,-25,62,38,49);
+  badge(p,x,293,1);
+}
+
+// A garrison badge above the entry, repeated on the standard.
+function badge(p,x,y,z) {
+  p.front(blue,x,y-47,z,86,96);
+  p.face(blue,[[x-43,y-47,z],[x,y-69,z],[x+43,y-47,z]]);
+  p.face(white,[[x,y-36,z+2],[x+29,y,z+2],[x,y+36,z+2],[x-29,y,z+2]]);
+  p.front(gold,x,y+39,z+2,86,10);
+}
+
+function classical(p) {
+  const clay=0xbc5834, sand=0xdeb879;
+  p.block(sand,0,8,-214,665,27,382,cream);
+  p.block(cream,0,35,-258,577,220,272);
+  for (const x of [-174,0,174]) {
+    p.front(sand,x,91,-395,-94,122);
+    p.front(oak,x,103,-396,-67,98);
+    p.front(cream,x,101,-397,-10,103);
+  }
+  p.front(oak,0,35,-121,182,202);
+  p.front(shade,0,35,-119,142,179);
+  for (const x of [-263,-144,144,263]) {
+    p.loft([sand,cream,sand],[ [35,37],[58,37],[229,26],[248,39] ]
+      .map(([y,r]) => ring(x,y,-69,r,6)),cream);
+  }
+  p.box(cream,0,264,-225,654,39,375);
+  p.front(blue,0,255,-36,654,19);
+  // Ridged clay roof and triangular stone pediment.
+  const pediment=z => [[-354,282,z],[354,282,z],[0,417,z]];
+  p.loft(clay,[pediment(-420),pediment(-16)],sand,sand);
+  p.face(cream,[[-287,293,-15],[287,293,-15],[0,401,-15]]);
+  for (const s of signs) for (let i=0; i<4; i++) {
+    const a=i*89, b=a+94;
+    const end=z => [[s*a,417-.38*a,z],[s*b,417-.38*b,z],[s*b,434-.38*b,z],[s*a,434-.38*a,z]];
+    const ends=[end(-419),end(-8)];
+    if (s<0) ends.reverse();
+    p.loft(i%2 ? 0xd97440 : 0xea8a4b,ends,clay,clay);
+  }
+  p.box(0xffae5a,0,435,-214,34,22,416);
+  badge(p,0,323,-6);
+}
+
+function medieval(p) {
+  const stone=0x96a1b2, chalk=0xc7cfdb;
+  p.loft([slate,stone,slate,chalk],[
+    rect(0,8,-217,663,370),rect(0,72,-217,616,332),rect(0,287,-217,616,332),
+    rect(0,317,-217,674,391),rect(0,344,-217,674,391)],slate);
+  for (const s of signs) {
+    for (let i=0; i<5; i++) p.block(stone,(i-2)*144,344,-217+s*155,94,82,80, chalk);
+    p.block(stone,s*296,344,-217,82,82,100,chalk);
+    for (let i=0; i<4; i++) {
+      p.front(i%2 ? chalk : silver,s*278,75+i*53,-50,60+(i%2)*27,49);
+    }
+    p.front(shade,s*151,132,-384,-23,96);
+    p.front(shade,s*151,182,-385,-61,17);
+    p.front(shade,s*195,132,-50,23,96);
+    p.front(shade,s*195,182,-49,61,17);
+  }
+  // Raised portcullis with three visible teeth.
+  const gate=(z,w,h) => [[-w,8,z],[w,8,z],[w,h,z],[w*.62,h+62,z],[-w*.62,h+62,z],[-w,h,z]];
+  p.loft(chalk,[gate(-57,132,170),gate(-11,132,170)],silver);
+  p.face(shade,gate(-9,103,146));
+  for (const x of [-68,0,68]) {
+    p.front(iron,x,116,-8,16,76);
+    p.face(steel,[[x-11,116,-6],[x,88,-6],[x+11,116,-6]]);
+  }
+  p.front(iron,0,153,-5,182,13);
+  p.box(timber,0,346,-213,462,7,203);
+  for (let i=0; i<6; i++) p.face(bark,rect(i*70-175,351,-213,6,202));
+  badge(p,0,282,-4);
+}
+
+function industrial(p) {
+  const brick=0xac5437, clay=0xd87b4e;
+  p.block(iron,0,8,-218,679,45,361);
+  p.block(brick,0,53,-218,656,197,343);
+  for (const s of signs) {
+    for (let i=0; i<4; i++) p.front(clay,s*302,55+48*i,-45,45+18*(i%2),42);
+    const x=s*191;
+    p.front(cream,x,94,-391,-126,126);
+    p.front(navy,x,103,-392,-110,107);
+    for (const j of signs) p.front(glass,x+j*26,111,-393,-44,91);
+    p.front(cream,x,94,-44,126,126);
+    p.front(navy,x,103,-43,110,107);
+    for (const j of signs) p.front(glass,x+j*26,111,-42,44,91);
+    p.box(pine,x,92,-37,145,17,35);
+    p.block(brick,s*213,265,-294,76,196,85);
+    p.box(clay,s*213,455,-294,91,34,98);
+    p.face(shade,rect(s*213,473,-294,55,62));
+  }
+  p.box(silver,0,251,-218,687,22,369);
+  p.loft(slate,[rect(0,262,-218,718,388),rect(0,399,-218,492,65)],iron);
+  p.box(steel,0,403,-218,512,15,75);
+  for (let x=-225; x<=225; x+=75) p.rod(iron,[x,398,-176],[x,266,-21],6);
+  p.box(cream,0,119,-36,183,220,28);
+  p.front(shade,0,8,-20,149,201);
+  for (const s of signs) p.front(oak,s*37,8,-19,69,174);
+  p.box(blue,0,226,-16,213,30,67);
+  badge(p,0,245,19);
+}
+
+function modern(p) {
+  // Lightweight corrugated hangar with an overhead shutter and radio aerial.
+  const arch=(z,r) => {
+    const a=[[-r,8,z],[r,8,z]];
+    for (let i=0; i<=8; i++) a.push([r*cos(i*PI/8),151+(r-139)*sin(i*PI/8),z]);
+    return a;
+  };
+  p.loft(slate,[arch(-405,342),arch(-34,342)],steel,steel);
+  for (const z of [-317,-133]) p.loft(steel,[arch(z,344),arch(z+15,344)]);
+  for (const z of [-412,-228,-44]) {
+    const c=z===-44 ? blue : 0x7594ab;
+    p.loft(c,[arch(z,353),arch(z+22,353)]);
+    // Narrow annular end faces leave the hangar wall visible.
+    for (const s of signs) {
+      const d=z+(s>0 ? 22 : 0), a=arch(d,353), b=arch(d,341);
+      for (let j=1; j<a.length; j++) {
+        const k=(j+1)%a.length;
+        const panel=[a[j],a[k],b[k],b[j]];
+        p.face(c,s>0 ? panel : panel.reverse());
+      }
+    }
+  }
+  p.front(shade,0,8,-32,389,217);
+  for (let i=0; i<4; i++) p.front(iron,0,81+i*35,-30,371,31);
+  p.box(blue,0,229,-24,425,26,36);
+  for (const s of signs) {
+    p.box(iron,s*205,112,-25,29,208,32);
+    p.front(gold,s*205,48,-7,27,71);
+  }
+  badge(p,0,282,-4);
+  p.front(iron,0,128,-406,-302,57);
+  for (const x of [-94,0,94]) p.front(glass,x,137,-407,-82,39);
+  p.block(iron,-161,295,-288,53,84,53);
+  p.rod(steel,[-161,379,-288],[-161,546,-288],7,4,silver);
+  for (const y of [477,525]) p.box(silver,-161,y,-288,128,10,12);
+}
+
+function future(p) {
+  const hull=(y,w,d) => [[-w+76,y,-209+d],[w-76,y,-209+d],[w,y,-285+d],[w,y,-133-d],
+    [w-76,y,-209-d],[-w+76,y,-209-d],[-w,y,-133-d],[-w,y,-285+d]];
+  p.loft([navy,white,blue,glass,cyan,silver],[
+    hull(8,366,202),hull(67,366,202),hull(223,328,180),hull(251,332,181),
+    hull(314,332,181),hull(327,341,190),hull(390,275,123)],white);
+  p.box(navy,0,122,-20,338,228,48);
+  for (const s of signs) {
+    p.box(slate,81*s,99,6,152,182,9);
+    p.box(blue,178*s,128,-6,39,243,48);
+    p.front(cyan,178*s,59,19,14,147);
+    for (let i=0; i<4; i++) p.face(iron,rect(172*s,391,-267+i*39,96,24));
+  }
+  p.box(white,0,235,-3,425,47,56);
+  p.front(cyan,0,221,26,318,16);
+  // Rooftop landing mark and paired fins.
+  p.face(blue,rect(0,391,-209,170,170));
+  p.face(white,[[0,392,-137],[56,392,-209],[0,392,-281],[-56,392,-209]]);
+  for (const s of signs) p.loft([blue,cyan],[rect(s*256,317,-277,48,139),
+    rect(s*256,472,-323,32,57),rect(s*256,493,-331,29,51)],white);
+}
+
+function crate(p,x,z,paved) {
+  const c=paved ? slate : timber;
+  p.block(c,x,8,z,134,92,103,paved ? steel : pine);
+  for (const s of signs) p.box(paved ? silver : bark,x+43*s,55,z,14,96,108);
+  p.front(gold,x,42,z+53,47,19);
+}
+
+function melee(p,paved) {
+  const frame=paved ? iron : bark;
+  for (const x of [-326,-106]) {
+    p.block(frame,x,8,113,27,179,32);
+    p.box(frame,x,23,141,34,28,138);
+  }
+  p.box(paved ? silver : pine,-216,162,116,275,28,29);
+  for (const x of [-296,-232,-168]) {
+    p.rod(paved ? steel : timber,[x,14,196],[x,264,116],11);
+    const point=[[x-24,260,117],[x,345,92],[x+24,260,117],[x,238,124]];
+    const ridge=[x,269,139];
+    for (let i=0; i<4; i++) {
+      p.face(i%2 ? silver : white,[point[(i+1)%4],point[i],ridge]);
+    }
+    p.face(iron,point);
+    p.box(gold,x,234,126,24,15,22);
+  }
+  p.loft(gold,[disc(-170,97,190,90,10),disc(-170,97,219,90,10)],gold,oak);
+  p.face(blue,disc(-170,97,220,76,10));
+  p.face(white,[[-170,42,221],[-132,97,221],[-170,152,221],[-208,97,221]]);
+  // Padded practice dummy on a weighted stand.
+  p.block(frame,156,8,197,132,31,121);
+  p.block(frame,156,38,197,27,224,27);
+  p.box(frame,156,177,197,204,25,27);
+  p.loft([bark,paved ? slate : pine,rope],
+    [[87,44],[104,52],[184,66],[204,44]].map(([y,r]) => ring(156,y,197,r,6)),bark);
+  p.loft(paved ? steel : cream,[ring(156,211,197,41,7),ring(156,278,197,44,7)],pine);
+  p.front(shade,156,239,238,42,11);
+  p.front(blue,156,142,255,68,18);
+}
+
+function ranged(p,paved) {
+  for (const x of [-239,125]) {
+    const y=x<0 ? 202 : 165, r=x<0 ? 107 : 80, z=x<0 ? 113 : 135;
+    for (const s of signs) p.rod(paved ? iron : bark,[x+s*r*.75,10,z+25],[x+s*23,y,z],14);
+    if (paved) {
+      p.box(iron,x,y,z,2*r,2*r+24,31);
+      p.front(white,x,y-r,z+17,2*r-21,2*r);
+      p.front(slate,x,y-r*.74,z+18,1.24*r,1.07*r);
+      p.face(slate,disc(x,y+.41*r,z+18,.39*r,8));
+    } else {
+      p.loft(pine,[disc(x,y,z-33,r,12),disc(x,y,z+16,r,12)],cream,timber);
+    }
+    const rings=paved ? [gold,shade,gold] : [oak,white,blue,white,gold];
+    rings.forEach((c,i) => p.face(c,disc(x,y,z+19+i,r*(rings.length-i)*.16,12)));
+  }
+  crate(p,-231,302,paved);
+  if (!paved) for (let i=0; i<4; i++) {
+    const x=-273+i*28, h=174+i%2*27;
+    p.rod(timber,[x,97,290],[x-12,h,322],5);
+    p.box(i%2 ? white : blue,x-12,h,322,17,44,10);
+  }
+  else crate(p,160,288,true);
+}
+
+function mounted(p,paved) {
+  if (paved) {
+    // Open service bay and striped loading ramp.
+    p.block(iron,-213,8,89,288,53,171);
+    p.block(shade,-213,61,31,261,146,15);
+    for (const x of [-340,-86]) {
+      p.block(steel,x,60,104,27,152,153);
+      p.front(gold,x,64,182,26,80);
+    }
+    p.box(blue,-213,220,102,307,30,211);
+    p.box(silver,-213,238,102,202,7,210);
+    const ramp=x => [[x,8,169],[x,61,169],[x,11,362],[x,8,362]];
+    p.loft(slate,[ramp(-347),ramp(-79)],steel,steel);
+    for (const x of [-315,-111]) for (let i=0; i<5; i++) {
+      const z=179+36*i, h=61-(z-169)*50/193;
+      p.face(gold,[[x-19,h,z],[x-19,h-5,z+20],[x+19,h-5,z+20],[x+19,h,z]]);
+    }
+    for (const x of [112,214]) p.block(iron,x,8,163,28,157,55);
+    p.box(steel,163,145,164,133,17,82);
+    for (const x of [112,214]) p.box(gold,x,166,164,47,24,84);
+    crate(p,154,310,true);
+  } else {
+    for (const x of [-330,-102]) {
+      p.block(bark,x,8,30,24,239,25);
+      p.block(bark,x,8,188,24,189,25);
+      p.box(timber,x,76,107,18,50,161);
+    }
+    const roof=x => [[x,237,1],[x,265,1],[x,197,229],[x,169,229]];
+    p.loft(pine,[roof(-364),roof(-68)],timber,timber);
+    for (const x of [-340,-216,-92]) p.rod(bark,[x,268,1],[x,200,229],10);
+    p.block(0xeab74e,-251,8,82,114,104,89,rope);
+    for (const x of [104,239]) {
+      p.block(bark,x,8,142,32,156,36,pine);
+      p.box(rope,x,137,142,39,37,41);
+    }
+    p.box(timber,171,159,142,219,22,28);
+    p.rod(rope,[124,151,158],[136,61,172],5);
+    p.rod(rope,[136,61,172],[169,146,158],5);
+    p.loft([oak,timber],[rect(-195,8,302,212,69),rect(-195,77,302,259,106),
+      rect(-195,93,302,261,107)],pine);
+    p.face(glass,rect(-195,94,302,229,78));
+    for (const x of [-271,-119]) p.face(ice,rect(x,95,304,47,10));
+  }
+}
+
+function siege(p,paved) {
+  const frame=paved ? iron : oak;
+  p.box(frame,-222,84,160,167,33,212);
+  for (const x of [-318,-126]) {
+    const wheel=(u,r) => ring(0,0,0,r,8,0).map(([a,,b]) => [u,87+b,160+a]);
+    p.loft(frame,[wheel(x-16,79),wheel(x+16,79)],steel,steel);
+    // Only the outer hub is exposed alongside the cart bed.
+    const hub=wheel(x+(x<-222 ? -17 : 17),36);
+    p.face(gold,x<-222 ? hub.reverse() : hub);
+  }
+  for (const x of [-282,-162]) {
+    p.rod(frame,[x,88,203],[x,122,360],13,4,pine);
+    p.box(paved ? blue : timber,x,133,152,31,69,195);
+  }
+  if (paved) {
+    p.box(navy,-222,139,140,101,75,153);
+    p.box(gold,-222,141,140,109,80,30);
+    p.block(iron,150,8,184,185,29,175);
+    for (const x of [104,196]) for (const z of [144,225]) {
+      p.loft([bronze,steel,gold,navy],[[37,32],[69,32],[153,32],[171,27],[219,6]]
+        .map(([y,r]) => ring(x,y,z,r,6)),gold);
+    }
+  } else {
+    p.rod(timber,[-222,127,79],[-222,192,230],38,7,oak);
+    p.block(oak,147,8,207,198,28,193);
+    for (const [x,y,z] of [[102,72,162],[192,72,162],[102,72,252],[192,72,252],[147,138,207]]) {
+      p.loft([shade,iron],[ring(x,y-36,z,19,6),ring(x,y,z,49,6),ring(x,y+36,z,19,6)],steel);
+    }
+  }
+}
+
+function support(p,paved) {
+  const tent=z => [[-359,9,z],[-75,9,z],[-217,212,z]];
+  p.loft(white,[tent(34),tent(264)],cream,cream);
+  p.face(shade,[[-292,9,265],[-142,9,265],[-217,172,265]]);
+  p.rod(paved ? steel : bark,[-217,206,21],[-217,206,275],11,4,pine);
+  p.block(iron,-217,207,157,13,163,14);
+  p.box(white,-144,317,157,143,98,8);
+  for (const s of signs) {
+    const z=157+5*s;
+    p.front(green,-144,305,z,76*s,24);
+    for (const j of signs) p.front(green,-144,304+25*j,z,24*s,26);
+  }
+  // Canvas litter with exposed handles, pillow and two trestles.
+  for (const z of [116,279]) p.block(iron,147,8,z,151,35,22);
+  p.box(paved ? silver : rope,147,48,197,138,14,209);
+  for (const x of [78,216]) p.box(bark,x,47,197,14,19,301);
+  p.box(white,147,67,123,101,28,49);
+  crate(p,-181,323,paved);
+  p.face(white,rect(-181,101,323,62,59));
+  p.face(green,rect(-181,102,323,42,14));
+  for (const s of signs) p.face(green,rect(-181,102,323+14*s,14,14));
+}

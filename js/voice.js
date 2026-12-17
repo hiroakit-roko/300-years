@@ -1,0 +1,65 @@
+// 声：選んだときの一言（主人公・兵）と、技術の朗読。
+// 音声は voice/ の m4a（Google の音声合成で作ったもの）。voice/manifest.json にあるものだけ鳴らす。
+const BASE = 'voice/';
+/** 一言の台本。ファイル名は「組_番号」（例：hero_select_0） */
+export const LINES = {
+  hero_select: ['さて、何をしようか。', '次の一手は……', '聞いているよ。', 'どこへ行こうか。', '考えがある。', 'うん、行けるよ。'],
+  hero_move: ['わかった、向かおう。', '行ってみよう。', 'そこだね。', '足もとに気をつけて。'],
+  hero_attack: ['やるしかないか。', 'みんな、離れないで。', '守るためだ。'],
+  hero_explore: ['何があるか、見てこよう。', '歩いて確かめよう。'],
+  army_select: ['いつでも。', 'ご命令を。'],
+  army_move: ['了解。', '進め。', '向かいます。'],
+  army_attack: ['かかれ！', '突撃！', '迎え撃て！'],
+};
+class Voice {
+  on = true; files = new Set(); last = 0; prev = {};
+  line = null;      // いま鳴っている一言
+  narr = null;      // いま鳴っている朗読
+  nowId = null;     // 朗読中の技術
+  queue = [];       // 順番を待っている技術
+  onstate = null;   // 朗読の状態が変わったら呼ぶ（画面の印のため）
+  async init() { try { const r = await fetch(BASE + 'manifest.json'); if (r.ok) this.files = new Set((await r.json()).files || []); } catch { /* 声なしで動く */ } }
+  setOn(v) { this.on = v; if (!v) this.stop(); }
+  has(name) { return this.files.has(name); }
+  get narrating() { return !!this.nowId; }
+  /** 一言：続けて鳴らしすぎない。朗読の最中は、朗読を小さくして重ねる */
+  say(group, chance = 1) {
+    const now = performance.now(), list = LINES[group];
+    if (!this.on || !list || now - this.last < 2200 || Math.random() > chance) return false;
+    let i = Math.floor(Math.random() * list.length);
+    if (list.length > 1 && i === this.prev[group]) i = (i + 1) % list.length;
+    const name = `${group}_${i}`;
+    if (!this.files.has(name)) return false;
+    if (this.line) this.line.pause();
+    const a = new Audio(BASE + name + '.m4a'); a.volume = 0.95; this.line = a;
+    const back = () => { if (this.line === a) { this.line = null; if (this.narr) this.narr.volume = 1; } };
+    a.addEventListener('ended', back); a.addEventListener('error', back);
+    if (this.narr) this.narr.volume = 0.22;
+    a.play().catch(back);
+    this.prev[group] = i; this.last = now; return true;
+  }
+  /** 技術の朗読。前の朗読が続いていれば、終わってから読む。窓を閉じても止めない */
+  narrate(id) {
+    if (!this.on || !this.files.has('tech_' + id)) return false;
+    if (this.nowId) { if (this.nowId !== id && !this.queue.includes(id)) this.queue.push(id); this.onstate && this.onstate(); return true; }
+    this.#start(id); return true;
+  }
+  #start(id) {
+    const a = new Audio(BASE + 'tech_' + id + '.m4a'); a.volume = this.line ? 0.22 : 1;
+    this.narr = a; this.nowId = id;
+    const done = () => { if (this.narr !== a) return; this.narr = null; this.#next(); };
+    a.addEventListener('ended', done); a.addEventListener('error', done);
+    a.play().catch(done);
+    this.onstate && this.onstate();
+  }
+  #next() {
+    const id = this.queue.shift();
+    if (!id) { this.nowId = null; this.onstate && this.onstate(); return; }
+    this.nowId = id; this.onstate && this.onstate();          /* 次との間を少しあける */
+    setTimeout(() => { if (this.nowId === id && !this.narr) this.#start(id); }, 1200);
+  }
+  /** いまの朗読をやめて、待っている次へ */
+  skip() { if (this.narr) { const a = this.narr; this.narr = null; a.pause(); } if (this.nowId) this.#next(); }
+  stop() { this.queue.length = 0; if (this.narr) { this.narr.pause(); this.narr = null; } if (this.line) { this.line.pause(); this.line = null; } this.nowId = null; this.onstate && this.onstate(); }
+}
+export const voice = new Voice();
