@@ -137,10 +137,12 @@ function renderArmy() {
     if (!hero1 && Bt.vet(s, one.type) > 1) chips.push(`🎖️×${Bt.vet(s, one.type).toFixed(1)}`);
     if (one.home != null && s.b[one.home]) chips.push(`${B[s.b[one.home].id].icon} ${B[s.b[one.home].id].name}`);
     chips.push(one.down ? '💫 倒れている' : one.explore ? '🧭 探索中' : one.act === 'attack' && !(one.drill > 0) ? '⚔️ 戦闘中' : one.act === 'walk' && one.path ? '🚶 移動中' : one.drill > 0 ? '🎯 稽古' : '⛺ 待機');
-  } else for (const [t, g] of Object.entries(groups)) chips.push(`${UNITS[t].icon}${g.length > 1 ? `×${g.length}` : ''} ❤️${fmt(g.reduce((x, u) => x + Math.max(0, u.hp), 0))}`);
+  }
+  /* 何体も選んだとき：1体ずつの小さな札（押すとその1体だけを選ぶ） */
+  const cards = one ? '' : list.slice(0, 18).map((u) => { const k = Math.max(0, u.hp) / Bt.unitMaxHp(s, u); return `<button class="uc${u.down ? ' down' : ''}" data-one="${u.uid}">${u.type === 'hero' ? '🧑‍🔬' : UNITS[u.type].icon}<i><b style="width:${Math.round(k * 100)}%" class="${k < 0.35 ? 'low' : ''}"></b></i></button>`; }).join('') + (list.length > 18 ? `<span class="k">+${list.length - 18}</span>` : '');
   const touch = matchMedia('(pointer: coarse)').matches;
   setHTML(el, `<div class="pt">${one ? UNITS[one.type].icon : '⚔️'}</div><div class="bd"><div class="hd"><b>${one ? UNITS[one.type].name : `${list.length} 体`}</b><small>${touch ? '地面をタップで移動・敵をタップで攻撃' : '右クリックで移動・攻撃'}</small></div>`
-    + `<div class="eff"><i style="width:${Math.round((hpNow / Math.max(1, hpMax)) * 100)}%" class="${hpNow < hpMax * 0.35 ? 'low' : ''}"></i></div><div class="ks">${chips.map((c) => `<span class="k">${c}</span>`).join('')}</div></div>`
+    + `<div class="eff"><i style="width:${Math.round((hpNow / Math.max(1, hpMax)) * 100)}%" class="${hpNow < hpMax * 0.35 ? 'low' : ''}"></i></div><div class="ks">${one ? chips.map((c) => `<span class="k">${c}</span>`).join('') : cards}</div></div>`
     + `<div class="acts"><button class="${list.every((u) => u.explore) ? 'on' : ''}" data-unit="explore" data-tip="explore">🧭<em>探索</em></button>${list.some((u) => u.home != null) ? '<button data-unit="home" data-tip="unithome">🏠<em>小屋へ</em></button>' : ''}<button class="ibtn sm x" data-unit="none">✕</button></div>`);
   document.body.classList.toggle('unitOpen', true);
 }
@@ -1050,6 +1052,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'btnMenu') return showMenu();
   if (t.id === 'raidArrow') { const r = Bt.raidInfo(s); if (r) view.focus(r.x + 0.5, r.y + 0.5); return sfx.click(); }
   if (t.id === 'raid') { const r = Bt.raidInfo(s); if (r) view.focus(r.x + 0.5, r.y + 0.5); return sfx.click(); }
+  if (d.one) return selectUnits([+d.one]);
   if (d.unit) {
     if (d.unit === 'none') return selectUnits([]);
     if (d.unit === 'home') { for (const u of s.units.filter((q) => selU.includes(q.uid) && q.home != null)) Bt.order(s, [u.uid], (u.home % s.w) + 0.5, ((u.home / s.w) | 0) + 1.05); sfx.move(); return renderArmy(); }
