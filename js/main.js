@@ -551,6 +551,7 @@ function setTool(t) {
   if (tool && selU.length) { selU = []; renderArmy(); }
   view.setGhost(B[tool] ? tool : null);
   view.setHover(null);
+  routeHint();
   $('#tip').hidden = true;
   document.body.dataset.tool = tool || '';
   refreshSites();
@@ -662,7 +663,13 @@ function eraFlash() {
   f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
   setTimeout(() => { f.hidden = true; }, 3600);
 }
+// 道・家・祭りの場を建てるあいだ、行列の通り道を地面に示す
+function routeHint() {
+  const d = B[tool];
+  view.showRoute(s && d && (d.road || d.cat === 'house' || festive(d)) ? view.ambient.route(s).map((i) => [i % s.w, (i / s.w) | 0]) : null);
+}
 function onHover(x, y, px, py) {
+  routeHint();
   const tip = $('#tip');
   if (x == null || !B[tool]) view.showAura([], null);
   if (hoverRange && !(x != null && (B[tool]?.tw || B[tool]?.well))) { hoverRange = false; view.showRange(0, 0, null); }

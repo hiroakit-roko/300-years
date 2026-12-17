@@ -738,6 +738,21 @@ export class View {
     if (this.heat.instanceColor) this.heat.instanceColor.needsUpdate = true;
   }
   /** 塔の射程の円（r=null で消す） */
+  /** 行列の通り道を地面に示す（道・家・祭りの場を建てるとき）。tiles は [x,y] の並び、null で消す */
+  showRoute(tiles) {
+    if (!this.routeMark) {
+      const geo = new THREE.CircleGeometry(0.13, 12); geo.rotateX(-Math.PI / 2);
+      this.routeMark = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: 0.9, depthWrite: false }), 240);
+      this.routeMark.renderOrder = 3; this.routeMark.frustumCulled = false; this.routeMark.count = 0;
+      this.scene.add(this.routeMark);
+    }
+    const key = tiles ? tiles.length + ':' + tiles[0] + ':' + tiles[tiles.length - 1] : '';
+    if (key === this.routeKey) return;
+    this.routeKey = key;
+    const m4 = new THREE.Matrix4(); let n = 0;
+    for (const [x, y] of tiles || []) { if (n >= 240) break; m4.makeTranslation(x + 0.5 + this.ox, 0.075, y + 0.5 + this.oz); this.routeMark.setMatrixAt(n++, m4); }
+    this.routeMark.count = n; this.routeMark.instanceMatrix.needsUpdate = true;
+  }
   showRange(x, y, r, good = true) {
     this.rangeRing.visible = r != null;
     if (r == null) return;
