@@ -69,6 +69,7 @@ function defChips(def) {
   if (!def.road && !def.bridge && !def.site && def.cost) out.push(`⏳${S.buildTime(s, def.id)}`);   /* 建てるのにかかる秒数（職人が歩く時間は別） */
   if (def.shelter) out.push(`⛑️${def.shelter}`);
   if (def.lodge) out.push(`🛠️+${def.lodge}`);
+  if (def.gar) out.push(`${UNITS[def.gar].icon}×1`, '🔥⏳½');
   if (def.levee) out.push('<span class="rk"><i></i>✖</span>');
   else if (!def.road && !def.bridge && !def.wall && def.need == null && !def.water) out.push('<span class="rk"><i></i>🌊</span>');
   if (def.id === 'farm' || def.id === 'gatherer') out.push('<span class="rk"><i class="no"></i>🏜️</span>');
@@ -459,7 +460,6 @@ function renderCard() {
 }
 
 /** 雇うと食料が底をつく（残りが住民の30秒ぶんに満たない）か */
-const trainHungry = (t) => t.ok && (t.def.cost.food || 0) > 0 && s.res.food - t.def.cost.food < s.pop * 0.15 * 30;
 /** 兵の小屋の数（＝そろえられる兵の数） */
 const garN = () => { let n = 0; for (const k in s.st.counts) if (B[k] && B[k].gar) n += s.st.counts[k]; return n; };
 function renderInfo() {
@@ -472,7 +472,7 @@ function renderInfo() {
   if (!b) { sel = null; return; }
   const d = B[b.id], out = S.outputOf(s, b), up = S.upgradeInfo(s, sel.x, sel.y);
   const chips = [];
-  { const g = Bt.garrisonOf(s, sel.y * s.w + sel.x); if (g) chips.push(g.unit ? `${UNITS[g.type].icon} ${UNITS[g.type].name} ❤️${Math.ceil(g.unit.hp)}/${UNITS[g.type].hp}` : `${UNITS[g.type].icon} ${UNITS[g.type].name} ⏳${g.wait || 1}`); }
+  { const g = Bt.garrisonOf(s, sel.y * s.w + sel.x); if (g) chips.push(g.unit ? `${UNITS[g.type].icon} ${UNITS[g.type].name} ❤️${Math.ceil(g.unit.hp)}/${UNITS[g.type].hp}` : `${UNITS[g.type].icon} ${UNITS[g.type].name} ⏳${g.wait || 1}`); if (g && Bt.restNear(s, sel.x, sel.y)) chips.push('🔥⏳½'); }
   { const si = S.siteInfoOf(b); if (si) chips.push(`${B[si.of].icon} ${B[si.of].name}`, si.wait ? '💤 順番待ち' : si.walking ? '🚶 向かっている' : `🔨 ${Math.round(si.p * 100)}%`, `⏳${si.left}`, `👷 ${S.crewBusy(s)}/${S.crewCap(s)}`); }
   for (const r in out) chips.push(`${RES[r].icon}+${fmtRate(out[r])}`);
   if (d.housing) chips.push(`🏠${d.housing}`);
@@ -487,10 +487,6 @@ function renderInfo() {
   if (up) {
     h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<span class="cost">${costHTML(up.cost)}${workHTML(up.work)}</span></button>`;
     if (same > 1) h += `<button data-act="upall" class="${up.ok ? '' : 'na'}">⬆×${same}</button>`;
-  }
-  if (UNIT_CAP[b.id]) {
-    const t = Bt.trainInfo(s);
-    h += `<button data-act="train" class="${t.ok ? '' : 'na'}" data-tip="train">${t.def.icon} ${t.def.name}<small>${t.n}/${t.cap}</small><span class="cost">${costHTML(t.def.cost)}${workHTML(1)}${trainHungry(t) ? '<b class="ng">⚠️🍖</b>' : ''}</span></button>`;
   }
   if (d.gar && Bt.garrisonOf(s, sel.y * s.w + sel.x)?.unit) h += `<button data-act="gounit" data-tip="gounit">${UNITS[d.gar].icon}</button>`;
   if (b.id === 'site' && b.wait) h += '<button data-act="rush" data-tip="rush">⏫</button>';
@@ -905,7 +901,7 @@ function onHover(x, y, px, py) {
     /* 災害に弱い場所：水辺から2マスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
     if (c.ok && !d.road && !d.bridge) { const dp = S.dispatch(s, tool, x, y); view.showCrewLine(dp.from, x, y); txt += ` ⏳${Math.ceil(dp.walk + S.buildTime(s, tool))}${dp.road ? '🛣️' : ''}${S.crewBusy(s) >= S.crewCap(s) ? '💤' : ''}`; }   /* 建つまでの秒数。道でつながっていれば職人が速い */
     if (c.ok && d.housing && !d.fixed && Dz.sheltered(s, x, y)) txt += ' ⛑️';
-    if (c.ok) { if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if (d.id === 'farm' || d.id === 'gatherer') txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; }
+    if (c.ok) { if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if (d.id === 'farm' || d.id === 'gatherer') txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; if (d.gar && Bt.restNear(s, x, y)) txt += ' 🔥⏳½'; }
     // 行列の通り道に面した家
     if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) txt += festive(d) ? ' 🏮+2' : ' 🏮';
     const onSlab = (s.mementos || []).some((m) => Math.floor(m.x) === x && Math.floor(m.y) === y);
@@ -1052,7 +1048,6 @@ document.addEventListener('click', (e) => {
   if (t.id === 'btnSound') { meta.sound = !meta.sound; writeJSON(META, meta); music.setOn(meta.sound); sfx.setOn(meta.sound); voice.setOn(meta.sound); t.textContent = meta.sound ? '🔊' : '🔇'; return; }
   if (d.act && sel) {
     if (d.act === 'close') sel = null;
-    else if (d.act === 'train') { const hungry = trainHungry(Bt.trainInfo(s)); const ok = Bt.train(s, sel.x, sel.y); if (ok && hungry && (s.hungryAt ?? -99) < s.tick - 60) { s.hungryAt = s.tick; S.log(s, '⚠️', '食料が尽きそうだ。尽きると人が減る', 'bad'); } return after(ok, 'train'); }
     else if (d.act === 'up') { const ok = S.upgrade(s, sel.x, sel.y); if (ok) view.burst(sel.x, sel.y, 12); return after(ok, 'upgrade'); }
     else if (d.act === 'upall') return after(S.upgradeAll(s, s.b[sel.y * s.w + sel.x].id) > 0, 'upgrade');
     else if (d.act === 'gounit') { const g = Bt.garrisonOf(s, sel.y * s.w + sel.x); if (g && g.unit) selectUnits([g.unit.uid]); }
@@ -1170,7 +1165,6 @@ function hintText(key) {
   if (key === 'hero') return `<b>🧑‍🔬 主人公</b><p>${UNITS.hero.tip}</p><p>押すと選択（H キー）。</p>`;
   if (key === 'army') return `<b>⚔️ 兵</b><p>${TIPS.army}</p><p>押すと全員を選択（G キー）。</p>`;
 if (key === 'raid') return '<b>☠️ 敵の拠点</b><p>壊すまで敵を送り続ける。放っておくほど強くなる（▲）。兵と主人公を送って壊すと金が手に入る。</p><p>敵は壁を避けてすき間や道を通り、ふさがれると壊しにくる。家を壊されると住民を失い、集落に取りつかれると資源と人をさらわれる。</p><p>押すと拠点を映す。</p>';
-  if (key === 'train') return '<b>訓練</b><p>兵を1体雇う。時代が進むと装備が自動で新しくなる。維持に食料や金がかかる。</p>' + (trainHungry(Bt.trainInfo(s)) ? '<p class="ng">⚠️ いま雇うと食料が尽きる。食料が尽きると人が減り、2人以下になると滅びる。</p>' : '');
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
   if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
   if (key === 'slab') return '<b>🖼️ 石板のそば</b><p>主人公が描き残した石板。12年で花、40年で屋根がつく。近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）。建物を上に建てると失われる。</p>';

@@ -97,20 +97,11 @@ function garrisons(s) {
 /** 小屋 i の兵のようす：{ unit, wait }（wait は戻るまでの秒数） */
 export function garrisonOf(s, i) { const b = s.b[i]; if (!b || !B[b.id].gar) return null; return { unit: s.units.find((u) => u.home === i && !u.dead) || null, wait: Math.ceil(b.rt || 0), type: B[b.id].gar }; }
 export const army = (s) => s.units.filter((u) => u.type !== 'hero');
-export function trainInfo(s) {
-  const type = UNIT_OF_ERA[s.era], def = UNITS[type], n = army(s).length;
-  const noWork = s.st.free < 1;
-  return { type, def, n, cap: s.st.ucap, noWork, ok: n < s.st.ucap && !noWork && canAfford(s, def.cost), full: n >= s.st.ucap };
-}
-/** (x,y) の建物（兵舎・城・集落）のそばに兵を1体出す */
-export function train(s, x, y) {
-  const t = trainInfo(s);
-  if (!t.ok) return false;
-  for (const k in t.def.cost) s.res[k] -= t.def.cost[k];
-  const a = rnd() * 6.28;
-  s.units.push({ uid: s.uid++, type: t.type, x: x + 0.5 + Math.cos(a) * 0.75, y: y + 0.5 + Math.sin(a) * 0.75, hp: t.def.hp });
-  recalc(s);
-  return true;
+/** 兵の小屋のそば（2マス以内）に焚き火・神殿・病院があると、倒れた兵が半分の時間で戻る */
+const REST = { campfire: 1, temple: 1, hospital: 1 };
+export function restNear(s, x, y) {
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && REST[b.id]) return true; }
+  return false;
 }
 /** 時代が進んだら兵の装備を新しくし、全員を回復する */
 export function onEra(s) {
@@ -334,7 +325,7 @@ export function hurtUnit(s, u, dmg) {
   u.hp -= dmg;
   if (u.hp > 0) return;
   if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '主人公が倒れた', 'bad'); }
-  else { u.dead = true; events.push({ t: 'die', x: u.x, y: u.y, foe: false }); const hb = u.home != null && s.b[u.home]; if (hb && B[hb.id].gar) hb.rt = GAR_RESPAWN; }
+  else { u.dead = true; events.push({ t: 'die', x: u.x, y: u.y, foe: false }); const hb = u.home != null && s.b[u.home]; if (hb && B[hb.id].gar) hb.rt = Math.round(GAR_RESPAWN * (restNear(s, u.home % s.w, (u.home / s.w) | 0) ? 0.5 : 1)); }
 }
 function hurtFoe(s, f, dmg) {
   if (f.dead) return;
