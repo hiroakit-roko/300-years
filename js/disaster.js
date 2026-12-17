@@ -7,7 +7,7 @@
 //   干ばつ 水辺から離れた畑と採集場の産出が落ちる
 //   吹雪   冬だけ。雪雲の下の建物は産出が落ち、兵は傷む
 import { BUILDINGS as B, TERRAIN as T, DIFFS, CRISES } from './data.js';
-import { recalc, log, terrR, inTerr, season, heroOf } from './sim.js';
+import { recalc, log, terrR, inTerr, season, heroOf, roadDist, ROAD_NEAR } from './sim.js';
 import { hurtBld, hurtUnit, ignite, watered, bldMaxHp } from './battle.js';
 
 const rnd = Math.random;
@@ -21,6 +21,7 @@ export const DIS = {
   plague: { name: '疫病', icon: '🤒' },
   drought: { name: '干ばつ', icon: '🏜️' },
   blizzard: { name: '吹雪', icon: '🌨️' },
+  panic: { name: '恐慌', icon: '📉' },   /* 時代の危機でだけ起きる */
 };
 // 最初の災害までと、次までの間隔（秒）
 export const DIS_TIME = { first: 260, every: [120, 200] };
@@ -223,6 +224,11 @@ const STEP = {
     }
     if (!Object.keys(d.sick).length) d.life = Math.min(d.life, d.t);
   },
+  panic(s, d) {
+    const on = d.t < d.life - 0.5;
+    for (const [x, y] of d.tiles) { const b = tileB(s, x, y); if (b && !!b.panic !== on) { if (on) b.panic = 1; else delete b.panic; d.dirty = true; } }
+    if (d.dirty) { d.dirty = false; recalc(s); }
+  },
   drought(s, d) {
     const on = d.t < d.life - 0.5;
     for (const [x, y] of d.tiles) { const b = tileB(s, x, y); if (b && !!b.dry !== on) { if (on) b.dry = 1; else delete b.dry; d.dirty = true; } }
@@ -243,7 +249,7 @@ const STEP = {
 function end(s, d) {
   // 残した印を外す
   let ch = false;
-  for (const b of s.b) if (b && ((d.k === 'flood' && b.flood) || (d.k === 'drought' && b.dry) || (d.k === 'blizzard' && b.cold))) { delete b.flood; delete b.dry; delete b.cold; ch = true; }
+  for (const b of s.b) if (b && ((d.k === 'flood' && b.flood) || (d.k === 'drought' && b.dry) || (d.k === 'blizzard' && b.cold) || (d.k === 'panic' && b.panic))) { delete b.flood; delete b.dry; delete b.cold; delete b.panic; ch = true; }
   if (ch) recalc(s);
   if (d.k === 'plague' && d.dead) log(s, DIS.plague.icon, `疫病がおさまった 👥-${d.dead}`, '');
   events.push({ t: 'end', k: d.k, d });
@@ -266,6 +272,9 @@ function ordeal(s) {
     } else if (o.k === 'drought') {
       const tiles = []; eachB(s, (b, x, y) => { if ((b.id === 'farm' || b.id === 'gatherer') && !waterNear(s, x, y, 2)) tiles.push([x, y]); });
       if (tiles.length) ds.push({ k: 'drought', tiles, life: def.time, x: s.cx, y: s.cy, big: true });
+    } else if (o.k === 'panic') {
+      const tiles = []; eachB(s, (b, x, y) => { const def = B[b.id]; if (def.prod && def.prod.gold && !def.fixed) { const rd = roadDist(s, x, y); if (rd < 0 || rd > ROAD_NEAR) tiles.push([x, y]); } });
+      if (tiles.length) ds.push({ k: 'panic', tiles, life: def.time, x: s.cx, y: s.cy, big: true });
     } else if (o.k === 'storm') {
       for (const k of ['tornado', 'tornado', 'flood']) { const q = START[k](s); if (q) { q.k = k; q.big = true; ds.push(q); } }
       o.b0 = countB(s);
@@ -278,6 +287,7 @@ function ordeal(s) {
   }
   const live = s.dis.filter((q) => o.uids.includes(q.uid));
   if (o.k === 'blizzard' || o.k === 'drought') { if (s.starving) o.starved = true; o.val = Math.floor(s.res.food); o.need = 0; o.ok = !o.starved; }
+  else if (o.k === 'panic') { if (s.res.gold < 1) o.broke = true; o.val = Math.floor(s.res.gold); o.need = 0; o.ok = !o.broke; }
   else if (o.k === 'plague') { if (live[0]) o.dead = live[0].dead || 0; o.val = o.dead || 0; o.need = def.maxDead; o.ok = o.val <= o.need; }
   else { o.val = Math.max(0, o.b0 - countB(s), o.val || 0); o.need = def.maxLost; o.ok = o.val <= o.need; }
   o.left = Math.ceil(Math.max(0, ...live.map((d) => d.life - d.t)));

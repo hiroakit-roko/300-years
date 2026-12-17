@@ -412,7 +412,7 @@ export function recalc(s) {
   for (const b of s.b) {
     if (!b) continue;
     const def = B[b.id];
-    b.e0 = (b.ok ? 1 : 0) * wOf(def) * (def.power < 0 ? pr : 1) * (b.dry ? 0.4 : 1) * (b.cold ? 0.3 : 1);   /* 干ばつ・吹雪 */
+    b.e0 = (b.ok ? 1 : 0) * wOf(def) * (def.power < 0 ? pr : 1) * (b.dry ? 0.4 : 1) * (b.cold ? 0.3 : 1) * (b.panic ? 0.1 : 1);   /* 干ばつ・吹雪 */
     b.eff = b.e0 * (def.cons ? b.cr ?? 1 : 1);
     amenity += (def.happy || 0) * b.eff * (def.id === 'temple' ? fx.mult.temple || 1 : 1);
     defense += (def.defense || 0) * b.eff;
@@ -763,7 +763,7 @@ export function crisisInfo(s) {
     const h = s.horde, live = !!(h && h.n), dirs = (c.from || []).map((g) => DIR8[(Math.round(Math.atan2(g.y - s.cy, g.x - s.cx) / (Math.PI / 4)) + 8) % 8]).join('');
     return { def, icon: '👹', horde: true, live, dirs, gates: c.from || [], need: live ? h.n : 0, val: live ? (h.left ?? h.n) : 0, ok: false, left: live ? Math.max(0, h.until - s.tick) : Math.max(0, c.at - s.tick), total: live ? def.horde.time : def.delay };
   }
-  if (def.board && s.ordeal && s.ordeal.live) { const o = s.ordeal; return { def, icon: o.k === 'plague' ? '⚰️' : o.k === 'storm' ? '🏚️' : '🍖', board: true, live: true, need: o.need, val: o.val, ok: !!o.ok, left: o.left, total: o.total, less: o.k === 'plague' || o.k === 'storm' }; }
+  if (def.board && s.ordeal && s.ordeal.live) { const o = s.ordeal; return { def, icon: o.k === 'plague' ? '⚰️' : o.k === 'storm' ? '🏚️' : o.k === 'panic' ? '💰' : '🍖', board: true, live: true, need: o.need, val: o.val, ok: !!o.ok, left: o.left, total: o.total, less: o.k === 'plague' || o.k === 'storm' }; }
   if (def.board === 'storm') return { def, icon: '🌲', hint: '🌪️🌪️🌊', need: 0, val: 0, ok: false, left: Math.max(0, c.at - s.tick), total: def.delay };
   if (def.board === 'plague') return { def, icon: '⛲', hint: def.stat === 'hospital' ? '🏥⛲' : '⛲🧑‍🔬', need: 0, val: 0, ok: false, left: Math.max(0, c.at - s.tick), total: def.delay };   /* 予告のあいだ：備えになるもの（井戸と科学者） */
   let need, val;

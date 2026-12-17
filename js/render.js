@@ -393,7 +393,7 @@ export class View {
     for (const [i, m] of this.models) {
       const b = s.b[i], def = B[m.id];
       let why = null;
-      if (b.out || b.flood || b.dry || b.cold) why = b.out ? '🚫' : b.flood ? '🌊' : b.dry ? '🏜️' : '❄️';
+      if (b.out || b.flood || b.dry || b.cold || b.panic) why = b.out ? '🚫' : b.flood ? '🌊' : b.dry ? '🏜️' : b.panic ? '📉' : '❄️';
       else if (b.id === 'site' && b.wait) why = '💤';   /* 職人の順番待ち */   /* 領土の外・災害で止まっている */
       else if (b.eff !== undefined && b.eff < 0.5) why = !b.ok ? TERRAIN_ICON[def.need] : def.workers && (s.work?.[def.cat] ?? 1) === 0 ? '⏸' : def.power < 0 && s.st.pr < 0.5 ? '⚡' : def.workers && s.st.wrc[def.cat] < 0.5 ? '👷' : def.cons ? '💰' : null;
       if (def.part) why = '';   /* 集落の残りのマスには印を出さない */
