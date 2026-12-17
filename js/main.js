@@ -563,7 +563,7 @@ function showMenu() {
   $('#modal').hidden = false;
   $('#modalBox').dataset.key = 'menu';
   $('#modalBox').innerHTML = `<div class="mh"><b>#${s.seed}</b><span>${LEADERS[s.leader].icon} ${DIFFS[s.diff].icon}</span></div>
-    <div class="keys"><span>🖱️ 画面の端 / WASD ✥</span><span>🖱️ 左ドラッグ ⚔️を囲む</span><span>🖱️ 右クリック ⚔️を動かす</span><span>🖱️ 右ドラッグ ⟳</span><span>🖱️ ホイール 🔍</span><span>␣ ⏸</span></div>
+    ${matchMedia('(pointer: coarse)').matches ? '<div class="keys"><span>👆 ドラッグ ✥</span><span>✌️ つまむ 🔍</span><span>✌️ ひねる ⟳</span><span>⚔️ボタン → 地面をタップ</span></div>' : '<div class="keys"><span>🖱️ 画面の端 / WASD ✥</span><span>🖱️ 左ドラッグ ⚔️を囲む</span><span>🖱️ 右クリック ⚔️を動かす</span><span>🖱️ 右ドラッグ ⟳</span><span>🖱️ ホイール 🔍</span><span>␣ ⏸</span></div>'}
     <div class="opts"><button class="opt" data-menu="resume">▶</button><button class="opt danger" data-menu="quit">🏳️</button></div>`;
 }
 
