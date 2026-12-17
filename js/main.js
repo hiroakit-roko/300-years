@@ -169,6 +169,7 @@ function drawMini(now) {
   for (const u of s.units || []) if (!u.down) dot(u.x, u.y, u.type === 'hero' ? '#ffd166' : '#5dff8a', u.type === 'hero' ? 4.5 : 3.5);
   for (const f of s.foes || []) if (Fog.visible(s, f.x, f.y)) dot(f.x, f.y, '#ff4040', 3.5);
   if (Math.floor(now / 300) % 2) for (let i = 0; i < s.b.length; i++) if (s.b[i]?.fire) dot((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, '#ffb020', 4);
+  for (let n = pings.length - 1; n >= 0; n--) { const q = pings[n], a = (now - q.at) / 5000; if (a > 1) { pings.splice(n, 1); continue; } g.strokeStyle = q.c; g.lineWidth = 2; g.globalAlpha = 1 - a; g.beginPath(); g.arc(q.x * k, q.y * k, 4 + ((a * 5) % 1) * 12, 0, 6.3); g.stroke(); g.globalAlpha = 1; }
   for (const m of s.mementos || []) dot(m.x, m.y, '#ffe9c4', 2.5);   // 描き残した石板
   // 祭りの間：行列の通り道（橙の線）と、行列のいる場所
   const pas = view.ambient.list.filter((q) => q.parade && !q.dead);
@@ -320,6 +321,18 @@ function builtEvents() {
     if (d.cat === 'wonder') { view.fireworks(6); view.direct({ x: x + 0.5, z: y + 0.5 }, 6, 8, 2); }
   }
   view.sync(s); renderAll(); if (tool) refreshSites();
+}
+/** 未踏の場所で初めて見つけたもの：音・通知・光・ミニマップの輪 */
+const pings = [];
+function foundEvents() {
+  for (const e of Fog.found.splice(0)) {
+    const camp = e.t === 'camp';
+    S.log(s, camp ? '☠️' : '🏛️', camp ? '敵の拠点を見つけた' : '遺跡を見つけた', camp ? 'bad' : 'good');
+    if (camp) sfx.bad(); else sfx.quest();
+    view.burst(e.x, e.y, 22, camp ? '#ff6a5a' : '#ffe9a8');
+    pings.push({ x: e.x + 0.5, y: e.y + 0.5, at: performance.now(), c: camp ? '#ff5a4a' : '#ffe08a' });
+    renderSide();
+  }
 }
 function disEvents() {
   for (const e of Dz.events.splice(0)) {
@@ -1157,6 +1170,7 @@ function frame(now) {
       Dz.step(s, Math.min(0.25, dt * speed));
       disEvents();
       builtEvents();
+      foundEvents();
       warEvents();
       if (!n && (s.foes.length || selU.length)) { renderRaid(); if (performance.now() % 300 < 20) renderArmy(); }
       if (n) {

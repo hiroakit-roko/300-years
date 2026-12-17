@@ -1,13 +1,15 @@
 // 視界：見えているのは領土・開拓地・塔・主人公と兵のまわりだけ。一度見た場所は覚えている（薄暗く残る）
 import * as THREE from 'three';
-import { BUILDINGS as B } from './data.js';
+import { BUILDINGS as B, FEAT } from './data.js';
 import { terrR } from './sim.js';
 
 const VIS = new WeakMap();
+/** 初めて見つけたもの（遺跡・敵の拠点）。画面側が読んで空にする */
+export const found = [];
 export const SIGHT = { terr: 2.5, claim: 2, tower: 5, hero: 5.5, unit: 4 };
 function stamp(s, v, cx, cy, r) {
   const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(s.w - 1, Math.ceil(cx + r)), y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(s.h - 1, Math.ceil(cy + r));
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) { const i = y * s.w + x; v[i] = 1; s.seen[i] = 1; }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) { const i = y * s.w + x; v[i] = 1; if (!s.seen[i]) { s.seen[i] = 1; if (s.fogInit && s.feat[i] === FEAT.RUINS) found.push({ t: 'ruin', x, y }); } }
 }
 /** 視界を計算し直す */
 export function update(s) {
@@ -18,6 +20,8 @@ export function update(s) {
   for (const c of s.claims || []) stamp(s, v, c[0] + 0.5, c[1] + 0.5, c[2] + SIGHT.claim);
   for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && B[b.id].tw) stamp(s, v, (i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, SIGHT.tower); }
   for (const u of s.units || []) if (!u.down) stamp(s, v, u.x, u.y, u.type === 'hero' ? SIGHT.hero : SIGHT.unit);
+  for (const c of s.camps || []) if (!c.dead && !c.spot && s.seen[c.y * s.w + c.x]) { c.spot = 1; if (s.fogInit) found.push({ t: 'camp', x: c.x, y: c.y }); }
+  s.fogInit = 1;
   return v;
 }
 const at = (s, x, y) => (x < 0 || y < 0 || x >= s.w || y >= s.h ? -1 : Math.floor(y) * s.w + Math.floor(x));
@@ -48,7 +52,7 @@ export class FogView {
     const k = Math.min(1, dt * 2.2), P = this.P;
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
       const mx = x - P, my = y - P, j = y * this.w + x;
-      const tg = mx < 0 || my < 0 || mx >= s.w || my >= s.h ? 0.96 : v[my * s.w + mx] ? 0 : s.seen[my * s.w + mx] ? 0.5 : 0.96;
+      const tg = mx < 0 || my < 0 || mx >= s.w || my >= s.h ? 0.96 : v[my * s.w + mx] ? 0 : s.seen[my * s.w + mx] ? 0.58 : 0.96;
       const c = this.cur[j] + (tg - this.cur[j]) * k; this.cur[j] = c; this.data[j * 4 + 3] = c * 255;
     }
     this.tex.needsUpdate = true;

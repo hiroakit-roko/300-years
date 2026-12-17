@@ -122,7 +122,7 @@ export class View {
         for (int ci = 0; ci < 10; ci++) dT = min(dT, distance(vWPos.xz, uClaim[ci].xy) - uClaim[ci].z);
         float kT = smoothstep(0.35, 1.4, dT);
         vec3 gT = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.5, 0.2)));
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, gT * vec3(0.5, 0.56, 0.72), kT * 0.8);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, gT * vec3(0.62, 0.68, 0.78), kT * 0.3);
         float rT = smoothstep(0.07, 0.0, abs(dT - 0.5));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.88, 0.45), rT * 0.75);`);
     };
