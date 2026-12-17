@@ -761,7 +761,7 @@ function onTile(x, y) {
   if (B[tool]) {
     const c = S.place(s, tool, x, y);
     const inst = c.ok && s.b[i]?.id !== 'site';   /* 道と橋はその場で。ほかは職人が来てから建つ */
-    if (c.ok && !inst) { sfx.move(); view.sync(s); renderAll(); save(); } else after(c.ok, 'build', B[tool].road ? 'road' : B[tool].cat);
+    if (c.ok && !inst) { sfx.move(); view.sync(s); renderAll(); save(); if (s.b[i].wait) tell('queue'); } else after(c.ok, 'build', B[tool].road ? 'road' : B[tool].cat);
     if (c.ok) { const pd = B[tool]; if (pd?.bridge) tell('bridge'); else if (pd?.claim) tell('outpost'); else if (pd?.tw) tell('tower'); else if (pd?.cat === 'wonder') tell('wonder'); view.direct({ x: x + 0.5, z: y + 0.5 }, 5, 6, 1); if (inst) view.burst(x, y, 12); }
     if (!c.ok) flashTip(whyText(c, tool), x, y);
     if (c.ok && B[tool].unique) setTool(tool);
@@ -1004,7 +1004,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'raid') { const r = Bt.raidInfo(s); if (r) view.focus(r.x + 0.5, r.y + 0.5); return sfx.click(); }
   if (d.unit) {
     if (d.unit === 'none') return selectUnits([]);
-    if (d.unit === 'explore') { const on = !s.units.filter((u) => selU.includes(u.uid)).every((u) => u.explore); Bt.explore(s, selU, on); sfx.move(); return renderArmy(); }
+    if (d.unit === 'explore') { const on = !s.units.filter((u) => selU.includes(u.uid)).every((u) => u.explore); Bt.explore(s, selU, on); sfx.move(); if (on) tell('explore'); return renderArmy(); }
     const ids = d.unit === 'hero' ? [s.units.find((u) => u.type === 'hero').uid] : Bt.army(s).map((u) => u.uid);
     const all = ids.length && ids.every((i) => selU.includes(i));
     if (!all && d.unit === 'hero') { const h = s.units.find((u) => u.type === 'hero'); view.focus(h.x, h.y); }
