@@ -707,6 +707,10 @@ function showEnd() {
   const end = win ? { ...STORY.win, text: (STORY.winBy.find(([y]) => S.age(s) < y) || [0, STORY.win.text])[1] } : { img: `img/era-${s.era}.jpg`, text: s.over === 'time' ? STORY.time[s.era] : STORY.lose };
   // 寿命が尽きた結末：花のついた石板が残っていれば、一文そえる
   if (s.over === 'time' && (s.mementos || []).some((m) => memStage(m) > 0)) end.text += ' ' + STORY.timeSlab;
+  /* この世界に残したもの：いちばん目立つもの1つを一文で（負けた結末にはそえない） */
+  if (s.over !== 'lose') { const c = { canal: 0, district: 0, wonder: 0, grid: 0, wall: 0 };
+    for (const b of s.b) { if (!b) continue; const d = B[b.id]; if (b.wet) c.canal += 0.5; if (b.dist) c.district += 0.6; if (d.cat === 'wonder') c.wonder += 3; if (d.power < 0 && !b.nowire) c.grid += 1; if (d.wall) c.wall += 0.25; }
+    const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; if (top[1] >= 2) end.text += ' ' + STORY.legacy[top[0]]; }
   if (!s.scored) {
     s.scored = true;
     meta.lp += sc.lp; meta.runs++; meta.best = Math.max(meta.best, sc.total);
