@@ -106,7 +106,7 @@ function defChips(def) {
   if (def.power < 0) out.push('<span class="rk">⚡🛣️/⭕5</span>');                          /* 発電所から道づたいか 5 マス以内 */
   if (def.power > 0) out.push('<span class="rk">⚡→🛣️ ⭕5</span>');
   { const dk = S.districtKey(def); if (dk) out.push(`<span class="rk">${S.DISTRICT[dk].icon}×3 +15%</span>`); }   /* 3 軒つなぐと街 */
-  if (def.canal) out.push('<span class="rk">🌊→💧→🌾</span>');
+  if (def.canal) out.push('<span class="rk">🌊→💧→🌾</span>', '<span class="rk">💧🏠+15%</span>');
   if (def.happy > 0 && !def.fixed && def.cat !== 'wonder') out.push('<span class="rk">🏠⭕2 😊+10%</span>');                 /* 家に囲まれた場所ほど効く */
   if (S.CROWD.ids.includes(def.id)) out.push(`<span class="rk">${def.icon}${def.icon} ⭕2 −20%</span>`);   /* 近くに同じ建物があると獲物を分け合う */                              /* 水辺からつなぐ */
   if (def.tw) out.push('<span class="rk">🧱🎯+</span>');
@@ -450,7 +450,7 @@ function warEvents() {
   let razed = false;
   for (const e of Bt.events.splice(0)) {
     if (e.t === 'cross') { view.burst(e.x - 0.5, e.y - 0.5, e.first ? 16 : 7, '#ffe27a'); if (e.first) { tell('cross'); for (const i of e.tw) view.popIcon(i, '✖️');   /* 重ねて撃った 2 つの塔に印 */ sfx.play(e.kind === 'arrow' ? 'crossfire_arrow' : 'crossfire', { vol: 0.5, gap: 0.9 });   /* 矢の塔は矢の音、石・砲・銃は跳弾 */ } continue; }
-    if (e.t === 'ember') { tell('ember'); view.direct({ x: e.tx + 0.5, z: e.ty + 0.5 }, 6, 6, 2); view.burst(e.x, e.y, 6, '#ff9a3a'); setTimeout(() => view.burst(e.tx, e.ty, 10, '#ffb14a'), 350); sfx.play('crackle', { vol: 0.5, gap: 1.5 }); continue; }
+    if (e.t === 'ember') { tell('ember'); view.direct({ x: e.tx + 0.5, z: e.ty + 0.5 }, 6, 6, 2); view.burst(e.x, e.y, 6, '#ff9a3a'); setTimeout(() => view.burst((e.x + e.tx) / 2, (e.y + e.ty) / 2, 5, '#ffc266'), 170); setTimeout(() => view.burst(e.tx, e.ty, 10, '#ffb14a'), 350); sfx.play('crackle', { vol: 0.5, gap: 1.5 }); continue; }
     view.war.event(e, s, view.ox, view.oz);
     if (e.t === 'shot') { const now = performance.now(); if (now - shotAt > 70) { shotAt = now; sfx.shot(e.kind, e.bld); } }
     else if (e.t === 'die') sfx.fall(e.foe);
@@ -471,8 +471,8 @@ function warEvents() {
     // 眺めるモード：予告は旗へ、開戦したら先頭の敵を追う
     if (e.t === 'camp') tell('tribe');
     if (e.t === 'camp' || e.t === 'campDown') routeHint();
-    if (e.t === 'camp' || e.t === 'campDown') view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 7, 7, 3);
-    else if (e.t === 'wave' && !e.guard) view.direct({ get x() { return (s.foes[0] || s.units[0] || { x: s.cx + 0.5 }).x; }, get z() { return (s.foes[0] || s.units[0] || { y: s.cy + 0.5 }).y; } }, 6.5, 30, 3);
+    if ((e.t === 'camp' || e.t === 'campDown') && Fog.visible(s, e.x, e.y)) view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 7, 7, 3);   /* 霧の中は映さない */
+    else if (e.t === 'wave' && !e.guard) view.direct({ get x() { return !s ? 0 : (s.foes.find((f) => Fog.visible(s, f.x, f.y)) || s.units[0] || { x: s.cx + 0.5 }).x; }, get z() { return !s ? 0 : (s.foes.find((f) => Fog.visible(s, f.x, f.y)) || s.units[0] || { y: s.cy + 0.5 }).y; } }, 6.5, 30, 3);
     else if (e.t === 'loot') sfx.coin();
     else if (e.t === 'fire') { const now = performance.now(); if (now - (warEvents.fireAt || 0) > 1500) { warEvents.fireAt = now; sfx.firebell(); sfx.crackle(); } tell('fire'); view.stage.fire(s, e.x, e.y); view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 6, 12, 2); }
     else if (e.t === 'rod') { view.bolt(e.x + 0.5, e.y + 0.5); view.shake(0.3); sfx.zap?.(); }
@@ -999,7 +999,7 @@ function onHover(x, y, px, py) {
     /* 災害に弱い場所：水辺から2マスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
     if (c.ok && !d.road && !d.bridge) { const dp = S.dispatch(s, tool, x, y); view.showCrewLine(dp.from, x, y); txt += ` ⏳${Math.ceil(dp.walk + S.buildTime(s, tool))}${dp.road ? '🛣️' : ''}${S.crewBusy(s) >= S.crewCap(s) ? '💤' : ''}`; }   /* 建つまでの秒数。道でつながっていれば職人が速い */
     if (c.ok && d.housing && !d.fixed && Dz.sheltered(s, x, y)) txt += ' ⛑️';
-    if (c.ok) { const cw = S.crowdOf(s, d, x, y); if (cw.n) txt += ` ${d.icon}×${cw.n + 1}`; { const cr = Bt.crossWith(s, d, x, y); if (cr) txt += ` 🗼×${cr + 1}🐢`; } if (d.happy > 0 && !d.fixed && d.cat !== 'wonder') { const au = S.audience(s, x, y); txt += ` 🏠×${au.n} 😊+${Math.round((au.mult - 1) * 100)}%`; } if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if ((d.id === 'farm' || d.id === 'gatherer') && !S.canalNear(s, x, y, 2) && !Dz.waterNear(s, x, y, 2)) txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; if (d.gar && Bt.restNear(s, x, y)) txt += ' 🔥⏳½'; { const rdd = S.roadLinked(s, x, y) ? S.roadDist(s, x, y) : -1; if (rdd >= 0 && (d.prod || d.housing || d.store)) txt += ` 🛣️+${Math.round(S.roadBonus(rdd) * 100)}%`; if (d.prod && d.prod.gold && !d.fixed && s.era >= 3 && S.panicHit(s, x, y)) txt += ' 📉'; } if ((d.prod || d.housing) && Dz.warm(s, x, y)) txt += ' ♨️'; if (c.ok && d.pollution > 0) txt += ' 💨'; if (c.ok && d.power < 0 && !S.wired(s, x, y)) txt += ' 🔌✖'; if (c.ok) { const dk = S.districtKey(d); if (dk) { const di = S.districtOf(s, d, x, y); if (di) txt += ` ${S.DISTRICT[dk].icon}×${di.n}`; } } }
+    if (c.ok) { const cw = S.crowdOf(s, d, x, y); if (cw.n) txt += ` ${d.icon}×${cw.n + 1}`; if (d.housing && !d.fixed && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const nb = s.b[(y + dy) * s.w + x + dx]; return nb && nb.wet; })) txt += ` 💧🏠+${Math.round(S.CANAL_HOME * 100)}%`; { const cr = Bt.crossWith(s, d, x, y); if (cr) txt += ` 🗼×${cr + 1}🐢`; } if (d.happy > 0 && !d.fixed && d.cat !== 'wonder') { const au = S.audience(s, x, y); txt += ` 🏠×${au.n} 😊+${Math.round((au.mult - 1) * 100)}%`; } if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if ((d.id === 'farm' || d.id === 'gatherer') && !S.canalNear(s, x, y, 2) && !Dz.waterNear(s, x, y, 2)) txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; if (d.gar && Bt.restNear(s, x, y)) txt += ' 🔥⏳½'; { const rdd = S.roadLinked(s, x, y) ? S.roadDist(s, x, y) : -1; if (rdd >= 0 && (d.prod || d.housing || d.store)) txt += ` 🛣️+${Math.round(S.roadBonus(rdd) * 100)}%`; if (d.prod && d.prod.gold && !d.fixed && s.era >= 3 && S.panicHit(s, x, y)) txt += ' 📉'; } if ((d.prod || d.housing) && Dz.warm(s, x, y)) txt += ' ♨️'; if (c.ok && d.pollution > 0) txt += ' 💨'; if (c.ok && d.power < 0 && !S.wired(s, x, y)) txt += ' 🔌✖'; if (c.ok) { const dk = S.districtKey(d); if (dk) { const di = S.districtOf(s, d, x, y); if (di) txt += ` ${S.DISTRICT[dk].icon}×${di.n}`; } } }
     // 行列の通り道に面した家
     if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) txt += festive(d) ? ' 🏮+2' : ' 🏮';
     const onSlab = (s.mementos || []).some((m) => Math.floor(m.x) === x && Math.floor(m.y) === y);

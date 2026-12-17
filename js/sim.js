@@ -384,6 +384,8 @@ export function audience(s, x, y) {
   n = Math.min(AUDIENCE.max, n);
   return { n, mult: 1 + n * AUDIENCE.per };
 }
+/** 水路沿いの家：水の流れる水路のとなりの家は、住める人数 +15% */
+export const CANAL_HOME = 0.15;
 /** 獲物の取り合い：狩猟小屋・漁場は、2 マス以内に同じ建物があるほど獲れる量が減る（1 軒ごとに ×0.8、下限 ×0.5） */
 export const CROWD = { ids: ['hunter', 'fisher'], r: 2, per: 0.8, min: 0.5 };
 export function crowdOf(s, def, x, y) {
@@ -393,12 +395,12 @@ export function crowdOf(s, def, x, y) {
   return { n, mult: Math.max(CROWD.min, CROWD.per ** n) };
 }
 export function siteInfo(s, def, x, y) {
-  let need = 0, bonus = 0, ore = 0, nF = 0, nM = 0, nW = 0, nB = 0;
+  let need = 0, bonus = 0, ore = 0, nF = 0, nM = 0, nW = 0, nB = 0, nC = 0;
   eachAdj(s, x, y, (i) => {
     const t = s.terrain[i], nb = s.b[i];
     if (t === T.FOREST && !nb) nF++; else if (t === T.MOUNTAIN) nM++; else if (t === T.WATER && !nb) nW++;
     if (nb && !B[nb.id].road && !B[nb.id].wall && !B[nb.id].canal) nB++;
-    if (nb && nb.wet) { nW++; if (def.adj && def.adj.t === T.WATER) bonus++; }   /* 水の流れる水路は水辺と同じ（水辺の都にも効く） */
+    if (nb && nb.wet) { nW++; nC++; if (def.adj && def.adj.t === T.WATER) bonus++; }   /* 水の流れる水路は水辺と同じ（水辺の都にも効く） */
     if (def.need != null && t === def.need) need++;
     if (def.adj) {
       const a = def.adj;
@@ -411,6 +413,7 @@ export function siteInfo(s, def, x, y) {
   if (ore) m += Math.min(1, ore * 0.5);
   if ((def.id === 'farm' || def.id === 'gatherer') && s.feat[y * s.w + x] === FEAT.FERTILE) m += 0.5;
   m = isHome(def) ? auraMult(s, def, x, y) : Math.max(0.2, m + auraMult(s, def, x, y) - 1);
+  if (nC && isHome(def)) m *= 1 + CANAL_HOME;   /* 水の流れる水路に面した家は、住める人数が増える */
   if (def.id === 'farm' || def.id === 'gatherer') m *= SEASONS[season(s)].food;
   const rd = usesRoad(def) && roadLinked(s, x, y);
   const rdd = rd ? roadDist(s, x, y) : -1;
