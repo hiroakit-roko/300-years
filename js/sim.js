@@ -382,7 +382,7 @@ export function siteInfo(s, def, x, y) {
     const t = s.terrain[i], nb = s.b[i];
     if (t === T.FOREST && !nb) nF++; else if (t === T.MOUNTAIN) nM++; else if (t === T.WATER && !nb) nW++;
     if (nb && !B[nb.id].road && !B[nb.id].wall && !B[nb.id].canal) nB++;
-    if (nb && nb.wet && def.adj && def.adj.t === T.WATER) bonus++;   /* 水の流れる水路は水辺と同じ */
+    if (nb && nb.wet) { nW++; if (def.adj && def.adj.t === T.WATER) bonus++; }   /* 水の流れる水路は水辺と同じ（水辺の都にも効く） */
     if (def.need != null && t === def.need) need++;
     if (def.adj) {
       const a = def.adj;

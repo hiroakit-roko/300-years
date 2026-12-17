@@ -11,8 +11,8 @@ const heroHp = (era) => Math.round(UNITS.hero.hp * Math.pow(era + 1, 1.7));
 const heroDmg = (era) => UNITS.hero.dmg * Math.pow(era + 1, 1.9);
 /** 塔の射程。山ぎわは高台として +0.8（最大2つ）、まわりの森は見通しをさえぎり -0.3（最大4つ） */
 export const WALL_REACH = 0.5;
-/** 守りの値（🛡️）は塔の威力になる：1 ごとに +1.5%、最大 +60% */
-export const defBoost = (s) => 1 + Math.min(0.6, Math.max(0, s.st.defense || 0) * 0.015);
+/** 守りの値（🛡️）は塔の威力になる：最大 +60% に向かって、上がるほど伸びがゆるむ */
+export const defBoost = (s) => 1 + 0.6 * (1 - Math.exp(-Math.max(0, s.st.defense || 0) / 60));   /* 上がるほど伸びがゆるむ（守り 20 で +17%、60 で +38%、150 で +55%） */
 export function towerRange(s, def, x, y) {
   let mt = 0, fo = 0, wl = 0;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
