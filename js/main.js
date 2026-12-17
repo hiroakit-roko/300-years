@@ -443,6 +443,8 @@ function renderCard() {
   }
 }
 
+/** 雇うと食料が底をつく（残りが住民の30秒ぶんに満たない）か */
+const trainHungry = (t) => t.ok && (t.def.cost.food || 0) > 0 && s.res.food - t.def.cost.food < s.pop * 0.15 * 30;
 function renderInfo() {
   const el = $('#info');
   const b = sel && s.b[sel.y * s.w + sel.x];
@@ -470,7 +472,7 @@ function renderInfo() {
   }
   if (UNIT_CAP[b.id]) {
     const t = Bt.trainInfo(s);
-    h += `<button data-act="train" class="${t.ok ? '' : 'na'}" data-tip="train">${t.def.icon} ${t.def.name}<small>${t.n}/${t.cap}</small><span class="cost">${costHTML(t.def.cost)}${workHTML(1)}</span></button>`;
+    h += `<button data-act="train" class="${t.ok ? '' : 'na'}" data-tip="train">${t.def.icon} ${t.def.name}<small>${t.n}/${t.cap}</small><span class="cost">${costHTML(t.def.cost)}${workHTML(1)}${trainHungry(t) ? '<b class="ng">⚠️🍖</b>' : ''}</span></button>`;
   }
   if (!d.fixed) h += '<button data-act="demolish" class="danger">🧨</button>';
   setHTML(el, h + '</div>');
@@ -1115,7 +1117,7 @@ function hintText(key) {
   if (key === 'hero') return `<b>🧑‍🔬 主人公</b><p>${UNITS.hero.tip}</p><p>押すと選択（H キー）。</p>`;
   if (key === 'army') return `<b>⚔️ 兵</b><p>${TIPS.army}</p><p>押すと全員を選択（G キー）。</p>`;
 if (key === 'raid') return '<b>☠️ 敵の拠点</b><p>壊すまで敵を送り続ける。放っておくほど強くなる（▲）。兵と主人公を送って壊すと金が手に入る。</p><p>敵は壁を避けてすき間や道を通り、ふさがれると壊しにくる。家を壊されると住民を失い、集落に取りつかれると資源と人をさらわれる。</p><p>押すと拠点を映す。</p>';
-  if (key === 'train') return '<b>訓練</b><p>兵を1体雇う。時代が進むと装備が自動で新しくなる。維持に食料や金がかかる。</p>';
+  if (key === 'train') return '<b>訓練</b><p>兵を1体雇う。時代が進むと装備が自動で新しくなる。維持に食料や金がかかる。</p>' + (trainHungry(Bt.trainInfo(s)) ? '<p class="ng">⚠️ いま雇うと食料が尽きる。食料が尽きると人が減り、2人以下になると滅びる。</p>' : '');
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
   if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
   if (key === 'slab') return '<b>🖼️ 石板のそば</b><p>主人公が描き残した石板。12年で花、40年で屋根がつく。近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）。建物を上に建てると失われる。</p>';
