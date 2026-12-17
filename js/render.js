@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASONS, SEASON_TICKS } from './data.js';
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
-import { terrR, inTerr } from './sim.js';
+import { terrR, inTerr, windOf } from './sim.js';
 import { Ambient } from './ambient.js';
 import { Stage } from './stage.js';
 import { WarView } from './warview.js';
@@ -25,6 +25,7 @@ import { createOutpost } from './outpost.js';
 import { createMemento } from './memento.js';
 
 const SEG = 4;
+const WIND_SPEED = 1.15;   /* 煙が風下へ流れる速さ */
 const WATER_Y = -0.1;
 const h2 = (x, y) => {
   let n = (x * 374761393 + y * 668265263) | 0;
@@ -335,6 +336,7 @@ export class View {
 
   /** 建物・地形の差分反映 */
   sync(s, instant) {
+    this.wind = windOf(s);
     this.s = s;
     if (s.mapVer !== this.mapVer) {
       this.mapVer = s.mapVer;
@@ -941,7 +943,7 @@ export class View {
     p.visible = true;
     p.material.color.set(color);
     p.position.copy(pos);
-    p.userData = { vx: (Math.random() - 0.5) * spread * 4, vz: (Math.random() - 0.5) * spread * 4, vy, life, age: 0, size };
+    p.userData = { vx: (Math.random() - 0.5) * spread * 4, vz: (Math.random() - 0.5) * spread * 4, vy, life, age: 0, size, wind: 0 };
     this.parts.push(p);
   }
   #puff(pos, n, color) {
@@ -1068,7 +1070,8 @@ export class View {
         const sm = u.smoke[Math.floor(Math.random() * u.smoke.length)];
         const wp = sm.clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, m.g.rotation.y).add(m.g.position);
         const heavy = m.id === 'factory' || m.id === 'coalplant' || m.id === 'steelworks';
-        this.#emit(wp, heavy ? '#5c5a58' : '#c9c4bb', heavy ? 0.36 : 0.2, heavy ? 0.5 : 0.35, heavy ? 2.6 : 1.6);
+        this.#emit(wp, heavy ? '#5c5a58' : '#c9c4bb', heavy ? 0.36 : 0.2, heavy ? 0.5 : 0.35, heavy ? 4.2 : 1.9);
+        this.parts[this.parts.length - 1].userData.wind = heavy ? 1 : 0.45;   /* 煙は風下へ流れる */
       }
       if (m.icon) m.icon.position.y = (m.iy || 1.2) + Math.sin(t * 3) * 0.05;
     }
@@ -1077,7 +1080,7 @@ export class View {
       u.age += dt;
       if (u.age >= u.life) { p.visible = false; this.parts.splice(i, 1); this.partPool.push(p); continue; }
       const k = u.age / u.life;
-      p.position.x += (u.vx + 0.08) * dt; p.position.z += u.vz * dt; p.position.y += u.vy * dt;
+      { const w = u.wind ? this.wind || [1, 0] : null, wk = w ? u.wind * WIND_SPEED * Math.min(1, u.age * 1.5) : 0; p.position.x += (w ? u.vx + w[0] * wk : u.vx + 0.08) * dt; p.position.z += (u.vz + (w ? w[1] * wk : 0)) * dt; p.position.y += u.vy * (w ? Math.max(0.35, 1 - k * 0.8) : 1) * dt; }
       if (u.crisp) {
         // 紙吹雪：膨らまず、濃いまま舞い上がって落ち、ひらひら瞬く
         u.vy -= 0.75 * dt;

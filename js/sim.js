@@ -216,6 +216,33 @@ const NOISY = { quarry: 1 };
 /** +1: 住みやすくする施設（文化・市場・井戸など） / -1: 煙や騒音を出す施設 */
 export const auraOf = (def) => (def.pollution > 0 || NOISY[def.id] ? -1 : def.happy > 0 || def.id === 'market' || def.id === 'well' ? 1 : 0);
 const isHome = (def) => !!def.housing && !def.fixed;
+/** 風：地図ごとに向きが決まっている。煙は風下へ WIND_LEN マス流れ、森（木が残るマス）と山で止まる */
+export const WIND_LEN = 5;
+const WINDS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+export const windOf = (s) => (s.wind ||= WINDS[(s.terrain[5] + s.terrain[77] * 2 + s.terrain[s.terrain.length - 9] * 3 + s.cx + s.cy) & 3]);
+const windStop = (s, i) => s.terrain[i] === T.MOUNTAIN || (s.terrain[i] === T.FOREST && !s.b[i]);
+/** 煙を出す (px,py) から見て、風下で煙をかぶるマス（AURA_R の外側ぶん） */
+export function windTiles(s, px, py) {
+  const [wx, wy] = windOf(s), out = [];
+  for (const lat of [-1, 0, 1]) for (let k = 1; k <= WIND_LEN; k++) {
+    const x = px + wx * k - wy * lat, y = py + wy * k + wx * lat;
+    if (x < 0 || y < 0 || x >= s.w || y >= s.h || windStop(s, y * s.w + x)) break;
+    if (k > AURA_R) out.push([x, y]);
+  }
+  return out;
+}
+/** (x,y) に風上から流れてくる煙の元の数 */
+function windSmoke(s, x, y) {
+  const [wx, wy] = windOf(s);
+  let n = 0;
+  for (const lat of [-1, 0, 1]) for (let k = 1; k <= WIND_LEN; k++) {
+    const nx = x - wx * k + wy * lat, ny = y - wy * k - wx * lat;   /* 風上へさかのぼる */
+    if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || windStop(s, ny * s.w + nx)) break;
+    const nb = s.b[ny * s.w + nx];
+    if (k > AURA_R && nb && B[nb.id].pollution > 0) n++;
+  }
+  return n;
+}
 /** (x,y) の周囲にある施設の内訳 */
 function around(s, x, y) {
   const good = new Set();
@@ -230,6 +257,7 @@ function around(s, x, y) {
     if (d.pollution > 0) smoke++;
     if (d.cat === 'wonder') wonder++;
   }
+  { const ws = windSmoke(s, x, y); smoke += ws; bad += ws; }
   return { good: good.size, bad, smoke, wonder };
 }
 /** 立地による倍率（住居は収容力、それ以外は産出） */
@@ -250,9 +278,11 @@ function auraMult(s, def, x, y) {
 export function auraPreview(s, id, x, y) {
   const out = [], i0 = y * s.w + x, old = s.b[i0];
   if (!auraOf(B[id]) && B[id].cat !== 'wonder') return out;
-  for (let dy = -AURA_R; dy <= AURA_R; dy++) for (let dx = -AURA_R; dx <= AURA_R; dx++) {
-    const nx = x + dx, ny = y + dy;
-    if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || (!dx && !dy)) continue;
+  const cand = [];
+  for (let dy = -AURA_R; dy <= AURA_R; dy++) for (let dx = -AURA_R; dx <= AURA_R; dx++) cand.push([x + dx, y + dy]);
+  if (B[id].pollution > 0) cand.push(...windTiles(s, x, y));
+  for (const [nx, ny] of cand) {
+    if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || (nx === x && ny === y)) continue;
     const nb = s.b[ny * s.w + nx];
     if (!nb) continue;
     const before = auraMult(s, B[nb.id], nx, ny);

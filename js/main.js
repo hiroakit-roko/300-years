@@ -945,7 +945,7 @@ function onHover(x, y, px, py) {
     else if (d.shelter) { view.showAura([], null); view.showRange(x, y, Dz.SHELTER_R + 0.5, true); hoverRange = true; }
     else if (d.well) { view.showAura([], null); view.showRange(x, y, Bt.WELL_R + 0.5, true); hoverRange = true; }
     else if (d.id === 'campfire') { view.showRange(x, y, Dz.WARM_R + 0.5, true); hoverRange = true; }   /* 火のそば：吹雪でも凍らない範囲 */
-    else view.showAura(au, S.auraOf(d) || d.cat === 'wonder' || (d.housing && !d.fixed) ? { x, y, r: S.AURA_R, good: S.auraOf(d) >= 0 } : null);
+    else view.showAura(d.pollution > 0 && (c.ok || c.why === 'cost') ? [...au, ...S.windTiles(s, x, y).filter(([wx, wy]) => !au.some((q) => q.x === wx && q.y === wy)).map(([wx, wy]) => ({ x: wx, y: wy, d: -0.01 }))] : au, S.auraOf(d) || d.cat === 'wonder' || (d.housing && !d.fixed) ? { x, y, r: S.AURA_R, good: S.auraOf(d) >= 0 } : null);
     if (c.ok && d.tw) { const tr = Bt.towerRange(s, d, x, y); txt = `🎯${tr.r.toFixed(1)}` + (tr.mt ? ` ⛰️+${(tr.mt * 0.8).toFixed(1)}` : '') + (tr.fo ? ` 🌲-${(tr.fo * 0.3).toFixed(1)}` : '') + (tr.wl ? ` 🧱+${(tr.wl * Bt.WALL_REACH).toFixed(1)}` : ''); }
     else if (c.ok) txt = (Math.abs(c.m - 1) > 0.001 ? `×${c.m.toFixed(2)}` : '') + (au.some((q) => q.d > 0) ? ` ▲${au.filter((q) => q.d > 0).length}` : '') + (au.some((q) => q.d < 0) ? ` ▼${au.filter((q) => q.d < 0).length}` : '');
     else txt = whyText(c, tool);
@@ -953,7 +953,7 @@ function onHover(x, y, px, py) {
     /* 災害に弱い場所：水辺から2マスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
     if (c.ok && !d.road && !d.bridge) { const dp = S.dispatch(s, tool, x, y); view.showCrewLine(dp.from, x, y); txt += ` ⏳${Math.ceil(dp.walk + S.buildTime(s, tool))}${dp.road ? '🛣️' : ''}${S.crewBusy(s) >= S.crewCap(s) ? '💤' : ''}`; }   /* 建つまでの秒数。道でつながっていれば職人が速い */
     if (c.ok && d.housing && !d.fixed && Dz.sheltered(s, x, y)) txt += ' ⛑️';
-    if (c.ok) { if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if (d.id === 'farm' || d.id === 'gatherer') txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; if (d.gar && Bt.restNear(s, x, y)) txt += ' 🔥⏳½'; { const rdd = S.roadLinked(s, x, y) ? S.roadDist(s, x, y) : -1; if (rdd >= 0 && (d.prod || d.housing || d.store)) txt += ` 🛣️+${Math.round(S.roadBonus(rdd) * 100)}%`; if (d.prod && d.prod.gold && !d.fixed && s.era >= 3 && S.panicHit(s, x, y)) txt += ' 📉'; } if ((d.prod || d.housing) && Dz.warm(s, x, y)) txt += ' ♨️'; }
+    if (c.ok) { if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if (d.id === 'farm' || d.id === 'gatherer') txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; if (d.gar && Bt.restNear(s, x, y)) txt += ' 🔥⏳½'; { const rdd = S.roadLinked(s, x, y) ? S.roadDist(s, x, y) : -1; if (rdd >= 0 && (d.prod || d.housing || d.store)) txt += ` 🛣️+${Math.round(S.roadBonus(rdd) * 100)}%`; if (d.prod && d.prod.gold && !d.fixed && s.era >= 3 && S.panicHit(s, x, y)) txt += ' 📉'; } if ((d.prod || d.housing) && Dz.warm(s, x, y)) txt += ' ♨️'; if (c.ok && d.pollution > 0) txt += ' 💨'; }
     // 行列の通り道に面した家
     if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) txt += festive(d) ? ' 🏮+2' : ' 🏮';
     const onSlab = (s.mementos || []).some((m) => Math.floor(m.x) === x && Math.floor(m.y) === y);
