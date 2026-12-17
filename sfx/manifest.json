@@ -1,0 +1,887 @@
+{
+ "click": {
+  "files": [
+   "click-1.m4a",
+   "click-2.m4a",
+   "click-3.m4a"
+  ],
+  "sec": 0.08,
+  "lumina": [
+   "settings-tab-walnut-detent"
+  ],
+  "note": "soft walnut detent tick",
+  "peakDb": -3,
+  "rmsDb": -22.9,
+  "gain": 1.25
+ },
+ "bad": {
+  "files": [
+   "bad.m4a"
+  ],
+  "sec": 0.116,
+  "lumina": [
+   "settings-list-edge-felt-bumper"
+  ],
+  "note": "damped double felt bumper, pitched down",
+  "peakDb": -2.9,
+  "rmsDb": -22.3,
+  "gain": 1.25
+ },
+ "good": {
+  "files": [
+   "good.m4a"
+  ],
+  "sec": 0.21,
+  "lumina": [
+   "menu-confirm-pluck"
+  ],
+  "note": "short soft pluck confirm",
+  "peakDb": -3.3,
+  "rmsDb": -18.4,
+  "gain": 0.83
+ },
+ "coin": {
+  "files": [
+   "coin.m4a"
+  ],
+  "sec": 0.599,
+  "lumina": [
+   "coin-pile-drop"
+  ],
+  "note": "coins dropping on a table",
+  "peakDb": -3.1,
+  "rmsDb": -27.6,
+  "gain": 1.25
+ },
+ "quest": {
+  "files": [
+   "quest.m4a"
+  ],
+  "sec": 0.64,
+  "lumina": [
+   "quest-completed-chime"
+  ],
+  "note": "bright rising 4-note chime",
+  "peakDb": -3.2,
+  "rmsDb": -16.2,
+  "gain": 0.65
+ },
+ "tech": {
+  "files": [
+   "tech.m4a"
+  ],
+  "sec": 0.866,
+  "lumina": [
+   "rune-puzzle-solved"
+  ],
+  "note": "glassy discovery chime",
+  "peakDb": -2.8,
+  "rmsDb": -19.6,
+  "gain": 0.95
+ },
+ "upgrade": {
+  "files": [
+   "upgrade.m4a"
+  ],
+  "sec": 1,
+  "lumina": [
+   "drive-fence-stake",
+   "custom:upgrade"
+  ],
+  "note": "hammer tap into rising chime run",
+  "peakDb": -3,
+  "rmsDb": -16.5,
+  "gain": 0.67
+ },
+ "story": {
+  "files": [
+   "story.m4a"
+  ],
+  "sec": 0.43,
+  "lumina": [
+   "book-page-turn"
+  ],
+  "note": "book page turn",
+  "peakDb": -3.5,
+  "rmsDb": -19.9,
+  "gain": 0.99
+ },
+ "memory": {
+  "files": [
+   "memory.m4a"
+  ],
+  "sec": 2.691,
+  "lumina": [
+   "custom:memory"
+  ],
+  "note": "slow music-box phrase",
+  "peakDb": -3,
+  "rmsDb": -15.5,
+  "gain": 0.6
+ },
+ "warn": {
+  "files": [
+   "warn.m4a"
+  ],
+  "sec": 0.586,
+  "lumina": [
+   "custom:warn"
+  ],
+  "note": "double wooden knock with faint ring",
+  "peakDb": -3.4,
+  "rmsDb": -18.6,
+  "gain": 0.85
+ },
+ "season": {
+  "files": [
+   "season.m4a"
+  ],
+  "sec": 1.643,
+  "lumina": [
+   "wide-product-reveal-swell",
+   "custom:seasonChime"
+  ],
+  "note": "air swell with three soft chimes",
+  "peakDb": -3.2,
+  "rmsDb": -20.2,
+  "gain": 1.02
+ },
+ "build_wood": {
+  "files": [
+   "build_wood-1.m4a",
+   "build_wood-2.m4a"
+  ],
+  "sec": 0.695,
+  "lumina": [
+   "drive-fence-stake",
+   "farm-fence-build-tap"
+  ],
+  "note": "wooden stake / fence hammer taps",
+  "peakDb": -3,
+  "rmsDb": -20.5,
+  "gain": 1.06
+ },
+ "build_stone": {
+  "files": [
+   "build_stone-1.m4a",
+   "build_stone-2.m4a"
+  ],
+  "sec": 0.515,
+  "lumina": [
+   "brick-stacked-into-a-wall",
+   "rock-pile-impact",
+   "blacksmith-anvil-strike"
+  ],
+  "note": "brick set down; rock thud with anvil clank",
+  "peakDb": -2.3,
+  "rmsDb": -22.3,
+  "gain": 1.25
+ },
+ "build_wonder": {
+  "files": [
+   "build_wonder.m4a"
+  ],
+  "sec": 2.383,
+  "lumina": [
+   "custom:wonder"
+  ],
+  "note": "big drum, bell chord and brass swell",
+  "peakDb": -3,
+  "rmsDb": -16.5,
+  "gain": 0.67
+ },
+ "plant": {
+  "files": [
+   "plant.m4a"
+  ],
+  "sec": 0.767,
+  "lumina": [
+   "dibber-hole",
+   "hand-pat-soil"
+  ],
+  "note": "dibber into soil then hand pat",
+  "peakDb": -3.4,
+  "rmsDb": -23.1,
+  "gain": 1.25
+ },
+ "demolish": {
+  "files": [
+   "demolish.m4a"
+  ],
+  "sec": 1.085,
+  "lumina": [
+   "wooden-gate-collapse",
+   "masonry-rubble-settling"
+  ],
+  "note": "wood collapse with rubble settling",
+  "peakDb": -2.8,
+  "rmsDb": -22.3,
+  "gain": 1.25
+ },
+ "road": {
+  "files": [
+   "road.m4a"
+  ],
+  "sec": 0.215,
+  "lumina": [
+   "gravel-footstep"
+  ],
+  "note": "short gravel crunch",
+  "peakDb": -3.1,
+  "rmsDb": -24.9,
+  "gain": 1.25
+ },
+ "era": {
+  "files": [
+   "era.m4a"
+  ],
+  "sec": 3.487,
+  "lumina": [
+   "custom:era"
+  ],
+  "note": "timpani and brass fanfare with bell",
+  "peakDb": -3.1,
+  "rmsDb": -16.5,
+  "gain": 0.67
+ },
+ "crisis_start": {
+  "files": [
+   "crisis_start.m4a"
+  ],
+  "sec": 1.69,
+  "lumina": [
+   "custom:crisisStart"
+  ],
+  "note": "deep drum hit under low dissonant horns",
+  "peakDb": -3,
+  "rmsDb": -16.4,
+  "gain": 0.66
+ },
+ "crisis_ok": {
+  "files": [
+   "crisis_ok.m4a"
+  ],
+  "sec": 1.691,
+  "lumina": [
+   "custom:crisisOk"
+  ],
+  "note": "warm rising major chime chord",
+  "peakDb": -3,
+  "rmsDb": -17.5,
+  "gain": 0.75
+ },
+ "festival": {
+  "files": [
+   "festival.m4a"
+  ],
+  "sec": 2.889,
+  "lumina": [
+   "custom:festival"
+  ],
+  "note": "taiko, hand gong and shaker burst ending in a cheer",
+  "peakDb": -3,
+  "rmsDb": -17.7,
+  "gain": 0.77
+ },
+ "hayashi": {
+  "files": [
+   "hayashi.m4a"
+  ],
+  "sec": 1.6,
+  "lumina": [
+   "custom:hayashi"
+  ],
+  "note": "one bar: taiko, shime drum, kane gong, bamboo flute",
+  "peakDb": -3,
+  "rmsDb": -16.3,
+  "gain": 0.65
+ },
+ "hayashi_brass": {
+  "files": [
+   "hayashi_brass.m4a"
+  ],
+  "sec": 1.6,
+  "lumina": [
+   "custom:hayashiBrass"
+  ],
+  "note": "one bar: snare march with trumpet and low brass",
+  "peakDb": -2.9,
+  "rmsDb": -17.5,
+  "gain": 0.75
+ },
+ "cheer": {
+  "files": [
+   "cheer-1.m4a",
+   "cheer-2.m4a",
+   "cheer-3.m4a"
+  ],
+  "sec": 1.385,
+  "lumina": [
+   "custom:cheer"
+  ],
+  "note": "small crowd applause with a few shouts",
+  "peakDb": -2.5,
+  "rmsDb": -20.5,
+  "gain": 1.06
+ },
+ "firework": {
+  "files": [
+   "firework-1.m4a",
+   "firework-2.m4a",
+   "firework-3.m4a"
+  ],
+  "sec": 1.179,
+  "lumina": [
+   "flight-airburst-open-sky",
+   "arcade-cracker-pop"
+  ],
+  "note": "air burst with trailing crackle pops",
+  "peakDb": -2.8,
+  "rmsDb": -20.4,
+  "gain": 1.05
+ },
+ "launch": {
+  "files": [
+   "launch.m4a"
+  ],
+  "sec": 3.793,
+  "lumina": [
+   "distant-blast-roll",
+   "rocket-launch-whoosh"
+  ],
+  "note": "rocket rumble swelling up then fading",
+  "peakDb": -3,
+  "rmsDb": -19.3,
+  "gain": 0.92
+ },
+ "caravan": {
+  "files": [
+   "caravan.m4a"
+  ],
+  "sec": 1.153,
+  "lumina": [
+   "goat-bell-swings-as-it-turns",
+   "hoof-shift-straw",
+   "harness-strap-pulled-through-ring"
+  ],
+  "note": "goat bell with hoof shuffles and harness",
+  "peakDb": -2.8,
+  "rmsDb": -25.2,
+  "gain": 1.25
+ },
+ "rainbow": {
+  "files": [
+   "rainbow.m4a"
+  ],
+  "sec": 2.181,
+  "lumina": [
+   "custom:rainbow"
+  ],
+  "note": "ascending soft bell glissando with shimmer",
+  "peakDb": -3.1,
+  "rmsDb": -18,
+  "gain": 0.79
+ },
+ "dawn": {
+  "files": [
+   "dawn.m4a"
+  ],
+  "sec": 2.711,
+  "lumina": [
+   "rooster-crow",
+   "robin-song"
+  ],
+  "note": "rooster crow then robin song",
+  "peakDb": -3,
+  "rmsDb": -15.3,
+  "gain": 0.58
+ },
+ "dusk_drum": {
+  "files": [
+   "dusk_drum.m4a"
+  ],
+  "sec": 2.19,
+  "lumina": [
+   "custom:duskDrum"
+  ],
+  "note": "three slow low drum hits",
+  "peakDb": -3,
+  "rmsDb": -15.4,
+  "gain": 0.59
+ },
+ "dusk_bell": {
+  "files": [
+   "dusk_bell.m4a"
+  ],
+  "sec": 3.154,
+  "lumina": [
+   "custom:duskBell"
+  ],
+  "note": "single low church-type bell toll",
+  "peakDb": -3,
+  "rmsDb": -15.3,
+  "gain": 0.58
+ },
+ "dusk_clock": {
+  "files": [
+   "dusk_clock.m4a"
+  ],
+  "sec": 3.174,
+  "lumina": [
+   "custom:duskClock"
+  ],
+  "note": "four-note clock tower chime",
+  "peakDb": -3,
+  "rmsDb": -16.1,
+  "gain": 0.64
+ },
+ "visit": {
+  "files": [
+   "visit.m4a"
+  ],
+  "sec": 1.297,
+  "lumina": [
+   "custom:visit"
+  ],
+  "note": "two small soft bells",
+  "peakDb": -2.8,
+  "rmsDb": -14.3,
+  "gain": 0.52
+ },
+ "thunder": {
+  "files": [
+   "thunder-1.m4a",
+   "thunder-2.m4a"
+  ],
+  "sec": 3.328,
+  "lumina": [
+   "thunder-over-a-flat-salt-pan-sharp-clap-and-return",
+   "thunder-on-an-exposed-alpine-spur-sharp-clap-and-return"
+  ],
+  "note": "sharp clap with rolling return",
+  "peakDb": -2.9,
+  "rmsDb": -21.6,
+  "gain": 1.2
+ },
+ "zap": {
+  "files": [
+   "zap.m4a"
+  ],
+  "sec": 1.093,
+  "lumina": [
+   "close-lightning-thunder"
+  ],
+  "note": "close lightning crack",
+  "peakDb": -3.3,
+  "rmsDb": -17,
+  "gain": 0.71
+ },
+ "splash": {
+  "files": [
+   "splash.m4a"
+  ],
+  "sec": 1.176,
+  "lumina": [
+   "dive-breaks-the-surface"
+  ],
+  "note": "body entering water",
+  "peakDb": -2.5,
+  "rmsDb": -25.6,
+  "gain": 1.25
+ },
+ "firebell": {
+  "files": [
+   "firebell.m4a"
+  ],
+  "sec": 1.147,
+  "lumina": [
+   "mechanical-warning-bell-sharp-trip"
+  ],
+  "note": "mechanical alarm bell ringing",
+  "peakDb": -2.9,
+  "rmsDb": -20,
+  "gain": 1.0
+ },
+ "crackle": {
+  "files": [
+   "crackle-1.m4a",
+   "crackle-2.m4a"
+  ],
+  "sec": 0.997,
+  "lumina": [
+   "campfire-crackle-loop"
+  ],
+  "note": "campfire crackle burst",
+  "peakDb": -2.9,
+  "rmsDb": -14.5,
+  "gain": 0.53
+ },
+ "douse": {
+  "files": [
+   "douse.m4a"
+  ],
+  "sec": 1.298,
+  "lumina": [
+   "water-hissing-on-stove-coals-fire-settling"
+  ],
+  "note": "water hissing on hot coals",
+  "peakDb": -3,
+  "rmsDb": -15.5,
+  "gain": 0.6
+ },
+ "horn": {
+  "files": [
+   "horn.m4a"
+  ],
+  "sec": 2.195,
+  "lumina": [
+   "custom:horn"
+  ],
+  "note": "low war horn call",
+  "peakDb": -2.9,
+  "rmsDb": -14,
+  "gain": 0.5
+ },
+ "drums": {
+  "files": [
+   "drums.m4a"
+  ],
+  "sec": 2,
+  "lumina": [
+   "custom:warDrums"
+  ],
+  "note": "one bar of low war drums",
+  "peakDb": -3,
+  "rmsDb": -15,
+  "gain": 0.56
+ },
+ "sword": {
+  "files": [
+   "sword-1.m4a",
+   "sword-2.m4a",
+   "sword-3.m4a"
+  ],
+  "sec": 0.495,
+  "lumina": [
+   "light-blade-swish",
+   "steel-parry-and-release",
+   "blade-checks-on-timber",
+   "melee-swing",
+   "flesh-impact"
+  ],
+  "note": "swish into impact (1 steel, 2 timber, 3 flesh)",
+  "peakDb": -1.6,
+  "rmsDb": -24.4,
+  "gain": 1.25
+ },
+ "arrow": {
+  "files": [
+   "arrow-1.m4a",
+   "arrow-2.m4a",
+   "arrow-3.m4a"
+  ],
+  "sec": 0.252,
+  "lumina": [
+   "custom:twang",
+   "staff-sweep"
+  ],
+  "note": "bowstring twang with whoosh",
+  "peakDb": -3,
+  "rmsDb": -18.4,
+  "gain": 0.83
+ },
+ "gun": {
+  "files": [
+   "gun-1.m4a",
+   "gun-2.m4a",
+   "gun-3.m4a"
+  ],
+  "sec": 0.692,
+  "lumina": [
+   "antique-long-rifle-close-dry-report"
+  ],
+  "note": "antique long rifle shot, dry",
+  "peakDb": -3.2,
+  "rmsDb": -21.4,
+  "gain": 1.17
+ },
+ "cannon": {
+  "files": [
+   "cannon-1.m4a",
+   "cannon-2.m4a"
+  ],
+  "sec": 1.18,
+  "lumina": [
+   "compact-blast",
+   "armored-arcade-cannon-low-report-and-hull-ring"
+  ],
+  "note": "heavy blast (1 compact blast, 2 low cannon report)",
+  "peakDb": -2.4,
+  "rmsDb": -24.5,
+  "gain": 1.25
+ },
+ "hit_building": {
+  "files": [
+   "hit_building-1.m4a",
+   "hit_building-2.m4a"
+  ],
+  "sec": 0.772,
+  "lumina": [
+   "wooden-crate-smash",
+   "split-rail-fence-first-piece-gives-way"
+  ],
+  "note": "wood smashing and splintering",
+  "peakDb": -2.9,
+  "rmsDb": -26.2,
+  "gain": 1.25
+ },
+ "fall": {
+  "files": [
+   "fall-1.m4a",
+   "fall-2.m4a"
+  ],
+  "sec": 0.671,
+  "lumina": [
+   "knees-strike-and-hands-catch",
+   "flesh-impact",
+   "canvas-pack-set-on-floor"
+  ],
+  "note": "body thud to the ground",
+  "peakDb": -2.9,
+  "rmsDb": -22.8,
+  "gain": 1.25
+ },
+ "revive": {
+  "files": [
+   "revive.m4a"
+  ],
+  "sec": 0.83,
+  "lumina": [
+   "healing-spell-bloom"
+  ],
+  "note": "soft rising healing bloom",
+  "peakDb": -3,
+  "rmsDb": -16.5,
+  "gain": 0.67
+ },
+ "unit_select": {
+  "files": [
+   "unit_select.m4a"
+  ],
+  "sec": 0.26,
+  "lumina": [
+   "light-scout-armor-plate-rustle"
+  ],
+  "note": "short armor/leather rustle",
+  "peakDb": -2.9,
+  "rmsDb": -20.1,
+  "gain": 1.01
+ },
+ "unit_move": {
+  "files": [
+   "unit_move.m4a"
+  ],
+  "sec": 0.396,
+  "lumina": [
+   "grass-footstep"
+  ],
+  "note": "two quick steps on grass",
+  "peakDb": -3,
+  "rmsDb": -21.8,
+  "gain": 1.23
+ },
+ "train": {
+  "files": [
+   "train.m4a"
+  ],
+  "sec": 0.828,
+  "lumina": [
+   "belt-buckle-under-tension",
+   "light-blade-swish",
+   "steel-parry-and-release"
+  ],
+  "note": "buckle cinch, blade swish and light steel ring",
+  "peakDb": -3.2,
+  "rmsDb": -27.4,
+  "gain": 1.25
+ },
+ "camp_spawn": {
+  "files": [
+   "camp_spawn.m4a"
+  ],
+  "sec": 1.649,
+  "lumina": [
+   "custom:taiko",
+   "custom:hornFar"
+  ],
+  "note": "two low drum hits with distant horn",
+  "peakDb": -3,
+  "rmsDb": -15.5,
+  "gain": 0.6
+ },
+ "camp_destroyed": {
+  "files": [
+   "camp_destroyed.m4a"
+  ],
+  "sec": 1.832,
+  "lumina": [
+   "wooden-gate-collapse",
+   "masonry-rubble-settling",
+   "custom:victoryHit"
+  ],
+  "note": "wood collapse then drum-and-brass victory hit",
+  "peakDb": -3.4,
+  "rmsDb": -21.4,
+  "gain": 1.17
+ },
+ "chirp": {
+  "files": [
+   "chirp-1.m4a",
+   "chirp-2.m4a",
+   "chirp-3.m4a"
+  ],
+  "sec": 0.96,
+  "lumina": [
+   "house-sparrow-contact-call",
+   "sparrow-chirps",
+   "robin-song"
+  ],
+  "note": "sparrow / robin chirps",
+  "peakDb": -3,
+  "rmsDb": -19.6,
+  "gain": 0.95
+ },
+ "cricket": {
+  "files": [
+   "cricket.m4a"
+  ],
+  "sec": 1.6,
+  "lumina": [
+   "crickets-under-the-garden-gate"
+  ],
+  "note": "cricket chirps",
+  "peakDb": -3,
+  "rmsDb": -19.3,
+  "gain": 0.92
+ },
+ "cicada": {
+  "files": [
+   "cicada.m4a"
+  ],
+  "sec": 2.13,
+  "lumina": [
+   "custom:cicada"
+  ],
+  "note": "cicada buzz swell",
+  "peakDb": -3.4,
+  "rmsDb": -22.5,
+  "gain": 1.25
+ },
+ "gust": {
+  "files": [
+   "gust.m4a"
+  ],
+  "sec": 2.196,
+  "lumina": [
+   "gusts-pushing-through-dry-maize-gust-front-arriving"
+  ],
+  "note": "gust of wind through dry stalks",
+  "peakDb": -2.9,
+  "rmsDb": -16.7,
+  "gain": 0.68
+ },
+ "bark": {
+  "files": [
+   "bark-1.m4a",
+   "bark-2.m4a"
+  ],
+  "sec": 0.811,
+  "lumina": [
+   "dog-double-bark"
+  ],
+  "note": "dog double bark",
+  "peakDb": -2.8,
+  "rmsDb": -15.2,
+  "gain": 0.58
+ },
+ "hammer": {
+  "files": [
+   "hammer-1.m4a",
+   "hammer-2.m4a"
+  ],
+  "sec": 0.778,
+  "lumina": [
+   "blacksmith-anvil-strike",
+   "chisel-tapping-soft-wood"
+  ],
+  "note": "distant anvil strike / chisel taps",
+  "peakDb": -2.9,
+  "rmsDb": -23.1,
+  "gain": 1.25
+ },
+ "rooster": {
+  "files": [
+   "rooster.m4a"
+  ],
+  "sec": 2.036,
+  "lumina": [
+   "rooster-crow"
+  ],
+  "note": "rooster crow",
+  "peakDb": -3.1,
+  "rmsDb": -14.7,
+  "gain": 0.54
+ },
+ "windchime": {
+  "files": [
+   "windchime.m4a"
+  ],
+  "sec": 2.392,
+  "lumina": [
+   "custom:windchime"
+  ],
+  "note": "wind chime cluster",
+  "peakDb": -3,
+  "rmsDb": -17.3,
+  "gain": 0.73
+ },
+ "honk": {
+  "files": [
+   "honk.m4a"
+  ],
+  "sec": 0.369,
+  "lumina": [
+   "compact-car-horn"
+  ],
+  "note": "compact car horn",
+  "peakDb": -2.8,
+  "rmsDb": -22.6,
+  "gain": 1.25
+ },
+ "bikebell": {
+  "files": [
+   "bikebell.m4a"
+  ],
+  "sec": 0.55,
+  "lumina": [
+   "desk-telephone-bell-ring"
+  ],
+  "note": "mechanical bell trill (pitched-up desk bell)",
+  "peakDb": -3.3,
+  "rmsDb": -16.6,
+  "gain": 0.68
+ },
+ "blip": {
+  "files": [
+   "blip.m4a"
+  ],
+  "sec": 0.348,
+  "lumina": [
+   "device-connect-beep"
+  ],
+  "note": "device connect beep",
+  "peakDb": -2.8,
+  "rmsDb": -12,
+  "gain": 0.45
+ }
+}

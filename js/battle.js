@@ -1,6 +1,6 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
-import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, RAID, DIFFS, RES_KEYS } from './data.js';
-import { recalc, log, terrR, canAfford, season } from './sim.js';
+import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, DIFFS, RES_KEYS } from './data.js';
+import { recalc, log, terrR, inTerr, canAfford, season } from './sim.js';
 
 const rnd = Math.random;
 const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -32,7 +32,10 @@ export function init(s) {
   s.uid ||= 1;
   s.units ||= [];
   s.foes ||= [];
-  s.raid ||= { n: 0, at: RAID.first };
+  s.raid ||= { n: 0 };
+  delete s.raid.plan; s.raid.n ||= 0; s.raid.live = !!s.foes.length;
+  s.camps ||= [];
+  s.campIn ??= Math.max(20, CAMP.first - (s.tick || 0));
   if (!s.units.some((u) => u.type === 'hero')) s.units.push({ uid: s.uid++, type: 'hero', x: s.cx + 0.5, y: s.cy + 1.45, hp: heroHp(s.era) });
   recalc(s);
 }
@@ -41,7 +44,8 @@ export function init(s) {
 export const army = (s) => s.units.filter((u) => u.type !== 'hero');
 export function trainInfo(s) {
   const type = UNIT_OF_ERA[s.era], def = UNITS[type], n = army(s).length;
-  return { type, def, n, cap: s.st.ucap, ok: n < s.st.ucap && canAfford(s, def.cost), full: n >= s.st.ucap };
+  const noWork = s.st.free < 1;
+  return { type, def, n, cap: s.st.ucap, noWork, ok: n < s.st.ucap && !noWork && canAfford(s, def.cost), full: n >= s.st.ucap };
 }
 /** (x,y) の建物（兵舎・城・集落）のそばに兵を1体出す */
 export function train(s, x, y) {
@@ -122,49 +126,83 @@ function field(s) {
   return d;
 }
 
-// ---------- 侵攻 ----------
+// ---------- 敵の拠点 ----------
+// 拠点は領土の外にできて、壊されるまで敵を送り続ける。放っておくほど強くなる（lv）。
 const wealth = (s) => { let a = 0, n = 0; for (const r of RES_KEYS) if (r !== 'know') { a += Math.min(1, s.res[r] / Math.max(1, s.st.store)); n++; } return a / n; };
-function plan(s) {
-  const era = s.era, r = s.raid, d = field(s), R = terrR(s) + 2.5;
-  // 領土の少し外で、集落まで歩いて来られる場所を探す
-  let spot = null;
-  for (let k = 0; k < 60 && !spot; k++) {
-    const a = rnd() * 6.283, x = Math.round(s.cx + Math.cos(a) * R), y = Math.round(s.cy + Math.sin(a) * R);
-    if (passable(s, x, y) && !s.b[y * s.w + x] && d[y * s.w + x] < 1e8) spot = { x, y };
+export const campMaxHp = (era) => Math.round(CAMP.hp * Math.pow(era + 1, 2.3));
+export const campLv = (s, c) => Math.min(CAMP.maxLv, Math.floor((s.tick - c.born) / CAMP.grow));
+const campCap = (s) => CAMP.max[s.era] + (s.diff === 2 ? 1 : 0);
+function newCamp(s) {
+  const d = field(s);
+  for (let k = 0; k < 80; k++) {
+    const a = rnd() * 6.283, R = terrR(s) + 2.5 + rnd() * 4.5, x = Math.round(s.cx + Math.cos(a) * R), y = Math.round(s.cy + Math.sin(a) * R);
+    if (x < 1 || y < 1 || x >= s.w - 1 || y >= s.h - 1) continue;
+    const i = y * s.w + x;
+    if (!passable(s, x, y) || s.b[i] || s.terrain[i] === T.WATER || d[i] > 1e8) continue;
+    if (s.camps.some((c) => Math.hypot(c.x - x, c.y - y) < 6)) continue;
+    const max = campMaxHp(s.era);
+    const c = { uid: s.uid++, x, y, tier: CAMP.tier[s.era], era: s.era, hp: max, max, born: s.tick, cd: s.camps.length || s.raid.n ? CAMP.wave * 0.5 : 8, guard: 0 };
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = (y + dy) * s.w + x + dx; if (s.terrain[j] === T.FOREST && !s.b[j]) { s.terrain[j] = T.GRASS; s.mapVer++; } }   /* 森を切り開いて陣取る */
+    s.camps.push(c);
+    events.push({ t: 'camp', x, y });
+    log(s, '☠️', '敵の拠点ができた', 'bad');
+    return c;
   }
-  if (!spot) { r.at = s.tick + 60; return; }
-  const w = wealth(s), diff = [0.7, 1, 1.4][s.diff] ?? 1;
-  const n = Math.max(2, Math.min(36, Math.round((2.5 + r.n * 1.1 + era * 1.4) * diff * (1 + w * 0.6))));
-  const kinds = FOES_OF_ERA[era], list = [];
-  for (let k = 0; k < n; k++) {
-    let id = kinds[Math.floor(rnd() * kinds.length)];
-    if (id === 'ram' && (list.filter((q) => q === 'ram').length >= 1 + Math.floor(n / 8) || k < 2)) id = kinds[0];
-    list.push(id);
-  }
-  if (r.n === 0) { list.length = 0; list.push(kinds[0], kinds[0]); }   // 初回は小手調べ
-  r.plan = { x: spot.x, y: spot.y, list, total: list.length, rich: w > 0.6 };
-  events.push({ t: 'warn', x: spot.x, y: spot.y });
-  log(s, '⚔️', `敵が近づいている（${list.length}）`, 'bad');
-}
-function spawn(s) {
-  const r = s.raid, p = r.plan, id = p.list.pop(), def = FOES[id], k = 1 + r.n * 0.05;
-  s.foes.push({ uid: s.uid++, type: id, x: p.x + 0.5 + (rnd() - 0.5) * 0.8, y: p.y + 0.5 + (rnd() - 0.5) * 0.8, hp: def.hp * k * (p.ambush ? 0.6 : 1), max: def.hp * k, cd: rnd() + (p.ambush ? 6 : 0), lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 });
-}
-function endRaid(s) {
-  const r = s.raid, win = !r.fled;
-  const gold = Math.round(8 * Math.pow(s.era + 1, 2.2) * (r.killed || 0) * 0.5 * (r.plan.ambush ? 1.5 : 1));
-  if (r.killed) s.res.gold += gold;
-  log(s, win ? '🛡️' : '💢', win ? `侵攻を退けた 💰+${gold}` : `略奪された（${r.fled}）`, win ? 'good' : 'bad');
-  events.push({ t: 'end', win });
-  s.raidsWon = (s.raidsWon || 0) + (win ? 1 : 0);
-  s.raid = { n: r.n + 1, at: s.tick + RAID.every[0] + Math.floor(rnd() * (RAID.every[1] - RAID.every[0])) };
-}
-export function raidInfo(s) {
-  const r = s.raid;
-  if (!r) return null;
-  if (r.live) return { live: true, left: s.foes.length + r.plan.list.length, total: r.plan.total, x: r.plan.x, y: r.plan.y };
-  if (r.plan) return { live: false, in: Math.max(0, r.at - s.tick), total: r.plan.total, kinds: [...new Set(r.plan.list)], rich: r.plan.rich, x: r.plan.x, y: r.plan.y };
   return null;
+}
+function spawnFoe(s, c, lv, slow) {
+  const kinds = FOES_OF_ERA[s.era];
+  let id = kinds[Math.floor(rnd() * kinds.length)];
+  if (id === 'ram' && (lv < 2 || s.foes.filter((f) => f.type === 'ram').length >= 2)) id = kinds[0];
+  if (!s.raid.n && !lv && s.era === 0) id = kinds[0];   // 最初の拠点は狼だけ
+  const def = FOES[id], k = 1 + lv * 0.12 + s.raid.n * 0.03;
+  s.foes.push({ uid: s.uid++, type: id, camp: c.uid, x: c.x + 0.5 + (rnd() - 0.5) * 0.9, y: c.y + 0.5 + (rnd() - 0.5) * 0.9, hp: def.hp * k, max: def.hp * k, cd: rnd() + (slow || 0), lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 });
+}
+function camps(s, dt) {
+  s.campIn -= dt;
+  if (s.campIn <= 0) {
+    if (s.camps.length < campCap(s) && newCamp(s)) s.campIn = CAMP.every[0] + rnd() * (CAMP.every[1] - CAMP.every[0]);
+    else s.campIn = 20;
+  }
+  const diff = [0.7, 1, 1.35][s.diff] ?? 1, rich = wealth(s) > 0.6 ? 1 : 0;
+  for (const c of s.camps) {
+    const lv = campLv(s, c), mine = s.foes.filter((f) => f.camp === c.uid).length;
+    c.guard = Math.max(0, c.guard - dt);
+    // 兵が近づくと、守りの敵が飛び出してくる
+    const near = s.units.some((u) => !u.down && Math.hypot(u.x - c.x - 0.5, u.y - c.y - 0.5) <= 3.2);
+    c.alert = near;
+    if (near && c.guard <= 0 && mine < CAMP.alive) { c.guard = CAMP.guardEvery; const n = Math.max(1, Math.round((1 + lv * 0.6 + s.era * 0.25) * diff)); for (let k = 0; k < n; k++) spawnFoe(s, c, lv); events.push({ t: 'wave', x: c.x, y: c.y, n, guard: true }); }
+    c.cd -= dt;
+    if (c.cd > 0) continue;
+    c.cd = CAMP.wave * (0.85 + rnd() * 0.3);
+    const n = Math.min(CAMP.alive - mine, Math.max(1, Math.round((CAMP.squad[0] + lv * CAMP.squad[1] + s.era * CAMP.squad[2] + rich) * diff)));
+    if (n <= 0) continue;
+    for (let k = 0; k < n; k++) spawnFoe(s, c, lv, k * 0.25);
+    events.push({ t: 'wave', x: c.x, y: c.y, n });
+  }
+}
+function hurtCamp(s, c, dmg) {
+  if (c.dead) return;
+  c.hp -= dmg; c.hit = s.tick;
+  if (c.hp > 0) return;
+  c.dead = true;
+  const lv = campLv(s, c), gold = Math.round(CAMP.gold * Math.pow(c.era + 1, 2.2) * (1 + lv * 0.35));
+  s.res.gold += gold;
+  s.raid.n++; s.raidsWon = (s.raidsWon || 0) + 1;
+  // 拠点を失った敵は逃げ散る
+  for (const f of s.foes) if (f.camp === c.uid) { f.rout = true; }
+  log(s, '🛡️', `敵の拠点を壊した 💰+${gold}`, 'good');
+  events.push({ t: 'campDown', x: c.x, y: c.y, tier: c.tier, gold });
+  s.campIn = Math.max(s.campIn, CAMP.every[0] * 0.6);
+}
+/** 表示用：拠点と敵の数、集落にいちばん近い拠点 */
+export function raidInfo(s) {
+  const cs = s.camps || [];
+  if (!cs.length && !s.foes?.length) return null;
+  let near = null, bd = 1e9;
+  for (const c of cs) { const d = Math.hypot(c.x - s.cx, c.y - s.cy); if (d < bd) { bd = d; near = c; } }
+  const f = s.foes[0];
+  return { camps: cs, foes: s.foes.length, live: s.foes.length > 0, x: near ? near.x : Math.floor(f.x), y: near ? near.y : Math.floor(f.y), near };
 }
 
 // ---------- 戦い ----------
@@ -257,6 +295,7 @@ function hurtBld(s, i, dmg, burn) {
   b.hit = s.tick;
   if (b.hp > 0) return;
   s.b[i] = null;
+  if (!burn && def.housing && s.pop > 3) s.pop = Math.max(3, s.pop - Math.ceil(def.housing * 0.5));   /* 家を壊されると、住んでいた人の半分を失う */
   events.push({ t: 'raze', x: i % s.w, y: (i / s.w) | 0, id: b.id, burn: !!burn });
   log(s, '🔥', `${def.name} が${burn ? '焼け落ちた' : '壊された'}`, 'bad');
   recalc(s);
@@ -266,10 +305,11 @@ function hurtBld(s, i, dmg, burn) {
 function loot(s, f) {
   for (const r of RES_KEYS) if (r !== 'know') s.res[r] -= Math.min(s.res[r], Math.max(1, s.res[r] * 0.02));
   f.loot++;
-  if (f.loot % 3 === 0 && s.pop > 3) s.pop--;
+  f.cd = Math.max(f.cd, CAMP.lootCd);                         // 奪うのには手間がかかる
+  if (f.loot % CAMP.lootKill === 0 && s.pop > 0) s.pop -= 1;   // 追い払わないかぎり、人がさらわれ続ける
   events.push({ t: 'loot', x: s.cx, y: s.cy });
-  if (f.loot >= 6) { f.dead = true; f.fled = true; s.raid.fled = (s.raid.fled || 0) + 1; }
 }
+const nearCamp = (s, x, y, r) => { let best = null, bd = r; for (const c of s.camps) { if (c.dead) continue; const d = Math.hypot(c.x + 0.5 - x, c.y + 0.5 - y); if (d < bd) { bd = d; best = c; } } return best; };
 const nearest = (list, x, y, r, skip) => {
   let best = null, bd = r;
   for (const o of list) {
@@ -306,21 +346,9 @@ function towers(s) {
 export function step(s, dt) {
   if (!s.units) init(s);
   const r = s.raid, hero = s.units.find((u) => u.type === 'hero');
-  // 侵攻の予告 → 開始 → 終了
-  if (!r.live && !r.plan && s.tick >= r.at - RAID.warn) plan(s);
-  if (!r.live && r.plan && s.tick < r.at) {
-    // 奇襲：予告のうちに兵が野営地へ踏み込むと、敵は支度の整わないまま（6割の数で）戦いになる
-    const u = s.units.find((q) => !q.down && Math.hypot(q.x - r.plan.x - 0.5, q.y - r.plan.y - 0.5) <= 3);
-    if (u) {
-      r.plan.list.length = Math.max(1, Math.ceil(r.plan.list.length * 0.5));
-      r.plan.total = r.plan.list.length; r.plan.ambush = true; r.at = s.tick;
-      log(s, '🗡️', `奇襲！ 敵は ${r.plan.total} に減り、手負いで出遅れる`, 'good');
-      events.push({ t: 'ambush' });
-    }
-  }
-  if (!r.live && r.plan && s.tick >= r.at) { r.live = true; r.gap = 0; r.killed = 0; r.fled = 0; events.push({ t: 'start' }); }
-  if (r.live && r.plan.list.length) { r.gap -= dt; if (r.gap <= 0) { spawn(s); r.gap = 0.45 + rnd() * 0.5; } }
-  if (r.live && !r.plan.list.length && !s.foes.length) endRaid(s);
+  camps(s, dt);
+  const live = s.foes.some((f) => !f.rout && inTerr(s, Math.floor(f.x), Math.floor(f.y)));   /* 領土に踏み込まれている間が「戦い」 */
+  if (live !== !!r.live) { r.live = live; events.push({ t: live ? 'start' : 'end', win: true }); }
 
   const weak = s.unpaid ? 0.5 : 1;
   const lead = (x, y) => (hero && !hero.down && Math.hypot(hero.x - x, hero.y - y) <= 2.2 ? 1.3 : 1);
@@ -338,7 +366,9 @@ export function step(s, dt) {
       if (walk(s, u, u.path[0][0], u.path[0][1], def.sp, dt)) u.path.shift();
       continue;
     }
-    const f = nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8));
+    let f = nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8));
+    let camp = null;
+    if (!f) { camp = nearCamp(s, u.x, u.y, Math.max(3, def.r + 0.8)); if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 }; }
     if (!f) {
       // 平時の見回り：兵は持ち場（最後に止まった場所）のまわりを、ときどき歩いて回る
       if (!calm || u.type === 'hero') { u.pat = null; continue; }
@@ -355,13 +385,13 @@ export function step(s, dt) {
     u.pat = null;
     const d = Math.hypot(f.x - u.x, f.y - u.y);
     u.a = Math.atan2(f.x - u.x, f.y - u.y);
-    if (d > def.r) { u.act = 'walk'; walk(s, u, f.x, f.y, def.sp, dt); continue; }
+    if (d > def.r + (camp ? 0.45 : 0)) { u.act = 'walk'; walk(s, u, f.x, f.y, def.sp, dt); continue; }
     u.act = 'attack';
     if (u.cd <= 0) {
       u.cd = def.cd;
       const dmg = (u.type === 'hero' ? heroDmg(s.era) : def.dmg * lead(u.x, u.y)) * weak;
-      hurtFoe(s, f, dmg);
-      events.push({ t: 'shot', kind: def.shot || 'melee', x: u.x, y: u.y, tx: f.x, ty: f.y, h: 0.12 });
+      if (camp) hurtCamp(s, camp, dmg); else hurtFoe(s, f, dmg);
+      events.push({ t: 'shot', kind: def.shot || 'melee', x: u.x, y: u.y, tx: f.x, ty: f.y, h: 0.12, camp: !!camp });
     }
   }
 
@@ -373,6 +403,7 @@ export function step(s, dt) {
     f.fly = def.fly;
     f.cd = Math.max(0, f.cd - dt);
     f.act = 'walk';
+    if (f.rout) { const dx = f.x - s.cx - 0.5, dy = f.y - s.cy - 0.5, d = Math.hypot(dx, dy) || 1; f.fly = true; walk(s, f, f.x + dx / d * 3, f.y + dy / d * 3, def.sp * 1.5, dt); f.fly = def.fly; f.rt = (f.rt || 0) + dt; if (f.rt > 7 || f.x < 0.5 || f.y < 0.5 || f.x > s.w - 0.5 || f.y > s.h - 0.5) f.dead = true; continue; }
     // 近くの兵を優先して襲う
     const u = nearest(s.units, f.x, f.y, Math.max(1.5, def.r));
     if (u) {
@@ -433,5 +464,6 @@ export function step(s, dt) {
   }
   fires(s, dt);
   if (s.foes.some((f) => f.dead)) s.foes = s.foes.filter((f) => !f.dead);
+  if (s.camps.some((c) => c.dead)) { s.camps = s.camps.filter((c) => !c.dead); FIELD.delete(s); }
   if (s.units.some((u) => u.dead)) { s.units = s.units.filter((u) => !u.dead); recalc(s); }
 }

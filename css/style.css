@@ -388,3 +388,7 @@ body.cine #btnHeat { display: none; }
 /* 時代の絵が出ている間：まわりの表示を薄くする（絵・時代名・独白に、資源や通知の文字を重ねない） */
 #top, #side, #toasts, #army, #crisis, #raid, #info, #coach, #raidArrow { transition: opacity 0.35s; }
 body.flashing #top, body.flashing #side, body.flashing #toasts, body.flashing #army, body.flashing #crisis, body.flashing #raid, body.flashing #info, body.flashing #coach, body.flashing #raidArrow { opacity: 0.08; }
+
+/* 敵の拠点の帯：いちばん近い拠点の耐久 */
+#raid .hpbar { display: inline-block; width: 54px; height: 6px; border-radius: 3px; background: rgba(0,0,0,0.45); overflow: hidden; vertical-align: middle; }
+#raid .hpbar i { display: block; height: 100%; background: #ff5a5a; }

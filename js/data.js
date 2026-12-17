@@ -135,6 +135,9 @@ export const FOES = {
 export const FOES_OF_ERA = [['wolf', 'raider'], ['raider', 'raider_spear'], ['raider_spear', 'horseman', 'ram'], ['horseman', 'brigand', 'ram'], ['brigand', 'brigand', 'ram'], ['rebel', 'armored'], ['armored', 'drone'], ['drone', 'warmech']];
 // 侵攻の間隔（秒）と、最初の侵攻まで
 export const RAID = { first: 170, every: [150, 210], warn: 45 };
+// 敵の拠点：first 最初にできるまで / every 次ができるまで / max 時代ごとの同時数 / wave 敵を送り出す間隔
+// squad [基本, 拠点の強さ1段あたり, 時代1つあたり] / grow 強さが1段上がる秒数 / alive 拠点1つが同時に出しておける敵の数
+export const CAMP = { first: 120, every: [70, 110], max: [1, 1, 2, 2, 2, 3, 3, 3], tier: [0, 1, 2, 2, 3, 3, 4, 4], wave: 32, squad: [1.3, 0.7, 0.35], grow: 110, maxLv: 5, alive: 12, hp: 240, gold: 22, guardEvery: 14, lootCd: 2.4, lootKill: 3 };
 // 数値の説明（カーソルを合わせると出る）
 // 季節：35秒（5年）ごとに移る。畑と採集の産出が変わる
 export const SEASONS = [
@@ -148,7 +151,7 @@ export const TIPS = {
   range: '塔の射程。山のとなりは高台になり +0.8（2つまで）。まわりに森が残っていると見通しが悪く -0.3 ずつ（4つまで）。',
   season: '季節は5年ごとに移る。畑と採集所の産出は 春+10% / 秋+30% / 冬-40%。秋の入りに食料が上限の7割以上あると収穫祭（秋のあいだ幸福+10）、足りないと-5。冬に備えて食料を蓄えるか、漁や牧畜など季節に左右されない食料を持とう。',
   pop: '人口 / 住める人数。住居を増やすと人が増える。',
-  work: '働いている人 / 必要な人手。足りないと建物の産出が落ちる。',
+  work: '手の空いている働き手 / 人口。建物と兵は働き手を使う。足りないと建てられない。家を建てて人口を増やす。',
   idle: '手の空いている人。働く建物を増やせる。',
   happy: '幸福。高いと産出と人口の伸びが上がる。文化施設で上げ、煙や住宅不足で下がる。',
   defense: '守りの固さ。大侵攻などの災厄に耐える力。兵舎・城・塔で上がる。',
@@ -160,7 +163,7 @@ export const TIPS = {
 };
 export const SHIP = { name: '時空船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 20000, metal: 5000, know: 30000 }, time: 45, techs: ['rocketry', 'lifesupport'] };
 
-export const WORK_ORDER = ['food', 'infra', 'material', 'economy', 'culture', 'wonder', 'house'];
+export const WORK_ORDER = ['food', 'infra', 'logi', 'material', 'economy', 'culture', 'wonder', 'house'];
 export const CATS = {
   house: { name: '住居', icon: '🏠' },
   food: { name: '食料', icon: '🍖' },
@@ -219,11 +222,11 @@ export const BUILDINGS = {
   spacecenter: { name: '宇宙センター', icon: '🛰️', cat: 'infra', era: 7, tech: 'rocketry', cost: { stone: 2000, metal: 2500, gold: 10000 }, workers: 80, power: -60, prod: { know: 100 }, unique: true },
 
   // 防御塔・壁（敵の侵攻を止める。tw: 射程・威力・間隔・弾 / hp: 耐久 / keep: 毎秒の維持費）
-  watchtower: { name: '見張り台', icon: '🏹', cat: 'infra', era: 0, tech: 'hunting', cost: { wood: 30 }, defense: 3, hp: 120, tw: { r: 2.6, dmg: 6, cd: 1.1, shot: 'arrow' }, up: 'stonetower', tip: '近づく敵を弓で撃つ。' },
-  stonetower: { name: '石の塔', icon: '🗼', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 150, metal: 30 }, defense: 10, hp: 500, keep: { gold: 0.1 }, tw: { r: 3.2, dmg: 22, cd: 1.3, shot: 'bolt' }, up: 'cannontower', tip: '射程の長い弩で撃つ。' },
-  cannontower: { name: '砲台', icon: '💣', cat: 'infra', era: 3, tech: 'navigation', cost: { stone: 250, metal: 120, gold: 150 }, defense: 20, hp: 1100, keep: { gold: 0.3 }, tw: { r: 3.6, dmg: 70, cd: 2.2, shot: 'ball', splash: 0.9 }, up: 'turret', tip: '着弾の周りも巻き込む。' },
-  turret: { name: '機銃塔', icon: '🔫', cat: 'infra', era: 5, tech: 'massprod', cost: { metal: 500, gold: 600 }, defense: 40, hp: 2600, keep: { gold: 1 }, power: -3, tw: { r: 4, dmg: 45, cd: 0.25, shot: 'bullet' }, up: 'lasertower', tip: '連射で群れを止める。電力が要る。' },
-  lasertower: { name: 'レーザー塔', icon: '🔆', cat: 'infra', era: 7, tech: 'fusion', cost: { metal: 2000, gold: 5000 }, defense: 100, hp: 7000, keep: { gold: 4 }, power: -15, tw: { r: 5, dmg: 420, cd: 0.8, shot: 'laser' }, tip: '長射程・高威力。電力が要る。' },
+  watchtower: { name: '見張り台', icon: '🏹', cat: 'infra', era: 0, tech: 'hunting', workers: 1, cost: { wood: 30 }, defense: 3, hp: 120, tw: { r: 2.6, dmg: 6, cd: 1.1, shot: 'arrow' }, up: 'stonetower', tip: '近づく敵を弓で撃つ。' },
+  stonetower: { name: '石の塔', icon: '🗼', cat: 'infra', era: 2, tech: 'castle', workers: 2, cost: { stone: 150, metal: 30 }, defense: 10, hp: 500, keep: { gold: 0.1 }, tw: { r: 3.2, dmg: 22, cd: 1.3, shot: 'bolt' }, up: 'cannontower', tip: '射程の長い弩で撃つ。' },
+  cannontower: { name: '砲台', icon: '💣', cat: 'infra', era: 3, tech: 'navigation', workers: 3, cost: { stone: 250, metal: 120, gold: 150 }, defense: 20, hp: 1100, keep: { gold: 0.3 }, tw: { r: 3.6, dmg: 70, cd: 2.2, shot: 'ball', splash: 0.9 }, up: 'turret', tip: '着弾の周りも巻き込む。' },
+  turret: { name: '機銃塔', icon: '🔫', cat: 'infra', era: 5, tech: 'massprod', workers: 3, cost: { metal: 500, gold: 600 }, defense: 40, hp: 2600, keep: { gold: 1 }, power: -3, tw: { r: 4, dmg: 45, cd: 0.25, shot: 'bullet' }, up: 'lasertower', tip: '連射で群れを止める。電力が要る。' },
+  lasertower: { name: 'レーザー塔', icon: '🔆', cat: 'infra', era: 7, tech: 'fusion', workers: 4, cost: { metal: 2000, gold: 5000 }, defense: 100, hp: 7000, keep: { gold: 4 }, power: -15, tw: { r: 5, dmg: 420, cd: 0.8, shot: 'laser' }, tip: '長射程・高威力。電力が要る。' },
   palisade: { name: '柵', icon: '🪵', cat: 'infra', era: 0, tech: 'tools', cost: { wood: 6 }, hp: 90, wall: true, up: 'stonewall', tip: '敵の足を止める。敵はすき間や道を選んで進む。' },
   gate: { name: '城門', icon: '⛩️', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 60, wood: 30 }, hp: 600, wall: true, gate: true, tip: '道をつないだまま壁を閉じられる。味方と住民は通れ、敵は通れない。' },
   stonewall: { name: '城壁', icon: '🧱', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 25 }, hp: 700, wall: true, defense: 1, tip: '壊されにくい壁。すき間に塔を置いて敵を集める。' },
@@ -232,8 +235,8 @@ export const BUILDINGS = {
   road: { name: '道', icon: '🛣️', cat: 'logi', era: 0, cost: { wood: 2 }, road: true, hp: 9999, tip: '45秒ごとに隊商が来て、道でつながった商いの建物（金を生む建物）に金を落とす。集落から道でつながった建物は産出・収容+15%。道1マスで2軒まで。足りないと混雑して効果が薄れる。兵は道の上を速く進む（敵も）。祝いの行列は道を通り、沿道の家2軒につき幸福+1、焚き火・神殿・劇場・公園・大聖堂は1軒で+2（最大+15）。' },
   well: { name: '井戸', icon: '⛲', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 8, stone: 12 }, well: true, tip: 'まわり2マスの建物を火事から守る。火が移ってこなくなり、出火してもすぐ消える。近くの家は住みやすくなる。' },
   bridge: { name: '橋', icon: '🌉', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 14 }, hp: 9999, road: true, bridge: true, water: true, tip: '水の上に道を通す。対岸を道でつなぐ近道になり、兵も渡れる。ただし敵も渡ってくる。' },
-  storehouse: { name: '貯蔵庫', icon: '📦', cat: 'logi', era: 0, cost: { wood: 25 }, store: 250, up: 'warehouse', tip: '資源の上限を増やす。上限を超えた分は捨てられる。' },
-  warehouse: { name: '倉庫', icon: '🏚️', cat: 'logi', era: 2, tech: 'guilds', cost: { wood: 120, stone: 80 }, store: 1500, keep: { gold: 0.1 }, up: 'depot', tip: '資源の上限を増やす。' },
+  storehouse: { name: '貯蔵庫', icon: '📦', cat: 'logi', era: 0, workers: 1, cost: { wood: 25 }, store: 250, up: 'warehouse', tip: '資源の上限を増やす。上限を超えた分は捨てられる。' },
+  warehouse: { name: '倉庫', icon: '🏚️', cat: 'logi', era: 2, tech: 'guilds', workers: 2, cost: { wood: 120, stone: 80 }, store: 1500, keep: { gold: 0.1 }, up: 'depot', tip: '資源の上限を増やす。' },
   depot: { name: '物流倉庫', icon: '🏗️', cat: 'logi', era: 4, tech: 'steam', cost: { stone: 300, metal: 200 }, store: 8000, keep: { gold: 0.5 }, up: 'vault', tip: '資源の上限を増やす。' },
   vault: { name: '自動倉庫', icon: '🗄️', cat: 'logi', era: 6, tech: 'computer', cost: { metal: 800, gold: 2000 }, store: 40000, keep: { gold: 2 }, power: -5, tip: '資源の上限を増やす。' },
 

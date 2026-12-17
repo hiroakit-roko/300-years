@@ -1,13 +1,18 @@
 // 侵攻と防衛の表示：主人公・兵・敵・弾・体力バー・選択の輪（モデルは war.js）
 import * as THREE from 'three';
 import { createWar } from './war.js';
+import { createCamp, createCampRuin } from './camps.js';
 import { createScene } from './scenes.js';
 import { createActor } from './life.js';
 import { createKeepsake } from './keepsake.js';
 import { BUILDINGS as B, UNITS, FOES } from './data.js';
-import { unitMaxHp, bldMaxHp, raidInfo } from './battle.js';
+import { unitMaxHp, bldMaxHp } from './battle.js';
 
-const SC = 1.5;   // 兵の見やすさ
+const SC = 2.3;   // 兵の見やすさ（建物の間でも目立つ大きさ）
+const CAMP_ID = ['den', 'warcamp', 'fort', 'outpost', 'hive'], CAMP_SC = 1.7;
+// 敵の拠点の目印：足もとの赤い輪と、遠くからでも見える光の柱
+const CAMP_RING = new THREE.RingGeometry(0.78, 0.9, 40).rotateX(-Math.PI / 2);
+const CAMP_BEAM = new THREE.CylinderGeometry(0.05, 0.16, 3.2, 10, 1, true).translate(0, 1.6, 0);
 const BIG = { tank: 1.15, mech: 1.1, ram: 1.15, armored: 1.15, warmech: 1.1, horseman: 1.3 };
 let white = null;
 const tex = () => (white ||= new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)) && ((white.needsUpdate = true), white);
@@ -41,7 +46,7 @@ export class WarView {
     this.props = [];            // { obj, until }
     this.bbars = new Map();     // タイル番号 -> Bar
     this.rings = [];
-    this.ringGeo = new THREE.RingGeometry(0.16, 0.21, 24).rotateX(-Math.PI / 2);
+    this.ringGeo = new THREE.RingGeometry(0.24, 0.31, 28).rotateX(-Math.PI / 2);
     this.ringMat = new THREE.MeshBasicMaterial({ color: '#7dd3ff', transparent: true, opacity: 0.95, depthTest: false });
     this.fire = new Map();      // 塔のタイル番号 -> 発砲の残り時間
     this.t = 0; this.acc = 0;
@@ -56,7 +61,10 @@ export class WarView {
     this.props.length = 0;
     for (const b of this.bbars.values()) b.dispose(this.g);
     this.bbars.clear();
-    if (this.warn) { this.g.remove(this.warn); this.warn = null; }
+    for (const e of (this.camps || new Map()).values()) { this.g.remove(e.obj, e.ring, e.beam); e.bar.dispose(this.g); }
+    this.camps?.clear();
+    for (const r of this.ruins || []) this.g.remove(r.obj);
+    this.ruins = [];
   }
   #make(o, foe) {
     let obj;
@@ -112,12 +120,12 @@ export class WarView {
       // 撃退の直後、兵は跳ねて喜ぶ
       if (this.t < (this.cheerUntil || 0) && !o.down && !foe) obj.position.y = Math.abs(Math.sin(this.t * 9 + o.uid)) * 0.14;
       const max = foe ? o.max : unitMaxHp(s, o), k = o.hp / max;
-      const top = (foe ? (FOES[o.type].fly ? 0.5 : 0.3) : 0.32) * e.sc / SC * 1.5 + (BIG[o.type] ? 0.25 : 0);
+      const top = (foe ? (FOES[o.type].fly ? 0.5 : 0.3) : 0.32) * e.sc + (BIG[o.type] ? 0.25 : 0);
       e.bar.set(x, top, z, k, !o.down && (k < 0.999 || (sel && sel.includes(o.uid))));
     }
   }
   /** 画面上の地点（タイル座標）に近い味方を返す */
-  pickUnit(s, x, y, r = 0.42) {
+  pickUnit(s, x, y, r = 0.6) {
     let best = null, bd = r;
     for (const u of s.units || []) { const d = Math.hypot(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; } }
     return best;
@@ -146,7 +154,12 @@ export class WarView {
   /** battle.js の出来事を画面に反映する */
   event(e, s, ox, oz) {
     const v = this.view;
-    if (e.t === 'end' && e.win) this.cheerUntil = this.t + 6;
+    if (e.t === 'campDown') {
+      this.cheerUntil = this.t + 6;
+      v.burst(e.x, e.y, 30, '#6d6258');
+      const obj = createCampRuin(e.tier); obj.scale.setScalar(CAMP_SC); obj.position.set(e.x + 0.5 + ox, 0, e.y + 0.5 + oz);
+      this.g.add(obj); (this.ruins ||= []).push({ obj, until: this.t + 45 });
+    }
     if (e.t === 'shot') this.#shot(e, ox, oz);
     else if (e.t === 'die') v.burst(e.x - 0.5, e.y - 0.5, 6, e.foe ? '#5a2020' : '#9fc4ff');
     else if (e.t === 'raze') {
@@ -212,12 +225,34 @@ export class WarView {
         if (this.t - p.born < 30 && Math.random() < dt * 2.5) this.view.smoke(p.x, p.y, false);   // 燻る煙
       }
     }
-    const ri = raidInfo(s);
-    if (ri) {
-      if (!this.warn) { this.warn = createWar('warn'); this.warn.scale.setScalar(1.6); this.g.add(this.warn); this.camp = createWar('camp'); this.warn.add(this.camp); this.camp.scale.setScalar(0.62); this.camp.position.set(0.35, 0, 0.35); }
-      this.warn.visible = true; this.warn.position.set(ri.x + 0.5 + ox, 0, ri.y + 0.5 + oz);
-      this.warn.userData.animate?.(this.t); this.camp.userData.animate?.(this.t);
-    } else if (this.warn) this.warn.visible = false;
+    // 敵の拠点：傷むほど崩れ、敵を出している間は光る
+    this.camps ||= new Map();
+    const seenC = new Set();
+    for (const c of s.camps || []) {
+      seenC.add(c.uid);
+      let e = this.camps.get(c.uid);
+      if (!e) {
+        const obj = createCamp(CAMP_ID[c.tier] || 'den'); obj.scale.setScalar(CAMP_SC); obj.rotation.y = Math.atan2(s.cx - c.x, s.cy - c.y);
+        this.g.add(obj);
+        const ring = new THREE.Mesh(CAMP_RING, new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.8, depthWrite: false }));
+        const beam = new THREE.Mesh(CAMP_BEAM, new THREE.MeshBasicMaterial({ color: '#ff4a3a', transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+        ring.renderOrder = 2; beam.renderOrder = 3; this.g.add(ring, beam);
+        e = { obj, ring, beam, bar: new Bar(this.g, '#ff5a5a'), born: this.t };
+        this.camps.set(c.uid, e);
+      }
+      const grow = Math.min(1, (this.t - e.born) / 0.9), hitK = c.hit != null && s.tick - c.hit < 1 ? 1 + Math.sin(this.t * 40) * 0.025 : 1;
+      e.obj.position.set(c.x + 0.5 + ox, 0, c.y + 0.5 + oz);
+      e.obj.scale.setScalar(CAMP_SC * (0.2 + 0.8 * grow * (2 - grow)) * hitK);
+      const pulse = 0.5 + 0.5 * Math.sin(this.t * (c.alert || c.cd < 3 ? 9 : 3));
+      e.ring.position.set(c.x + 0.5 + ox, 0.03, c.y + 0.5 + oz); e.ring.scale.setScalar(1 + pulse * 0.08); e.ring.material.opacity = 0.45 + 0.4 * pulse;
+      e.beam.position.set(c.x + 0.5 + ox, 0, c.y + 0.5 + oz); e.beam.material.opacity = 0.14 + 0.16 * pulse;
+      e.obj.userData.setDamage?.(1 - c.hp / c.max); e.obj.userData.setAlert?.(!!c.alert || c.cd < 3);
+      e.obj.userData.animate?.(this.t);
+      e.bar.set(c.x + 0.5 + ox, (e.obj.userData.height || 0.8) * CAMP_SC + 0.25, c.y + 0.5 + oz, c.hp / c.max, true, 0.9);
+      if (c.hp < c.max * 0.6 && Math.random() < dt * 3) this.view.smoke(c.x + 0.5, c.y + 0.5, c.hp < c.max * 0.3);
+    }
+    for (const [id, e] of this.camps) if (!seenC.has(id)) { this.g.remove(e.obj, e.ring, e.beam); e.ring.material.dispose(); e.beam.material.dispose(); e.bar.dispose(this.g); this.camps.delete(id); }
+    for (let i = (this.ruins ||= []).length - 1; i >= 0; i--) { const r = this.ruins[i]; r.obj.userData.animate?.(this.t); if (this.t > r.until) { this.g.remove(r.obj); this.ruins.splice(i, 1); } }
     this.acc += dt;
     if (this.acc > 0.2) {
       this.acc = 0;

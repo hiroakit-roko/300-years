@@ -34,6 +34,7 @@ function setHTML(el, html) {
   el.innerHTML = html;
 }
 const costHTML = (cost) => Object.keys(cost).map((k) => `<span class="c${s && s.res[k] < cost[k] ? ' lack' : ''}">${RES[k].icon}${fmt(cost[k])}</span>`).join('');
+const workHTML = (n) => (n > 0 ? `<span class="c${s && s.st.free < n ? ' lack' : ''}">👷${n}</span>` : '');
 const chipsHTML = (arr, cls = '') => arr.map((c) => `<span class="k ${cls}">${c}</span>`).join('');
 
 function defChips(def) {
@@ -81,8 +82,7 @@ function renderTop() {
   setHTML($('#res'), h);
   const st = s.st, face = st.happy >= 65 ? '😊' : st.happy >= 40 ? '😐' : '😠';
   h = `<span class="chip${s.pop >= st.housing ? ' warn' : ''}" data-tip="pop">👥<b>${fmt(s.pop)}</b><small>/${fmt(st.housing)}</small></span>`;
-  if (st.jobs) h += `<span class="chip${st.wr < 0.99 ? ' warn' : ''}" data-tip="work">👷<b>${fmt(Math.min(s.pop, st.jobs))}</b><small>/${fmt(st.jobs)}</small></span>`;
-  if (s.pop > st.jobs + 1 && st.jobs) h += `<span class="chip idle" data-tip="idle">💤<b>${fmt(s.pop - st.jobs)}</b></span>`;
+  h += `<span class="chip${st.free <= 0 ? ' warn' : ' idle'}" data-tip="work">👷<b>${fmt(Math.max(0, st.free))}</b><small>/${fmt(s.pop)}</small></span>`;
   h += `<span class="chip${st.happy < 40 ? ' warn' : ''}" data-tip="happy">${face}<b>${st.happy}</b></span>`;
   h += `<span class="chip" data-tip="defense">🛡️<b>${st.defense}</b></span>`;
   if (st.powerS || st.powerD) h += `<span class="chip${st.pr < 0.99 ? ' warn' : ''}" data-tip="power">⚡<b>${st.powerS}</b><small>/${st.powerD}</small></span>`;
@@ -101,9 +101,8 @@ function renderRaid() {
   if (!r) return;
   el.classList.toggle('live', r.live);
   el.dataset.tip = 'raid';
-  setHTML(el, r.live
-    ? `<span class="ic">⚔️</span><b>侵攻中</b><span>残り ${r.left}/${r.total}</span>`
-    : `<span class="ic">⚔️</span><b>敵襲</b><span>${r.kinds.map((k) => FOES[k].icon).join('')}×${r.total}${r.rich ? ' 💰' : ''}</span><span class="left">⏳${r.in}</span>`);
+  const kinds = [...new Set(s.foes.map((f) => f.type))].slice(0, 3).map((k) => FOES[k].icon).join('');
+  setHTML(el, `<span class="ic">☠️</span><b>×${r.camps.length}</b>${r.near ? `<span class="hpbar"><i style="width:${Math.round(100 * r.near.hp / r.near.max)}%"></i></span><span>${'▲'.repeat(Math.min(3, Math.ceil(Bt.campLv(s, r.near) / 2)))}</span>` : ''}${r.foes ? `<span>${kinds}×${r.foes}</span>` : ''}`);
 }
 function renderArmy() {
   const hero = s.units.find((u) => u.type === 'hero'), n = Bt.army(s).length;
@@ -122,14 +121,13 @@ function renderArmy() {
 }
 function selectUnits(uids, add) {
   selU = add ? [...new Set([...selU, ...uids])] : uids;
-  if (selU.length) { if (tool) setTool(tool); sel = null; }
-  sfx.click();
+  if (selU.length) { if (tool) setTool(tool); sel = null; sfx.select(); } else sfx.click();
   renderArmy(); renderInfo();
 }
 function moveUnits(pt) {
   if (!Bt.order(s, selU, pt.x, pt.y)) return;
   view.war.flag(pt.x, pt.y, view.ox, view.oz);
-  sfx.plant();
+  sfx.move();
 }
 /** ミニマップ：地形・領土・建物・道・兵（緑）・敵（赤）・侵攻の旗・いま見ている場所 */
 const MINI_T = ['#4f8f4a', '#2f6b3a', '#2f6fa8', '#8a8478'];
@@ -169,7 +167,8 @@ function drawMini(now) {
     for (const q of pas) if (q.go) dot(q.x, q.z, '#ff5d73', 3);
   }
   const r = Bt.raidInfo(s);
-  if (r && !r.live && Math.floor(now / 400) % 2) dot(r.x + 0.5, r.y + 0.5, '#ff4040', 6);
+  for (const c of s.camps || []) { dot(c.x + 0.5, c.y + 0.5, '#200808', 7); dot(c.x + 0.5, c.y + 0.5, Math.floor(now / 400) % 2 ? '#ff4040' : '#ff9a6a', 5); }
+  for (const f of s.foes || []) dot(f.x, f.y, '#ff4040', 2.5);
   // いま見ている場所
   // 画面の四隅が地面に当たる点を結ぶ（ズームや回転に追従。地平線より上は遠くの点で代用）
   const c = view.pickPoint(innerWidth / 2, innerHeight / 2);
@@ -188,8 +187,8 @@ function drawMini(now) {
 function raidArrow() {
   const el = $('#raidArrow'), r = s && !$('#hud').hidden && !s.over && Bt.raidInfo(s);
   if (!r) { el.hidden = true; return; }
-  // 侵攻中は先頭の敵を指す
-  const f = r.live && s.foes[0];
+  // 領土に入った敵がいればその敵を、いなければ拠点を指す
+  const f = s.foes.find((q) => S.inTerr(s, Math.floor(q.x), Math.floor(q.y)));
   const p = view.project(f ? f.x - 0.5 : r.x, f ? f.y - 0.5 : r.y, 0.3), m = innerWidth < 720 ? 84 : 46;
   const inside = p.z < 1 && p.x > m && p.y > m + 40 && p.x < innerWidth - m && p.y < innerHeight - m - 60;
   el.hidden = inside;
@@ -285,19 +284,19 @@ function warEvents() {
   let razed = false;
   for (const e of Bt.events.splice(0)) {
     view.war.event(e, s, view.ox, view.oz);
-    if (e.t === 'shot') { const now = performance.now(); if (now - shotAt > 70) { shotAt = now; sfx.shot(e.kind); } }
+    if (e.t === 'shot') { const now = performance.now(); if (now - shotAt > 70) { shotAt = now; sfx.shot(e.kind, e.bld); } }
     else if (e.t === 'die') sfx.fall(e.foe);
     else if (e.t === 'raze') { razed = true; sfx.boom(); view.shake(0.5); }
-    else if (e.t === 'warn') sfx.horn();
+    else if (e.t === 'camp') { sfx.campSpawn(); view.shake(0.25); }
+    else if (e.t === 'wave') { if (!e.guard) sfx.horn(); }
+    else if (e.t === 'campDown') { sfx.campDown(); view.shake(0.7); view.fireworks(4); view.stage.celebrate(20); tell('raid'); for (const w of [0, 200, 420]) setTimeout(() => view.burst(e.x, e.y, 16, '#ffb14a'), w); }
     else if (e.t === 'start') { sfx.warn(); music.battle?.(true); }
-    else if (e.t === 'end') { music.battle?.(false); if (e.win) { sfx.crisis(true); view.fireworks(5); view.stage.celebrate(30); tell('raid'); } else sfx.crisis(false); }
+    else if (e.t === 'end') music.battle?.(false);
     else if (e.t === 'down') { sfx.bad(); tell('down'); }
     else if (e.t === 'up') { sfx.revive(); for (const w of [0, 250]) setTimeout(() => view.burst(e.x - 0.5, e.y - 0.5, 10, '#9dffb0'), w); }
     // 眺めるモード：予告は旗へ、開戦したら先頭の敵を追う
-    if (e.t === 'warn') { const r = Bt.raidInfo(s); if (r) view.direct({ x: r.x + 0.5, z: r.y + 0.5 }, 7, 7, 2); }
-    else if (e.t === 'start') view.direct({ get x() { return (s.foes[0] || s.units[0] || { x: s.cx + 0.5 }).x; }, get z() { return (s.foes[0] || s.units[0] || { y: s.cy + 0.5 }).y; } }, 6.5, 30, 3);
-    else if (e.t === 'end') view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 9, 8, 3);
-    else if (e.t === 'ambush') { sfx.good(); sfx.horn(); tell('ambush'); }
+    if (e.t === 'camp' || e.t === 'campDown') view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 7, 7, 3);
+    else if (e.t === 'wave' && !e.guard) view.direct({ get x() { return (s.foes[0] || s.units[0] || { x: s.cx + 0.5 }).x; }, get z() { return (s.foes[0] || s.units[0] || { y: s.cy + 0.5 }).y; } }, 6.5, 30, 3);
     else if (e.t === 'loot') sfx.coin();
     else if (e.t === 'fire') { const now = performance.now(); if (now - (warEvents.fireAt || 0) > 1500) { warEvents.fireAt = now; sfx.firebell(); sfx.crackle(); } tell('fire'); view.stage.fire(s, e.x, e.y); view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 6, 12, 2); }
     else if (e.t === 'rod') { view.bolt(e.x + 0.5, e.y + 0.5); view.shake(0.3); sfx.zap?.(); }
@@ -340,7 +339,7 @@ function renderBar() {
   const work = need ? `<div id="work" title="労働">${[['0', '⏸'], ['1', '▶'], ['2', '⏩']].map(([m, ic]) => `<button data-work="${m}" class="${+m === mode ? 'on' : ''}">${ic}</button>`).join('')}<small class="${s.st.wrc[cat] < 0.99 ? 'lack' : ''}">👷${fmt(Math.round(need * mode * Math.min(1, s.st.wrc[cat])))}/${fmt(need * mode)}</small></div>` : '';
   setHTML($('#builds'), work + list.map((d) => {
     const cost = S.costOf(s, d.id), built = d.unique && s.st.counts[d.id];
-    return `<button class="b${tool === d.id ? ' on' : ''}${built ? ' built' : !S.canAfford(s, cost) ? ' na' : ''}" data-b="${d.id}"><span class="ic">${d.icon}</span><span class="nm">${d.name}</span><span class="cost">${built ? '✔' : costHTML(cost)}</span></button>`;
+    return `<button class="b${tool === d.id ? ' on' : ''}${built ? ' built' : !S.canAfford(s, cost) || S.workNeed(s, d.id) > s.st.free ? ' na' : ''}" data-b="${d.id}"><span class="ic">${d.icon}</span><span class="nm">${d.name}</span><span class="cost">${built ? '✔' : costHTML(cost) + workHTML(S.workNeed(s, d.id))}</span></button>`;
   }).join(''));
   for (const t of document.querySelectorAll('#tools .tool')) t.classList.toggle('on', tool === t.dataset.tool);
   $('#tools small').innerHTML = costHTML(S.PLANT_COST);
@@ -352,7 +351,7 @@ function renderCard() {
   el.hidden = !id;
   if (!id) return;
   const d = B[id];
-  setHTML(el, `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><span class="cost">${costHTML(S.costOf(s, id))}</span></div><div class="ks">${chipsHTML(defChips(d))}</div>${d.tip ? `<p class="tipline">${d.tip}</p>` : ''}`);
+  setHTML(el, `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><span class="cost">${costHTML(S.costOf(s, id))}${workHTML(S.workNeed(s, id))}</span></div><div class="ks">${chipsHTML(defChips(d))}</div>${d.tip ? `<p class="tipline">${d.tip}</p>` : ''}`);
   const btn = document.querySelector(`#builds [data-b="${id}"]`);
   if (btn) {
     const r = btn.getBoundingClientRect();
@@ -382,12 +381,12 @@ function renderInfo() {
   if (d.workers || d.need != null || d.power < 0 || d.cons) h += `<div class="eff"><i style="width:${Math.round(b.eff * 100)}%" class="${b.eff < 0.5 ? 'low' : ''}"></i></div>`;
   h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}${(d.cat === 'house' || festive(d)) && onRoute(sel.x, sel.y) ? `<span class="k plus" data-tip="parade">🏮${festive(d) ? '+2' : ''}</span>` : ''}${d.cat === 'house' && nearSlab(sel.x, sel.y) ? '<span class="k plus" data-tip="slab">🖼️</span>' : ''}${Bt.fireRisk(s, d, sel.x, sel.y) ? `<span class="k minus" data-tip="fire">🔥${Bt.fireRisk(s, d, sel.x, sel.y)}</span>` : ''}${b.rd ? `<span class="k plus" data-tip="road">🛣️+${Math.round(15 * s.st.flow)}%</span>` : ''}${d.tw ? (() => { const tr = Bt.towerRange(s, d, sel.x, sel.y); return `<span class="k ${tr.r > d.tw.r ? 'plus' : tr.r < d.tw.r ? 'minus' : ''}" data-tip="range">🎯${tr.r.toFixed(1)}${tr.mt ? ' ⛰️' : ''}${tr.fo ? ' 🌲' : ''}</span>`; })() : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div><div class="acts">`;
   if (up) {
-    h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<span class="cost">${costHTML(up.cost)}</span></button>`;
+    h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<span class="cost">${costHTML(up.cost)}${workHTML(up.work)}</span></button>`;
     if (same > 1) h += `<button data-act="upall" class="${up.ok ? '' : 'na'}">⬆×${same}</button>`;
   }
   if (UNIT_CAP[b.id]) {
     const t = Bt.trainInfo(s);
-    h += `<button data-act="train" class="${t.ok ? '' : 'na'}" data-tip="train">${t.def.icon} ${t.def.name}<small>${t.n}/${t.cap}</small><span class="cost">${costHTML(t.def.cost)}</span></button>`;
+    h += `<button data-act="train" class="${t.ok ? '' : 'na'}" data-tip="train">${t.def.icon} ${t.def.name}<small>${t.n}/${t.cap}</small><span class="cost">${costHTML(t.def.cost)}${workHTML(1)}</span></button>`;
   }
   if (!d.fixed) h += '<button data-act="demolish" class="danger">🧨</button>';
   setHTML(el, h + '</div>');
@@ -441,7 +440,7 @@ function renderTree() {
     }
     const unl = Object.values(B).filter((d) => d.tech === t.id).map((d) => `<span class="u${d.cat === 'wonder' ? ' w' : ''}" title="${d.name}">${d.icon}</span>`).join('');
     const can = st === 'ok' && s.res.know >= cost;
-    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span><span class="tc">${st === 'done' ? '✔' : st === 'excl' ? '✖' : `💡${fmt(cost)}`}</span><span class="un">${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
+    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span><span class="tc">${st === 'done' ? '✔' : st === 'excl' ? '✖' : `💡${fmt(cost)}`}</span><span class="un">${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
   }
   setHTML($('#tree'), `<div class="tw" style="width:${W}px;height:${H}px">${heads}<svg width="${W}" height="${H}">${svg}</svg>${nodes}</div>`);
 }
@@ -558,7 +557,7 @@ const TUT = [
   { text: '働き手が足りないときは、分野ごとに ⏸停止 / ▶通常 / ⏩残業 を切り替えて人手を回せる。', go: () => (cat !== 'food' ? '#cats [data-cat="food"]' : '#work') },
   { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、石切り場や工場があると減る。水辺や森の隣も好まれる。建てる前に枠と ▲▼ で確認できる。', go: () => null },
   { text: 'これが主人公。押して選び、地面をクリック（右クリックでも可）で歩かせよう。そばの建物は産出+25%、そばの兵と塔は強くなる。', go: () => '#army [data-unit="hero"]', done: () => s.units.some((u) => u.type === 'hero' && u.path && u.path.length) },
-  { text: 'ときどき敵が攻めてくる。赤い旗の方向から集落を目指し、途中の建物を壊し、資源と人をさらう。🛡️ の見張り台や柵を通り道に置き、集落を押すと兵を訓練できる。蓄えが多いほど敵も増える。', go: () => (cat !== 'infra' ? '#cats [data-cat="infra"]' : null) },
+  { text: '領土の外に ☠️ 敵の拠点ができ、壊すまで敵を送り続ける。放っておくと人をさらわれて滅びる。🛡️ の見張り台や柵で守り、集落を押して兵を訓練し、兵を選んで拠点を壊しに行く。建物と兵には 👷 働き手が要る。', go: () => (cat !== 'infra' ? '#cats [data-cat="infra"]' : null) },
   { text: '🛣️ の道で集落とつないだ建物は産出・収容+15%。資源には上限があり、あふれた分は捨てられるので、使い切るか貯蔵庫を建てよう。数字にカーソルを合わせると説明が出る。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '建物をクリックすると改築や撤去ができる。あとは自由に。300年のうちに時空船を飛ばせば帰れる。', go: () => null, last: true },
 ];
@@ -652,7 +651,7 @@ function onTile(x, y) {
   const i = y * s.w + x;
   if (B[tool]) {
     const c = S.place(s, tool, x, y);
-    after(c.ok, 'build', B[tool].cat);
+    after(c.ok, 'build', B[tool].road ? 'road' : B[tool].cat);
     if (c.ok) { const pd = B[tool]; if (pd?.bridge) tell('bridge'); else if (pd?.tw) tell('tower'); else if (pd?.cat === 'wonder') tell('wonder'); view.direct({ x: x + 0.5, z: y + 0.5 }, 5, 6, 1); view.stage.construct(x, y, s.era); view.burst(x, y, B[tool].cat === 'wonder' ? 26 : 12); if (B[tool].cat === 'wonder') view.fireworks(5); }
     if (!c.ok) flashTip(whyText(c, tool), x, y);
     if (c.ok && B[tool].unique) setTool(tool);
@@ -666,7 +665,7 @@ function onTile(x, y) {
   renderInfo();
 }
 
-const whyText = (c, id) => ({ terr: '🚩', tile: '🚫', unique: '✔', lock: '🔒', need: `📍${TERRAIN_ICON[B[id].need]}`, cost: Object.keys(S.costOf(s, id)).filter((k) => s.res[k] < S.costOf(s, id)[k]).map((k) => `${RES[k].icon}✖`).join(' ') }[c.why]);
+const whyText = (c, id) => ({ terr: '🚩', tile: '🚫', unique: '✔', lock: '🔒', need: `📍${TERRAIN_ICON[B[id].need]}`, work: '👷✖', cost: Object.keys(S.costOf(s, id)).filter((k) => s.res[k] < S.costOf(s, id)[k]).map((k) => `${RES[k].icon}✖`).join(' ') }[c.why]);
 let tipTimer = 0;
 function flashTip(txt, x, y) {
   const tip = $('#tip'), p = view.project(x, y, 0.5);
@@ -878,7 +877,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'btnSound') { meta.sound = !meta.sound; writeJSON(META, meta); music.setOn(meta.sound); sfx.setOn(meta.sound); t.textContent = meta.sound ? '🔊' : '🔇'; return; }
   if (d.act && sel) {
     if (d.act === 'close') sel = null;
-    else if (d.act === 'train') { const ok = Bt.train(s, sel.x, sel.y); return after(ok, 'upgrade'); }
+    else if (d.act === 'train') { const ok = Bt.train(s, sel.x, sel.y); return after(ok, 'train'); }
     else if (d.act === 'up') { const ok = S.upgrade(s, sel.x, sel.y); if (ok) view.burst(sel.x, sel.y, 12); return after(ok, 'upgrade'); }
     else if (d.act === 'upall') return after(S.upgradeAll(s, s.b[sel.y * s.w + sel.x].id) > 0, 'upgrade');
     else if (d.act === 'demolish') { S.demolish(s, sel.x, sel.y); sfx.boom(); view.burst(sel.x, sel.y, 20, '#8a8478'); sel = null; view.sync(s); renderAll(); save(); }
@@ -929,14 +928,63 @@ function popIcons(n) {
 const festive = (d) => (d.cat === 'culture' || d.cat === 'wonder') && d.happy > 0 && !d.noFest;
 // 行列の通り道（いちばん遠い道の端から集落まで）に面しているか
 const onRoute = (x, y) => view.ambient.route(s).some((r) => Math.abs((r % s.w) - x) + Math.abs(((r / s.w) | 0) - y) === 1);
+// 技術の効果を短い言葉にする（技術ツリーの説明用）
+const pctW = (m) => (m >= 1 ? '+' : '−') + Math.round(Math.abs(m - 1) * 100) + '%';
+function fxWords(f) {
+  const out = [];
+  if (!f) return out;
+  for (const k in f.mult || {}) out.push(`${k.startsWith('cat:') ? CATS[k.slice(4)].name + 'の建物' : B[k].name}の働き ${pctW(f.mult[k])}`);
+  for (const k in f.res || {}) out.push(`${RES[k].name}の産出 ${pctW(f.res[k])}`);
+  if (f.all) out.push(`すべての産出 ${pctW(f.all)}`);
+  if (f.happy) out.push(`幸福 ${f.happy > 0 ? '+' : ''}${f.happy}`);
+  if (f.housing) out.push(`家に住める人数 ${pctW(f.housing)}`);
+  if (f.defense) out.push(`防御 ${pctW(f.defense)}`);
+  if (f.defAdd) out.push(`防御 +${f.defAdd}`);
+  if (f.growth) out.push(`人口の増える速さ ${pctW(f.growth)}`);
+  if (f.cost) out.push(`建設費 ${pctW(f.cost)}`);
+  if (f.tech) out.push(`研究費 ${pctW(f.tech)}`);
+  if (f.wonder) out.push(`遺産の建設費 ${pctW(f.wonder)}`);
+  if (f.terr) out.push(`領土が ${f.terr} マス広がる`);
+  if (f.poll) out.push(`汚染 ${pctW(f.poll)}`);
+  if (f.pollAdd) out.push(`汚染 +${f.pollAdd}`);
+  if (f.power) out.push(`発電 ${pctW(f.power)}`);
+  if (f.adj) out.push(`となり合わせの効果 ${pctW(f.adj)}`);
+  if (f.guard) out.push(`災厄の被害 ${pctW(f.guard)}`);
+  if (f.tax) out.push('人口に応じて金が入る');
+  return out;
+}
+const bldLine = (d) => {
+  const a = [];
+  if (d.housing) a.push(`${d.housing}人住める`);
+  for (const r in d.prod || {}) a.push(`${RES[r].name}を生む`);
+  if (d.tw) a.push('敵を撃つ'); if (d.wall) a.push('敵を止める');
+  if (d.happy > 0) a.push('幸福が上がる'); if (d.power > 0) a.push('電力を生む'); if (d.store) a.push('資源の上限が増える');
+  if (d.cat === 'wonder') a.push('遺産');
+  return `${d.icon} <b>${d.name}</b>${a.length ? '：' + a.slice(0, 2).join('、') : ''}`;
+};
+function techHint(id) {
+  const t = TECHS[id], st = S.techState(s, id), cost = S.techCost(s, id);
+  const unl = Object.values(B).filter((d) => d.tech === id), fx = fxWords(t.fx);
+  let h = `<b>${t.icon} ${t.name}</b><small>${ERAS[t.era].icon}${ERAS[t.era].name} 💡${fmt(cost)}</small>`;
+  if (unl.length) h += `<p>建てられるようになる</p><p>${unl.map(bldLine).join('<br>')}</p>`;
+  if (fx.length) h += `<p>効果：${fx.join('、')}</p>`;
+  if (!unl.length && !fx.length) h += '<p>次の技術へ進むための土台。</p>';
+  if (t.req?.length) h += `<p>${t.req.every((r) => s.techs[r]) ? '' : '<span class="ng">先に要る：</span>'}${t.req.filter((r) => !s.techs[r]).map((r) => TECHS[r].icon + TECHS[r].name).join('、')}</p>`;
+  if (t.excl) h += `<p class="ng">⚖️ ${TECHS[t.excl].icon}${TECHS[t.excl].name} とはどちらか一方だけ</p>`;
+  if (st === 'done') h += '<p>✔ 研究済み</p>';
+  else if (st === 'ok' && s.res.know < cost) h += `<p class="ng">💡 あと ${fmt(cost - s.res.know)}</p>`;
+  else if (st === 'era') h += '<p class="ng">まだ先の時代の技術</p>';
+  return h;
+}
 function hintText(key) {
+  if (key.startsWith('tech:')) return techHint(key.slice(5));
   if (key.startsWith('res:')) {
     const k = key.slice(4), r = RES[k];
     return `<b>${r.icon} ${r.name}</b>${k === 'know' ? '' : `<small>上限 ${fmt(s.st.store)}</small>`}<p>${r.tip}</p>${k !== 'know' && s.res[k] >= s.st.store - 0.5 ? '<p class="ng">上限に達している。使うか、🛣️ の貯蔵庫を建てよう。</p>' : ''}${s.st.keep[k] ? `<p>維持費 -${fmtRate(s.st.keep[k])}/秒</p>` : ''}`;
   }
   if (key === 'hero') return `<b>🧑‍🔬 主人公</b><p>${UNITS.hero.tip}</p><p>押すと選択（H キー）。</p>`;
   if (key === 'army') return `<b>⚔️ 兵</b><p>${TIPS.army}</p><p>押すと全員を選択（G キー）。</p>`;
-  if (key === 'raid') return '<b>⚔️ 侵攻</b><p>敵は赤い旗から集落を目指す。壁を避けてすき間や道を通り、ふさがれると壊しにくる。押すと現れる場所を映す。</p><p>蓄えが多いと敵が増える（💰）。</p><p>予告のうちに兵を旗まで送ると奇襲になり、敵が半分に減って手負いで出遅れ、報酬が増える。ただし塔の助けは届かない。</p>';
+if (key === 'raid') return '<b>☠️ 敵の拠点</b><p>壊すまで敵を送り続ける。放っておくほど強くなる（▲）。兵と主人公を送って壊すと金が手に入る。</p><p>敵は壁を避けてすき間や道を通り、ふさがれると壊しにくる。家を壊されると住民を失い、集落に取りつかれると資源と人をさらわれる。</p><p>押すと拠点を映す。</p>';
   if (key === 'train') return '<b>訓練</b><p>兵を1体雇う。時代が進むと装備が自動で新しくなる。維持に食料や金がかかる。</p>';
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
   if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';

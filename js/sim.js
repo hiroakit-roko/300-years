@@ -335,7 +335,8 @@ export function recalc(s) {
   const need = {}, wrc = {}, out = {};
   jobs = 0;
   for (const b of s.b) if (b && B[b.id].workers) need[B[b.id].cat] = (need[B[b.id].cat] || 0) + B[b.id].workers;
-  let free = s.pop;
+  const army = (s.units || []).filter((u) => u.type !== 'hero').length;   // 兵も働き手を1人ずつ使う
+  let free = Math.max(0, s.pop - army);
   for (const c of WORK_ORDER) {
     const mode = s.work[c] ?? 1, j = (need[c] || 0) * mode;
     wrc[c] = j ? Math.min(1, free / j) : 1;
@@ -343,7 +344,7 @@ export function recalc(s) {
     free -= Math.min(free, j);
     jobs += j;
   }
-  const wr = jobs ? Math.min(1, s.pop / jobs) : 1;
+  const wr = jobs ? Math.min(1, Math.max(0, s.pop - army) / jobs) : 1;
   const wOf = (def) => (def.workers ? wrc[def.cat] * out[def.cat] : 1);
   for (const b of s.b) {
     if (!b) continue;
@@ -385,7 +386,7 @@ export function recalc(s) {
     for (const r in def.keep || {}) keep[r] = (keep[r] || 0) + def.keep[r];
   }
   for (const u of s.units || []) for (const r in UNITS[u.type].keep || {}) keep[r] = (keep[r] || 0) + UNITS[u.type].keep[r];
-  s.st = { flow, roadN, linked, store, ucap, keep, housing, jobs, powerS: Math.round(powerS), powerD, wr, wrc, need, pr, amenity, defense, poll, happy, hospitals, counts };
+  s.st = { army, free: Math.floor(s.pop) - army - jobs, flow, roadN, linked, store, ucap, keep, housing, jobs, powerS: Math.round(powerS), powerD, wr, wrc, need, pr, amenity, defense, poll, happy, hospitals, counts };
   return s.st;
 }
 const multOf = (fx, def) => (fx.mult[def.id] || 1) * (fx.mult['cat:' + def.cat] || 1);
@@ -430,6 +431,8 @@ export function canAfford(s, cost) {
 function pay(s, cost) { for (const k in cost) s.res[k] -= cost[k]; }
 
 // ---------- 建設 ----------
+/** その建物を動かすのに要る働き手（分野が残業なら2倍、停止なら0） */
+export const workNeed = (s, id, from) => ((B[id].workers || 0) - (from ? B[from].workers || 0 : 0)) * (s.work?.[B[id].cat] ?? 1);
 export const unlocked = (s, id) => !B[id].fixed && (!B[id].tech || !!s.techs[B[id].tech]);
 /** why: 'terr' 'tile' 'need' 'unique' 'cost' 'lock' */
 export function canPlace(s, id, x, y) {
@@ -438,10 +441,12 @@ export function canPlace(s, id, x, y) {
   if (x < 0 || y < 0 || x >= s.w || y >= s.h) return { ok: false, why: 'tile' };
   const i = y * s.w + x, t = s.terrain[i];
   if (!inTerr(s, x, y)) return { ok: false, why: 'terr' };
+  if ((s.camps || []).some((c) => c.x === x && c.y === y)) return { ok: false, why: 'tile' };
   if (s.b[i] || (def.water ? t !== T.WATER : t === T.WATER) || t === T.MOUNTAIN || s.feat[i] === FEAT.RUINS) return { ok: false, why: 'tile' };
   if ((def.unique && s.st.counts[id]) || (def.max && (s.st.counts[id] || 0) >= def.max)) return { ok: false, why: 'unique' };
   const si = siteInfo(s, def, x, y);
   if (!si.ok) return { ok: false, why: 'need', m: si.m };
+  if (workNeed(s, id) > s.st.free) return { ok: false, why: 'work', m: si.m };
   if (!canAfford(s, costOf(s, id))) return { ok: false, why: 'cost', m: si.m };
   return { ok: true, m: si.m };
 }
@@ -488,7 +493,8 @@ export function upgradeInfo(s, x, y) {
   const to = B[b.id].up;
   if (!to || !unlocked(s, to)) return null;
   const cost = costOf(s, to);
-  return { to, cost, ok: canAfford(s, cost) };
+  const work = workNeed(s, to, b.id);
+  return { to, cost, work, noWork: work > s.st.free, ok: canAfford(s, cost) && work <= s.st.free };
 }
 export function upgrade(s, x, y) {
   const u = upgradeInfo(s, x, y);
