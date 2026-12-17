@@ -596,7 +596,7 @@ function closeLore() {
   $('#lore').hidden = true;
   const f = loreAfter; loreAfter = null; if (f) f();
 }
-voice.onstate = () => { const b = $('#btnNarr'); b.hidden = !voice.nowId; b.classList.toggle('on', !!voice.nowId); b.dataset.n = voice.queue.length || ''; music.battle(!!voice.nowId); sfx.duck(!!voice.nowId); };
+voice.onstate = () => { const b = $('#btnNarr'); b.hidden = !voice.nowId; /* いま読んでいる技術の印を添える */ b.innerHTML = voice.nowId && TECHS[voice.nowId] ? `🎙️<small>${TECHS[voice.nowId].icon}</small>` : '🎙️'; b.classList.toggle('on', !!voice.nowId); b.dataset.n = voice.queue.length || ''; music.battle(!!voice.nowId); sfx.duck(!!voice.nowId); };
 
 // ---------- モーダル ----------
 let holdModal = 0;
