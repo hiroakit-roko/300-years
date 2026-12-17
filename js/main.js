@@ -448,8 +448,8 @@ function renderDis() {
 function warEvents() {
   let razed = false;
   for (const e of Bt.events.splice(0)) {
-    if (e.t === 'cross') { view.burst(e.x - 0.5, e.y - 0.5, e.first ? 16 : 7, '#ffe27a'); if (e.first) { for (const i of e.tw) view.popIcon(i, '✖️');   /* 重ねて撃った 2 つの塔に印 */ sfx.play(e.kind === 'arrow' ? 'crossfire_arrow' : 'crossfire', { vol: 0.5, gap: 0.9 });   /* 矢の塔は矢の音、石・砲・銃は跳弾 */ } continue; }
-    if (e.t === 'ember') { view.direct({ x: e.tx + 0.5, z: e.ty + 0.5 }, 6, 6, 2); view.burst(e.x, e.y, 6, '#ff9a3a'); setTimeout(() => view.burst(e.tx, e.ty, 10, '#ffb14a'), 350); sfx.play('crackle', { vol: 0.5, gap: 1.5 }); continue; }
+    if (e.t === 'cross') { view.burst(e.x - 0.5, e.y - 0.5, e.first ? 16 : 7, '#ffe27a'); if (e.first) { tell('cross'); for (const i of e.tw) view.popIcon(i, '✖️');   /* 重ねて撃った 2 つの塔に印 */ sfx.play(e.kind === 'arrow' ? 'crossfire_arrow' : 'crossfire', { vol: 0.5, gap: 0.9 });   /* 矢の塔は矢の音、石・砲・銃は跳弾 */ } continue; }
+    if (e.t === 'ember') { tell('ember'); view.direct({ x: e.tx + 0.5, z: e.ty + 0.5 }, 6, 6, 2); view.burst(e.x, e.y, 6, '#ff9a3a'); setTimeout(() => view.burst(e.tx, e.ty, 10, '#ffb14a'), 350); sfx.play('crackle', { vol: 0.5, gap: 1.5 }); continue; }
     view.war.event(e, s, view.ox, view.oz);
     if (e.t === 'shot') { const now = performance.now(); if (now - shotAt > 70) { shotAt = now; sfx.shot(e.kind, e.bld); } }
     else if (e.t === 'die') sfx.fall(e.foe);
@@ -880,6 +880,7 @@ function onTile(x, y) {
   const i = y * s.w + x;
   if (B[tool]) {
     const c = S.place(s, tool, x, y);
+    if (c.ok && S.crowdOf(s, B[tool], x, y).n) tell('crowd');
     const inst = c.ok && s.b[i]?.id !== 'site';   /* 道と橋はその場で。ほかは職人が来てから建つ */
     if (c.ok && !inst) { sfx.move(); view.sync(s); renderAll(); save(); if (s.b[i].wait) tell('queue'); } else after(c.ok, 'build', B[tool].road ? 'road' : B[tool].cat);
     if (c.ok) { const pd = B[tool]; if (pd?.bridge) tell('bridge'); else if (pd?.claim) tell('outpost'); else if (pd?.tw) tell('tower'); else if (pd?.cat === 'wonder') tell('wonder'); view.direct({ x: x + 0.5, z: y + 0.5 }, 5, 6, 1); if (inst) view.burst(x, y, 12); }
