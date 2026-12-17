@@ -98,7 +98,7 @@ export class WarView {
         let show = u.pose;
         if (u.still > 6) {
           if ((this.night || 0) > 0.5) show = u.keep.photo;
-          else if (u.still > 14) show = u.keep[u.dayPose ||= Math.random() < 0.5 ? 'sketch' : 'wave'];
+          else if (u.still > 14) show = u.keep[u.dayPose ||= s.told?.photo && Math.random() < 0.5 ? 'sketch' : 'wave'];   // 石板の絵は、写真を一度見たあとから
         }
         u.walk.visible = moving;
         for (const q of [u.pose, ...Object.values(u.keep)]) q.visible = !moving && q === show;
