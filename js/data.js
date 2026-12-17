@@ -194,7 +194,7 @@ export const BUILDINGS = {
   scribe: { name: '書記院', icon: '📜', cat: 'culture', era: 1, tech: 'writing', cost: { wood: 50, stone: 30 }, workers: 2, prod: { know: 1.0 } },
   university: { name: '大学', icon: '🎓', cat: 'culture', era: 3, tech: 'printing', cost: { stone: 200, gold: 150 }, workers: 8, prod: { know: 5 }, cons: { gold: 0.5 }, adj: { b: 'scribe', per: 0.2, max: 0.6 } },
   theater: { name: '劇場', icon: '🎭', cat: 'culture', era: 3, tech: 'arts', cost: { wood: 150, stone: 150, gold: 100 }, workers: 4, happy: 45, cons: { gold: 0.3 } },
-  hospital: { name: '病院', icon: '🏥', cat: 'culture', era: 5, tech: 'medicine', cost: { stone: 400, metal: 200, gold: 600 }, workers: 12, power: -5, happy: 60 },
+  hospital: { name: '病院', icon: '🏥', noFest: true, cat: 'culture', era: 5, tech: 'medicine', cost: { stone: 400, metal: 200, gold: 600 }, workers: 12, power: -5, happy: 60 },
   park: { name: '公園', icon: '🌳', cat: 'culture', era: 5, tech: 'urban', cost: { wood: 200, gold: 200 }, happy: 25, pollution: -6 },
   lab: { name: '研究所', icon: '🔬', cat: 'culture', era: 5, tech: 'science', cost: { stone: 400, metal: 300, gold: 800 }, workers: 16, power: -8, prod: { know: 25 }, cons: { gold: 2 }, adj: { b: 'university', per: 0.3, max: 0.6 } },
   datacenter: { name: 'データセンター', icon: '🖥️', cat: 'culture', era: 6, tech: 'computer', cost: { metal: 800, gold: 2500 }, workers: 20, power: -20, prod: { know: 80, gold: 10 }, adj: { b: 'lab', per: 0.25, max: 0.5 } },
@@ -223,7 +223,7 @@ export const BUILDINGS = {
   stonewall: { name: '城壁', icon: '🧱', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 25 }, hp: 700, wall: true, defense: 1, tip: '壊されにくい壁。すき間に塔を置いて敵を集める。' },
 
   // 道・倉庫
-  road: { name: '道', icon: '🛣️', cat: 'logi', era: 0, cost: { wood: 2 }, road: true, hp: 9999, tip: '45秒ごとに隊商が来て、道でつながった商いの建物（金を生む建物）に金を落とす。集落から道でつながった建物は産出・収容+15%。道1マスで2軒まで。足りないと混雑して効果が薄れる。兵は道の上を速く進む（敵も）。祝いの行列は道を通り、沿道の家2軒につき幸福+1、幸福を生む文化の建物は1軒で+2（最大+15）。' },
+  road: { name: '道', icon: '🛣️', cat: 'logi', era: 0, cost: { wood: 2 }, road: true, hp: 9999, tip: '45秒ごとに隊商が来て、道でつながった商いの建物（金を生む建物）に金を落とす。集落から道でつながった建物は産出・収容+15%。道1マスで2軒まで。足りないと混雑して効果が薄れる。兵は道の上を速く進む（敵も）。祝いの行列は道を通り、沿道の家2軒につき幸福+1、焚き火・神殿・劇場・公園・大聖堂は1軒で+2（最大+15）。' },
   well: { name: '井戸', icon: '⛲', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 8, stone: 12 }, well: true, tip: 'まわり2マスの建物を火事から守る。火が移ってこなくなり、出火してもすぐ消える。近くの家は住みやすくなる。' },
   bridge: { name: '橋', icon: '🌉', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 14 }, hp: 9999, road: true, bridge: true, water: true, tip: '水の上に道を通す。対岸を道でつなぐ近道になり、兵も渡れる。ただし敵も渡ってくる。' },
   storehouse: { name: '貯蔵庫', icon: '📦', cat: 'logi', era: 0, cost: { wood: 25 }, store: 250, up: 'warehouse', tip: '資源の上限を増やす。上限を超えた分は捨てられる。' },

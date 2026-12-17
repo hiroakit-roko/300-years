@@ -845,8 +845,8 @@ function popIcons(n) {
 }
 
 // ---------- 説明（カーソルを合わせると出る） ----------
-// 祭りの場になる建物：幸福を生む文化の建物（焚き火・神殿・劇場・公園など）
-const festive = (d) => d.cat === 'culture' && d.happy > 0;
+// 祭りの場になる建物：幸福を生む文化の建物と遺産（焚き火・神殿・劇場・公園・大聖堂など。病院は除く）
+const festive = (d) => (d.cat === 'culture' || d.cat === 'wonder') && d.happy > 0 && !d.noFest;
 // 行列の通り道（いちばん遠い道の端から集落まで）に面しているか
 const onRoute = (x, y) => view.ambient.route(s).some((r) => Math.abs((r % s.w) - x) + Math.abs(((r / s.w) | 0) - y) === 1);
 function hintText(key) {
@@ -860,7 +860,7 @@ function hintText(key) {
   if (key === 'train') return '<b>訓練</b><p>兵を1体雇う。時代が進むと装備が自動で新しくなる。維持に食料や金がかかる。</p>';
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。産出・収容+15%。</p>';
   if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
-  if (key === 'parade') return '<b>🏮 沿道</b><p>祝いの行列が前を通る。収穫祭と時代が進んだとき、沿道の家2軒につき幸福+1、焚き火・神殿・劇場・公園など幸福を生む文化の建物は1軒で+2（合わせて最大+15）。行列は集落からいちばん遠い道の端から来る。</p>';
+  if (key === 'parade') return '<b>🏮 沿道</b><p>祝いの行列が前を通る。収穫祭と時代が進んだとき、沿道の家2軒につき幸福+1、焚き火・神殿・劇場・公園・大聖堂は1軒で+2（合わせて最大+15）。行列は集落からいちばん遠い道の端から来る。</p>';
   if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+25%。</p>';
   if (key === 'season') { const q = SEASONS[S.season(s)]; return `<b>${q.icon} ${q.name}</b><p>${TIPS.season}</p>`; }
   if (key === 'range') return `<b>🎯 射程</b><p>${TIPS.range}</p>`;
