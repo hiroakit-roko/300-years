@@ -46,6 +46,8 @@ export const unitDmg = (s, type) => UNITS[type].dmg * vet(s, type);
 export const bldMaxHp = (def) => def.hp || 60 * (def.era + 1) * (def.era + 1);
 const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.MOUNTAIN && (s.terrain[y * s.w + x] !== T.WATER || !!(s.b[y * s.w + x] && B[s.b[y * s.w + x].id].bridge));
 const onRoad = (s, x, y) => { const b = s.b[Math.floor(y) * s.w + Math.floor(x)]; return b && B[b.id].road; };
+/** 上を歩けて、敵が壊しにこない敷きもの（道・水路） */
+const walkOn = (d) => !!(d.road || d.canal);
 
 /** 新規開始・古いセーブの読み込み時に、戦いの状態を用意する */
 export function init(s) {
@@ -218,7 +220,7 @@ const tileCost = (s, i) => {
   const b = s.b[i];
   if (!b) return 1;
   const d = B[b.id];
-  return d.road ? 0.6 : d.fixed ? 1 : d.wall ? 6 + bldMaxHp(d) / 40 : d.tw ? 9 : 4;
+  return d.road ? 0.6 : d.canal ? 1.5 : d.fixed ? 1 : d.wall ? 6 + bldMaxHp(d) / 40 : d.tw ? 9 : 4;
 };
 const FIELD2 = new WeakMap();
 function field(s, to = -1) {
@@ -321,7 +323,7 @@ export function foeRoutes(s) {
       if (bi < 0) break;
       x = bi % s.w; y = (bi / s.w) | 0;
       const b = s.b[bi];
-      out.push([x, y, !!(b && !B[b.id].road)]);   /* 3つめ：建物にぶつかるマス（壊しにくる） */
+      out.push([x, y, !!(b && !walkOn(B[b.id]))]);   /* 3つめ：建物にぶつかるマス（壊しにくる） */
     }
   }
   return out;
@@ -364,7 +366,7 @@ function hurtFoe(s, f, dmg) {
  * 水辺の建物はすぐ消え、主人公や兵が近くにいれば消し止める。夏は起きやすく、冬は起きにくい。
  */
 // 現代以降の施設（鉄とコンクリート）は燃えない。住宅はどの時代でも燃える
-const burnable = (def) => !def.road && !def.wall && !def.tw && !def.fixed && !def.well && !def.levee && def.cat !== 'wonder' && (def.era < 5 || def.cat === 'house');
+const burnable = (def) => !def.road && !def.canal && !def.wall && !def.tw && !def.fixed && !def.well && !def.levee && def.cat !== 'wonder' && (def.era < 5 || def.cat === 'house');
 export const WELL_R = 2;
 /** 井戸がまわり2マス以内にあるか */
 export function watered(s, x, y) {
@@ -599,7 +601,7 @@ export function step(s, dt) {
       u.idle = (u.idle || 0) + dt;
       if (u.idle > (u.wait ?? 3 + rnd() * 6)) {
         const a = rnd() * 6.283, r = 0.6 + rnd() * 1.1, tx = u.post[0] + Math.cos(a) * r, ty = u.post[1] + Math.sin(a) * r;
-        const free = (x, y) => passable(s, Math.floor(x), Math.floor(y)) && !(s.b[Math.floor(y) * s.w + Math.floor(x)] && !B[s.b[Math.floor(y) * s.w + Math.floor(x)].id].road);
+        const free = (x, y) => passable(s, Math.floor(x), Math.floor(y)) && !(s.b[Math.floor(y) * s.w + Math.floor(x)] && !walkOn(B[s.b[Math.floor(y) * s.w + Math.floor(x)].id]));
         if (free(tx, ty) && free((tx + u.x) / 2, (ty + u.y) / 2)) u.pat = [tx, ty]; else u.idle = 0;
       }
       continue;
@@ -660,7 +662,7 @@ export function step(s, dt) {
       // 距離の場を下る
       let bi = -1, bv = fd[cy * s.w + cx] ?? 1e9;
       /* 斜めにも下る（両どなりが通れて、建物でふさがれていないときだけ。角は切らない） */
-      const openT = (x, y) => passable(s, x, y) && !(s.b[y * s.w + x] && !B[s.b[y * s.w + x].id].road);
+      const openT = (x, y) => passable(s, x, y) && !(s.b[y * s.w + x] && !walkOn(B[s.b[y * s.w + x].id]));
       for (const [dx, dy] of D8) {
         const nx = cx + dx, ny = cy + dy;
         if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
@@ -671,9 +673,9 @@ export function step(s, dt) {
       if (bi >= 0) { tx = bi % s.w; ty = (bi / s.w) | 0; }
     }
     const ti = ty * s.w + tx, tb = s.b[ti], atCenter = tx === s.cx && ty === s.cy;
-    const px = tx + 0.5 + (atCenter || (tb && !B[tb.id].road) ? 0 : f.lx), py = ty + 0.5 + (atCenter || (tb && !B[tb.id].road) ? 0 : f.ly);
+    const px = tx + 0.5 + (atCenter || (tb && !walkOn(B[tb.id])) ? 0 : f.lx), py = ty + 0.5 + (atCenter || (tb && !walkOn(B[tb.id])) ? 0 : f.ly);
     const atShip = toShip && ti === sci;
-    const block = tb && !B[tb.id].road && (!def.fly || atCenter || atShip);
+    const block = tb && !walkOn(B[tb.id]) && (!def.fly || atCenter || atShip);
     if (block && Math.hypot(px - f.x, py - f.y) <= Math.max(0.95, def.r)) {
       f.act = 'attack';
       f.a = Math.atan2(px - f.x, py - f.y);

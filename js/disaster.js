@@ -7,7 +7,7 @@
 //   干ばつ 水辺から離れた畑と採集場の産出が落ちる
 //   吹雪   冬だけ。雪雲の下の建物は産出が落ち、兵は傷む
 import { BUILDINGS as B, TERRAIN as T, FEAT, DIFFS, CRISES } from './data.js';
-import { recalc, log, terrR, inTerr, season, heroOf, panicHit } from './sim.js';
+import { recalc, log, terrR, inTerr, season, heroOf, panicHit, canalNear } from './sim.js';
 import { hurtBld, hurtUnit, ignite, watered, bldMaxHp } from './battle.js';
 
 const rnd = Math.random;
@@ -80,7 +80,7 @@ const START = {
   },
   drought(s) {
     const tiles = [];
-    eachB(s, (b, x, y) => { if ((b.id === 'farm' || b.id === 'gatherer') && !waterNear(s, x, y, 2)) tiles.push([x, y]); });
+    eachB(s, (b, x, y) => { if ((b.id === 'farm' || b.id === 'gatherer') && !waterNear(s, x, y, 2) && !canalNear(s, x, y, 2)) tiles.push([x, y]); });
     return tiles.length >= 2 ? { tiles, life: 45, x: s.cx, y: s.cy } : null;
   },
   blizzard(s) {
@@ -280,7 +280,7 @@ function ordeal(s) {
       const c = []; eachB(s, (b, x, y, i) => { if (isHouse(b) && !watered(s, x, y) && !hosp.some(([hx, hy]) => Math.hypot(hx - x, hy - y) <= 4)) c.push(i); });
       if (c.length) { const sick = {}; for (let k = 0; k < Math.min(def.seeds, c.length); k++) sick[c.splice(Math.floor(rnd() * c.length), 1)[0]] = 16; ds.push({ k: 'plague', sick, done: {}, life: def.time, tickAt: 0, dead: 0, x: s.cx, y: s.cy, big: true }); }
     } else if (o.k === 'drought') {
-      const tiles = []; eachB(s, (b, x, y) => { if ((b.id === 'farm' || b.id === 'gatherer') && !waterNear(s, x, y, 2)) tiles.push([x, y]); });
+      const tiles = []; eachB(s, (b, x, y) => { if ((b.id === 'farm' || b.id === 'gatherer') && !waterNear(s, x, y, 2) && !canalNear(s, x, y, 2)) tiles.push([x, y]); });
       if (tiles.length) ds.push({ k: 'drought', tiles, life: def.time, x: s.cx, y: s.cy, big: true });
     } else if (o.k === 'panic') {
       const tiles = []; eachB(s, (b, x, y) => { const def = B[b.id]; if (def.prod && def.prod.gold && !def.fixed) { if (panicHit(s, x, y)) tiles.push([x, y]); } });

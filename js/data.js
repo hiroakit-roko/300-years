@@ -287,6 +287,7 @@ export const BUILDINGS = {
 
   // 道・倉庫
   road: { name: '道', icon: '🛣️', cat: 'logi', era: 0, cost: { wood: 2 }, road: true, hp: 9999, tip: '45秒ごとに隊商が来て、道でつながった商いの建物（金を生む建物）に金を落とす。集落から道でつながった建物は産出・収容が増える。道を歩く距離が近いほど大きく（6マスまで+20%、20マスより先は+5%）、道につながった市場・貯蔵庫からは数え直す。兵は道の上を速く進む（敵も）。祝いの行列は道を通り、沿道の家2軒につき幸福+1、焚き火・神殿・劇場・公園・大聖堂は1軒で+2（最大+15）。' },
+  canal: { name: '水路', icon: '💧', cat: 'logi', era: 1, tech: 'farming', cost: { stone: 6, wood: 4 }, canal: true, hp: 300, tip: '水辺からつなげて引くと水が流れる。水の流れる水路から 2 マス以内の畑・採集場は干ばつで枯れず、となりの農場は水辺のとなりと同じだけ収穫が増える。水辺につながっていない水路は乾いたまま。' },
   well: { name: '井戸', icon: '⛲', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 8, stone: 12 }, more: 1.5, well: true, tip: 'まわり2マスの建物を火事と病から守る。火が移ってこなくなり、出火してもすぐ消える。近くの家は住みやすくなる。建てるたびに 1.5 倍ずつ高くなるので、守りたい場所を選んで置く。' },
   bridge: { name: '橋', icon: '🌉', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 14 }, hp: 9999, road: true, bridge: true, water: true, tip: '水の上に道を通す。対岸を道でつなぐ近道になり、兵も渡れる。ただし敵も渡ってくる。' },
   outpost: { name: '開拓地', icon: '🚩', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 40, food: 30 }, workers: 2, hp: 260, claim: 4, keep: { food: 0.2 }, tip: 'まわり4マスを領土にする。領土の中にしか建てられないので、端に置いて外へ広げる。壊されると領土が縮み、領土の外に残った建物は止まる。時代+2か所まで。' },

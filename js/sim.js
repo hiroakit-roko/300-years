@@ -381,7 +381,8 @@ export function siteInfo(s, def, x, y) {
   eachAdj(s, x, y, (i) => {
     const t = s.terrain[i], nb = s.b[i];
     if (t === T.FOREST && !nb) nF++; else if (t === T.MOUNTAIN) nM++; else if (t === T.WATER && !nb) nW++;
-    if (nb && !B[nb.id].road && !B[nb.id].wall) nB++;
+    if (nb && !B[nb.id].road && !B[nb.id].wall && !B[nb.id].canal) nB++;
+    if (nb && nb.wet && def.adj && def.adj.t === T.WATER) bonus++;   /* 水の流れる水路は水辺と同じ */
     if (def.need != null && t === def.need) need++;
     if (def.adj) {
       const a = def.adj;
@@ -416,6 +417,26 @@ export function siteInfo(s, def, x, y) {
   return { ok: def.need == null || need > 0, m, rd, rdd, led, dist };
 }
 
+/** 水路：水辺（か、水の来ている水路）にとなり合う水路に水が流れる。b.wet を付け直す */
+export function canalFlow(s) {
+  const q = [];
+  for (let i = 0; i < s.b.length; i++) {
+    const b = s.b[i];
+    if (!b || !B[b.id].canal) continue;
+    delete b.wet;
+    const x = i % s.w, y = (i / s.w) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.terrain[ny * s.w + nx] === T.WATER) { b.wet = 1; q.push(i); break; } }
+  }
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % s.w, y = (i / s.w) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const nb = s.b[j]; if (nb && B[nb.id].canal && !nb.wet) { nb.wet = 1; q.push(j); } }
+  }
+}
+/** (x,y) から r マス以内に水の流れる水路があるか */
+export function canalNear(s, x, y, r) {
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const nb = s.b[ny * s.w + nx]; if (nb && nb.wet) return true; }
+  return false;
+}
 /** 送電：電気は発電所から GRID_R マス以内か、発電所と道でつながった建物にしか届かない */
 export const GRID_R = 5;
 export function wired(s, x, y) {
@@ -447,6 +468,7 @@ export function recalc(s) {
   s.fx = fx;
   s.claims = claimsOf(s);
   roadMap(s);
+  canalFlow(s);
   let housing = 0, jobs = 0, powerS = 0, powerD = 0;
   for (let i = 0; i < s.b.length; i++) {
     const b = s.b[i];
