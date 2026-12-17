@@ -943,6 +943,7 @@ function frame(now) {
       const h = s.units.find((u) => u.type === 'hero');
       if (h) view.direct({ x: h.x, z: h.y }, 4.2, 12, 1);
       sfx.memory(); keepsakeN++;
+      tell(hp);
     }
   }
   // 行列が歩いている間は囃子。カメラが近いほど大きい
