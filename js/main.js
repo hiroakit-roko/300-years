@@ -413,6 +413,8 @@ function warEvents() {
     else if (e.t === 'raze') { razed = true; if (!B[e.id]?.road && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
     else if (e.t === 'wave') { if (!e.guard) sfx.horn(); }
+    else if (e.t === 'gates') { sfx.warn(); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 5, 2); }
+    else if (e.t === 'horde') { sfx.horn(); setTimeout(() => sfx.horn(), 700); view.shake?.(0.5); for (const g of e.gates) view.burst(g.x, g.y, 30, '#ff3b3b'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 6, 3); }
     else if (e.t === 'exploreEnd') { S.log(s, '🧭', e.why === 'hurt' ? '傷ついたので探索をやめて戻る' : '歩いて行ける場所はすべて見た', e.why === 'hurt' ? 'bad' : 'good'); renderArmy(); }
     else if (e.t === 'muster') { view.burst(e.x, e.y, 10, '#9fd0ff'); if (e.first) { tell('garrison'); sfx.play('train') || sfx.select(); } else { sfx.play('train', { vol: 0.5 }) || sfx.select(); S.log(s, UNITS[e.type].icon, `${UNITS[e.type].name}が小屋から戻った`, 'good'); } renderArmy(); if (sel) renderInfo(); }
     else if (e.t === 'cache') { if (!sfx.play('discover', { vol: 0.6, rev: 0.25 })) sfx.good(); view.burst(Math.floor(e.x), Math.floor(e.y), 20, '#ffe08a'); pings.push({ x: e.x, y: e.y, at: performance.now(), c: '#ffe08a' }); tell('cache'); renderTop(); }
@@ -440,6 +442,11 @@ function renderCrisis() {
   el.hidden = !c;
   if (!c) return;
   const p = Math.round((1 - c.left / c.total) * 100);
+  if (c.horde) {   /* 大侵攻：来る向き → 始まったら残りの敵の数 */
+    setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b>${c.def.name}</b><span class="ng">${c.live ? `👹 ${c.val}/${c.need}` : c.dirs || '❔'}</span></div><div class="bar"><i style="width:${c.live ? Math.round((c.val / Math.max(1, c.need)) * 100) : p}%"></i></div></div><span class="left">⏳${Math.ceil(c.left)}</span>`);
+    el.classList.toggle('soon', c.live || c.left < 40); el.dataset.gate = c.gates[0] ? `${c.gates[0].x},${c.gates[0].y}` : '';
+    return;
+  }
   setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b>${c.def.name}</b><span class="${c.ok ? 'ok' : 'ng'}">${c.icon} ${fmt(c.val)} ${c.less ? '≤' : '/'} ${fmt(c.need)}</span></div><div class="bar"><i style="width:${p}%"></i></div></div><span class="left">⏳${c.left}</span>`);
   el.classList.toggle('soon', c.left < 40 && !c.ok);
 }

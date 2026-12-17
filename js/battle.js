@@ -1,5 +1,5 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
-import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF } from './data.js';
+import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES } from './data.js';
 import { recalc, log, terrR, inTerr, canAfford, season } from './sim.js';
 
 const rnd = Math.random;
@@ -472,11 +472,51 @@ function towers(s) {
 }
 
 /** dt 秒ぶん戦いを進める（ゲーム内の秒。1 tick = 1 秒） */
+/** 大侵攻の入り口を二つ決める（集落から歩いて届く、領土の外の地点） */
+function hordeGates(s) {
+  const d = field(s), out = [], a0 = rnd() * 6.283;
+  for (const da of [0, 1.7 + rnd() * 1.4]) {
+    let best = null;
+    for (let k = 0; k < 40 && !best; k++) {
+      const a = a0 + da + (rnd() - 0.5) * (k < 10 ? 0.5 : 1.6), R = terrR(s) + 6 - Math.min(4, k * 0.15), x = Math.round(s.cx + Math.cos(a) * R), y = Math.round(s.cy + Math.sin(a) * R);
+      if (x < 1 || y < 1 || x >= s.w - 1 || y >= s.h - 1) continue;
+      const i = y * s.w + x;
+      if (!passable(s, x, y) || s.b[i] || s.terrain[i] === T.WATER || d[i] > 1e8 || inTerr(s, x, y)) continue;
+      best = { x, y };
+    }
+    if (best) out.push(best);
+  }
+  return out;
+}
+/** 大侵攻（時代の危機）：予告した入り口から大軍を出し、全滅させたか・時間切れかを見る */
+function horde(s) {
+  const c = s.crises && s.crises[0], def = c && CRISES[c.i];
+  if (def && def.horde && !c.from && c.at - s.tick < 90) { c.from = hordeGates(s); if (c.from.length) events.push({ t: 'gates', gates: c.from }); }
+  const h = s.horde;
+  if (!h || h.done) return;
+  if (h.want) {
+    h.want = false;
+    const H = def.horde, gates = c.from && c.from.length ? c.from : hordeGates(s), diff = [0.7, 1, 1.35][s.diff] ?? 1, kinds = FOES_OF_ERA[s.era];
+    const per = Math.max(3, Math.round((H.n + s.era * H.perEra) * diff));
+    h.n = 0; h.until = s.tick + H.time; h.gates = gates;
+    for (const g of gates) for (let k = 0; k < per; k++) {
+      const id = k === per - 1 && kinds.includes('ram') ? 'ram' : kinds.filter((q) => q !== 'ram')[k % kinds.filter((q) => q !== 'ram').length], fd = FOES[id];
+      s.foes.push({ uid: s.uid++, type: id, camp: -1, horde: true, x: g.x + 0.5 + (rnd() - 0.5) * 1.6, y: g.y + 0.5 + (rnd() - 0.5) * 1.6, hp: fd.hp * H.hp, max: fd.hp * H.hp, cd: rnd() + k * 0.3, lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 });
+      h.n++;
+    }
+    if (!h.n) { h.done = 'ok'; return; }
+    events.push({ t: 'horde', gates, n: h.n });
+  }
+  h.left = s.foes.filter((f) => f.horde && !f.dead).length;
+  if (!h.left) h.done = 'ok';
+  else if (s.tick >= h.until) { h.done = 'fail'; for (const f of s.foes) if (f.horde) f.rout = true; }
+}
 export function step(s, dt) {
   if (!s.units) init(s);
   s.garT = (s.garT || 0) + dt; if (s.garT >= 1) { s.garT -= 1; garrisons(s); }
   const r = s.raid, hero = s.units.find((u) => u.type === 'hero');
   camps(s, dt);
+  horde(s);
   const live = s.foes.some((f) => !f.rout && inTerr(s, Math.floor(f.x), Math.floor(f.y)));   /* 領土に踏み込まれている間が「戦い」 */
   if (live !== !!r.live) { r.live = live; events.push({ t: live ? 'start' : 'end', win: true }); }
 

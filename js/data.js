@@ -412,7 +412,7 @@ export const DIFFS = [
 // 時代ごとの大災厄  stat: 判定に使う値 / need: 必要量（pop倍率はper）
 export const CRISES = [
   { name: '大寒波', desc: '長い冬が来た。食料の蓄えが足りていれば乗り切れる。', icon: '❄️', stat: 'food', per: 8, base: 30, fail: { pop: 0.3 }, delay: 200 },
-  { name: '大侵攻', desc: '大軍が押し寄せた。防衛力（塔・柵・兵）が足りていれば追い返せる。', icon: '⚔️', stat: 'defense', base: 24, fail: { pop: 0.2, loot: 0.4 }, delay: 170 },
+  { name: '大侵攻', desc: '大軍が二方から押し寄せた。壁と塔と兵で迎え撃ち、すべて倒せば勝ち。', icon: '⚔️', stat: 'defense', base: 24, fail: { sad: 10 }, delay: 170, horde: { n: 5, perEra: 1.5, time: 120, hp: 1.3 } },   /* 盤面で起きる：予告した二方から敵の大軍が来る */
   { name: '黒死病', desc: '病が広がった。幸福が高い集落は持ちこたえる。', icon: '☠️', stat: 'happy', base: 62, fail: { pop: 0.35 }, delay: 170 },
   { name: '大飢饉', desc: '作物が実らない年が続いた。食料の蓄えが足りていれば乗り切れる。', icon: '🥀', stat: 'food', per: 12, base: 0, fail: { pop: 0.25 }, delay: 170 },
   { name: '大恐慌', desc: '市場が崩れた。金の蓄えが足りていれば持ちこたえる。', icon: '📉', stat: 'gold', base: 3500, fail: { goldLoss: 0.6, sad: 15 }, delay: 180 },

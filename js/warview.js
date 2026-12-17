@@ -265,6 +265,11 @@ export class WarView {
       r.visible = !!u;
       if (u) { r.position.set(u.x + ox, 0.03, u.y + oz); r.scale.setScalar(1 + Math.sin(this.t * 5) * 0.06); }
     });
+    /* 大侵攻の入り口：予告のあいだ、赤い輪が脈打つ */
+    { const c = s.crises && s.crises[0], gs = (s.horde && s.horde.gates) || (c && c.from) || [];
+      this.gateRings ||= [];
+      while (this.gateRings.length < gs.length) { const r = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.8, depthTest: false })); r.renderOrder = 4; this.g.add(r); this.gateRings.push(r); }
+      this.gateRings.forEach((r, k) => { const g = gs[k]; r.visible = !!g; if (g) { const p = (this.t * 0.9 + k * 0.5) % 1; r.position.set(g.x + 0.5 + ox, 0.06, g.y + 0.5 + oz); r.scale.setScalar(0.6 + p * 1.6); r.material.opacity = 0.9 * (1 - p); } }); }
     /* 選んだ敵・敵の拠点の赤い輪 */
     { const q = this.selFoe, f = q && q.foe != null ? s.foes.find((x) => x.uid === q.foe && !x.dead) : null, c = q && q.camp != null ? s.camps.find((x) => x.uid === q.camp && !x.dead) : null;
       if (!this.foeRing) { this.foeRing = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: '#ff5a4a', transparent: true, opacity: 0.95, depthTest: false })); this.foeRing.renderOrder = 4; this.campSel = new THREE.Mesh(new THREE.RingGeometry(1.26, 1.34, 48).rotateX(-Math.PI / 2), this.foeRing.material); this.campSel.renderOrder = 4; this.g.add(this.foeRing, this.campSel); }

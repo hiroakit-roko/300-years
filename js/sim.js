@@ -692,10 +692,15 @@ export function explore(s, x, y) {
 }
 
 // ---------- 災厄 ----------
+const DIR8 = ['➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️', '⬆️', '↗️'];
 export function crisisInfo(s) {
   const c = s.crises[0];
   if (!c) return null;
   const def = CRISES[c.i], d = DIFFS[s.diff].crisis;
+  if (def.horde) {
+    const h = s.horde, live = !!(h && h.n), dirs = (c.from || []).map((g) => DIR8[(Math.round(Math.atan2(g.y - s.cy, g.x - s.cx) / (Math.PI / 4)) + 8) % 8]).join('');
+    return { def, icon: '👹', horde: true, live, dirs, gates: c.from || [], need: live ? h.n : 0, val: live ? (h.left ?? h.n) : 0, ok: false, left: live ? Math.max(0, h.until - s.tick) : Math.max(0, c.at - s.tick), total: live ? def.horde.time : def.delay };
+  }
   let need, val;
   switch (def.stat) {
     case 'food': need = Math.ceil((def.base + def.per * s.pop) * d); val = Math.floor(s.res.food); break;
@@ -714,7 +719,13 @@ function losePop(s, frac) {
   return n;
 }
 function resolveCrisis(s) {
+  /* 大侵攻は盤面で決着する：敵を出すのは battle.js。全滅させるか時間が切れるまで待つ */
+  if (CRISES[s.crises[0].i].horde) {
+    if (!s.horde) { s.horde = { want: true }; return; }
+    if (!s.horde.done) return;
+  }
   const ci = crisisInfo(s), def = ci.def;
+  if (def.horde) { ci.ok = s.horde.done === 'ok'; ci.need = s.horde.n || 0; ci.val = ci.need - (s.horde.left || 0); s.horde = null; }
   s.crises.shift();
   const res = { type: 'crisis', i: CRISES.indexOf(def), ok: ci.ok, val: ci.val, need: ci.need, loss: [] };
   if (ci.ok) {
@@ -813,7 +824,7 @@ export function pendingView(s) {
     return { type: 'event', icon: e.icon, title: e.name, desc: e.desc, bad: e.bad, options: e.opts(s).map((o) => ({ label: o.label, icon: o.icon, give: o.give, get: o.get, can: o.can })) };
   }
   const c = CRISES[p.i];
-  return { type: 'crisis', icon: c.icon, title: c.name, desc: c.desc, ok: p.ok, stat: STAT_ICON[c.stat], val: p.val, need: p.need, loss: p.loss, options: [{ icon: p.ok ? '✔' : '✖', can: true }] };
+  return { type: 'crisis', icon: c.icon, title: c.name, desc: c.desc, ok: p.ok, stat: c.horde ? '👹' : STAT_ICON[c.stat], val: p.val, need: p.need, loss: p.loss, options: [{ icon: p.ok ? '✔' : '✖', can: true }] };
 }
 export function choose(s, idx) {
   const p = s.pend[0];
