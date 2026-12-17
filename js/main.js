@@ -239,6 +239,7 @@ function warEvents() {
     else if (e.t === 'start') { sfx.warn(); music.battle?.(true); }
     else if (e.t === 'end') { music.battle?.(false); if (e.win) { sfx.crisis(true); view.fireworks(5); view.stage.celebrate(30); tell('raid'); } else sfx.crisis(false); }
     else if (e.t === 'down') { sfx.bad(); tell('down'); }
+    else if (e.t === 'up') { sfx.revive(); for (const w of [0, 250]) setTimeout(() => view.burst(e.x - 0.5, e.y - 0.5, 10, '#9dffb0'), w); }
     // 眺めるモード：予告は旗へ、開戦したら先頭の敵を追う
     if (e.t === 'warn') { const r = Bt.raidInfo(s); if (r) view.direct({ x: r.x + 0.5, z: r.y + 0.5 }, 7, 7, 2); }
     else if (e.t === 'start') view.direct({ get x() { return (s.foes[0] || s.units[0] || { x: s.cx + 0.5 }).x; }, get z() { return (s.foes[0] || s.units[0] || { y: s.cy + 0.5 }).y; } }, 6.5, 30, 3);
