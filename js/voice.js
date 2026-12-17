@@ -1,6 +1,7 @@
 // 声：選んだときの一言（主人公・兵）と、技術の朗読。
 // 音声は voice/ の m4a（Google の音声合成で作ったもの）。voice/manifest.json にあるものだけ鳴らす。
 const BASE = 'voice/';
+const QUIET = 0.25;   // 朗読のあいだの、一言と独白の音量（朗読はそのまま）
 /** 一言の台本。ファイル名は「組_番号」（例：hero_select_0） */
 export const LINES = {
   hero_select: ['さて、何をしようか。', '次の一手は……', '聞いているよ。', 'どこへ行こうか。', '考えがある。', 'うん、行けるよ。'],
@@ -22,7 +23,7 @@ class Voice {
   setOn(v) { this.on = v; if (!v) this.stop(); }
   has(name) { return this.files.has(name); }
   get narrating() { return !!this.nowId; }
-  /** 一言：続けて鳴らしすぎない。朗読の最中は、朗読を小さくして重ねる */
+  /** 一言：続けて鳴らしすぎない。朗読の最中は、こちらを小さくして重ねる */
   say(group, chance = 1) {
     const now = performance.now(), list = LINES[group];
     if (!this.on || !list || now - this.last < 2200 || Math.random() > chance) return false;
@@ -31,13 +32,24 @@ class Voice {
     const name = `${group}_${i}`;
     if (!this.files.has(name)) return false;
     if (this.line) this.line.pause();
-    const a = new Audio(BASE + name + '.m4a'); a.volume = 0.95; this.line = a;
-    const back = () => { if (this.line === a) { this.line = null; if (this.narr) this.narr.volume = 1; } };
+    const a = new Audio(BASE + name + '.m4a'); a.volume = this.narr ? QUIET : 0.95; this.line = a;
+    const back = () => { if (this.line === a) this.line = null; };
     a.addEventListener('ended', back); a.addEventListener('error', back);
-    if (this.narr) this.narr.volume = 0.22;
     a.play().catch(back);
     this.prev[group] = i; this.last = now; return true;
   }
+  /** 物語の一文（主人公の独白）。名前で指定して鳴らす。朗読の最中は、こちらを小さくして重ねる */
+  tell(name) {
+    if (!this.on || !this.files.has(name)) return false;
+    if (this.line) this.line.pause();
+    const a = new Audio(BASE + name + '.m4a'); a.volume = this.narr ? QUIET : 1; this.line = a;
+    const back = () => { if (this.line === a) this.line = null; };
+    a.addEventListener('ended', back); a.addEventListener('error', back);
+    a.play().catch(back);
+    this.last = performance.now() + 1500; return true;
+  }
+  /** いまの一言・独白をやめる */
+  hush() { if (this.line) { this.line.pause(); this.line = null; } }
   /** 技術の朗読。前の朗読が続いていれば、終わってから読む。窓を閉じても止めない */
   narrate(id) {
     if (!this.on || !this.files.has('tech_' + id)) return false;
@@ -45,7 +57,7 @@ class Voice {
     this.#start(id); return true;
   }
   #start(id) {
-    const a = new Audio(BASE + 'tech_' + id + '.m4a'); a.volume = this.line ? 0.22 : 1;
+    const a = new Audio(BASE + 'tech_' + id + '.m4a'); a.volume = 1; if (this.line) this.line.volume = QUIET;
     this.narr = a; this.nowId = id;
     const done = () => { if (this.narr !== a) return; this.narr = null; this.#next(); };
     a.addEventListener('ended', done); a.addEventListener('error', done);

@@ -514,7 +514,7 @@ function toasts() {
     if (l.icon === '🌾' && s.feast === l.t) { if (!parade()) { view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 8, 12, 1); setTimeout(() => sfx.festival(), 600); } view.stage.celebrate(30); view.fireworks(3); }
     if (l.icon === '🌾' && s.feast === l.t) tell('feast');
     if (l.icon === '🐫' && s.caravan) { tell('caravan'); sfx.caravan?.(); view.ambient.caravan(s); view.direct(view.ambient.lastCaravan, 5.5, 14, 1); s.caravan.at.forEach((i, k) => setTimeout(() => view.burst(i % s.w, (i / s.w) | 0, 5, '#ffd166'), k * 140)); }
-    if (l.kind === 'story') { sfx.story(); $('#toasts').prepend(d); setTimeout(() => d.classList.add('out'), 7600); setTimeout(() => d.remove(), 8200); continue; }
+    if (l.kind === 'story') { sfx.story(); if (l.icon === '💭') { const yr = Object.keys(STORY.years).find((k) => STORY.years[k] === l.msg); if (yr) voice.tell('story_year_' + yr); } $('#toasts').prepend(d); setTimeout(() => d.classList.add('out'), 7600); setTimeout(() => d.remove(), 8200); continue; }
     $('#toasts').prepend(d);
     setTimeout(() => d.classList.add('out'), l.kind === 'era' ? 4200 : 3600);
     setTimeout(() => d.remove(), 4800);
@@ -580,15 +580,15 @@ function closeLore() {
   $('#lore').hidden = true;
   const f = loreAfter; loreAfter = null; if (f) f();
 }
-voice.onstate = () => { const b = $('#btnNarr'); b.hidden = !voice.nowId; b.classList.toggle('on', !!voice.nowId); b.dataset.n = voice.queue.length || ''; music.battle(!!voice.nowId); };
+voice.onstate = () => { const b = $('#btnNarr'); b.hidden = !voice.nowId; b.classList.toggle('on', !!voice.nowId); b.dataset.n = voice.queue.length || ''; music.battle(!!voice.nowId); sfx.duck(!!voice.nowId); };
 
 // ---------- モーダル ----------
 let holdModal = 0;
 function showIntro() {
   const p = STORY.intro[s.intro];
   $('#modal').hidden = !p;
-  if (!p) { $('#modalBox').dataset.key = ''; return; }
-  if ($('#modalBox').dataset.key !== 'intro' + s.intro) sfx.story();
+  if (!p) { if ($('#modalBox').dataset.key.startsWith('intro')) voice.hush(); $('#modalBox').dataset.key = ''; return; }
+  if ($('#modalBox').dataset.key !== 'intro' + s.intro) { sfx.story(); voice.tell('story_intro_' + s.intro); }
   $('#modalBox').dataset.key = 'intro' + s.intro;
   $('#modalBox').innerHTML = `<div class="story"><img src="${p.img}" alt=""><p>${p.text}</p></div><div class="opts sb"><button class="opt sm" data-story="skip">スキップ</button><span class="dots">${STORY.intro.map((_, i) => `<i class="${i === s.intro ? 'on' : ''}"></i>`).join('')}</span><button class="opt go" data-story="next">▶</button></div>`;
 }
@@ -618,6 +618,7 @@ function showPending() {
 
 function showEnd() {
   const sc = S.score(s), win = s.over === 'win';
+  if (!s.endSaid) { s.endSaid = 1; const wi = STORY.winBy.findIndex(([y]) => S.age(s) < y); setTimeout(() => voice.tell(win ? 'story_win_' + (wi < 0 ? 1 : wi) : s.over === 'time' ? 'story_time_' + s.era : 'story_lose'), 900); }
   // 時代ごとの自己最速（到達した年）と比べる。記録の更新は一度だけ
   const prevBest = (s.recBase ||= [...(meta.eraAt || [])]);
   const end = win ? { ...STORY.win, text: (STORY.winBy.find(([y]) => S.age(s) < y) || [0, STORY.win.text])[1] } : { img: `img/era-${s.era}.jpg`, text: s.over === 'time' ? STORY.time[s.era] : STORY.lose };
@@ -729,6 +730,7 @@ function startGame(state) {
   view.setGhost(null); view.showSites([]); view.setHover(null); view.setShip(S.shipFrac(s));
   $('#title').hidden = true; $('#hud').hidden = false;
   music.era(s.era);
+  if (STORY.era[s.era]) { const er = s.era; setTimeout(() => { if (s && s.era === er) voice.tell('story_era_' + er); }, 1600); }
   if (s.era < ERAS.length - 1) new Image().src = `img/era-${s.era + 1}.jpg`;
   setSpeed(1);
   renderAll();
@@ -861,6 +863,7 @@ function eraFlash() {
   const when = ey == null ? '' : `<em class="when">⏳ ${ey}年${eb == null ? '' : ey < eb ? ` <i class="up">▲${eb - ey}</i>` : ey > eb ? ` <i class="dn">▼${ey - eb}</i>` : ''}</em>`;
   if (ey != null && eb != null && ey < eb) setTimeout(() => { sfx.quest?.(); view.burst?.(s.cx, s.cy, 30, '#ffd166'); }, 1500);   // 自己最速を更新
   f.innerHTML = `<img src="img/era-${s.era}.jpg" alt=""><div><span>${e.icon}</span><b>${e.name}</b>${when}</div>${STORY.era[s.era] ? `<p>${STORY.era[s.era]}</p>` : ''}`;
+  if (STORY.era[s.era]) { const er = s.era; setTimeout(() => { if (s && s.era === er) voice.tell('story_era_' + er); }, 1600); }
   if (s.era < ERAS.length - 1) new Image().src = `img/era-${s.era + 1}.jpg`;
   f.hidden = false;
   f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';

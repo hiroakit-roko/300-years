@@ -24,7 +24,7 @@ function init() {
   if (ctx) return true;
   try {
     ctx = new AudioContext();
-    out = ctx.createGain(); out.gain.value = on ? 0.9 : 0;
+    out = ctx.createGain(); out.gain.value = on ? (typeof ducked !== 'undefined' && ducked ? 0.28 : 0.9) : 0;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
     out.connect(comp).connect(ctx.destination);
@@ -226,7 +226,11 @@ sfx.ambient = setAmbient;
 // 自然の音を単独で鳴らす（確認用）
 sfx.nature = Object.fromEntries(Object.entries({ chirp, cricket, cicada, gust, suzu, bark, hammer, rooster, chime, honk, bikebell, blip }).map(([k, f]) => [k, guard(f)]));
 sfx.ambState = () => (amb ? { crowd: amb.crowd.gain.value, wind: amb.lv.amb_wind ?? 0, beds: { ...amb.lv }, playing: BEDS.filter((k) => amb.beds[k]), heard: { ...amb.heard } } : null);
-sfx.setOn = (v) => { on = v; if (out) out.gain.setTargetAtTime(v ? 0.9 : 0, ctx.currentTime, 0.05); };
+let ducked = false;
+const level = () => (on ? (ducked ? 0.28 : 0.9) : 0);
+sfx.setOn = (v) => { on = v; if (out) out.gain.setTargetAtTime(level(), ctx.currentTime, 0.05); };
+/** 朗読のあいだ、効果音と地の音を小さくする */
+sfx.duck = (v) => { ducked = !!v; if (out) out.gain.setTargetAtTime(level(), ctx.currentTime, 0.25); };
 // 確認用：読み込めた音の数と、鳴らせなかった鍵
 sfx.state = () => ({ keys: man ? Object.keys(man).length : 0, files: raw.size, decoded: bufs.size, ctx: ctx?.state || null });
 sfx.play = (key, o) => ok() && play(key, o);
