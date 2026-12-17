@@ -28,7 +28,7 @@ export const DIS_TIME = { first: 260, every: [120, 200] };
 
 const tileB = (s, x, y) => (x < 0 || y < 0 || x >= s.w || y >= s.h ? null : s.b[y * s.w + x]);
 const isHouse = (b) => b && B[b.id].housing && !B[b.id].fixed;
-const waterNear = (s, x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.terrain[ny * s.w + nx] === T.WATER && !s.b[ny * s.w + nx]) return Math.max(Math.abs(dx), Math.abs(dy)); } return 0; };
+export const waterNear = (s, x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.terrain[ny * s.w + nx] === T.WATER && !s.b[ny * s.w + nx]) return Math.max(Math.abs(dx), Math.abs(dy)); } return 0; };
 function eachB(s, fn) { for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b) fn(b, i % s.w, (i / s.w) | 0, i); } }
 /** 火のそば（焚き火・発電所から 2 マス以内）は吹雪でも凍らない */
 export const WARM_R = 2;
@@ -89,7 +89,7 @@ const START = {
   },
 };
 /** 建てる場所の危なさ（表示用）：洪水で浸かるマスか（1=水辺の隣, 2=その外） */
-export function floodRisk(s, def, x, y) { return def.bridge || def.road || def.levee || def.need === T.WATER || s.terrain[y * s.w + x] === T.WATER || leveed(s, x, y) ? 0 : waterNear(s, x, y, 2); }
+export function floodRisk(s, def, x, y) { return def.bridge || def.road || def.levee || def.canal || def.need === T.WATER || s.terrain[y * s.w + x] === T.WATER || leveed(s, x, y) ? 0 : waterNear(s, x, y, 2); }
 /** となりに堤防があるか */
 export function leveed(s, x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const b = tileB(s, x + dx, y + dy); if (b && B[b.id].levee) return true; } return false; }
 /** いま起こせる災害と重み */

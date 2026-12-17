@@ -238,7 +238,7 @@ function windSmoke(s, x, y) {
   for (let k = 1; k <= WIND_LEN; k++) {
     const ux = x - wx * k, uy = y - wy * k;   /* 風上へさかのぼる */
     if (ux < 0 || uy < 0 || ux >= s.w || uy >= s.h) break;
-    if (k > AURA_R) for (const lat of [-1, 0, 1]) { const sx = ux + wy * lat, sy = uy - wx * lat; if (sx < 0 || sy < 0 || sx >= s.w || sy >= s.h) continue; const nb = s.b[sy * s.w + sx]; if (nb && B[nb.id].pollution > 0) n++; }
+    if (k > AURA_R) for (const lat of [-1, 0, 1]) { const sx = ux + wy * lat, sy = uy - wx * lat; if (sx < 0 || sy < 0 || sx >= s.w || sy >= s.h) continue; const nb = s.b[sy * s.w + sx]; if (nb && B[nb.id].pollution > 0 && nb.ok !== false && !nb.flood && !nb.out) n++; }   /* 止まっている工場は煙を出さない */
     if (windStop(s, uy * s.w + ux)) break;
   }
   return n;
@@ -369,7 +369,7 @@ export function districtOf(s, def, x, y) {
     const i = q[h], cx = i % s.w, cy = (i / s.w) | 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = cx + dx, ny = cy + dy, j = ny * s.w + nx;
-      if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || seen.has(j) || !s.b[j] || districtKey(B[s.b[j].id]) !== k) continue;
+      if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || seen.has(j) || !s.b[j] || districtKey(B[s.b[j].id]) !== k || s.b[j].ok === false || s.b[j].flood || s.b[j].out) continue;   /* 止まっている建物は街に数えない */
       seen.add(j); q.push(j);
     }
   }
@@ -389,7 +389,7 @@ export const CROWD = { ids: ['hunter', 'fisher'], r: 2, per: 0.8, min: 0.5 };
 export function crowdOf(s, def, x, y) {
   if (!CROWD.ids.includes(def.id)) return { n: 0, mult: 1 };
   let n = 0;
-  for (let dy = -CROWD.r; dy <= CROWD.r; dy++) for (let dx = -CROWD.r; dx <= CROWD.r; dx++) { if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && b.id === def.id) n++; }
+  for (let dy = -CROWD.r; dy <= CROWD.r; dy++) for (let dx = -CROWD.r; dx <= CROWD.r; dx++) { if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && (b.id === def.id || (b.id === 'site' && b.of === def.id))) n++; }
   return { n, mult: Math.max(CROWD.min, CROWD.per ** n) };
 }
 export function siteInfo(s, def, x, y) {

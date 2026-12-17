@@ -315,7 +315,7 @@ function hurtCamp(s, c, dmg) {
 const ROUTES = new WeakMap();
 export function foeRoutes(s) {
   /* 盤面（建物の並び・拠点）が変わったときだけ引き直す。マウスを動かすたびに全マップを計算しない */
-  let sig = s.mapVer * 31; for (const c of s.camps || []) sig = (sig * 33 + c.x * 131 + c.y) | 0; for (let i = 0; i < s.b.length; i++) if (s.b[i]) sig = (sig * 33 + i + s.b[i].id.length) | 0;
+  let sig = s.mapVer * 31; for (const c of s.camps || []) sig = (sig * 33 + c.x * 131 + c.y) | 0; for (let i = 0; i < s.b.length; i++) if (s.b[i]) { const id = s.b[i].id; sig = (sig * 33 + i) | 0; for (let k = 0; k < id.length; k++) sig = (sig * 31 + id.charCodeAt(k)) | 0; }
   const c0 = ROUTES.get(s); if (c0 && c0.sig === sig) return c0.out;
   FIELD.delete(s); FIELD2.delete(s);   /* 建てた直後でも、いまの配置で引き直す */
   const d = field(s), out = [];
@@ -384,7 +384,7 @@ export const CROSS = { within: 1.6, hold: 2.2, slow: 0.45 };
 export function crossWith(s, def, x, y) {
   if (!def.tw) return 0;
   const r = towerRange(s, def, x, y).r; let n = 0;
-  for (let i = 0; i < s.b.length; i++) { const o = s.b[i]; if (!o || !B[o.id].tw) continue; const ox = i % s.w, oy = (i / s.w) | 0; if (ox === x && oy === y) continue; if (Math.hypot(ox - x, oy - y) <= r + towerRange(s, B[o.id], ox, oy).r - 1) n++; }
+  for (let i = 0; i < s.b.length; i++) { const o = s.b[i], od = o && B[o.id === 'site' ? o.of : o.id]; if (!od || !od.tw) continue; const ox = i % s.w, oy = (i / s.w) | 0; if (ox === x && oy === y) continue; if (Math.hypot(ox - x, oy - y) <= r + towerRange(s, od, ox, oy).r - 1) n++; }
   return n;
 }
 /** 火と風：風下へは移りやすく、風上へは移りにくい。火の粉は風下へ 1 マス飛びこえる */
@@ -447,7 +447,7 @@ function fires(s, dt) {
       else if (rnd() < 0.06 * dt * (dx === wind[0] && dy === wind[1] ? FIRE_WIND.down : dx === -wind[0] && dy === -wind[1] ? FIRE_WIND.up : 1) && !watered(s, nx, ny)) ignite(s, j);
     }
     /* 火の粉：風下へ 1 マス飛びこえて移る（あいだが空き地でも） */
-    { const jx = x + wind[0] * 2, jy = y + wind[1] * 2; if (jx >= 0 && jy >= 0 && jx < s.w && jy < s.h && rnd() < FIRE_WIND.jump * dt) { const j = jy * s.w + jx, mid = (y + wind[1]) * s.w + x + wind[0]; if (s.b[j] && !s.b[j].fire && s.terrain[mid] !== T.MOUNTAIN && !(s.terrain[mid] === T.WATER) && !watered(s, jx, jy) && ignite(s, j)) events.push({ t: 'ember', x, y, tx: jx, ty: jy }); } }
+    { const jx = x + wind[0] * 2, jy = y + wind[1] * 2; if (jx >= 0 && jy >= 0 && jx < s.w && jy < s.h && rnd() < FIRE_WIND.jump * dt * (s.rainy ? 0.3 : 1)) { const j = jy * s.w + jx, mid = (y + wind[1]) * s.w + x + wind[0], mb = s.b[mid]; if (s.b[j] && !s.b[j].fire && s.terrain[mid] !== T.MOUNTAIN && !(s.terrain[mid] === T.WATER) && !(mb && (mb.wet || B[mb.id].wall)) && !watered(s, jx, jy) && ignite(s, j)) events.push({ t: 'ember', x, y, tx: jx, ty: jy }); } }
     const help = s.units.some((u) => !u.down && Math.hypot(u.x - x - 0.5, u.y - y - 0.5) <= 1.8) ? 5 : 1;
     const room = open >= 2;   // 二方が空いていれば、住民の消火が間に合う
     b.fire -= dt * wet * help * (room ? 1.5 : 1);
@@ -730,7 +730,7 @@ export function step(s, dt) {
       else hurtFoe(s, f, def.tw.dmg * k);
       events.push({ t: 'shot', kind: def.tw.shot, x, y, tx: f.x, ty: f.y, h: 0.6, tower: i, fly: f.fly });
       /* 十字砲火：別の塔が続けて同じ敵を撃つと、足が止まる */
-      if (f.twI != null && f.twI !== i && f.twT <= CROSS.within) { events.push({ t: 'cross', x: f.x, y: f.y, first: !(f.pin > 0), tw: [f.twI, i], kind: def.tw.shot }); f.pin = CROSS.hold; }
+      if (!f.dead && f.hp > 0 && f.twI != null && f.twI !== i && f.twT <= CROSS.within) { events.push({ t: 'cross', x: f.x, y: f.y, first: !(f.pin > 0), tw: [f.twI, i], kind: def.tw.shot }); f.pin = CROSS.hold; }
       f.twI = i; f.twT = 0;
     }
   } else if (s.tick % 5 === 0) {

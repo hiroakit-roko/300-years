@@ -718,7 +718,7 @@ export class View {
     for (const [i, m] of this.models) {
       if (k >= 600) break;
       const def = B[m.id], x = i % s.w, y = (i / s.w) | 0;
-      if (def.road || def.wall) continue;
+      if (def.road || def.wall || (s.b[i] && s.b[i].nowire)) continue;   /* 電気の届かない建物は灯らない */
       pos.setXYZ(k, x + 0.5 + this.ox + (h2(x, y) - 0.5) * 0.3, 0.16 + Math.min(0.5, def.era * 0.07), y + 0.5 + this.oz + (h2(y, x) - 0.5) * 0.3);
       c.set(def.era <= 3 ? '#ff9a3c' : def.era <= 5 ? '#ffd58a' : '#9fd8ff');
       col.setXYZ(k, c.r, c.g, c.b);

@@ -98,7 +98,7 @@ function defChips(def) {
   if (def.lodge) out.push(`🛠️+${def.lodge}`);
   if (def.gar) out.push(`${UNITS[def.gar].icon}×1`, '🔥⏳½');
   if (def.levee) out.push('<span class="rk"><i></i>✖</span>');
-  else if (!def.road && !def.bridge && !def.wall && def.need == null && !def.water) out.push('<span class="rk"><i></i>🌊</span>');
+  else if (!def.road && !def.bridge && !def.wall && !def.canal && def.need == null && !def.water) out.push('<span class="rk"><i></i>🌊</span>');
   if (def.id === 'farm' || def.id === 'gatherer') out.push('<span class="rk"><i class="no"></i>🏜️</span>');
   if (def.housing && !def.fixed) out.push('<span class="rk">💧✖🤒</span>');
   /* 置き方で効き目が変わるものの手がかり（くわしくは札の説明と、置くときの印で） */
@@ -110,7 +110,7 @@ function defChips(def) {
   if (def.happy > 0 && !def.fixed && def.cat !== 'wonder') out.push('<span class="rk">🏠⭕2 😊+10%</span>');                 /* 家に囲まれた場所ほど効く */
   if (S.CROWD.ids.includes(def.id)) out.push(`<span class="rk">${def.icon}${def.icon} ⭕2 −20%</span>`);   /* 近くに同じ建物があると獲物を分け合う */                              /* 水辺からつなぐ */
   if (def.tw) out.push('<span class="rk">🧱🎯+</span>');
-  if (def.tw) out.push('<span class="rk">🗼✖️🗼→🐢</span>');                                 /* 射程を重ねると十字砲火で敵の足が止まる */                                     /* 壁のとなりで射程が伸びる */
+  if (def.tw) out.push('<span class="rk">🗼🗼🎯→🐢</span>');                                 /* 射程を重ねると十字砲火で敵の足が止まる */                                     /* 壁のとなりで射程が伸びる */
   if (def.gar && Bt.roleOf(def.gar) === 'ranged') out.push('<span class="rk">🧱⛰️🎯+1</span>');  /* 壁のとなりで物陰から撃つ */
   return out;
 }
@@ -559,7 +559,7 @@ function renderInfo() {
   { const si = S.siteInfoOf(b); if (si) chips.push(`${B[si.of].icon} ${B[si.of].name}`, si.wait ? '💤 順番待ち' : si.walking ? '🚶 向かっている' : `🔨 ${Math.round(si.p * 100)}%`, `⏳${si.left}`, `👷 ${S.crewBusy(s)}/${S.crewCap(s)}`); }
   for (const r in out) chips.push(`${RES[r].icon}+${fmtRate(out[r])}`);
   if (d.housing) chips.push(`🏠${d.housing}`);
-  if (d.happy) chips.push(`😊+${Math.round(d.happy * b.eff)}`);
+  if (d.happy) chips.push(`😊+${Math.round(d.happy * b.eff * (b.aud ? b.aud.mult : 1))}${b.aud && b.aud.n ? ` 🏠×${b.aud.n}` : ''}`);
   if (d.defense) chips.push(`🛡️+${Math.round(d.defense * b.eff)}`);
   if (d.power > 0) chips.push(`⚡+${d.power}`);
   chips.push(...S.fxChips(d.fx));
@@ -713,7 +713,7 @@ function showEnd() {
   if (s.over === 'time' && (s.mementos || []).some((m) => memStage(m) > 0)) end.text += ' ' + STORY.timeSlab;
   /* この世界に残したもの：いちばん目立つもの1つを一文で（負けた結末にはそえない） */
   if (s.over !== 'lose') { const c = { canal: 0, district: 0, wonder: 0, grid: 0, wall: 0 };
-    for (const b of s.b) { if (!b) continue; const d = B[b.id]; if (b.wet) c.canal += 0.5; if (b.dist) c.district += 0.6; if (d.cat === 'wonder') c.wonder += 3; if (d.power < 0 && !b.nowire) c.grid += 1; if (d.wall) c.wall += 0.25; }
+    for (const b of s.b) { if (!b) continue; const d = B[b.id]; if (b.wet) c.canal += 0.5; if (b.dist) c.district += 0.6; if (d.cat === 'wonder') c.wonder += 3; if (d.power < 0 && !b.nowire && s.st.powerS > 0) c.grid += 1; if (d.wall) c.wall += 0.25; }
     const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; if (top[1] >= 2) end.text += ' ' + STORY.legacy[top[0]]; }
   if (!s.scored) {
     s.scored = true;
@@ -760,6 +760,7 @@ function renderTitle() {
   if (!bc.hidden) bc.querySelector('span').textContent = `${ERAS[sv.era].icon} ⏳${S.yearsLeft(sv)}年`;
 }
 function toTitle() {
+  setCine(false);   /* 眺めるモードのまま戻ると、カメラが消えた盤面を追い続ける */
   s = null; ending = false;
   $('#hud').hidden = true; $('#modal').hidden = true; $('#tech').hidden = true;
   $('#title').hidden = false;
@@ -998,7 +999,7 @@ function onHover(x, y, px, py) {
     /* 災害に弱い場所：水辺から2マスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
     if (c.ok && !d.road && !d.bridge) { const dp = S.dispatch(s, tool, x, y); view.showCrewLine(dp.from, x, y); txt += ` ⏳${Math.ceil(dp.walk + S.buildTime(s, tool))}${dp.road ? '🛣️' : ''}${S.crewBusy(s) >= S.crewCap(s) ? '💤' : ''}`; }   /* 建つまでの秒数。道でつながっていれば職人が速い */
     if (c.ok && d.housing && !d.fixed && Dz.sheltered(s, x, y)) txt += ' ⛑️';
-    if (c.ok) { const cw = S.crowdOf(s, d, x, y); if (cw.n) txt += ` ${d.icon}×${cw.n + 1}`; { const cr = Bt.crossWith(s, d, x, y); if (cr) txt += ` ✖️🗼×${cr}`; } if (d.happy > 0 && !d.fixed && d.cat !== 'wonder') { const au = S.audience(s, x, y); txt += ` 🏠×${au.n} 😊+${Math.round((au.mult - 1) * 100)}%`; } if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if ((d.id === 'farm' || d.id === 'gatherer') && !S.canalNear(s, x, y, 2)) txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; if (d.gar && Bt.restNear(s, x, y)) txt += ' 🔥⏳½'; { const rdd = S.roadLinked(s, x, y) ? S.roadDist(s, x, y) : -1; if (rdd >= 0 && (d.prod || d.housing || d.store)) txt += ` 🛣️+${Math.round(S.roadBonus(rdd) * 100)}%`; if (d.prod && d.prod.gold && !d.fixed && s.era >= 3 && S.panicHit(s, x, y)) txt += ' 📉'; } if ((d.prod || d.housing) && Dz.warm(s, x, y)) txt += ' ♨️'; if (c.ok && d.pollution > 0) txt += ' 💨'; if (c.ok && d.power < 0 && !S.wired(s, x, y)) txt += ' 🔌✖'; if (c.ok) { const dk = S.districtKey(d); if (dk) { const di = S.districtOf(s, d, x, y); if (di) txt += ` ${S.DISTRICT[dk].icon}×${di.n}`; } } }
+    if (c.ok) { const cw = S.crowdOf(s, d, x, y); if (cw.n) txt += ` ${d.icon}×${cw.n + 1}`; { const cr = Bt.crossWith(s, d, x, y); if (cr) txt += ` 🗼×${cr + 1}🐢`; } if (d.happy > 0 && !d.fixed && d.cat !== 'wonder') { const au = S.audience(s, x, y); txt += ` 🏠×${au.n} 😊+${Math.round((au.mult - 1) * 100)}%`; } if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if ((d.id === 'farm' || d.id === 'gatherer') && !S.canalNear(s, x, y, 2) && !Dz.waterNear(s, x, y, 2)) txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y)) txt += ' 🤒'; if (d.gar && Bt.restNear(s, x, y)) txt += ' 🔥⏳½'; { const rdd = S.roadLinked(s, x, y) ? S.roadDist(s, x, y) : -1; if (rdd >= 0 && (d.prod || d.housing || d.store)) txt += ` 🛣️+${Math.round(S.roadBonus(rdd) * 100)}%`; if (d.prod && d.prod.gold && !d.fixed && s.era >= 3 && S.panicHit(s, x, y)) txt += ' 📉'; } if ((d.prod || d.housing) && Dz.warm(s, x, y)) txt += ' ♨️'; if (c.ok && d.pollution > 0) txt += ' 💨'; if (c.ok && d.power < 0 && !S.wired(s, x, y)) txt += ' 🔌✖'; if (c.ok) { const dk = S.districtKey(d); if (dk) { const di = S.districtOf(s, d, x, y); if (di) txt += ` ${S.DISTRICT[dk].icon}×${di.n}`; } } }
     // 行列の通り道に面した家
     if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) txt += festive(d) ? ' 🏮+2' : ' 🏮';
     const onSlab = (s.mementos || []).some((m) => Math.floor(m.x) === x && Math.floor(m.y) === y);
