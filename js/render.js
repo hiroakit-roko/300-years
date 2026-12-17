@@ -578,12 +578,12 @@ export class View {
     }
   }
   /** 屋根の上に舞う紙吹雪（小さく、色とりどり。煙に見えない大きさ） */
-  cheer(x, y, n = 9) {
+  cheer(x, y, n = 16) {
     const p = new THREE.Vector3(), cols = ['#ff5d73', '#ffd166', '#ffffff', '#7bdff2', '#ff9ecb', '#9be564'];
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.random() * 0.22;
       p.set(x + 0.5 + this.ox + Math.cos(a) * r, 0.38 + Math.random() * 0.18, y + 0.5 + this.oz + Math.sin(a) * r);
-      this.#emit(p, cols[(Math.random() * cols.length) | 0], 0.045 + Math.random() * 0.03, 0.35 + Math.random() * 0.45, 0.9 + Math.random() * 0.7, 0.12);
+      this.#emit(p, cols[(Math.random() * cols.length) | 0], 0.075 + Math.random() * 0.04, 0.3 + Math.random() * 0.5, 1.3 + Math.random() * 0.9, 0.14);
     }
   }
   /** 花火を n 発、少しずつずらして上げる */
