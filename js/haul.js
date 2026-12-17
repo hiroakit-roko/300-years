@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { BUILDINGS as B, TERRAIN as T } from './data.js';
 import { createPorter } from './porter.js';
+import { createStockpile } from './stockpile.js';   /* Astra 6.3 作：蓄えに応じて高くなる積み荷 */
 
 const rnd = Math.random;
 const KIND = (def) => (!def.prod || def.fixed ? null : def.prod.wood ? 'wood' : def.prod.stone ? 'stone' : def.prod.food ? 'food' : def.prod.gold ? 'goods' : null);
@@ -22,8 +23,16 @@ function route(s, from, to, limit = 260) {
 }
 
 export class Haul {
-  constructor(scene, lowEnd) { this.g = new THREE.Group(); scene.add(this.g); this.list = []; this.k = lowEnd ? 0.5 : 1; this.t = 0; this.acc = 0; }
-  reset() { for (const a of this.list) this.g.remove(a.obj); this.list.length = 0; this.acc = 0; }
+  constructor(scene, lowEnd) { this.g = new THREE.Group(); scene.add(this.g); this.list = []; this.piles = new Map(); this.pacc = 9; this.k = lowEnd ? 0.5 : 1; this.t = 0; this.acc = 0; }
+  reset() { for (const a of this.list) this.g.remove(a.obj); this.list.length = 0; this.acc = 0; for (const p of this.piles.values()) this.g.remove(p.obj); this.piles.clear(); }
+  /** 積み荷：倉庫と集落のとなりの空き地（手前を優先）に置き、蓄えの割合で高さを変える */
+  #piles(s) {
+    const want = new Map(), cap = Math.max(1, s.st?.store || 1), lv = { wood: Math.min(1, (s.res.wood || 0) / cap), stone: Math.min(1, (s.res.stone || 0) / cap), food: Math.min(1, (s.res.food || 0) / cap), goods: Math.min(1, (s.res.gold || 0) / cap) };
+    for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (!b || b.site || !(B[b.id].store || b.id === 'center')) continue; const x = i % s.w, y = (i / s.w) | 0;
+      for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || s.b[j] || s.terrain[j] !== T.GRASS || want.has(j)) continue; want.set(j, { x: nx + 0.5 - dx * 0.26, z: ny + 0.5 - dy * 0.26, rot: dx ? Math.PI / 2 : 0 }); break; } }
+    for (const [j, p] of this.piles) if (!want.has(j) || p.era !== (s.era || 0)) { this.g.remove(p.obj); this.piles.delete(j); }
+    for (const [j, w] of want) { let p = this.piles.get(j); if (!p) { const obj = createStockpile(s.era || 0); if (!obj) continue; obj.rotation.y = w.rot; this.g.add(obj); obj.userData.setLevels?.(lv, true); p = { obj, era: s.era || 0, ...w }; this.piles.set(j, p); } else p.obj.userData.setLevels?.(lv); }
+  }
   #spawn(s) {
     const src = [], dst = [];
     for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (!b || b.site) continue; const def = B[b.id];
@@ -50,6 +59,8 @@ export class Haul {
     const mv = Math.min(sp, 3); this.t += dt; this.acc += dt * Math.max(mv, 0.2);
     const rest = night > 0.4 || s.raid?.live || s.over;   /* 夜と侵攻中は新しく出さない（歩いている人は運び終える） */
     if (this.acc > 1.1) { this.acc = 0; if (!rest && this.list.length < Math.ceil(HAUL.max * this.k * (rain > 0.6 ? 0.5 : 1))) this.#spawn(s); }
+    this.pacc += dt; if (this.pacc > 1.5) { this.pacc = 0; this.#piles(s); }
+    for (const p of this.piles.values()) { p.obj.position.set(p.x + ox, 0, p.z + oz); p.obj.userData.animate?.(this.t, 1); }
     for (let k = this.list.length - 1; k >= 0; k--) {
       const a = this.list[k], o = a.obj;
       const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = (a.back ? HAUL.light : HAUL.heavy) * dt * mv;
