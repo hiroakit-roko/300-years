@@ -159,7 +159,7 @@ export const UNITS = {
 // 兵の役割：何に強いか。兵の小屋の role と同じ分け方
 export const ROLE = {
   melee: { icon: '🛡️', name: '近接', guard: 0.75 },                 /* 受ける傷を 3/4 に */
-  ranged: { icon: '🏹', name: '飛び道具' },                          /* 離れて撃つ（壁の内側から届く） */
+  ranged: { icon: '🏹', name: '飛び道具', cover: 0.6, reach: 1 },                          /* 離れて撃つ（壁の内側から届く） */
   mounted: { icon: '🐎', name: '機動', vsRanged: 1.6 },              /* 飛び道具の敵に 1.6 倍 */
   siege: { icon: '💥', name: '攻城', camp: 2.5, splash: 0.5, blast: 0.9 },   /* 拠点に 2.5 倍。当たったまわりの敵にも半分 */
 };

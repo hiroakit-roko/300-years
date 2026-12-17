@@ -339,8 +339,16 @@ export function raidInfo(s) {
 // ---------- 戦い ----------
 /** 兵の役割（data.js の ROLE）：近接は打たれ強い／騎馬・車両は飛び道具の敵に強い／攻城は拠点に強く、まわりも巻き込む */
 export const roleOf = (type) => ROLE_OF[type] || null;
+/** 飛び道具の兵は、壁・門のとなり（斜めも）にいると物陰から撃つ：射程 +1、受ける傷 6 割 */
+export function covered(s, u) {
+  if (roleOf(u.type) !== 'ranged') return false;
+  const x = Math.floor(u.x), y = Math.floor(u.y);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const nb = s.b[ny * s.w + nx]; if (nb && B[nb.id].wall) return true; }
+  return false;
+}
 export function hurtUnit(s, u, dmg) {
   if (roleOf(u.type) === 'melee') dmg *= ROLE.melee.guard;
+  else if (covered(s, u)) dmg *= ROLE.ranged.cover;
   u.hp -= dmg;
   if (u.hp > 0) return;
   if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '主人公が倒れた', 'bad'); }
@@ -576,7 +584,8 @@ export function step(s, dt) {
       if (walk(s, u, u.path[0][0], u.path[0][1], def.sp, dt)) u.path.shift();
       continue;
     }
-    let f = tf || (tc ? null : nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8)));
+    const cov = covered(s, u) ? ROLE.ranged.reach : 0;
+    let f = tf || (tc ? null : nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8 + cov)));
     let camp = tc;
     if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 };
     if (!f) { camp = nearCamp(s, u.x, u.y, Math.max(3, def.r + 0.8)); if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 }; }
@@ -598,7 +607,7 @@ export function step(s, dt) {
     u.pat = null;
     const d = Math.hypot(f.x - u.x, f.y - u.y);
     u.a = Math.atan2(f.x - u.x, f.y - u.y);
-    if (d > def.r + (camp ? 0.45 : 0)) { u.act = 'walk'; walk(s, u, f.x, f.y, def.sp, dt); continue; }
+    if (d > def.r + cov + (camp ? 0.45 : 0)) { u.act = 'walk'; walk(s, u, f.x, f.y, def.sp, dt); continue; }
     u.act = 'attack';
     if (u.cd <= 0) {
       u.cd = def.cd;
