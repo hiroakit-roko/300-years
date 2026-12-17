@@ -211,7 +211,7 @@ const STEP = {
       eachB(s, (b, x, y) => { if (b.id === 'hospital' && b.eff > 0.5) hosp.push([x, y]); });
       for (const key of Object.keys(d.sick)) {
         const i = +key, x = i % s.w, y = (i / s.w) | 0;
-        if (rnd() < 0.6) d.dead += losePop(s, 1);
+        if (rnd() < 0.6 * (s.fx.guard ?? 1)) d.dead += losePop(s, 1);   /* 薬草・不屈・軍事文明（💀）は疫病の死者を減らす */
         const cure = hero && Math.hypot(hero.x - x - 0.5, hero.y - y - 0.5) <= 2.2;
         if (cure) continue;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
