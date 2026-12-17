@@ -11,6 +11,7 @@ import { createActor3 } from './life3.js';   /* Astra 6.3 作：乗り物・船�
 import { createParade2 } from './people4.js';   /* Astra 6.3 作：行列と職人 */
 const parade2 = (id) => createParade2(id) || createParade(id);
 import { createHeroWalk3, createHeroScene3 } from './hero3.js';
+import { createRainGear } from './raingear.js';   /* Astra 6.3 作：葉・笠・傘 */
 const actor = (id) => createActor2(id) || createActor3(id) || createActor(id);
 
 const rnd = Math.random;
@@ -430,6 +431,12 @@ export class Ambient {
       }
       const f = o.userData.animate;
       if (f) f(this.t * (a.go ? Math.max(mv, 0.4) : 1) + i, a.go && mv > 0);
+      /* 雨具：降りだすと、歩いている人が葉・笠・傘を出す */
+      if (a.slot === 'person' && !a.hero && !a.mark) {
+        const wet = this.rain > 0.45;
+        if (wet && a.gear === undefined) { a.gear = createRainGear(s.era || 0, a.id) || null; if (a.gear) { o.add(a.gear); a.gk = 0; a.gear.userData.setShown?.(0); } }
+        if (a.gear) { a.gk = Math.max(0, Math.min(1, a.gk + (wet ? dt : -dt) * 1.6)); a.gear.userData.setShown?.(a.gk); a.gear.visible = a.gk > 0.01; if (a.gear.visible) a.gear.userData.animate?.(this.t + i, a.go && mv > 0); }
+      }
     }
   }
 }
