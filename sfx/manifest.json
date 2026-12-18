@@ -1721,5 +1721,18 @@
   "rmsDb": -23,
   "note": "a sickle cuts a sheaf in the field",
   "gain": 1.25
+ },
+ "canal_trickle": {
+  "files": [
+   "canal_trickle.m4a"
+  ],
+  "lumina": [
+   "trickle-into-irrigation-loop"
+  ],
+  "sec": 2.457,
+  "peakDb": -3.1,
+  "rmsDb": -17.5,
+  "note": "water trickling along a clean canal",
+  "gain": 0.75
  }
 }

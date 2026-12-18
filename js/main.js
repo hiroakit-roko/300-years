@@ -346,14 +346,14 @@ function warmFade(then) {
 const SCENE_SOUND = { smithy: 1, factory_shift: 1, haggling: 1, street_cafe: 1, open_air_lesson: 1, seminar: 1 };
 let sceneAt = 0;
 /* 働いている建物に寄ると、その仕事の音がする。止まっている建物は静か */
-const WORK_SOUND = { woodcutter: 1, quarry: 1, factory: 1, coalplant: 1, lodge: 1, farm: 1, well: 1, fisher: 1, port: 1 };
+const WORK_SOUND = { woodcutter: 1, quarry: 1, factory: 1, coalplant: 1, lodge: 1, farm: 1, well: 1, fisher: 1, port: 1, canal: 1 };
 let workAt = 0;
 function workSounds() {
   const now = performance.now(); if (now < workAt || !s || s.over || speed <= 0 || s.raid?.live || (view.night || 0) > 0.4) return;
   workAt = now + 1400 + Math.random() * 2200;
   const t = view.controls.target, zoom = view.camera.position.distanceTo(t), zk = Math.max(0, Math.min(1, (15 - zoom) / 8)); if (zk < 0.1) return;
   const cx = Math.floor(t.x - view.ox), cz = Math.floor(t.z - view.oz), c = [];
-  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = cx + dx, y = cz + dy; if (x < 0 || y < 0 || x >= s.w || y >= s.h) continue; const b = s.b[y * s.w + x]; if (!b || !WORK_SOUND[b.id] || (b.eff !== undefined && b.eff < 0.5) || b.out) continue; if (b.id === 'farm' && S.season(s) === 3) continue; c.push([b.id, x, Math.hypot(dx, dy)]); }
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = cx + dx, y = cz + dy; if (x < 0 || y < 0 || x >= s.w || y >= s.h) continue; const b = s.b[y * s.w + x]; if (!b || !WORK_SOUND[b.id] || (b.eff !== undefined && b.eff < 0.5) || b.out) continue; if (b.id === 'farm' && S.season(s) === 3) continue; if (b.id === 'canal' && (!b.wet || b.dirty)) continue;   /* 水の来ている、きれいな水路だけ */ c.push([b.id, x, Math.hypot(dx, dy)]); }
   if (!c.length) return; const [id, x, d] = c[Math.floor(Math.random() * c.length)];
   sfx.work(id, zk * (1 - d / 5), Math.max(-0.7, Math.min(0.7, (x + 0.5 - (t.x - view.ox)) / 4)));
 }
