@@ -18,6 +18,18 @@ import { TERRAIN as T, FEAT } from './data.js';
 import { inTerr, age } from './sim.js';
 import { createElderPair, createElderGift } from './elder.js';   /* Astra 6.3 作：長老と孫、置いていく品 */
 const ELDER_YEARS = [50, 100, 200];
+import { route } from './haul.js';   /* 建物・水・山を避ける道筋 */
+/** (x,z) から主人公のマスの手前まで、歩ける所を通る点の列。無ければ null（まっすぐ歩く） */
+function walkPath(s, x, z, hero) {
+  const from = Math.floor(z) * s.w + Math.floor(x), to = Math.floor(hero.y) * s.w + Math.floor(hero.x); if (from === to) return null;
+  const p = route(s, from, to, 200); if (!p || p.length < 3) return null;
+  return p.slice(1, -1).map((j) => [(j % s.w) + 0.5, ((j / s.w) | 0) + 0.5]);
+}
+/** 道筋の次の点へ dt*v だけ進む。道筋を歩き終えたら false */
+function stepPath(o, path, dt, v) {
+  while (path.length) { const [px, pz] = path[0], dx = px - o.x, dz = pz - o.z, d = Math.hypot(dx, dz); if (d < 0.12) { path.shift(); continue; } o.x += dx / d * dt * v; o.z += dz / d * dt * v; o.rot = Math.atan2(dx, dz); return true; }
+  return false;
+}
 
 const rnd = Math.random;
 const pick = (a) => a[Math.floor(rnd() * a.length)];
@@ -111,13 +123,14 @@ export class Stage {
       if (tx < 0 || tz < 0 || tx >= s.w || tz >= s.h || s.terrain[tz * s.w + tx] !== T.GRASS || (s.b[tz * s.w + tx] && s.b[tz * s.w + tx].id !== 'road')) { this.eldIn = 4; return; }
       const obj = createElderPair(s.era || 0); if (!obj) return;
       obj.scale.setScalar(0.01); this.g.add(obj); obj.userData.setPose?.('walk');
-      e = this.eld = { obj, x, z, st: 'come', t: 0, born: this.t, sc: 1.7 };
+      e = this.eld = { obj, x, z, st: 'come', t: 0, born: this.t, sc: 1.7, path: walkPath(s, x, z, hero) }; e.back = e.path ? [...e.path].reverse() : null;
     }
     const o = e.obj, P = o.userData; e.t += dt;
     const hx = hero ? hero.x : e.x, hz = hero ? hero.y : e.z, dx = hx - e.x, dz = hz - e.z, d = Math.hypot(dx, dz) || 1;
     if (e.st === 'come') {
       if (!hero || e.t > 40 || s.raid?.live) { e.st = 'leave'; e.t = 0; e.ax = -dx / d; e.az = -dz / d; P.setPose?.('leave'); this.eldIn = 20; }
       else if (d <= 0.95) { e.st = 'give'; e.t = 0; P.setPose?.('give'); }
+      else if (e.path?.length && d > 1.3 && stepPath(e, e.path, dt, 0.55)) o.rotation.y = e.rot;
       else { e.x += dx / d * dt * 0.55; e.z += dz / d * dt * 0.55; o.rotation.y = Math.atan2(dx, dz); }
     } else if (e.st === 'give') {
       o.rotation.y = Math.atan2(dx, dz);
@@ -125,7 +138,7 @@ export class Stage {
     } else if (e.st === 'bow') {
       if (e.t > 2.4) { e.st = 'leave'; e.t = 0; e.ax = -dx / d; e.az = -dz / d; P.setPose?.('leave'); }
     } else {
-      e.x += e.ax * dt * 0.6; e.z += e.az * dt * 0.6; o.rotation.y = Math.atan2(e.ax, e.az);
+      if (e.back?.length && stepPath(e, e.back, dt, 0.6)) o.rotation.y = e.rot; else { e.x += e.ax * dt * 0.6; e.z += e.az * dt * 0.6; o.rotation.y = Math.atan2(e.ax, e.az); }
       if (e.t > 6) { this.g.remove(o); this.eld = null; return; }
     }
     const grow = Math.min(1, (this.t - e.born) / 0.5), fade = e.st === 'leave' ? Math.max(0.01, Math.min(1, (6 - e.t) / 0.6)) : 1;
@@ -145,19 +158,19 @@ export class Stage {
       if (tx < 0 || tz < 0 || tx >= s.w || tz >= s.h || s.terrain[tz * s.w + tx] !== T.GRASS || (s.b[tz * s.w + tx] && s.b[tz * s.w + tx].id !== 'road')) { this.ribIn = 8; return; }
       const obj = createRibbonChild(s.era || 0); if (!obj) return;
       obj.scale.setScalar(0.01); this.g.add(obj);
-      r = this.rib = { obj, x, z, st: 'come', t: 0, born: this.t, sc: 1.9 };
+      r = this.rib = { obj, x, z, st: 'come', t: 0, born: this.t, sc: 1.9, path: walkPath(s, x, z, hero) }; r.back = r.path ? [...r.path].reverse() : null;
     }
     const o = r.obj, P = o.userData; r.t += dt;
     const hx = hero ? hero.x : r.x, hz = hero ? hero.y : r.z, dx = hx - r.x, dz = hz - r.z, d = Math.hypot(dx, dz) || 1;
     if (r.st === 'come') {
       if (!hero || d > 7 || r.t > 9 || s.raid?.live) { r.st = 'go'; r.t = 0; r.ax = -dx / d; r.az = -dz / d; }
       else if (d <= 0.85) { r.st = 'wave'; r.t = 0; P.setPose?.('wave'); this.onRibbon?.(r.x, r.z); }
-      else { r.x += dx / d * dt * 1.5; r.z += dz / d * dt * 1.5; o.rotation.y = Math.atan2(dx, dz); P.setPose?.('run'); }
+      else { if (r.path?.length && d > 1.3 && stepPath(r, r.path, dt, 1.5)) o.rotation.y = r.rot; else { r.x += dx / d * dt * 1.5; r.z += dz / d * dt * 1.5; o.rotation.y = Math.atan2(dx, dz); } P.setPose?.('run'); }
     } else if (r.st === 'wave') {
       o.rotation.y = Math.atan2(dx, dz);
       if (r.t > 3.2 || d > 2.5) { r.st = 'go'; r.t = 0; const a = Math.atan2(-dz, -dx) + (rnd() - 0.5) * 1.6; r.ax = Math.cos(a); r.az = Math.sin(a); P.setPose?.('run'); }
     } else {
-      r.x += r.ax * dt * 1.7; r.z += r.az * dt * 1.7; o.rotation.y = Math.atan2(r.ax, r.az);
+      if (r.back?.length && stepPath(r, r.back, dt, 1.7)) o.rotation.y = r.rot; else { r.x += r.ax * dt * 1.7; r.z += r.az * dt * 1.7; o.rotation.y = Math.atan2(r.ax, r.az); }
       if (r.t > 2.6) { this.g.remove(o); this.rib = null; return; }
     }
     const grow = Math.min(1, (this.t - r.born) / 0.4), fade = r.st === 'go' ? Math.max(0.01, Math.min(1, (2.6 - r.t) / 0.4)) : 1;
