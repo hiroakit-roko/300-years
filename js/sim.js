@@ -655,7 +655,7 @@ export function recalc(s) {
     b.e0 = (b.ok ? 1 : 0) * wOf(def) * (def.power < 0 ? (b.nowire ? 0 : pr) : 1) * (b.dry ? 0.4 : 1) * (b.cold ? 0.3 : 1) * (b.panic ? 0.1 : 1);   /* 干ばつ・吹雪 */
     b.eff = b.e0 * (def.cons ? b.cr ?? 1 : 1);
     if (def.happy > 0 && !def.fixed && def.cat !== 'wonder') b.aud = audience(s, bi % s.w, (bi / s.w) | 0);   /* 家に囲まれた場所ほど人が集まる */
-    amenity += (def.happy || 0) * b.eff * (b.street === 'busy' ? 1 + STREET.busy : 1) * (b.shade ? 1 - SHADE.cut : 1) * (b.aud ? b.aud.mult : 1) * (def.id === 'temple' ? fx.mult.temple || 1 : 1);
+    amenity += (def.happy || 0) * b.eff * (b.street?.kind === 'busy' ? 1 + STREET.busy : 1) * (b.shade ? 1 - SHADE.cut : 1) * (b.aud ? b.aud.mult : 1) * (def.id === 'temple' ? fx.mult.temple || 1 : 1);
     defense += (def.defense || 0) * b.eff;
     if (def.pollution) poll += def.pollution > 0 ? def.pollution * b.eff : def.pollution;
     if (def.id === 'hospital' && b.eff > 0.5) hospitals++;

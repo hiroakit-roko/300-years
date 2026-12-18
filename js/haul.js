@@ -49,7 +49,7 @@ export class Haul {
     const src = [], dst = [];
     for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (!b || b.site) continue; const def = B[b.id];
       if (def.store || b.id === 'center') dst.push(i);
-      else if (KIND(def) && b.ok !== false && !b.flood && !b.out) src.push(i); }
+      else if (KIND(def) && b.ok !== false && !b.flood && !b.out && !b.nowire && (b.eff === undefined || b.eff >= 0.5)) src.push(i); }
     if (!src.length || !dst.length) return;
     const busy = new Set(this.list.map((a) => a.from));
     for (let n = 0; n < 6; n++) {
@@ -62,7 +62,7 @@ export class Haul {
       obj.userData.setLoaded?.(true); obj.scale.setScalar(0.01); this.g.add(obj);
       /* 出発は職場の戸口（道筋の2マス目との境）、終点は倉庫の手前 */
       const pts = path.map((j) => [(j % s.w) + 0.5, ((j / s.w) | 0) + 0.5]); pts[0] = [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2]; const L = pts.length - 1; pts[L] = [(pts[L][0] + pts[L - 1][0]) / 2, (pts[L][1] + pts[L - 1][1]) / 2];
-      this.list.push({ obj, kind: KIND(B[s.b[i].id]), from: i, x: pts[0][0], z: pts[0][1], pts, at: 1, tx: pts[1][0], tz: pts[1][1], back: false, born: this.t, ph: rnd() * 9 });
+      this.list.push({ obj, kind: KIND(B[s.b[i].id]), from: i, to: best, x: pts[0][0], z: pts[0][1], pts, at: 1, tx: pts[1][0], tz: pts[1][1], back: false, born: this.t, ph: rnd() * 9 });
       return;
     }
   }
@@ -84,7 +84,7 @@ export class Haul {
           a.at += a.back ? -1 : 1;
           if (a.at >= a.pts.length) { a.back = true; a.at = a.pts.length - 2;
             /* 倉庫がいっぱいなら下ろせない：首を振って、荷を担いだまま重い足どりで戻る */
-            if (s.full?.[{ wood: 'wood', stone: 'stone', food: 'food', goods: 'gold' }[a.kind]]) { a.full = true; a.pause = this.t + 1.6; a.r0 = o.rotation.y; this.onFull?.(a.x, a.z, a.kind); }
+            if (s.full?.[{ wood: 'wood', stone: 'stone', food: 'food', goods: 'gold' }[a.kind]]) { a.full = true; a.pause = this.t + 1.6; a.r0 = o.rotation.y; this.onFull?.(a.x, a.z, a.kind, a.to); }
             else { o.userData.setLoaded?.(false); this.onDrop?.(a.x, a.z, a.kind); } }
           if (a.at < 0) a.dead = this.t; else { a.tx = a.pts[a.at][0]; a.tz = a.pts[a.at][1]; }
         } else { a.x += dx / d * step; a.z += dz / d * step; let df = Math.atan2(dx, dz) - o.rotation.y; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI; o.rotation.y += df * Math.min(1, dt * 8 * Math.max(mv, 0.5)); }

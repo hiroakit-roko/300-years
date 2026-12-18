@@ -34,7 +34,7 @@ function spotNear(s, hero, r0) {
 }
 /** 道筋の次の点へ dt*v だけ進む。道筋を歩き終えたら false */
 function stepPath(o, path, dt, v) {
-  while (path.length) { const [px, pz] = path[0], dx = px - o.x, dz = pz - o.z, d = Math.hypot(dx, dz); if (d < 0.12) { path.shift(); continue; } o.x += dx / d * dt * v; o.z += dz / d * dt * v; o.rot = Math.atan2(dx, dz); return true; }
+  while (path.length) { const [px, pz] = path[0], dx = px - o.x, dz = pz - o.z, d = Math.hypot(dx, dz); if (d <= Math.max(0.12, dt * v)) { o.x = px; o.z = pz; path.shift(); continue; } o.x += dx / d * dt * v; o.z += dz / d * dt * v; o.rot = Math.atan2(dx, dz); return true; }
   return false;
 }
 
@@ -119,9 +119,10 @@ export class Stage {
     if (this.offer) return; const obj = createOffering(s.era || 0); if (!obj) return;
     obj.scale.setScalar(1.5); obj.userData.setCount?.(0, true); this.g.add(obj); this.offer = { obj, x, z, n: 0, next: this.t + 2.5 };
   }
-  #offering(s, ox, oz) {
+  #offering(s, ox, oz, dt) {
     const f = this.offer; if (!f) return;
-    if (f.n < 12 && this.t > f.next) { f.n++; f.next = this.t + 2.2 + rnd() * 2.4; f.obj.userData.setCount?.(f.n); this.onOffer?.(f.x, f.z, f.n); }
+    f.clock = (f.clock || 0) + dt; if (f.due == null) f.due = 2.5;   /* ゲームが止まっているあいだは増えない */
+    if (f.n < 12 && f.clock > f.due) { f.due = f.clock + 2.2 + rnd() * 2.4; f.n++; f.obj.userData.setCount?.(f.n); this.onOffer?.(f.x, f.z, f.n); }
     f.obj.position.set(f.x + ox, 0, f.z + oz); f.obj.userData.animate?.(this.t);
   }
   /** 節目の年（50・100・200年）に、長老が孫の手を引いて主人公のもとへ来て、品を置いて帰る。品は集落の前に残る */
@@ -145,7 +146,7 @@ export class Stage {
     const o = e.obj, P = o.userData; e.t += dt;
     const hx = hero ? hero.x : e.x, hz = hero ? hero.y : e.z, dx = hx - e.x, dz = hz - e.z, d = Math.hypot(dx, dz) || 1;
     if (e.st === 'come') {
-      if (!hero || e.t > 40 || s.raid?.live) { e.st = 'leave'; e.t = 0; e.ax = -dx / d; e.az = -dz / d; P.setPose?.('leave'); this.eldIn = 20; }
+      if (!hero || e.t > 40 || s.raid?.live) { e.back = null; e.st = 'leave'; e.t = 0; e.ax = -dx / d; e.az = -dz / d; P.setPose?.('leave'); this.eldIn = 20; }
       else if (d <= 0.95) { e.st = 'give'; e.t = 0; P.setPose?.('give'); }
       else if (e.path?.length && d > 1.3 && stepPath(e, e.path, dt, 0.55)) o.rotation.y = e.rot;
       else { e.x += dx / d * dt * 0.55; e.z += dz / d * dt * 0.55; o.rotation.y = Math.atan2(dx, dz); }
@@ -179,7 +180,7 @@ export class Stage {
     const o = r.obj, P = o.userData; r.t += dt;
     const hx = hero ? hero.x : r.x, hz = hero ? hero.y : r.z, dx = hx - r.x, dz = hz - r.z, d = Math.hypot(dx, dz) || 1;
     if (r.st === 'come') {
-      if (!hero || d > 7 || r.t > 9 || s.raid?.live) { r.st = 'go'; r.t = 0; r.ax = -dx / d; r.az = -dz / d; }
+      if (!hero || d > 7 || r.t > 9 || s.raid?.live) { r.back = null; r.st = 'go'; r.t = 0; r.ax = -dx / d; r.az = -dz / d; }
       else if (d <= 0.85) { r.st = 'wave'; r.t = 0; P.setPose?.('wave'); this.onRibbon?.(r.x, r.z); }
       else { if (r.path?.length && d > 1.3 && stepPath(r, r.path, dt, 1.5)) o.rotation.y = r.rot; else { r.x += dx / d * dt * 1.5; r.z += dz / d * dt * 1.5; o.rotation.y = Math.atan2(dx, dz); } P.setPose?.('run'); }
     } else if (r.st === 'wave') {
@@ -261,7 +262,7 @@ export class Stage {
     const hero = s.units?.find((u) => u.type === 'hero' && !u.down);
     this.#ribbon(dt * Math.max(mv, 0.2), s, hero, ox, oz, night);
     this.#elder(dt * Math.max(mv, 0.2), s, hero, ox, oz, night);
-    this.#offering(s, ox, oz);
+    this.#offering(s, ox, oz, sp > 0 ? dt : 0);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const a = this.list[i], o = a.obj;
       if (a.key === 'fire' && !a.dead && !s.b[a.fireAt]?.fire) a.until = Math.min(a.until, this.t + 1.2);

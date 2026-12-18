@@ -364,7 +364,7 @@ export class View {
     this.wireTiles = gridTiles(s).slice(0, 600);
     { const m4 = new THREE.Matrix4(), seen = new Set(); let n = 0;
       for (let i = 0; i < s.b.length && n < 200; i++) { const b = s.b[i], h = b && !b.site ? SHADE.tall[b.id] || 0 : 0; if (!h) continue; const x = i % s.w, y = (i / s.w) | 0;
-        for (let d = 1; d <= h; d++) { const ny = y - d, k = ny * s.w + x; if (ny < 0 || seen.has(k) || s.terrain[k] === T.WATER || s.terrain[k] === T.MOUNTAIN) continue; seen.add(k); m4.makeTranslation(x + 0.5 + this.ox, 0.05, ny + 0.5 + this.oz); this.shd.setMatrixAt(n++, m4); } }
+        for (let d = 1; d <= h && n < 200; d++) { const ny = y - d, k = ny * s.w + x; if (ny < 0 || seen.has(k) || s.terrain[k] === T.WATER || s.terrain[k] === T.MOUNTAIN) continue; seen.add(k); m4.makeTranslation(x + 0.5 + this.ox, 0.05, ny + 0.5 + this.oz); this.shd.setMatrixAt(n++, m4); } }
       this.shd.count = n; this.shd.instanceMatrix.needsUpdate = true; }
     { const m4 = new THREE.Matrix4(), col = new THREE.Color(), seen = new Set(); let n = 0;
       for (let i = 0; i < s.b.length && n < 120; i++) { const st = s.b[i] && s.b[i].street; if (!st) continue; const k = st.at[1] * s.w + st.at[0]; if (seen.has(k)) continue; seen.add(k);
@@ -541,7 +541,7 @@ export class View {
     // 住民・動物・乗り物
     this.ambient = new Ambient(this.scene, matchMedia('(pointer: coarse)').matches);
     this.haul = new Haul(this.scene, matchMedia('(pointer: coarse)').matches);
-    this.haul.onFull = (x, z) => { const now = performance.now(); if (now < (this.fullAt || 0)) return; this.fullAt = now + 6000; this.popIcon(Math.floor(z) * this.s.w + Math.floor(x), '📦'); };   /* いっぱいで下ろせない（出しすぎない） */
+    this.haul.onFull = (x, z, kind, to) => { const now = performance.now(); if (now < (this.fullAt || 0)) return; this.fullAt = now + 6000; this.popIcon(to ?? Math.floor(z) * this.s.w + Math.floor(x), '📦'); };   /* いっぱいで下ろせない（出しすぎない） */
     this.haul.onDrop = (x, z) => this.burst(Math.floor(x), Math.floor(z), 3, '#e8d2a0');   /* 荷を下ろしたときの小さな土ぼこり */
     this.stage = new Stage(this.scene, matchMedia('(pointer: coarse)').matches);
     this.stage.blocked = this.haul.piles;

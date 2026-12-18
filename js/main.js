@@ -350,11 +350,15 @@ function warmFade(then) {
 const SCENE_SOUND = { smithy: 1, factory_shift: 1, haggling: 1, street_cafe: 1, open_air_lesson: 1, seminar: 1 };
 let sceneAt = 0;
 /* 夜明け：家ごとに少しずつずれて、朝の炊事の煙が上がる（電気の時代の前まで） */
+const smokeT = [];
+const clearSmoke = () => { for (const id of smokeT) clearTimeout(id); smokeT.length = 0; };
 function morningSmoke() {
+  clearSmoke();
   if (!s || s.era > 4) return; const homes = [];
   for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && B[b.id].housing && !B[b.id].fixed && !b.out) homes.push(i); }
+  const s0 = s;
   for (const i of homes.sort(() => Math.random() - 0.5).slice(0, 40)) { const x = i % s.w, y = (i / s.w) | 0, at = 500 + Math.random() * 11000;
-    for (let k = 0; k < 14; k++) setTimeout(() => { if (s && !s.over && s.b[i] && speed > 0) view.chimney(x, y); }, at + k * 420); }
+    for (let k = 0; k < 14; k++) smokeT.push(setTimeout(() => { if (s === s0 && !s.over && s.era <= 4 && s.b[i] && B[s.b[i].id].housing && speed > 0 && $('#modal').hidden) view.chimney(x, y); }, at + k * 420)); }
 }
 /* カメラの中心が、きれいな水の流れる水路にどれだけ近いか（0〜1。寄っているほど大きい） */
 function canalNear() {
@@ -367,7 +371,7 @@ function canalNear() {
 const WORK_SOUND = { woodcutter: 1, quarry: 1, factory: 1, coalplant: 1, lodge: 1, farm: 1, well: 1, fisher: 1, port: 1 };
 let workAt = 0;
 function workSounds() {
-  const now = performance.now(); if (now < workAt || !s || s.over || speed <= 0 || s.raid?.live || (view.night || 0) > 0.4) return;
+  const now = performance.now(); if (now < workAt || !s || s.over || speed <= 0 || !$('#modal').hidden || s.raid?.live || (view.night || 0) > 0.4) return;
   workAt = now + 1400 + Math.random() * 2200;
   const t = view.controls.target, zoom = view.camera.position.distanceTo(t), zk = Math.max(0, Math.min(1, (15 - zoom) / 8)); if (zk < 0.1) return;
   const cx = Math.floor(t.x - view.ox), cz = Math.floor(t.z - view.oz), c = [];
@@ -378,7 +382,7 @@ function workSounds() {
 /* 雨の日：寄って見ているとき、近くを歩く人の水たまりの音 */
 let puddleAt = 0;
 function puddles() {
-  const now = performance.now(); if (now < puddleAt || !s || s.over || speed <= 0 || !(view.wetK > 0.6) || view.wxKind === 'snow') return;
+  const now = performance.now(); if (now < puddleAt || !s || s.over || speed <= 0 || !$('#modal').hidden || !(view.wetK > 0.6) || view.wxKind === 'snow') return;
   puddleAt = now + 900 + Math.random() * 1500;
   const t = view.controls.target, zoom = view.camera.position.distanceTo(t), zk = Math.max(0, Math.min(1, (18 - zoom) / 10)); if (zk < 0.1) return;
   const cx = t.x - view.ox, cz = t.z - view.oz; let best = null, bd = 5;
@@ -830,6 +834,7 @@ function renderTitle() {
   if (!bc.hidden) bc.querySelector('span').textContent = `${ERAS[sv.era].icon} ⏳${S.yearsLeft(sv)}年`;
 }
 function toTitle() {
+  clearSmoke(); wasNight = null; view.auraExtra = []; view.showAura([], null); view.haul.reset(); view.stage.reset();
   setCine(false);   /* 眺めるモードのまま戻ると、カメラが消えた盤面を追い続ける */
   s = null; ending = false;
   $('#hud').hidden = true; $('#modal').hidden = true; $('#tech').hidden = true;
@@ -884,7 +889,7 @@ function renderCoach() {
 }
 
 function startGame(state) {
-  s = state;
+  s = state; clearSmoke(); wasNight = null; view.auraExtra = [];
   S.recalc(s);
   Bt.init(s); Bt.events.length = 0; selU = []; selE = null;
   lastSeq = s.seq; tool = null; sel = null; acc = 0; speed = 1; ending = false;
@@ -905,7 +910,7 @@ function setSpeed(v) {
   for (const b of document.querySelectorAll('#speed button')) b.classList.toggle('on', +b.dataset.sp === v);
 }
 function setTool(t) {
-  heatAt = 0;
+  heatAt = 0; view.auraExtra = []; view.showAura([], null);   /* 直前の置き場所の印を残さない */
   tool = tool === t ? null : t;
   sel = null;
   if (tool && selU.length) { selU = []; renderArmy(); }
@@ -1456,10 +1461,11 @@ function frame(now) {
   if (s && !s.over && $('#title').hidden) { const dn = view.day || 0; if (lastDay < 0.72 && dn >= 0.72 && dn < 0.8 && speed > 0 && view.ambient.flock(s)) { setTimeout(() => { const f = view.ambient.lastFlock; if (f && !f.dead) view.direct(f, 14, 12, 1); }, 5000); [0, 600, 1500].forEach((ms) => setTimeout(() => sfx.nature.chirp(), 5000 + ms)); } lastDay = dn; }
   // 夜明けと日暮れの合図
   /* 時空船の最後の工程が始まった：街の人が発射台のまわりに見に集まり、リボンの子が主人公のもとへ来る（1回だけ） */
+  if (s && !s.over && s.ship?.building && s.ship.stage >= SHIP.stages.length - 1 && !view.stage.offer) { const ci = s.b.findIndex((b) => b && b.id === 'spacecenter'); if (ci >= 0) view.stage.offerAt(s, (ci % s.w) + 0.5, ((ci / s.w) | 0) + 1.12); }   /* 再開したあとも置き直す */
   if (s && !s.over && s.ship?.building && s.ship.stage >= SHIP.stages.length - 1 && !s.shipFarewell) { s.shipFarewell = 1;
-    const ci = s.b.findIndex((b) => b && b.id === 'spacecenter'); if (ci >= 0) { view.stage.sendoff(s, (ci % s.w) + 0.5, ((ci / s.w) | 0) + 0.5, 45, 7); view.popIcon(ci, '💐'); view.stage.offerAt(s, (ci % s.w) + 0.5, ((ci / s.w) | 0) + 1.12); }
+    const ci = s.b.findIndex((b) => b && b.id === 'spacecenter'); if (ci >= 0) { view.stage.sendoff(s, (ci % s.w) + 0.5, ((ci / s.w) | 0) + 0.5, 45, 7); view.popIcon(ci, '💐'); }
     view.stage.ribIn = 3; sfx.memory?.(); }
-  if (s && !s.over && $('#title').hidden) { const nt = (view.night || 0) > (wasNight ? 0.1 : 0.2);   /* 夕焼けの始まりで日暮れ、明けきって夜明け */ if (wasNight != null && nt !== wasNight && speed > 0 && $('#modal').hidden && performance.now() > cueAt) { cueAt = performance.now() + 45000; if (nt) sfx.dusk(s.era); else sfx.dawn(); dayCues++; } if (wasNight != null && nt !== wasNight && !nt) morningSmoke();   /* 早送り中でも 45 秒に 1 回まで */ wasNight = nt; }
+  if (s && !s.over && $('#title').hidden) { const nt = (view.night || 0) > (wasNight ? 0.1 : 0.2);   /* 夕焼けの始まりで日暮れ、明けきって夜明け */ if (wasNight != null && nt !== wasNight && speed > 0 && $('#modal').hidden && performance.now() > cueAt) { cueAt = performance.now() + 45000; if (nt) sfx.dusk(s.era); else sfx.dawn(); dayCues++; } if (wasNight != null && nt !== wasNight && !nt && speed > 0 && $('#modal').hidden) morningSmoke();   /* 早送り中でも 45 秒に 1 回まで */ wasNight = nt; }
   // 主人公が家族を思う姿になった瞬間：眺めるモードなら寄って映し、小さな音を鳴らす
   if (s && view.war.heroPose !== lastHeroPose) {
     const hp = view.war.heroPose, was = lastHeroPose; lastHeroPose = hp;
