@@ -399,6 +399,25 @@ export function shadeHits(s, id, x, y) {
   let n = 0; for (let d = 1; d <= (SHADE.tall[id] || 0); d++) { const ny = y - d; if (ny < 0) break; const b = s.b[ny * s.w + x]; if (b && SHADE.low[b.id]) n++; }
   return n;
 }
+/** 眺め：家からまっすぐ（縦横4マス以内）に水辺か山が見えると住みやすい。あいだに背の高い建物があると見えない */
+export const VIEW = { r: 4, home: 0.08 };
+export function viewOf(s, x, y) {
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let d = 1; d <= VIEW.r; d++) {
+    const nx = x + dx * d, ny = y + dy * d; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) break; const i = ny * s.w + nx, b = s.b[i];
+    if (b) { if (SHADE.tall[b.id] || SHADE.tall[b.of]) break; continue; }
+    if (s.terrain[i] === T.WATER) return 'water'; if (s.terrain[i] === T.MOUNTAIN) return 'mount';
+  }
+  return null;
+}
+/** 背の高い建物 id を (x,y) に置くと、眺めを失う家の数 */
+export function viewHits(s, id, x, y) {
+  if (!SHADE.tall[id]) return 0; const i0 = y * s.w + x, keep = s.b[i0]; let n = 0;
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let d = 1; d <= VIEW.r; d++) {
+    const nx = x + dx * d, ny = y + dy * d; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) break; const b = s.b[ny * s.w + nx];
+    if (b && b.view) { s.b[i0] = { id }; if (!viewOf(s, nx, ny)) n++; s.b[i0] = keep; }
+  }
+  return n;
+}
 /** 道の形：辻（3方向以上に分かれる道）に面した店・広場は賑わい、行き止まりの道に面した家・学びの場は静か */
 export const STREET = { busy: 0.15, quiet: 0.1 };
 export const roadDeg = (s, x, y) => { let n = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && (B[b.id].road || b.id === 'plaza' || b.id === 'center')) n++; } return n; };
@@ -445,6 +464,8 @@ export function siteInfo(s, def, x, y) {
   if (nCw && usesCanal(def)) m *= 1 + CANAL_CRAFT;   /* 工業は水路の水を使える（そのかわり下流を濁らせる） */
   const shade = !!SHADE.low[def.id] && shadedAt(s, x, y);
   if (shade) m *= 1 - SHADE.cut;
+  const view = isHome(def) && !def.fixed ? viewOf(s, x, y) : null;
+  if (view) m *= 1 + VIEW.home;
   const street = streetOf(s, def, x, y);
   if (street) m *= 1 + STREET[street.kind];
   if (def.id === 'farm' || def.id === 'gatherer') m *= SEASONS[season(s)].food;
@@ -467,7 +488,7 @@ export function siteInfo(s, def, x, y) {
   const h = heroOf(s);
   const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
   if (led) m *= 1.25;
-  return { ok: def.need == null || need > 0 || (def.id === 'quarry' && ore > 0), m, rd, rdd, led, dist, street, shade };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
+  return { ok: def.need == null || need > 0 || (def.id === 'quarry' && ore > 0), m, rd, rdd, led, dist, street, shade, view };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
 }
 
 /** 水路：水辺（か、水の来ている水路）にとなり合う水路に水が流れる。b.wet を付け直す */
@@ -546,7 +567,7 @@ export function recalc(s) {
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
     if (inTerr(s, i % s.w, (i / s.w) | 0)) delete b.out; else b.out = 1;
-    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street; if (si.shade) b.shade = 1; else delete b.shade;
+    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street; if (si.shade) b.shade = 1; else delete b.shade; if (si.view) b.view = si.view; else delete b.view;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
     if (def.power < 0) { if (wired(s, i % s.w, (i / s.w) | 0)) { delete b.nowire; powerD -= def.power; } else b.nowire = 1; }
