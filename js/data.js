@@ -246,7 +246,7 @@ export const CATS = {
 const T = TERRAIN;
 // adj: 隣接ボーナス {t:地形}|{b:建物}|{cat:カテゴリ} per=1つあたり max=上限 / need: 隣接必須の地形
 export const BUILDINGS = {
-  center: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, cost: {}, housing: 9, happy: 5, defense: 2, prod: { food: 0.5, wood: 0.2, know: 0.25 } },
+  center: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, hp: 600, cost: {}, housing: 9, happy: 5, defense: 2, prod: { food: 0.5, wood: 0.2, know: 0.25 } },
   plaza: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, part: true, cost: {}, hp: 99999 },   /* 集落の残り3マス（集落は 2×2） */
 
   tent: { name: 'テント', icon: '⛺', cat: 'house', era: 0, cost: { wood: 10 }, housing: 4, up: 'hut' },
@@ -297,17 +297,17 @@ export const BUILDINGS = {
   stonetower: { name: '石の塔', icon: '🗼', cat: 'infra', era: 2, tech: 'castle', workers: 2, cost: { stone: 180 }, defense: 10, hp: 500, keep: { gold: 0.1 }, tw: { r: 3.2, dmg: 22, cd: 1.3, shot: 'bolt' }, up: 'cannontower', tip: '射程の長い弩で撃つ。' },
   cannontower: { name: '砲台', icon: '💣', cat: 'infra', era: 3, tech: 'navigation', workers: 3, cost: { stone: 370, gold: 150 }, defense: 20, hp: 1100, keep: { gold: 0.3 }, tw: { r: 3.6, dmg: 70, cd: 2.2, shot: 'ball', splash: 0.9 }, up: 'turret', tip: '着弾の周りも巻き込む。' },
   turret: { name: '機銃塔', icon: '🔫', cat: 'infra', era: 5, tech: 'massprod', workers: 3, cost: { stone: 500, gold: 600 }, defense: 40, hp: 2600, keep: { gold: 1 }, power: -3, tw: { r: 4, dmg: 45, cd: 0.25, shot: 'bullet' }, tip: '連射で群れを止める。電力が要る。' },
-  palisade: { name: '柵', icon: '🪵', cat: 'infra', era: 0, tech: 'tools', cost: { wood: 6 }, hp: 90, wall: true, up: 'stonewall', tip: '敵の足を止める。敵はすき間や道を選んで進む。' },
+  palisade: { name: '柵', icon: '🪵', cat: 'infra', era: 0, tech: 'building', cost: { wood: 6 }, hp: 90, wall: true, up: 'stonewall', tip: '敵の足を止める。敵はすき間や道を選んで進む。' },
   gate: { name: '城門', icon: '⛩️', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 60, wood: 30 }, hp: 600, wall: true, gate: true, tip: '道をつないだまま壁を閉じられる。味方と住民は通れ、敵は通れない。' },
   stonewall: { name: '城壁', icon: '🧱', cat: 'infra', era: 2, tech: 'castle', cost: { stone: 25 }, hp: 700, wall: true, defense: 1, tip: '壊されにくい壁。すき間に塔を置いて敵を集める。' },
 
   // 道・倉庫
   road: { name: '道', icon: '🛣️', cat: 'logi', era: 0, cost: { wood: 2 }, road: true, hp: 9999, tip: '45秒ごとに隊商が来て、道でつながった商いの建物（金を生む建物）に金を落とす。集落から道でつながった建物は産出・収容が増える。道を歩く距離が近いほど大きく（6マスまで+20%、20マスより先は+5%）、道につながった市場・貯蔵庫からは数え直す。兵は道の上を速く進む（敵も）。祝いの行列は道を通り、沿道の家2軒につき幸福+1、焚き火・神殿・公園・大聖堂は1軒で+2（最大+15）。' },
   canal: { name: '水路', icon: '💧', cat: 'logi', era: 1, tech: 'farming', cost: { stone: 6, wood: 4 }, canal: true, hp: 300, tip: '水辺からつなげて引くと水が流れる。水の流れる水路から 2 マス以内の畑・採集場は干ばつで枯れず、となりの農場は水辺のとなりと同じだけ収穫が増える。水辺につながっていない水路は乾いたまま。' },
-  well: { name: '井戸', icon: '⛲', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 8, stone: 12 }, more: 1.5, well: true, tip: 'まわり2マスの建物を火事と病から守る。火が移ってこなくなり、出火してもすぐ消える。近くの家は住みやすくなる。建てるたびに 1.5 倍ずつ高くなるので、守りたい場所を選んで置く。' },
-  bridge: { name: '橋', icon: '🌉', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 14 }, hp: 9999, road: true, bridge: true, water: true, tip: '水の上に道を通す。対岸を道でつなぐ近道になり、兵も渡れる。ただし敵も渡ってくる。' },
-  outpost: { name: '開拓地', icon: '🚩', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 40, food: 30 }, workers: 2, hp: 260, claim: 4, keep: { food: 0.2 }, tip: 'まわり4マスを領土にする。領土の中にしか建てられないので、端に置いて外へ広げる。壊されると領土が縮み、領土の外に残った建物は止まる。時代+2か所まで。' },
-  levee: { name: '堤防', icon: '🧱', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 12, stone: 6 }, levee: true, hp: 300, tip: 'となりの8マスを洪水から守る。水辺に沿って並べると、内側を広く守れる。堤防そのものは水に浸からない。' },
+  well: { name: '井戸', icon: '⛲', cat: 'logi', era: 0, tech: 'farming', cost: { wood: 8, stone: 12 }, more: 1.5, well: true, tip: 'まわり2マスの建物を火事と病から守る。火が移ってこなくなり、出火してもすぐ消える。近くの家は住みやすくなる。建てるたびに 1.5 倍ずつ高くなるので、守りたい場所を選んで置く。' },
+  bridge: { name: '橋', icon: '🌉', cat: 'logi', era: 0, tech: 'building', cost: { wood: 14 }, hp: 9999, road: true, bridge: true, water: true, tip: '水の上に道を通す。対岸を道でつなぐ近道になり、兵も渡れる。ただし敵も渡ってくる。' },
+  outpost: { name: '開拓地', icon: '🚩', cat: 'logi', era: 0, tech: 'bronze', cost: { wood: 40, food: 30 }, workers: 2, hp: 260, claim: 4, keep: { food: 0.2 }, tip: 'まわり4マスを領土にする。領土の中にしか建てられないので、端に置いて外へ広げる。壊されると領土が縮み、領土の外に残った建物は止まる。時代+2か所まで。' },
+  levee: { name: '堤防', icon: '🧱', cat: 'logi', era: 0, tech: 'farming', cost: { wood: 12, stone: 6 }, levee: true, hp: 300, tip: 'となりの8マスを洪水から守る。水辺に沿って並べると、内側を広く守れる。堤防そのものは水に浸からない。' },
   shelter: { name: '避難所', icon: '⛑️', cat: 'logi', era: 0, tech: 'fire', cost: { wood: 30, stone: 20 }, workers: 1, shelter: 3, hp: 500, tip: 'まわり3マスの家は、竜巻・地震・隕石で人を失わない（建物は壊れる）。災害のとき、近くの人はここへ走る。' },
   lodge: { name: '職人小屋', icon: '🛠️', cat: 'logi', era: 0, tech: 'tools', cost: { wood: 45, stone: 15 }, workers: 2, lodge: 1, hp: 300, tip: '職人の組が1つ増え、同時に建てられる数が1つ増える。職人はここからも出るので、建てたい場所の近くに置くと早く着く。' },
   /* 建設中の敷地：職人が集落から歩いて来て建てる。建ち上がると of の建物に置き換わる */
@@ -447,18 +447,49 @@ export const DIFFS = [
 ];
 
 // 時代ごとの大災厄  stat: 判定に使う値 / need: 必要量（pop倍率はper）
+/** 国家の体制：時代が進むたびに、その時代の 3 つから 1 つ選んで切り替える。効き目は 1 つだけで、おだやか */
+export const GOVS = {
+  chiefdom: { name: '首長制', icon: '🪶', era: 1, fx: { mult: { 'cat:food': 1.15 } } },
+  elders: { name: '長老会議', icon: '🧓', era: 1, fx: { res: { know: 1.15 } } },
+  warband: { name: '戦士団', icon: '🛡️', era: 1, fx: { defense: 1.2 } },
+  feudal: { name: '封建制', icon: '🏰', era: 2, fx: { mult: { 'cat:food': 1.15 } } },
+  theocracy: { name: '神権政治', icon: '⛪', era: 2, fx: { happy: 6 } },
+  league: { name: '都市同盟', icon: '🪙', era: 2, fx: { res: { gold: 1.15 } } },
+  monarchy: { name: '絶対王政', icon: '👑', era: 3, fx: { res: { gold: 1.15 } } },
+  republic: { name: '共和政', icon: '🏛️', era: 3, fx: { res: { know: 1.15 } } },
+  guilds: { name: 'ギルド自治', icon: '⚒️', era: 3, fx: { cost: 0.9 } },
+  constitutional: { name: '立憲君主制', icon: '📜', era: 4, fx: { happy: 6 } },
+  liberal: { name: '自由主義', icon: '🏭', era: 4, fx: { all: 1.1 } },
+  empire: { name: '帝国主義', icon: '⚔️', era: 4, fx: { defense: 1.2 } },
+  democracy: { name: '民主政治', icon: '🗳️', era: 5, fx: { res: { know: 1.2 } } },
+  socialism: { name: '社会主義', icon: '🚩', era: 5, fx: { mult: { 'cat:material': 1.2 } } },
+  authoritarian: { name: '権威主義', icon: '🦅', era: 5, fx: { defense: 1.2 } },
+  technocracy: { name: '技術官僚制', icon: '🧪', era: 6, fx: { tech: 0.9 } },
+  welfare: { name: '福祉国家', icon: '🤝', era: 6, fx: { happy: 8 } },
+  market: { name: '市場国家', icon: '💹', era: 6, fx: { res: { gold: 1.2 } } },
+  federation: { name: '地球連邦', icon: '🌍', era: 7, fx: { all: 1.1 } },
+  direct: { name: '直接民主制', icon: '📱', era: 7, fx: { happy: 8 } },
+  aigov: { name: 'AI 行政', icon: '🤖', era: 7, fx: { res: { know: 1.2 } } },
+};
+for (const k in GOVS) GOVS[k].id = k;
 export const CRISES = [
-  { name: '大寒波', desc: '集落じゅうが凍りついた。吹雪のあいだ建物はほとんど働かない。焚き火のそばは凍らない。飢えずに越せば勝ち。', icon: '❄️', stat: 'food', per: 8, base: 30, fail: { sad: 10 }, delay: 200, board: 'blizzard', time: 55 },   /* 盤面で起きる：領土を覆う吹雪 */
-  { name: '大侵攻', desc: '大軍が二方から押し寄せた。壁と塔と兵で迎え撃ち、すべて倒せば勝ち。', icon: '⚔️', stat: 'defense', base: 24, fail: { sad: 10 }, delay: 170, horde: { n: 5, perEra: 1.5, time: 120, hp: 1.3 } },   /* 盤面で起きる：予告した二方から敵の大軍が来る */
-  { name: '黒死病', desc: '病がいくつもの家から同時に広がった。井戸のまわりにはうつらず、科学者がそばにいれば早く治る。死者を 3 人までに抑えれば勝ち。', icon: '☠️', stat: 'happy', base: 62, fail: { sad: 15 }, delay: 170, board: 'plague', time: 110, seeds: 4, maxDead: 3 },   /* 盤面で起きる：あちこちで同時に出る疫病 */
-  { name: '大飢饉', desc: '雨が降らない。水辺から離れた畑と採集場がすべて枯れる。飢えずに越せば勝ち。', icon: '🥀', stat: 'food', per: 12, base: 0, fail: { sad: 10 }, delay: 170, board: 'drought', time: 60 },   /* 盤面で起きる：水辺から遠い畑が枯れる */
-  { name: '大恐慌', desc: '市場が崩れ、客が消えた。集落から道で 10 マスより遠い、金を生む建物は 60 秒ほとんど働かない。金を切らさずに越せば勝ち。', icon: '📉', stat: 'gold', base: 3500, fail: { sad: 15 }, delay: 180, board: 'panic', time: 60 },   /* 盤面で起きる：道で遠い商いの建物が止まる */
-  { name: 'パンデミック', desc: '病がいくつもの家から同時に広がった。病院と井戸のまわりにはうつらない。死者を 6 人までに抑えれば勝ち。', icon: '🦠', stat: 'hospital', per: 1 / 180, base: 0, fail: { sad: 15 }, delay: 200, board: 'plague', time: 120, seeds: 8, maxDead: 6 },
-  { name: '気候危機', desc: '嵐が荒れ狂う。竜巻が二つ通り、水辺があふれる。森は風よけ、堤防は水よけ。壊される建物を 4 棟までに抑えれば勝ち。', icon: '🌡️', stat: 'clean', base: 25, fail: { sad: 15 }, delay: 200, board: 'storm', time: 60, maxLost: 4 },
+  { name: '大寒波', desc: '集落じゅうが凍りついた。吹雪のあいだ建物はほとんど働かない。焚き火のそばは凍らない。飢えずに越せば勝ち。', icon: '❄️', win: '飢えずに吹雪が明けるまで', prep: ['🍖 食料をためる', '🔥 建物のそばに焚き火'], stat: 'food', per: 8, base: 30, fail: { sad: 10 }, delay: 200, board: 'blizzard', time: 55 },   /* 盤面で起きる：領土を覆う吹雪 */
+  { name: '大侵攻', desc: '大軍が二方から押し寄せた。壁と塔と兵で迎え撃ち、すべて倒せば勝ち。', icon: '⚔️', win: '敵をすべて倒す', prep: ['🧱 来る向きに壁', '🗼 塔', '⚔️ 兵'], stat: 'defense', base: 24, fail: { sad: 10 }, delay: 170, horde: { n: 5, perEra: 1.5, time: 120, hp: 1.3 } },   /* 盤面で起きる：予告した二方から敵の大軍が来る */
+  { name: '黒死病', desc: '病がいくつもの家から同時に広がった。井戸のまわりにはうつらず、科学者がそばにいれば早く治る。死者を 3 人までに抑えれば勝ち。', icon: '☠️', win: '死者 3 人まで', prep: ['⛲ 家のそばに井戸', '🧑‍🔬 科学者を近くに'], stat: 'happy', base: 62, fail: { sad: 15 }, delay: 170, board: 'plague', time: 110, seeds: 4, maxDead: 3 },   /* 盤面で起きる：あちこちで同時に出る疫病 */
+  { name: '大飢饉', desc: '雨が降らない。水辺から離れた畑と採集場がすべて枯れる。飢えずに越せば勝ち。', icon: '🥀', win: '飢えずに雨が戻るまで', prep: ['🍖 食料をためる', '💧 畑は水辺・水路のそば'], stat: 'food', per: 12, base: 0, fail: { sad: 10 }, delay: 170, board: 'drought', time: 60 },   /* 盤面で起きる：水辺から遠い畑が枯れる */
+  { name: '大恐慌', desc: '市場が崩れ、客が消えた。集落から道で 10 マスより遠い、金を生む建物は 60 秒ほとんど働かない。金を切らさずに越せば勝ち。', icon: '📉', win: '金を切らさない', prep: ['💰 金をためる', '🛣️ 店は集落から道で 10 マス以内'], stat: 'gold', base: 3500, fail: { sad: 15 }, delay: 180, board: 'panic', time: 60 },   /* 盤面で起きる：道で遠い商いの建物が止まる */
+  { name: 'パンデミック', desc: '病がいくつもの家から同時に広がった。病院と井戸のまわりにはうつらない。死者を 6 人までに抑えれば勝ち。', icon: '🦠', win: '死者 6 人まで', prep: ['🏥 病院', '⛲ 井戸'], stat: 'hospital', per: 1 / 180, base: 0, fail: { sad: 15 }, delay: 200, board: 'plague', time: 120, seeds: 8, maxDead: 6 },
+  { name: '気候危機', desc: '嵐が荒れ狂う。竜巻が二つ通り、水辺があふれる。森は風よけ、堤防は水よけ。壊される建物を 4 棟までに抑えれば勝ち。', icon: '🌡️', win: '壊れる建物 4 棟まで', prep: ['🌲 森を残す', '🧱 水辺に堤防'], stat: 'clean', base: 25, fail: { sad: 15 }, delay: 200, board: 'storm', time: 60, maxLost: 4 },
 ];
 export const STAT_ICON = { food: '🍖', defense: '🛡️', happy: '😊', gold: '💰', hospital: '🏥', clean: '☁️' };
 
 for (const k in BUILDINGS) BUILDINGS[k].id = k;
 for (const k in TECHS) TECHS[k].id = k;
 for (const k in PERKS) PERKS[k].id = k;
+/* 特性の効き目をおだやかにする：倍率は 1 からの差を 4 割に、足し算は半分に（文明の個性 r4 は使わない） */
+{ const soft = (m) => Math.round((1 + (m - 1) * 0.4) * 100) / 100;
+  for (const k in PERKS) { const f = PERKS[k].fx; if (!f || PERKS[k].r === 4) continue;
+    for (const g of ['mult', 'res']) for (const j in f[g] || {}) f[g][j] = soft(f[g][j]);
+    for (const j of ['all', 'housing', 'defense', 'growth', 'cost', 'tech', 'wonder', 'poll', 'power', 'adj', 'guard']) if (f[j] != null) f[j] = soft(f[j]);
+    for (const j of ['happy', 'defAdd', 'terr', 'pollAdd']) if (f[j] != null) f[j] = (f[j] > 0 ? Math.ceil : Math.floor)(f[j] / 2); } }
 for (const k in LEADERS) LEADERS[k].id = k;

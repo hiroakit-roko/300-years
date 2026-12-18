@@ -1,6 +1,6 @@
 // シミュレーション本体（DOM非依存）
 import {
-  RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, RARITY,
+  RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY,
   LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, RULES, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS , ERA_PTS, TECH_RES } from './data.js';
 
 const rnd = Math.random;
@@ -601,6 +601,7 @@ export function recalc(s) {
   addFx(fx, LEADERS[s.leader].fx);
   for (const id in s.techs) addFx(fx, TECHS[id].fx);
   for (const id of s.perks) addFx(fx, PERKS[id].fx);
+  if (s.gov && GOVS[s.gov]) addFx(fx, GOVS[s.gov].fx);
   const counts = {};
   for (let i = 0; i < s.b.length; i++) {
     const b = s.b[i];
@@ -734,6 +735,10 @@ function pay(s, cost) { for (const k in cost) s.res[k] -= cost[k]; }
 export const workNeed = (s, id, from) => ((B[id].workers || 0) - (from ? B[from].workers || 0 : 0)) * (s.work?.[B[id].cat] ?? 1);
 export const unlocked = (s, id) => !B[id].fixed && (!B[id].tech || !!s.techs[B[id].tech]);
 /** why: 'terr' 'tile' 'need' 'unique' 'cost' 'lock' */
+/** 家（集落を除く住居）の数の上限。時代ごとに増える。人口を増やすには、数ではなく改築で質を上げる */
+export const HOME_CAP = [6, 9, 13, 18, 24, 30, 38, 46];
+export const homeCap = (s) => HOME_CAP[Math.min(s.era, HOME_CAP.length - 1)];
+export function homeCount(s) { let n = 0; for (const b of s.b) if (b && !b.part) { const d = B[b.id === 'site' ? b.of : b.id]; if (d && d.housing && !d.fixed) n++; } return n; }
 export function canPlace(s, id, x, y) {
   const def = B[id];
   if (!def || !unlocked(s, id)) return { ok: false, why: 'lock' };
@@ -744,6 +749,7 @@ export function canPlace(s, id, x, y) {
   if (s.b[i] || (def.water ? t !== T.WATER : t === T.WATER) || t === T.MOUNTAIN || s.feat[i] === FEAT.RUINS) return { ok: false, why: 'tile' };
   if (def.claim && (s.st.counts[id] || 0) >= outpostCap(s)) return { ok: false, why: 'unique' };
   if ((def.unique && s.st.counts[id]) || (def.max && (s.st.counts[id] || 0) >= def.max)) return { ok: false, why: 'unique' };
+  if (def.housing && !def.fixed && homeCount(s) >= homeCap(s)) return { ok: false, why: 'homecap' };
   const si = siteInfo(s, def, x, y);
   if (!si.ok) return { ok: false, why: 'need', m: si.m };
   if (workNeed(s, id) > s.st.free) return { ok: false, why: 'work', m: si.m };
@@ -925,11 +931,7 @@ export function advance(s) {
   (s.eraAt ||= [0])[s.era] = Math.floor(age(s));
   log(s, ERAS[s.era].icon, ERAS[s.era].name, 'era');
   if (CRISES[s.era]) s.crises.push({ i: s.era, at: s.tick + CRISES[s.era].delay });
-  if (s.era === 1) {
-    const civ = Object.keys(PERKS).filter((id) => PERKS[id].r === 4).sort(() => rnd() - 0.5).slice(0, 3);
-    s.pend.push({ type: 'perk', opts: civ });
-  }
-  s.pend.push({ type: 'perk', opts: rollPerks(s) });
+  { const gv = Object.keys(GOVS).filter((id) => GOVS[id].era === s.era); if (gv.length) s.pend.push({ type: 'gov', opts: gv }); }   /* 時代が進んだら、国家の体制を選び直す */
   recalc(s);
   return true;
 }
@@ -1095,13 +1097,13 @@ const EVENTS = [
     return [
       { label: '学ばせる', icon: '📖', get: `💡+${a}`, can: true, run() { s.res.know += a; } },
       { label: '道具を作らせる', icon: '🔧', get: `🪵+${a * 2} 🪨+${a * 2}`, can: true, run() { s.res.wood += a * 2; s.res.stone += a * 2; } },
-      { label: '絵を描かせる', icon: '🎨', get: '😊+10 ⏱60', can: true, run() { addMod(s, { k: 'happy', add: 10, icon: '🎨' }, 60); } },
+      { label: '絵を描かせる', icon: '🎨', get: '😊+4 ⏱60', can: true, run() { addMod(s, { k: 'happy', add: 4, icon: '🎨' }, 60); } },
     ];
   } },
   { id: 'festival', desc: '住民が祭りを開きたがっている。食料を出せば、しばらく幸福が上がる。', icon: '🎉', name: '祭り', w: 2, opts(s) {
     const f = Math.round(s.pop * 2);
     return [
-      { label: '祭りを開く', icon: '🍻', give: `🍖-${f}`, get: '😊+12 ⏱60', can: s.res.food >= f, run() { s.res.food -= f; addMod(s, { k: 'happy', add: 12, icon: '🎉' }, 60); } },
+      { label: '祭りを開く', icon: '🍻', give: `🍖-${f}`, get: '😊+5 ⏱60', can: s.res.food >= f, run() { s.res.food -= f; addMod(s, { k: 'happy', add: 5, icon: '🎉' }, 60); } },
       { label: '断る', icon: '👋', get: '', can: true, run() {} },
     ];
   } },
@@ -1132,8 +1134,9 @@ export function pendingView(s) {
   const p = s.pend[0];
   if (!p) return null;
   if (p.type === 'perk') {
-    return { type: 'perk', icon: '🎁', title: '', options: p.opts.map((id) => ({ icon: PERKS[id].icon, label: PERKS[id].name, chips: fxChips(PERKS[id].fx), r: PERKS[id].r, can: true })) };
+    return { type: 'perk', icon: '🎁', title: '', options: p.opts.map((id) => ({ icon: PERKS[id].icon, label: PERKS[id].name, chips: fxChips(PERKS[id].fx), fx: PERKS[id].fx, r: PERKS[id].r, can: true })) };
   }
+  if (p.type === 'gov') return { type: 'perk', gov: true, icon: '🏛️', title: '国家の体制', options: p.opts.map((id) => ({ icon: GOVS[id].icon, label: GOVS[id].name, chips: fxChips(GOVS[id].fx), fx: GOVS[id].fx, r: 0, can: true })) };
   if (p.type === 'event') {
     const e = EV[p.id];
     return { type: 'event', icon: e.icon, title: e.name, desc: e.desc, bad: e.bad, options: e.opts(s).map((o) => ({ label: o.label, icon: o.icon, give: o.give, get: o.get, can: o.can })) };
@@ -1149,6 +1152,11 @@ export function choose(s, idx) {
     if (!id) return false;
     s.perks.push(id);
     log(s, PERKS[id].icon, PERKS[id].name, 'good');
+  } else if (p.type === 'gov') {
+    const id = p.opts[idx];
+    if (!id) return false;
+    s.gov = id;
+    log(s, GOVS[id].icon, GOVS[id].name, 'good');
   } else if (p.type === 'event') {
     const e = EV[p.id], o = e.opts(s)[idx];
     if (!o || !o.can) return false;

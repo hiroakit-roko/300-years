@@ -411,6 +411,7 @@ export class View {
         this.bgroup.add(g);
         const rec = { id: b.id, key, g, icon: null, born: instant || def.road ? -9 : this.time, anim: !!((b.id === 'center' || def.hut || def.lodge || def.store || def.well || def.shelter || def.levee || def.claim) && g.userData.animate) };
         this.models.set(i, rec);
+        this.#badge(rec, b);
         if (!instant && !def.road) { g.scale.setScalar(0.01); this.#puff(g.position, 8, '#d8c7a0'); }
       }
     }
@@ -585,6 +586,22 @@ export class View {
   }
 
   /** 建物の上に資源アイコンを浮かべる */
+  /** 建物の上に、種類のアイコンを常に出す（道・壁・水路などの線になるものは除く） */
+  #badge(rec, b) {
+    const def = B[b.id]; if (def.road || def.wall || def.canal || def.bridge || def.part || def.levee) return;
+    const emoji = def.site ? (B[b.of]?.icon || def.icon) : def.icon, key = (def.site ? 'site:' : '') + emoji;
+    this.badgeTex ||= {};
+    if (!this.badgeTex[key]) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
+      g.fillStyle = def.site ? 'rgba(60,48,20,0.78)' : 'rgba(16,20,28,0.72)'; g.beginPath(); g.arc(48, 48, 44, 0, 6.3); g.fill(); g.lineWidth = 4; g.strokeStyle = def.site ? 'rgba(255,200,90,0.9)' : 'rgba(255,255,255,0.55)'; g.stroke();
+      g.font = '56px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 48, 53);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.badgeTex[key] = t; }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.badgeTex[key], transparent: true, depthTest: false, toneMapped: false, opacity: 0.95 }));
+    const h = Math.min(2.4, Math.max(0.25, (this.blkBox ||= new THREE.Box3()).setFromObject(rec.g).max.y));   /* 模型の高さを測って、そのすぐ上に */
+    sp.scale.setScalar(b.id === 'center' ? 0.42 : 0.3); sp.position.set(b.id === 'center' ? -0.5 : 0, h + 0.24, b.id === 'center' ? -0.5 : 0); sp.renderOrder = 5; sp.userData.badge = true;
+    sp.visible = this.badgesOn !== false; rec.badge = sp; rec.g.add(sp);
+  }
+  /** アイコンの表示・非表示 */
+  setBadges(on) { this.badgesOn = on; for (const m of this.models.values()) if (m.badge) m.badge.visible = on; }
   popIcon(tileIndex, emoji) {
     const m = this.models.get(tileIndex);
     if (!m || this.pops.length > 40) return;
@@ -806,6 +823,7 @@ export class View {
     c.focus = a; c.dist = dist; c.next = sec; c.pri = pri;
   }
   cinema(on) {
+    this.setBadges(!on);   /* 眺めるモードでは印を消す */
     this.cine = on ? { next: 0, focus: null, dist: 9, pri: 0 } : null;
     this.controls.autoRotate = !!on;
     this.controls.autoRotateSpeed = 0.7;

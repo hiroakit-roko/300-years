@@ -467,6 +467,7 @@ export function hurtBld(s, i, dmg, burn) {
   b.hp = (b.hp ?? bldMaxHp(def)) - dmg;
   b.hit = s.tick;
   if (b.hp > 0) return;
+  if (def.fixed) { if (!b.breach) { b.breach = 1; events.push({ t: 'breach', x: s.cx, y: s.cy }); log(s, '🏕️', '集落の守りが破られた。資源と人が奪われる', 'bad'); } b.hp = 0; return; }   /* 集落は壊れない：守りが破られ、略奪が始まる */
   s.b[i] = null;
   if (!burn && def.housing && s.pop > 3) s.pop = Math.max(3, s.pop - Math.ceil(def.housing * 0.5));   /* 家を壊されると、住んでいた人の半分を失う */
   events.push({ t: 'raze', x: i % s.w, y: (i / s.w) | 0, id: b.id, burn: !!burn });
@@ -492,6 +493,14 @@ const nearest = (list, x, y, r, skip) => {
   }
   return best;
 };
+/** 敵が建物に気づく距離（マス） */
+export const SIGHT = 2.6;
+/** (x,y) から建物のマス (tx,ty) まで、山・水・ほかの建物にさえぎられずに歩けるか */
+function clearTo(s, x, y, tx, ty) {
+  const ex = tx + 0.5, ey = ty + 0.5, n = Math.ceil(Math.hypot(ex - x, ey - y) / 0.25);
+  for (let k = 1; k < n; k++) { const gx = Math.floor(x + (ex - x) * k / n), gy = Math.floor(y + (ey - y) * k / n); if (gx === tx && gy === ty) break; if (!passable(s, gx, gy)) return false; const q = s.b[gy * s.w + gx]; if (q && !walkOn(B[q.id])) return false; }
+  return true;
+}
 function walk(s, o, tx, ty, sp, dt) {
   const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy);
   if (d < 1e-4) return true;
@@ -685,6 +694,14 @@ export function step(s, dt) {
         continue;
       } }
     const cx = Math.floor(f.x), cy = Math.floor(f.y);
+    /* 目についた建物を先に壊す：まわり SIGHT マスの建物のうち、いちばん近いもの（道・水路・集落は除く。集落は最後） */
+    if (!toShip) { let bt = -1, bd2 = SIGHT + 0.01;
+      for (let yy = Math.max(0, cy - 3); yy <= Math.min(s.h - 1, cy + 3); yy++) for (let xx = Math.max(0, cx - 3); xx <= Math.min(s.w - 1, cx + 3); xx++) { const q = s.b[yy * s.w + xx]; if (!q || walkOn(B[q.id]) || B[q.id].fixed || B[q.id].part || B[q.id].bridge) continue; const d = Math.hypot(xx + 0.5 - f.x, yy + 0.5 - f.y); if (d < bd2 && (def.fly || clearTo(s, f.x, f.y, xx, yy))) { bd2 = d; bt = yy * s.w + xx; } }
+      if (bt >= 0) { const px = (bt % s.w) + 0.5, py = ((bt / s.w) | 0) + 0.5;
+        f.a = Math.atan2(px - f.x, py - f.y);
+        if (bd2 <= Math.max(0.95, def.r)) { f.act = 'attack'; if (f.cd <= 0) { f.cd = def.cd; hurtBld(s, bt, def.bd); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true }); } }
+        else { const fl = f.fly; f.fly = true; walk(s, f, px, py, def.sp, dt); f.fly = fl; }
+        continue; } }
     let tx = toShip ? sci % s.w : s.cx, ty = toShip ? (sci / s.w) | 0 : s.cy;
     if (!def.fly) {
       // 距離の場を下る
@@ -709,7 +726,8 @@ export function step(s, dt) {
       f.a = Math.atan2(px - f.x, py - f.y);
       if (f.cd <= 0) {
         f.cd = def.cd;
-        if (atCenter) loot(s, f); else if (!atShip) hurtBld(s, ti, def.bd);   /* 宇宙センターは壊さない：取り囲んで組み立てを止める */
+        if (atCenter) { const cb = s.b[ti]; if (cb && (cb.hp ?? 1) > 0) { if (cb.hp == null) events.push({ t: 'siege', x: s.cx, y: s.cy }); hurtBld(s, ti, def.bd); } else loot(s, f); }   /* まず集落の守り（HP）を削り、破ってから奪う */
+        else if (!atShip) hurtBld(s, ti, def.bd);   /* 宇宙センターは壊さない：取り囲んで組み立てを止める */
         events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true });
       }
     } else walk(s, f, px, py, def.sp, dt);
@@ -738,7 +756,7 @@ export function step(s, dt) {
     }
   } else if (s.tick % 5 === 0) {
     // 平時は建物が少しずつ直る
-    for (const b of s.b) if (b && b.hp != null) { const m = bldMaxHp(B[b.id]); b.hp += m * 0.01 * dt * 5; if (b.hp >= m) delete b.hp; }
+    for (const b of s.b) if (b && b.hp != null) { const m = bldMaxHp(B[b.id]); b.hp += m * 0.01 * dt * 5; if (b.hp >= m) { delete b.hp; delete b.breach; } }
   }
   fires(s, dt);
   if (s.foes.some((f) => f.dead)) s.foes = s.foes.filter((f) => !f.dead);

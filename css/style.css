@@ -533,3 +533,27 @@ body.cine #dis { display: none; }
 .halt { color: #ff8a7a; font-weight: 800; font-size: 13px; text-align: center; animation: burnPulse 0.7s ease-in-out infinite alternate; border-radius: 6px; }
 
 #crisis[data-gate]:not([data-gate=""]) { cursor: pointer; pointer-events: auto; }
+
+/* 災厄の帯の下段：勝つ条件と備え */
+#crisis { flex-wrap: wrap; row-gap: 5px; }
+#crisis .how { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 11.5px; line-height: 1.3; }
+#crisis .how span { padding: 2px 7px; border-radius: 9px; background: rgba(255, 255, 255, 0.08); white-space: nowrap; }
+#crisis .how .win { background: rgba(255, 196, 80, 0.2); color: #ffe2a0; font-weight: 600; }
+.perk.gov { outline: 1.5px solid #ffd27a88; }
+
+/* 説明つきの並び：置くときの印・建物カード */
+#tip.list { white-space: normal; padding: 6px 9px; max-width: min(330px, calc(100vw - 16px)); font-weight: 500; }
+#tip .tpl { display: flex; gap: 8px; align-items: baseline; font-size: 12px; line-height: 1.4; padding: 1.5px 0; }
+#tip .tpl b { flex: 0 0 auto; min-width: 58px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+#tip .tpl span { color: #c9d2e0; }
+#tip.bad .tpl b { color: var(--ng); }
+#card { max-width: 290px; }
+#card .kls { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+#card .kl { display: flex; gap: 7px; align-items: baseline; font-size: 11.5px; line-height: 1.35; color: #c9d2e0; }
+#card .kl .k { flex: 0 0 auto; white-space: nowrap; color: #fff; }
+.perkcard .fxw { font-size: 11.5px; color: #c9d2e0; line-height: 1.4; }
+#info .k[data-tip], #crisis[data-tip] { cursor: help; }
+@media (max-width: 720px) { #card .kl span:not(.k) { display: none; } #card .kls { flex-direction: row; flex-wrap: wrap; } }
+
+#homes { align-self: center; padding: 4px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); font-size: 12px; white-space: nowrap; cursor: help; }
+#homes.full { color: var(--ng); outline: 1px solid var(--ng); }

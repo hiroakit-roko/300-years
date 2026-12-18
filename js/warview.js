@@ -367,14 +367,15 @@ export class WarView {
         if (!bar) { bar = new Bar(this.g, '#ffb14a'); this.bbars.set(i, bar); }
         const k = b.hp / bldMaxHp(B[b.id]);
         // 直している間は足場を組む（戦いの最中・燃えている間・道や壁は除く）
-        { const d0 = B[b.id], want = !s.raid?.live && !b.fire && !b.flood && !d0.road && !d0.wall && !d0.levee && !d0.bridge;
+        { const d0 = B[b.id], want = !s.raid?.live && !b.fire && !b.flood && !d0.fixed && !d0.road && !d0.wall && !d0.levee && !d0.bridge;
           let sc = this.scaf.get(i);
           const kind = s.era < 2 ? 'scaffold_wood' : s.era < 4 ? 'scaffold_timber' : 'scaffold_steel';
           if (sc && sc.userData.kind !== kind) { this.g.remove(sc); this.scaf.delete(i); sc = null; }   /* 時代が変わったら組み直す */
           if (want && !sc) { sc = createScaffold(kind); sc.userData.kind = kind; sc.position.set((i % s.w) + 0.5 + ox, 0, ((i / s.w) | 0) + 0.5 + oz); sc.userData.k = k; this.g.add(sc); this.scaf.set(i, sc); }
           else if (!want && sc) { this.g.remove(sc); this.scaf.delete(i); }
           if (sc) sc.userData.k = k; }
-        bar.set((i % s.w) + 0.5 + ox, 0.95, ((i / s.w) | 0) + 0.5 + oz, k, true, 0.6);
+        if (B[b.id].fixed) bar.set((i % s.w) + ox, 1.75, ((i / s.w) | 0) + oz, k, true, 1.5);   /* 集落：大きく、高く */
+        else bar.set((i % s.w) + 0.5 + ox, 0.95, ((i / s.w) | 0) + 0.5 + oz, k, true, 0.6);
         // 傷んだ建物は煙を上げ、半分を切ると燃える
         if ((k < 0.8 || b.fire) && !B[b.id].road && (k < 0.5 || b.fire || Math.random() < 0.5)) this.view.smoke((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, k < 0.5 || !!b.fire);
         if (b.fire) this.view.blaze((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5);

@@ -1,6 +1,6 @@
 // UIとゲームループ
 import * as S from './sim.js';
-import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS } from './data.js';
+import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS } from './data.js';
 import * as Bt from './battle.js';
 import * as Fog from './fog.js';
 import * as Dz from './disaster.js';
@@ -86,54 +86,61 @@ function setHTML(el, html) {
 }
 const costHTML = (cost) => Object.keys(cost).map((k) => `<span class="c${s && s.res[k] < cost[k] ? ' lack' : ''}">${RES[k].icon}${fmt(cost[k])}</span>`).join('');
 const workHTML = (n) => (n > 0 ? `<span class="c${s && s.st.free < n ? ' lack' : ''}">👷${n}</span>` : '');
-const chipsHTML = (arr, cls = '') => arr.map((c) => `<span class="k ${cls}">${c}</span>`).join('');
+const escA = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+/** チップの並び。"🏠+8|8 人が住める" のように | の後ろへ説明を書くと、カーソルを合わせたときに出る */
+const chipsHTML = (arr, cls = '') => arr.map((c) => { const [a, t] = String(c).split('|'); return `<span class="k ${cls}"${t ? ` data-tip="x:${escA(t)}"` : ''}>${a}</span>`; }).join('');
+/** チップを 1 行ずつ、説明つきで並べる（カーソルを合わせられない場所用） */
+const chipLines = (arr) => arr.map((c) => { const [a, t] = String(c).split('|'); return `<div class="kl"><span class="k">${a}</span>${t ? `<span>${t}</span>` : ''}</div>`; }).join('');
+/** 効果 fx を「チップ|言葉」の並びにする */
+const fxK = (f) => { const c = S.fxChips(f), w = fxWords(f); return c.map((x, i) => (w[i] ? `${x}|${w[i]}` : x)); };
 
 function defChips(def) {
   const out = [];
-  if (def.housing) out.push(`🏠+${def.housing}`);
-  if (def.workers) out.push(`👷${def.workers}`);
-  for (const r in def.prod || {}) out.push(`${RES[r].icon}+${def.prod[r]}`);
-  for (const r in def.cons || {}) out.push(`${RES[r].icon}-${def.cons[r]}`);
-  if (def.happy) out.push(`😊+${def.happy}`);
-  if (def.defense) out.push(`🛡️+${def.defense}`);
-  if (def.power) out.push(`⚡${def.power > 0 ? '+' : ''}${def.power}`);
-  if (def.pollution) out.push(`☁️${def.pollution > 0 ? '+' : ''}${def.pollution}`);
-  if (def.store) out.push(`📦+${fmt(def.store)}`);
-  if (def.tw) out.push(`🎯${def.tw.r}`, `💥${Math.round(def.tw.dmg / def.tw.cd)}/秒`);
-  if (def.hp && !def.road) out.push(`❤️${fmt(def.hp)}`);
-  for (const r in def.keep || {}) out.push(`${RES[r].icon}-${def.keep[r]}`);
-  if (def.gar) out.push(`${UNITS[def.gar].icon} ${UNITS[def.gar].name}`, `❤️${UNITS[def.gar].hp}`, `⚔️${UNITS[def.gar].dmg}${UNITS[def.gar].r > 1 ? ' 🎯' + UNITS[def.gar].r : ''}`);
-  if (def.need != null) out.push(`📍${TERRAIN_ICON[def.need]}`);
+  if (def.housing) out.push(`🏠+${def.housing}|${def.housing} 人が住める（人口の上限が増える）`);
+  if (def.housing && !def.fixed) out.push(`🏘️${S.homeCount(s)}/${S.homeCap(s)}|建っている家の数 / この時代の上限。時代が進むと上限が増える。人口を増やすには ⬆ 改築で質を上げる`);
+  if (def.workers) out.push(`👷${def.workers}|働き手が ${def.workers} 人要る。足りないと効率が落ちる`);
+  for (const r in def.prod || {}) out.push(`${RES[r].icon}+${def.prod[r]}|${RES[r].name}を生む（もとの量。置き場所の効率が掛かる）`);
+  for (const r in def.cons || {}) out.push(`${RES[r].icon}-${def.cons[r]}|働くのに${RES[r].name}を使う。切れると止まる`);
+  if (def.happy) out.push(`😊+${def.happy}|幸福が上がる。近くに家が多いほどよく効く`);
+  if (def.defense) out.push(`🛡️+${def.defense}|防御が上がる（塔や壁の強さに効く）`);
+  if (def.power) out.push(`⚡${def.power > 0 ? '+' : ''}${def.power}|${def.power > 0 ? '電力を生む。範囲内の建物に届く' : '電力を使う。届かないと働かない'}`);
+  if (def.pollution) out.push(`☁️${def.pollution > 0 ? '+' : ''}${def.pollution}|${def.pollution > 0 ? '汚染を出す。風下の家や畑の効率と幸福が下がる' : '汚染を減らす'}`);
+  if (def.store) out.push(`📦+${fmt(def.store)}|資源をためておける上限が増える`);
+  if (def.tw) out.push(`🎯${def.tw.r}|射程（マス）。山のとなりで伸び、森で縮む`, `💥${Math.round(def.tw.dmg / def.tw.cd)}/秒|敵に与える傷（1 秒あたり）`);
+  if (def.hp && !def.road) out.push(`❤️${fmt(def.hp)}|耐久。敵に攻められて 0 になると壊れる`);
+  for (const r in def.keep || {}) out.push(`${RES[r].icon}-${def.keep[r]}|維持費。建っているあいだ${RES[r].name}が減り続ける`);
+  if (def.gar) out.push(`${UNITS[def.gar].icon} ${UNITS[def.gar].name}|この小屋から出る兵`, `❤️${UNITS[def.gar].hp}|兵の体力`, `⚔️${UNITS[def.gar].dmg}${UNITS[def.gar].r > 1 ? ' 🎯' + UNITS[def.gar].r : ''}|兵が 1 回に与える傷${UNITS[def.gar].r > 1 ? 'と射程（マス）' : ''}`);
+  if (def.need != null) out.push(`📍${TERRAIN_ICON[def.need]}|この地形のとなりにしか置けない`);
   if (def.adj) {
     const a = def.adj, ic = a.t != null ? TERRAIN_ICON[a.t] : a.b ? B[a.b].icon : CATS[a.cat].icon;
-    out.push(`${ic}×n +${Math.round(a.per * 100)}%`);
+    out.push(`${ic}×n +${Math.round(a.per * 100)}%|となり（まわり 8 マス）の ${ic} 1 つごとに効率 +${Math.round(a.per * 100)}%`);
   }
-  if (def.id === 'farm' || def.id === 'gatherer') out.push('🌼+50%');
-  if (def.id === 'quarry') out.push('🔶+50%');
-  out.push(...S.fxChips(def.fx));
+  if (def.id === 'farm' || def.id === 'gatherer') out.push('🌼+50%|花畑の上に置くと産出 +50%');
+  if (def.id === 'quarry') out.push('🔶+50%|鉱脈の上に置くと産出 +50%');
+  out.push(...fxK(def.fx));
   /* 弱い災害：青い枠のマスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
-  if (!def.road && !def.bridge && !def.site && def.cost) out.push(`⏳${S.buildTime(s, def.id)}`);   /* 建てるのにかかる秒数（職人が歩く時間は別） */
-  if (def.shelter) out.push(`⛑️${def.shelter}`);
-  if (def.lodge) out.push(`🛠️+${def.lodge}`);
-  if (def.gar) out.push(`${UNITS[def.gar].icon}×1`, '🔥⏳½');
-  if (def.levee) out.push('<span class="rk"><i></i>✖</span>');
-  else if (!def.road && !def.bridge && !def.wall && !def.canal && def.need !== T.WATER && !def.water) out.push('<span class="rk"><i></i>🌊</span>');   /* 実際に浸かるものと同じ条件 */
+  if (!def.road && !def.bridge && !def.site && def.cost) out.push(`⏳${S.buildTime(s, def.id)}|建てるのにかかる秒数（職人が歩く時間は別）`);   /* 建てるのにかかる秒数（職人が歩く時間は別） */
+  if (def.shelter) out.push(`⛑️${def.shelter}|避難所。災害のとき、まわりの家の住民を守る`);
+  if (def.lodge) out.push(`🛠️+${def.lodge}|職人の組が増える。同時に建てられる数が増える`);
+  if (def.gar) out.push(`${UNITS[def.gar].icon}×1|兵を 1 人養う。倒れても時間がたつと戻る`, '🔥⏳½|焚き火のそばに置くと、倒れた兵が半分の時間で戻る');
+  if (def.levee) out.push('<span class="rk"><i></i>✖</span>|堤防：となりの水辺があふれるのを止める');
+  else if (!def.road && !def.bridge && !def.wall && !def.canal && def.need !== T.WATER && !def.water) out.push('<span class="rk"><i></i>🌊</span>|水辺から 2 マス以内（青い枠のマス）に置くと、洪水で水につかる');   /* 実際に浸かるものと同じ条件 */
   if (def.id === 'farm' || def.id === 'gatherer') out.push('<span class="rk"><i class="no"></i>🏜️</span>');
-  if (S.SUPPLY.to[def.id]) out.push(`<span class="rk">${S.SUPPLY.to[def.id].slice(0, 3).map((k) => B[k].icon).join('')}➔${def.icon}+${Math.round(S.SUPPLY.per * 100)}%×${S.SUPPLY.max}</span>`);
-  if (S.wantsCalm(def)) out.push(`<span class="rk">🌿✨+${Math.round(S.CALM.bonus * 100)}% 🔊✖</span>`);
-  if (S.districtKey(def) === 'gold') out.push(`<span class="rk">🌉💰+${Math.round(S.BRIDGEHEAD * 100)}%</span>`); else if (def.tw) out.push('<span class="rk">🌉🎯+</span>');
-  if (S.SHADE.low[def.id]) out.push(`<span class="rk">🏢🌥️−${Math.round(S.SHADE.cut * 100)}%</span>`); else if (S.SHADE.tall[def.id]) out.push('<span class="rk">🌥️⬆✖🌾🏠 🚫👁️</span>');
-  if (def.housing && !def.fixed) out.push(`<span class="rk">👁️🌊⛰️+${Math.round(S.VIEW.home * 100)}%</span>`);
-  { const sk = S.streetKind(def); if (sk) out.push(`<span class="rk">${sk === 'busy' ? '✚🛣️' : '↩️🛣️🤫'}+${Math.round(S.STREET[sk] * 100)}%</span>`); }
-  if (def.housing && !def.fixed) out.push('<span class="rk">💧✖🤒</span>');
+  if (S.SUPPLY.to[def.id]) out.push(`<span class="rk">${S.SUPPLY.to[def.id].slice(0, 3).map((k) => B[k].icon).join('')}➔${def.icon}+${Math.round(S.SUPPLY.per * 100)}%×${S.SUPPLY.max}</span>|仕入れ先（${S.SUPPLY.to[def.id].slice(0, 3).map((k) => B[k].name).join('・')}）のとなりに置くと、1 軒ごとに産出 +${Math.round(S.SUPPLY.per * 100)}%（${S.SUPPLY.max} 軒まで）`);
+  if (S.wantsCalm(def)) out.push(`<span class="rk">🌿✨+${Math.round(S.CALM.bonus * 100)}% 🔊✖</span>|まわり 8 マスに市場や工場がなければ効き目 +${Math.round(S.CALM.bonus * 100)}%。となりにあると付かない`);
+  if (S.districtKey(def) === 'gold') out.push(`<span class="rk">🌉💰+${Math.round(S.BRIDGEHEAD * 100)}%</span>|橋のとなりに置くと産出 +${Math.round(S.BRIDGEHEAD * 100)}%`); else if (def.tw) out.push('<span class="rk">🌉🎯+</span>|橋のとなりに置くと射程が伸びる');
+  if (S.SHADE.low[def.id]) out.push(`<span class="rk">🏢🌥️−${Math.round(S.SHADE.cut * 100)}%</span>|背の高い建物のすぐ北に置くと、日陰で効率 −${Math.round(S.SHADE.cut * 100)}%`); else if (S.SHADE.tall[def.id]) out.push('<span class="rk">🌥️⬆✖🌾🏠 🚫👁️</span>|背が高い。北側の畑や家に影を落とし、近くの家の眺めをふさぐ');
+  if (def.housing && !def.fixed) out.push(`<span class="rk">👁️🌊⛰️+${Math.round(S.VIEW.home * 100)}%</span>|水辺か山までまっすぐ見通せる場所に置くと、住める人数 +${Math.round(S.VIEW.home * 100)}%`);
+  { const sk = S.streetKind(def); if (sk) out.push(`<span class="rk">${sk === 'busy' ? '✚🛣️' : '↩️🛣️🤫'}+${Math.round(S.STREET[sk] * 100)}%</span>|${sk === 'busy' ? '辻（道が 3 方以上に分かれる所）' : '行き止まりの道'}に面して置くと +${Math.round(S.STREET[sk] * 100)}%`); }
+  if (def.housing && !def.fixed) out.push('<span class="rk">💧✖🤒</span>|井戸のそばに置くと、疫病がうつらない');
   /* 置き方で効き目が変わるものの手がかり（くわしくは札の説明と、置くときの印で） */
-  if (def.pollution > 0) out.push('<span class="rk">💨→🏠🌾✖</span>');                    /* 煙は風下の家と食料を悪くする */
-  if (def.power < 0) out.push('<span class="rk">⚡🛣️/⭕5</span>');                          /* 発電所から道づたいか 5 マス以内 */
-  if (def.power > 0) out.push('<span class="rk">⚡→🛣️ ⭕5</span>');
-  { const dk = S.districtKey(def); if (dk) out.push(`<span class="rk">${S.DISTRICT[dk].icon}×3 +15%</span>`); }   /* 3 軒つなぐと街 */
-  if (def.canal) out.push('<span class="rk">🌊→💧→🌾</span>', '<span class="rk">💧🏠+15%</span>', '<span class="rk">💧🏭+15% 🟤⬇✖</span>');
-  if (def.happy > 0 && !def.fixed && def.cat !== 'wonder') out.push('<span class="rk">🏠⭕2 😊+10%</span>');                 /* 家に囲まれた場所ほど効く */
-  if (S.CROWD.ids.includes(def.id)) out.push(`<span class="rk">${def.icon}${def.icon} ⭕2 −20%</span>`);   /* 近くに同じ建物があると獲物を分け合う */                              /* 水辺からつなぐ */
+  if (def.pollution > 0) out.push('<span class="rk">💨→🏠🌾✖</span>|煙が風下へ流れ、そこの家と畑の効率を下げる');                    /* 煙は風下の家と食料を悪くする */
+  if (def.power < 0) out.push('<span class="rk">⚡🛣️/⭕5</span>|電気が要る。発電所から 5 マス以内か、道づたいに届く');                          /* 発電所から道づたいか 5 マス以内 */
+  if (def.power > 0) out.push('<span class="rk">⚡→🛣️ ⭕5</span>|電気を 5 マス以内と、道づたいの建物へ届ける');
+  { const dk = S.districtKey(def); if (dk) out.push(`<span class="rk">${S.DISTRICT[dk].icon}×3 +15%</span>|同じ種類の建物を 3 軒となり合わせると街区になり、効率 +15%（軒数でさらに伸びる）`); }   /* 3 軒つなぐと街 */
+  if (def.canal) out.push('<span class="rk">🌊→💧→🌾</span>|水辺からつなぐと水が流れ、畑を干ばつから守る', '<span class="rk">💧🏠+15%</span>|水の流れる水路のとなりの家は、住める人数 +15%', '<span class="rk">💧🏭+15% 🟤⬇✖</span>|工房や工場はとなりの水路で産出 +15%。ただし下流の水が濁り、役に立たなくなる');
+  if (def.happy > 0 && !def.fixed && def.cat !== 'wonder') out.push('<span class="rk">🏠⭕2 😊+10%</span>|2 マス以内の家が多いほど、幸福の効き目が上がる');                 /* 家に囲まれた場所ほど効く */
+  if (S.CROWD.ids.includes(def.id)) out.push(`<span class="rk">${def.icon}${def.icon} ⭕2 −20%</span>|同じ建物を 2 マス以内に並べると、1 軒ごとに効率 −20%`);   /* 近くに同じ建物があると獲物を分け合う */                              /* 水辺からつなぐ */
   if (def.tw) out.push('<span class="rk">🧱🎯+</span>');
   if (def.tw) out.push('<span class="rk">🗼🗼🎯→🐢</span>');                                 /* 射程を重ねると十字砲火で敵の足が止まる */                                     /* 壁のとなりで射程が伸びる */
   if (def.gar && Bt.roleOf(def.gar) === 'ranged') out.push('<span class="rk">🧱⛰️🎯+1</span>');  /* 壁のとなりで物陰から撃つ */
@@ -559,6 +566,8 @@ function warEvents() {
     if ((e.t === 'camp' || e.t === 'campDown') && Fog.visible(s, e.x, e.y)) view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 7, 7, 3);   /* 霧の中は映さない */
     else if (e.t === 'wave' && !e.guard) view.direct({ get x() { return !s ? 0 : (s.foes.find((f) => Fog.visible(s, f.x, f.y)) || s.units[0] || { x: s.cx + 0.5 }).x; }, get z() { return !s ? 0 : (s.foes.find((f) => Fog.visible(s, f.x, f.y)) || s.units[0] || { y: s.cy + 0.5 }).y; } }, 6.5, 30, 3);
     else if (e.t === 'loot') sfx.coin();
+    else if (e.t === 'siege') { view.popIcon(s.cy * s.w + s.cx, '⚔️'); sfx.bad(); view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 8, 10, 2); }
+    else if (e.t === 'breach') { view.popIcon(s.cy * s.w + s.cx, '💥'); view.shake(0.5); sfx.bad(); }
     else if (e.t === 'fire') { const now = performance.now(); if (now - (warEvents.fireAt || 0) > 1500) { warEvents.fireAt = now; sfx.firebell(); sfx.crackle(); } tell('fire'); view.stage.fire(s, e.x, e.y); view.direct({ x: e.x + 0.5, z: e.y + 0.5 }, 6, 12, 2); }
     else if (e.t === 'rod') { view.bolt(e.x + 0.5, e.y + 0.5); view.shake(0.3); sfx.zap?.(); }
     else if (e.t === 'splash') sfx.splash?.();
@@ -573,13 +582,15 @@ function renderCrisis() {
   if (!c) return;
   const p = Math.round((1 - c.left / c.total) * 100);
   if (c.horde) {   /* 大侵攻：来る向き → 始まったら残りの敵の数 */
-    setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b>${c.def.name}</b><span class="ng">${c.live ? `👹 ${c.val}/${c.need}` : c.dirs || '❔'}</span></div><div class="bar"><i style="width:${c.live ? Math.round((c.val / Math.max(1, c.need)) * 100) : p}%"></i></div></div><span class="left">⏳${Math.ceil(c.left)}</span>`);
+    setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b>${c.def.name}</b><span class="ng">${c.live ? `👹 ${c.val}/${c.need}` : c.dirs || '❔'}</span></div><div class="bar"><i style="width:${c.live ? Math.round((c.val / Math.max(1, c.need)) * 100) : p}%"></i></div></div><span class="left">⏳${Math.ceil(c.left)}</span>` + crisisHow(c.def));
     el.classList.toggle('soon', c.live || c.left < 40); el.dataset.gate = c.gates[0] ? `${c.gates[0].x},${c.gates[0].y}` : '';
     return;
   }
-  setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b>${c.def.name}</b><span class="${c.ok ? 'ok' : 'ng'}">${c.hint ? c.hint : `${c.icon} ${fmt(c.val)}${c.live && !c.less ? '' : ` ${c.less ? '≤' : '/'} ${fmt(c.need)}`}`}</span></div><div class="bar"><i style="width:${p}%"></i></div></div><span class="left">⏳${c.left}</span>`);
+  setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b>${c.def.name}</b><span class="${c.ok ? 'ok' : 'ng'}">${c.hint ? c.hint : `${c.icon} ${fmt(c.val)}${c.live && !c.less ? '' : ` ${c.less ? '≤' : '/'} ${fmt(c.need)}`}`}</span></div><div class="bar"><i style="width:${p}%"></i></div></div><span class="left">⏳${c.left}</span>` + crisisHow(c.def));
   el.classList.toggle('soon', c.left < 40 && !c.ok);
 }
+/** 災厄の帯の下段：どうなれば勝ちか（🏁）と、備えになるもの */
+const crisisHow = (def) => (def.win ? `<div class="how"><span class="win">🏁 ${def.win}</span>${(def.prep || []).map((t) => `<span>${t}</span>`).join('')}</div>` : '');
 
 function renderSide() {
   const n = Object.keys(TECHS).filter((id) => S.techState(s, id) === 'ok' && s.res.know >= S.techCost(s, id) && S.canAfford(s, S.techRes(s, id))).length;
@@ -593,7 +604,7 @@ function renderSide() {
   const q = S.questInfo(s), qe = $('#quest');
   qe.hidden = !q;
   if (q) { qe.dataset.tool = q.tool || ''; setHTML(qe, `<span class="qi">📜</span><span class="qt">${q.icon} ${fmt(Math.min(q.have, q.need))}/${fmt(q.need)}</span><span class="qr">${q.reward.join(' ')}</span>`); }
-  setHTML($('#perks'), s.perks.map((id) => `<span class="perk r${PERKS[id].r}" data-perk="${id}">${PERKS[id].icon}</span>`).join(''));
+  setHTML($('#perks'), (s.gov && GOVS[s.gov] ? `<span class="perk gov" data-perk="gov:${s.gov}">${GOVS[s.gov].icon}</span>` : '') + s.perks.map((id) => `<span class="perk r${PERKS[id].r}" data-perk="${id}">${PERKS[id].icon}</span>`).join(''));
 }
 
 function renderBar() {
@@ -603,9 +614,10 @@ function renderBar() {
   const list = Object.values(B).filter((d) => d.cat === cat && S.unlocked(s, d.id));
   const mode = s.work?.[cat] ?? 1, need = s.st.need[cat] || 0;
   const work = need ? `<div id="work" data-tip="workmode">${[['0', '⏸'], ['1', '▶'], ['2', '⏩']].map(([m, ic]) => `<button data-work="${m}" class="${+m === mode ? 'on' : ''}">${ic}</button>`).join('')}<small class="${s.st.wrc[cat] < 0.99 ? 'lack' : ''}">👷${fmt(Math.round(need * mode * Math.min(1, s.st.wrc[cat])))}/${fmt(need * mode)}</small></div>` : '';
-  setHTML($('#builds'), work + list.map((d) => {
+  const homes = cat === 'house' ? `<div id="homes" class="${S.homeCount(s) >= S.homeCap(s) ? 'full' : ''}" data-tip="x:建っている家の数 / この時代の上限。時代が進むと上限が増える。人口を増やすには、家を選んで ⬆ 改築で質を上げる">🏘️${S.homeCount(s)}/${S.homeCap(s)}</div>` : '';
+  setHTML($('#builds'), work + homes + list.map((d) => {
     const cost = S.costOf(s, d.id), built = d.unique && s.st.counts[d.id];
-    return `<button class="b${tool === d.id ? ' on' : ''}${built ? ' built' : !S.canAfford(s, cost) || S.workNeed(s, d.id) > s.st.free ? ' na' : ''}" data-b="${d.id}"><span class="ic">${d.icon}</span><span class="nm">${d.name}</span><span class="cost">${built ? '✔' : costHTML(cost) + workHTML(S.workNeed(s, d.id))}</span></button>`;
+    return `<button class="b${tool === d.id ? ' on' : ''}${built ? ' built' : !S.canAfford(s, cost) || S.workNeed(s, d.id) > s.st.free || (d.housing && !d.fixed && S.homeCount(s) >= S.homeCap(s)) ? ' na' : ''}" data-b="${d.id}"><span class="ic">${d.icon}</span><span class="nm">${d.name}</span><span class="cost">${built ? '✔' : costHTML(cost) + workHTML(S.workNeed(s, d.id))}</span></button>`;
   }).join(''));
   for (const t of document.querySelectorAll('#tools .tool')) t.classList.toggle('on', tool === t.dataset.tool);
   $('#tools small').innerHTML = costHTML(S.PLANT_COST);
@@ -617,7 +629,7 @@ function renderCard() {
   el.hidden = !id;
   if (!id) return;
   const d = B[id];
-  setHTML(el, `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><span class="cost">${costHTML(S.costOf(s, id))}${workHTML(S.workNeed(s, id))}</span></div><div class="ks">${chipsHTML(defChips(d))}</div>${d.tip ? `<p class="tipline">${d.tip}</p>` : ''}`);
+  setHTML(el, `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><span class="cost">${costHTML(S.costOf(s, id))}${workHTML(S.workNeed(s, id))}</span></div>${d.tip ? `<p class="tipline">${d.tip}</p>` : ''}<div class="kls">${chipLines(defChips(d))}</div>`);
   const btn = document.querySelector(`#builds [data-b="${id}"]`);
   if (btn) {
     const r = btn.getBoundingClientRect();
@@ -639,20 +651,20 @@ function renderInfo() {
   if (!b) { sel = null; return; }
   const d = B[b.id], out = S.outputOf(s, b), up = S.upgradeInfo(s, sel.x, sel.y);
   const chips = [];
-  if (B[b.id].tw) { const k = Bt.defBoost(s); if (k > 1.001) chips.push(`💥 🛡️+${Math.round((k - 1) * 100)}%`); }
-  { const g = Bt.garrisonOf(s, sel.y * s.w + sel.x); if (g) chips.push(g.unit ? `${UNITS[g.type].icon} ${UNITS[g.type].name} ❤️${Math.ceil(g.unit.hp)}/${Bt.unitMaxHp(s, g.unit)}` : `${UNITS[g.type].icon} ${UNITS[g.type].name} ⏳${g.wait || 1}`); if (g && Bt.restNear(s, sel.x, sel.y)) chips.push('🔥⏳½'); }
-  { const si = S.siteInfoOf(b); if (si) chips.push(`${B[si.of].icon} ${B[si.of].name}`, si.wait ? '💤 順番待ち' : si.walking ? '🚶 向かっている' : `🔨 ${Math.round(si.p * 100)}%`, `⏳${si.left}`, `👷 ${S.crewBusy(s)}/${S.crewCap(s)}`); }
-  for (const r in out) chips.push(`${RES[r].icon}+${fmtRate(out[r])}`);
-  if (d.housing) chips.push(`🏠${d.housing}`);
-  if (d.happy) chips.push(`😊+${Math.round(d.happy * b.eff * (b.aud ? b.aud.mult : 1))}${b.aud && b.aud.n ? ` 🏠×${b.aud.n}` : ''}`);
-  if (d.defense) chips.push(`🛡️+${Math.round(d.defense * b.eff)}`);
-  if (d.power > 0) chips.push(`⚡+${d.power}`);
-  chips.push(...S.fxChips(d.fx));
+  if (B[b.id].tw) { const k = Bt.defBoost(s); if (k > 1.001) chips.push(`💥 🛡️+${Math.round((k - 1) * 100)}%|防御の値のぶん、塔の与える傷が増えている`); }
+  { const g = Bt.garrisonOf(s, sel.y * s.w + sel.x); if (g) chips.push(g.unit ? `${UNITS[g.type].icon} ${UNITS[g.type].name} ❤️${Math.ceil(g.unit.hp)}/${Bt.unitMaxHp(s, g.unit)}|この小屋の兵と、その体力` : `${UNITS[g.type].icon} ${UNITS[g.type].name} ⏳${g.wait || 1}|兵は倒れている。この秒数で戻る`); if (g && Bt.restNear(s, sel.x, sel.y)) chips.push('🔥⏳½|焚き火のそば。倒れた兵が半分の時間で戻る'); }
+  { const si = S.siteInfoOf(b); if (si) chips.push(`${B[si.of].icon} ${B[si.of].name}|建てている建物`, si.wait ? '💤 順番待ち|職人の手がふさがっている。空きしだい始まる' : si.walking ? '🚶 向かっている|職人が集落からここへ歩いている' : `🔨 ${Math.round(si.p * 100)}%|工事の進み`, `⏳${si.left}|建つまでの残り秒数`, `👷 ${S.crewBusy(s)}/${S.crewCap(s)}|働いている職人の組 / 職人の組の数。組の数だけ同時に建てられる`); }
+  for (const r in out) chips.push(`${RES[r].icon}+${fmtRate(out[r])}|いま 1 秒あたりに生む${RES[r].name}（効率を掛けたあと）`);
+  if (d.housing) chips.push(`🏠${d.housing}|もとの住める人数`);
+  if (d.happy) chips.push(`😊+${Math.round(d.happy * b.eff * (b.aud ? b.aud.mult : 1))}${b.aud && b.aud.n ? ` 🏠×${b.aud.n}` : ''}|いま上げている幸福。🏠× は効き目の届く家の数で、多いほどよく効く`);
+  if (d.defense) chips.push(`🛡️+${Math.round(d.defense * b.eff)}|いま上げている防御`);
+  if (d.power > 0) chips.push(`⚡+${d.power}|生んでいる電力。丸い範囲の建物に届く`);
+  chips.push(...fxK(d.fx));
   const same = s.st.counts[b.id] || 0;
   /* 下の帯：左に絵、中に名前と数字、右に操作 */
   let h = `<div class="pt">${d.icon}</div><div class="bd"><div class="hd"><b>${d.name}</b><small>${ERAS[d.era].icon} ${CATS[d.cat]?.icon || ''}</small></div>`;
   if (d.workers || d.need != null || d.power < 0 || d.cons) h += `<div class="eff"><i style="width:${Math.round(b.eff * 100)}%" class="${b.eff < 0.5 ? 'low' : ''}"></i></div>`;
-  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}">📍×${b.m.toFixed(2)}</span>` : ''}${b.calm === 'calm' ? `<span class="k plus">🌿✨+${Math.round(S.CALM.bonus * 100)}%</span>` : b.calm === 'noisy' ? '<span class="k minus">🔊✖🌿</span>' : ''}${b.supply ? `<span class="k plus">➔${B[b.id].icon}+${Math.round(S.SUPPLY.per * b.supply * 100)}%</span>` : ''}${b.head ? `<span class="k plus">🌉💰+${Math.round(S.BRIDGEHEAD * 100)}%</span>` : ''}${b.view ? `<span class="k plus">👁️${b.view === 'water' ? '🌊' : '⛰️'}+${Math.round(S.VIEW.home * 100)}%</span>` : ''}${b.shade ? `<span class="k minus">🏢🌥️−${Math.round(S.SHADE.cut * 100)}%</span>` : ''}${b.street ? `<span class="k plus">${b.street.kind === 'busy' ? '✚🛣️' : '↩️🛣️🤫'}+${Math.round(S.STREET[b.street.kind] * 100)}%</span>` : ''}${b.dist ? `<span class="k plus" data-tip="district">${S.DISTRICT[b.dist.k].icon} ${S.DISTRICT[b.dist.k].name} ×${b.dist.n} +${Math.round(b.dist.add * 100)}%</span>` : ''}${b.rd && b.rdd >= 0 ? `<span class="k" data-tip="road">🛣️+${Math.round(S.roadBonus(b.rdd) * 100)}%</span>` : ''}${d.housing && !d.fixed ? `<span class="k">🏠${Math.round(d.housing * b.m)}</span>` : ''}${(d.cat === 'house' || festive(d)) && onRoute(sel.x, sel.y) ? `<span class="k plus" data-tip="parade">🏮${festive(d) ? '+2' : ''}</span>` : ''}${d.cat === 'house' && nearSlab(sel.x, sel.y) ? '<span class="k plus" data-tip="slab">🖼️</span>' : ''}${Bt.fireRisk(s, d, sel.x, sel.y) ? `<span class="k minus" data-tip="fire">🔥${Bt.fireRisk(s, d, sel.x, sel.y)}</span>` : ''}${d.tw ? (() => { const tr = Bt.towerRange(s, d, sel.x, sel.y); return `<span class="k ${tr.r > d.tw.r ? 'plus' : tr.r < d.tw.r ? 'minus' : ''}" data-tip="range">🎯${tr.r.toFixed(1)}${tr.mt ? ' ⛰️' : ''}${tr.fo ? ' 🌲' : ''}${tr.wl ? ' 🧱' : ''}</span>`; })() : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div></div><div class="acts">`;
+  h += `<div class="ks">${chipsHTML(chips)}${Math.abs(b.m - 1) > 0.001 ? `<span class="k ${b.m > 1 ? 'plus' : 'minus'}" data-tip="x:この場所での効率。地形・となりの建物・道などを掛け合わせた倍率">📍×${b.m.toFixed(2)}</span>` : ''}${b.calm === 'calm' ? `<span class="k plus" data-tip="x:まわり 8 マスに市場や工場がなく静か。効き目が上がっている">🌿✨+${Math.round(S.CALM.bonus * 100)}%</span>` : b.calm === 'noisy' ? '<span class="k minus" data-tip="x:となりに市場や工場があってさわがしい。静けさの効き目がつかない">🔊✖🌿</span>' : ''}${b.supply ? `<span class="k plus" data-tip="x:となりの仕入れ先から直に届いている。1 軒ごとに産出が増える（2 軒まで）">➔${B[b.id].icon}+${Math.round(S.SUPPLY.per * b.supply * 100)}%</span>` : ''}${b.head ? `<span class="k plus" data-tip="x:橋のたもと。人の行き来が集まり、商いの産出が増えている">🌉💰+${Math.round(S.BRIDGEHEAD * 100)}%</span>` : ''}${b.view ? `<span class="k plus" data-tip="x:水辺か山まで見通せる眺めのよい家。住める人数が増えている。あいだに背の高い建物が建つと失う">👁️${b.view === 'water' ? '🌊' : '⛰️'}+${Math.round(S.VIEW.home * 100)}%</span>` : ''}${b.shade ? `<span class="k minus" data-tip="x:南側の背の高い建物の日陰に入っている。効率が下がっている">🏢🌥️−${Math.round(S.SHADE.cut * 100)}%</span>` : ''}${b.street ? `<span class="k plus" data-tip="x:${b.street.kind === 'busy' ? '辻（道が 3 方以上に分かれる所）に面している。人通りが多く、効き目が上がっている' : '行き止まりの道に面している。静かで、住める人数が増えている'}">${b.street.kind === 'busy' ? '✚🛣️' : '↩️🛣️🤫'}+${Math.round(S.STREET[b.street.kind] * 100)}%</span>` : ''}${b.dist ? `<span class="k plus" data-tip="district">${S.DISTRICT[b.dist.k].icon} ${S.DISTRICT[b.dist.k].name} ×${b.dist.n} +${Math.round(b.dist.add * 100)}%</span>` : ''}${b.rd && b.rdd >= 0 ? `<span class="k" data-tip="road">🛣️+${Math.round(S.roadBonus(b.rdd) * 100)}%</span>` : ''}${d.housing && !d.fixed ? `<span class="k" data-tip="x:いま住める人数（置き場所の効率を掛けたあと）">🏠${Math.round(d.housing * b.m)}</span>` : ''}${(d.cat === 'house' || festive(d)) && onRoute(sel.x, sel.y) ? `<span class="k plus" data-tip="parade">🏮${festive(d) ? '+2' : ''}</span>` : ''}${d.cat === 'house' && nearSlab(sel.x, sel.y) ? '<span class="k plus" data-tip="slab">🖼️</span>' : ''}${Bt.fireRisk(s, d, sel.x, sel.y) ? `<span class="k minus" data-tip="fire">🔥${Bt.fireRisk(s, d, sel.x, sel.y)}</span>` : ''}${d.tw ? (() => { const tr = Bt.towerRange(s, d, sel.x, sel.y); return `<span class="k ${tr.r > d.tw.r ? 'plus' : tr.r < d.tw.r ? 'minus' : ''}" data-tip="range">🎯${tr.r.toFixed(1)}${tr.mt ? ' ⛰️' : ''}${tr.fo ? ' 🌲' : ''}${tr.wl ? ' 🧱' : ''}</span>`; })() : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus" data-tip="x:残りの耐久。0 になると壊れる。敵がいなくなると少しずつ直る">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div></div><div class="acts">`;
   if (up) {
     h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<em>${B[up.to].name}へ改築</em><span class="cost">${costHTML(up.cost)}${workHTML(up.work)}</span></button>`;
     if (same > 1) h += `<button data-act="upall" class="${up.ok ? '' : 'na'}">⬆×${same}<em>まとめて</em></button>`;
@@ -772,7 +784,7 @@ function showPending() {
   if (!v) return;
   let h = '';
   if (v.type === 'perk') {
-    h = `<div class="mh"><span class="big">${v.icon}</span></div><div class="opts">` + v.options.map((o, i) => `<button class="perkcard r${o.r}" data-opt="${i}"><span class="big">${o.icon}</span><b>${o.label}</b><span class="rar">${RARITY[o.r].name}</span><div class="ks">${chipsHTML(o.chips)}</div></button>`).join('') + '</div>';
+    h = `<div class="mh"><span class="big">${v.icon}</span>${v.gov ? `<b>${v.title}</b>` : ''}</div><div class="opts">` + v.options.map((o, i) => `<button class="perkcard r${o.r}" data-opt="${i}"><span class="big">${o.icon}</span><b>${o.label}</b>${v.gov ? '' : `<span class="rar">${RARITY[o.r].name}</span>`}<div class="ks">${chipsHTML(o.chips)}</div>${o.fx && fxWords(o.fx).length ? `<small class="fxw">${fxWords(o.fx).join('<br>')}</small>` : ''}</button>`).join('') + '</div>';
   } else if (v.type === 'event') {
     h = `<div class="mh${v.bad ? ' bad' : ''}"><span class="big">${v.icon}</span><b>${v.title}</b></div>${v.desc ? `<p class="mdesc">${v.desc}</p>` : ''}<div class="opts">` + v.options.map((o, i) => `<button class="opt${o.can ? '' : ' na'}" data-opt="${i}"><span class="big">${o.icon}</span>${o.label ? `<b>${o.label}</b>` : ''}${o.can ? '' : '<small class="ng">足りない</small>'}${o.give ? `<span class="give">${o.give}</span>` : ''}${o.get ? `<span class="get">${o.get}</span>` : ''}</button>`).join('') + '</div>';
   } else {
@@ -984,7 +996,7 @@ function onTile(x, y) {
   renderInfo();
 }
 
-const whyText = (c, id) => ({ terr: '🚩', tile: '🚫', unique: '✔', lock: '🔒', need: `📍${TERRAIN_ICON[B[id].need]}`, work: '👷✖', cost: Object.keys(S.costOf(s, id)).filter((k) => s.res[k] < S.costOf(s, id)[k]).map((k) => `${RES[k].icon}✖`).join(' ') }[c.why]);
+const whyText = (c, id) => ({ homecap: `🏠 ${S.homeCount(s)}/${S.homeCap(s)} 家はこの時代の上限。⬆ 改築で住める人数を増やす`, terr: '🚩 領土の外', tile: '🚫 ここには建てられない', unique: '✔ もう建っている（数の上限）', lock: '🔒 まだ研究していない', need: `📍${TERRAIN_ICON[B[id].need]} この地形のとなりにしか置けない`, work: '👷✖ 働き手が足りない', cost: Object.keys(S.costOf(s, id)).filter((k) => s.res[k] < S.costOf(s, id)[k]).map((k) => `${RES[k].icon}✖`).join(' ') + ' 資源が足りない' }[c.why]);
 let tipTimer = 0;
 function flashTip(txt, x, y) {
   const tip = $('#tip'), p = view.project(x, y, 0.5);
@@ -1067,7 +1079,7 @@ function onHover(x, y, px, py) {
   view.showCrewLine(null);
   if (x == null) { view.setHover(null); tip.hidden = true; return; }
   const i = y * s.w + x;
-  let txt = '';
+  let txt = ''; const tips = [], T = (c, t) => { txt += ' ' + c; tips.push([c, t]); };
   if (B[tool]) {
     const c = S.canPlace(s, tool, x, y), d = B[tool];
     view.setHover(x, y, c.ok ? 'ok' : 'bad');
@@ -1079,19 +1091,19 @@ function onHover(x, y, px, py) {
     else if (d.id === 'campfire') { view.showRange(x, y, Dz.WARM_R + 0.5, true); hoverRange = true; }
     else if (d.power > 0) { view.showAura(d.pollution > 0 && (c.ok || c.why === 'cost') ? [...au, ...S.windTiles(s, x, y).filter(([wx, wy]) => !au.some((q) => q.x === wx && q.y === wy)).map(([wx, wy]) => ({ x: wx, y: wy, d: -0.01 }))] : au, null); view.showRange(x, y, S.GRID_R, true); hoverRange = true; }   /* 発電所：電気が届く範囲 */   /* 火のそば：吹雪でも凍らない範囲 */
     else view.showAura(d.pollution > 0 && (c.ok || c.why === 'cost') ? [...au, ...S.windTiles(s, x, y).filter(([wx, wy]) => !au.some((q) => q.x === wx && q.y === wy)).map(([wx, wy]) => ({ x: wx, y: wy, d: -0.01 }))] : au, S.auraOf(d) || d.cat === 'wonder' || (d.housing && !d.fixed) ? { x, y, r: S.AURA_R, good: S.auraOf(d) >= 0 } : null);
-    if (c.ok && d.tw) { const tr = Bt.towerRange(s, d, x, y); txt = `🎯${tr.r.toFixed(1)}` + (tr.mt ? ` ⛰️+${(tr.mt * 0.8).toFixed(1)}` : '') + (tr.fo ? ` 🌲-${(tr.fo * 0.3).toFixed(1)}` : '') + (tr.wl ? ` 🧱+${(tr.wl * Bt.WALL_REACH).toFixed(1)}` : ''); }
-    else if (c.ok) txt = (Math.abs(c.m - 1) > 0.001 ? `×${c.m.toFixed(2)}` : '') + (au.some((q) => q.d > 0) ? ` ▲${au.filter((q) => q.d > 0).length}` : '') + (au.some((q) => q.d < 0) ? ` ▼${au.filter((q) => q.d < 0).length}` : '');
+    if (c.ok && d.tw) { const tr = Bt.towerRange(s, d, x, y); T(`🎯${tr.r.toFixed(1)}`, 'ここに置いたときの射程（マス）'); if (tr.mt) T(`⛰️+${(tr.mt * 0.8).toFixed(1)}`, 'となりの山の高さで射程が伸びる'); if (tr.fo) T(`🌲-${(tr.fo * 0.3).toFixed(1)}`, 'まわりの森にさえぎられて射程が縮む'); if (tr.wl) T(`🧱+${(tr.wl * Bt.WALL_REACH).toFixed(1)}`, 'となりの壁の上から撃てるので射程が伸びる'); }
+    else if (c.ok) { if (Math.abs(c.m - 1) > 0.001) T(`×${c.m.toFixed(2)}`, 'この場所での効率。地形・となりの建物・道などを掛け合わせた倍率で、産出や住める人数に掛かる'); if (au.some((q) => q.d > 0)) T(`▲${au.filter((q) => q.d > 0).length}`, 'ここに置くと、まわりの建物（緑の輪）の効率が上がる。数字はその軒数'); if (au.some((q) => q.d < 0)) T(`▼${au.filter((q) => q.d < 0).length}`, 'ここに置くと、まわりの建物（赤い輪）の効率が下がる。数字はその軒数'); }
     else txt = whyText(c, tool);
-    if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) txt += ` 🔥${fr}`; else if (!d.well && !d.road && !d.wall && !d.tw && Bt.watered(s, x, y)) txt += ' 💧'; }
+    if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) T(`🔥${fr}`, '火事の危うさ。となり合う建物の数で、多いほど火が燃え移りやすい'); else if (!d.well && !d.road && !d.wall && !d.tw && Bt.watered(s, x, y)) T('💧', '井戸のそば。火が燃え移らず、疫病もうつらない'); }
     /* 災害に弱い場所：水辺から2マスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
-    if (c.ok && !d.road && !d.bridge) { const dp = S.dispatch(s, tool, x, y); view.showCrewLine(dp.from, x, y); txt += ` ⏳${Math.ceil(dp.walk + S.buildTime(s, tool))}${dp.road ? '🛣️' : ''}${S.crewBusy(s) >= S.crewCap(s) ? '💤' : ''}`; }   /* 建つまでの秒数。道でつながっていれば職人が速い */
-    if (c.ok && d.housing && !d.fixed && Dz.sheltered(s, x, y)) txt += ' ⛑️';
-    if (c.ok) { const cw = S.crowdOf(s, d, x, y); if (cw.n) txt += ` ${d.icon}×${cw.n + 1}`; if (d.housing && !d.fixed && [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(([dx, dy]) => { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) return false; const nb = s.b[ny * s.w + nx]; return nb && nb.wet && !nb.dirty; })) txt += ` 💧🏠+${Math.round(S.CANAL_HOME * 100)}%`; if (S.SHADE.low[d.id] && S.shadedAt(s, x, y)) txt += ` 🏢🌥️−${Math.round(S.SHADE.cut * 100)}%`; { const sh = S.shadeHits(s, d.id, x, y); if (sh) txt += ` 🌥️⬆×${sh}`; } if (d.housing && !d.fixed) { const vw = S.viewOf(s, x, y); if (vw) txt += ` 👁️${vw === 'water' ? '🌊' : '⛰️'}+${Math.round(S.VIEW.home * 100)}%`; } { const vh = S.viewHits(s, d.id, x, y); if (vh) txt += ` 🚫👁️×${vh}`; } { const cm = S.calmOf(s, d, x, y); if (cm === 'calm') txt += ` 🌿✨+${Math.round(S.CALM.bonus * 100)}%`; else if (cm === 'noisy') txt += ' 🔊✖🌿'; } { const sp = S.supplyOf(s, d.id, x, y); if (sp) txt += ` 🌾➔${d.icon}+${Math.round(S.SUPPLY.per * sp * 100)}%`; const st2 = S.supplyTo(s, d.id, x, y); if (st2) txt += ` ${d.icon}➔×${st2}`; } if (S.bridgeAt(s, x, y)) { if (S.districtKey?.(d) === 'gold') txt += ` 🌉💰+${Math.round(S.BRIDGEHEAD * 100)}%`; else if (d.tw) txt += ' 🌉🎯+'; } { const st = S.streetOf(s, d, x, y); if (st) txt += st.kind === 'busy' ? ` ✚🛣️+${Math.round(S.STREET.busy * 100)}%` : ` ↩️🛣️🤫+${Math.round(S.STREET.quiet * 100)}%`; } if (S.usesCanal(d) && S.canalNear(s, x, y, 1)) txt += ` 💧${d.icon}+${Math.round(S.CANAL_CRAFT * 100)}% 🟤⬇`; { const cr = Bt.crossWith(s, d, x, y); if (cr) txt += ` 🗼×${cr + 1}🐢`; } if (d.happy > 0 && !d.fixed && d.cat !== 'wonder') { const au = S.audience(s, x, y); txt += ` 🏠×${au.n} 😊+${Math.round((au.mult - 1) * 100)}%`; } if (Dz.floodRisk(s, d, x, y)) txt += ' 🌊'; else if ((d.id === 'farm' || d.id === 'gatherer') && !S.canalNear(s, x, y, 2) && !Dz.waterNear(s, x, y, 2)) txt += ' 🏜️'; if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y) && !s.b.some((q, j) => q && q.id === 'hospital' && q.ok && Math.hypot((j % s.w) - x, ((j / s.w) | 0) - y) <= 4)) txt += ' 🤒';   /* 井戸か、動いている病院のそばならうつらない */ if (d.gar && Bt.restNear(s, x, y)) txt += ' 🔥⏳½'; { const rdd = S.roadLinked(s, x, y) ? S.roadDist(s, x, y) : -1; if (rdd >= 0 && (d.prod || d.housing || d.store)) txt += ` 🛣️+${Math.round(S.roadBonus(rdd) * 100)}%`; if (d.prod && d.prod.gold && !d.fixed && s.era >= 3 && S.panicHit(s, x, y)) txt += ' 📉'; } if ((d.prod || d.housing) && Dz.warm(s, x, y)) txt += ' ♨️'; if (c.ok && d.pollution > 0) txt += ' 💨'; if (c.ok && d.power < 0 && !S.wired(s, x, y)) txt += ' 🔌✖'; if (c.ok) { const dk = S.districtKey(d); if (dk) { const di = S.districtOf(s, d, x, y); if (di) txt += ` ${S.DISTRICT[dk].icon}×${di.n}`; } } }
+    if (c.ok && !d.road && !d.bridge) { const dp = S.dispatch(s, tool, x, y); view.showCrewLine(dp.from, x, y); T(`⏳${Math.ceil(dp.walk + S.buildTime(s, tool))}${dp.road ? '🛣️' : ''}${S.crewBusy(s) >= S.crewCap(s) ? '💤' : ''}`, '建つまでの秒数（職人が集落から歩く時間を含む）' + (dp.road ? '。🛣️ 道づたいなので職人が速い' : '') + (S.crewBusy(s) >= S.crewCap(s) ? '。💤 職人の手がふさがっていて順番待ちになる' : '')); }   /* 建つまでの秒数。道でつながっていれば職人が速い */
+    if (c.ok && d.housing && !d.fixed && Dz.sheltered(s, x, y)) T('⛑️', '避難所の範囲内。災害のとき、この家の住民は守られる');
+    if (c.ok) { const cw = S.crowdOf(s, d, x, y); if (cw.n) T(`${d.icon}×${cw.n + 1}`, '同じ建物が近くに集まりすぎ。数が多いほど 1 軒あたりの効率が下がる'); if (d.housing && !d.fixed && [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(([dx, dy]) => { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) return false; const nb = s.b[ny * s.w + nx]; return nb && nb.wet && !nb.dirty; })) T(`💧🏠+${Math.round(S.CANAL_HOME * 100)}%`, '水の流れるきれいな水路のとなり。家に住める人数が増える'); if (S.SHADE.low[d.id] && S.shadedAt(s, x, y)) T(`🏢🌥️−${Math.round(S.SHADE.cut * 100)}%`, '南側の背の高い建物の日陰に入る。畑や家の効率が下がる'); { const sh = S.shadeHits(s, d.id, x, y); if (sh) T(`🌥️⬆×${sh}`, 'この建物の影が、北側の畑や家（赤い輪）に落ちる。数字はその軒数'); } if (d.housing && !d.fixed) { const vw = S.viewOf(s, x, y); if (vw) T(`👁️${vw === 'water' ? '🌊' : '⛰️'}+${Math.round(S.VIEW.home * 100)}%`, `${vw === 'water' ? '水辺' : '山'}まで見通せる眺めのよい家（緑の輪が見通し）。住める人数が増える。あいだに背の高い建物が建つと失う`); } { const vh = S.viewHits(s, d.id, x, y); if (vh) T(`🚫👁️×${vh}`, 'この建物が、近くの家（赤い輪）の眺めをふさぐ。数字はその軒数'); } { const cm = S.calmOf(s, d, x, y); if (cm === 'calm') T(`🌿✨+${Math.round(S.CALM.bonus * 100)}%`, 'まわり 8 マスに市場や工場がなく静か。神殿・大学などの効き目が上がる'); else if (cm === 'noisy') T('🔊✖🌿', 'となりに市場や工場があってさわがしい。静けさの効き目がつかない'); } { const sp = S.supplyOf(s, d.id, x, y); if (sp) T(`🌾➔${d.icon}+${Math.round(S.SUPPLY.per * sp * 100)}%`, 'となりの仕入れ先（緑の輪）から直に届く。1 軒ごとに産出が増える（2 軒まで）'); const st2 = S.supplyTo(s, d.id, x, y); if (st2) T(`${d.icon}➔×${st2}`, 'ここからとなりの売り先（緑の輪）へ直に届けられる。数字はその軒数'); } if (S.bridgeAt(s, x, y)) { if (S.districtKey?.(d) === 'gold') T(`🌉💰+${Math.round(S.BRIDGEHEAD * 100)}%`, '橋のたもと。人の行き来が集まり、商いの産出が増える'); else if (d.tw) T('🌉🎯+', '橋のたもと。橋の上を見通せるので射程が伸びる'); } { const st = S.streetOf(s, d, x, y); if (st) st.kind === 'busy' ? T(`✚🛣️+${Math.round(S.STREET.busy * 100)}%`, '辻（道が 3 方以上に分かれる所）に面している。人通りが多く、店や広場の効き目が上がる') : T(`↩️🛣️🤫+${Math.round(S.STREET.quiet * 100)}%`, '行き止まりの道に面している。静かで、家に住める人数が増える'); } if (S.usesCanal(d) && S.canalNear(s, x, y, 1)) { T(`💧${d.icon}+${Math.round(S.CANAL_CRAFT * 100)}%`, '水の流れる水路のとなり。水を使えるので産出が増える'); T('🟤⬇', 'そのかわり、ここより下流の水路の水が濁る（濁った水は家や畑の役に立たない）'); } { const cr = Bt.crossWith(s, d, x, y); if (cr) T(`🗼×${cr + 1}🐢`, '近くの塔と射程が重なる。重なった所では、敵の足が遅くなり集中して撃てる'); } if (d.happy > 0 && !d.fixed && d.cat !== 'wonder') { const au = S.audience(s, x, y); T(`🏠×${au.n} 😊+${Math.round((au.mult - 1) * 100)}%`, '効き目の届く範囲にある家の数。家が多いほど、この建物の幸福の効き目が上がる'); } if (Dz.floodRisk(s, d, x, y)) T('🌊', '水辺から 2 マス以内。洪水で水につかることがある（堤防で防げる）'); else if ((d.id === 'farm' || d.id === 'gatherer') && !S.canalNear(s, x, y, 2) && !Dz.waterNear(s, x, y, 2)) T('🏜️', '水辺や水路から遠い。干ばつ・大飢饉のとき枯れる'); if (d.housing && !d.fixed && s.era >= 1 && !Bt.watered(s, x, y) && !s.b.some((q, j) => q && q.id === 'hospital' && q.ok && Math.hypot((j % s.w) - x, ((j / s.w) | 0) - y) <= 4)) T('🤒', '井戸も病院も近くにない。疫病がうつる家になる');   /* 井戸か、動いている病院のそばならうつらない */ if (d.gar && Bt.restNear(s, x, y)) T('🔥⏳½', '焚き火のそば。倒れた兵が半分の時間で戻る'); { const rdd = S.roadLinked(s, x, y) ? S.roadDist(s, x, y) : -1; if (rdd >= 0 && (d.prod || d.housing || d.store)) T(`🛣️+${Math.round(S.roadBonus(rdd) * 100)}%`, '集落から道でつながっている。近いほど産出・住める人数が増える'); if (d.prod && d.prod.gold && !d.fixed && s.era >= 3 && S.panicHit(s, x, y)) T('📉', '集落から道で 10 マスより遠い（か、道がない）。大恐慌のとき、ほとんど働かなくなる'); } if ((d.prod || d.housing) && Dz.warm(s, x, y)) T('♨️', '焚き火のそば。吹雪・大寒波でも凍らずに働く'); if (c.ok && d.pollution > 0) T('💨', '汚れを出す。風下のマス（赤い輪）の家や畑の効率が下がる'); if (c.ok && d.power < 0 && !S.wired(s, x, y)) T('🔌✖', '電気が届かない。発電所の範囲か、電気の届いた建物のそばに置くと働く'); if (c.ok) { const dk = S.districtKey(d); if (dk) { const di = S.districtOf(s, d, x, y); if (di) T(`${S.DISTRICT[dk].icon}×${di.n}`, `${S.DISTRICT[dk].name}：同じ種類の建物がとなり合って街区になる。数が多いほど効率が上がる`); } } }
     // 行列の通り道に面した家
-    if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) txt += festive(d) ? ' 🏮+2' : ' 🏮';
+    if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) T(festive(d) ? '🏮+2' : '🏮', '祝いの行列の通り道に面している。収穫祭や時代が進んだとき、幸福が上がる');
     const onSlab = (s.mementos || []).some((m) => Math.floor(m.x) === x && Math.floor(m.y) === y);
-    if (c.ok && onSlab) txt += ' 🖼️✖';   // ここに建てると石板が失われる
-    else if (c.ok && d.cat === 'house' && nearSlab(x, y)) txt += ' 🖼️';
+    if (c.ok && onSlab) T('🖼️✖', 'ここには主人公の石板がある。建てると石板が失われる');   // ここに建てると石板が失われる
+    else if (c.ok && d.cat === 'house' && nearSlab(x, y)) T('🖼️', '主人公の石板のそば。近くの家が多いほど幸福が上がる');
     tip.className = c.ok && !onSlab ? 'ok' : 'bad';
   } else if (tool === 'plant') {
     view.setHover(x, y, S.canPlant(s, x, y) ? 'ok' : 'bad');
@@ -1100,11 +1112,11 @@ function onHover(x, y, px, py) {
     view.setHover(x, y, b && !B[b.id].fixed ? 'bad' : 'sel');
   } else if (s.b[i] || (s.feat[i] === FEAT.RUINS && S.inTerr(s, x, y))) {
     view.setHover(x, y, 'sel');
-    txt = s.b[i] ? '' : '🏺';
+    if (!s.b[i]) T('🏺', '遺跡。主人公や兵を歩かせると調べて、資源や遺物が見つかる');
     tip.className = 'ok';
   } else view.setHover(null);
   txt = txt.trim(); tip.hidden = !txt;
-  if (txt) { tip.textContent = txt; tip.style.left = px + 16 + 'px'; tip.style.top = py + 14 + 'px'; }
+  if (txt) { if (tips.length) tip.innerHTML = tips.map(([c, t]) => `<div class="tpl"><b>${c}</b><span>${t}</span></div>`).join(''); else tip.textContent = txt; tip.classList.toggle('list', tips.length > 0); tip.style.left = Math.min(px + 16, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = Math.max(8, Math.min(py + 14, innerHeight - tip.offsetHeight - 8)) + 'px'; }
 }
 
 {
@@ -1264,7 +1276,7 @@ $('#perks').addEventListener('pointerover', (e) => {
   if (!p) return;
   const r = p.getBoundingClientRect();
   tip.className = 'ok'; tip.hidden = false;
-  tip.textContent = `${PERKS[p.dataset.perk].name}  ${S.fxChips(PERKS[p.dataset.perk].fx).join(' ')}`;
+  { const k = p.dataset.perk, d = k.startsWith('gov:') ? GOVS[k.slice(4)] : PERKS[k]; tip.textContent = `${d.name}：${fxWords(d.fx).join('、') || S.fxChips(d.fx).join(' ')}`; }
   tip.style.left = r.right + 8 + 'px'; tip.style.top = r.top + 'px';
 });
 $('#perks').addEventListener('pointerleave', () => { $('#tip').hidden = true; });
@@ -1347,6 +1359,8 @@ function techHint(id) {
   return h;
 }
 function hintText(key) {
+  if (key.startsWith('x:')) return `<p>${key.slice(2)}</p>`;
+  if (key === 'crisis') { const c = S.crisisInfo(s); return c ? `<b>${c.def.icon} ${c.def.name}</b><p>${c.def.desc}</p><p>⏳ は始まるまで（始まったあとは終わるまで）の秒数。</p>` : ''; }
   if (key.startsWith('tech:')) return techHint(key.slice(5)) + (S.canBurn(s, key.slice(5)) ? `<p class="ng">⏳ 知識が足りない。2回押すと、寿命 ${S.burnYears(s, key.slice(5))} 年で払って研究する。</p>` : '');
   if (key.startsWith('cat:')) { const c = key.slice(4), m = s.work?.[c] ?? 1, list = Object.values(B).filter((d) => d.cat === c && !d.site && S.unlocked(s, d.id)).map((d) => d.icon).slice(0, 12).join(' '); return `<b>${CATS[c].icon} ${CATS[c].name}</b><p>${CATS[c].tip}</p>${list ? `<p>${list}</p>` : ''}${m !== 1 ? `<p class="ng">${m ? '⏩ 残業中（働き手2倍・産出1.5倍）' : '⏸ 止めている'}</p>` : ''}`; }
   if (key === 'workmode') return '<b>👷 働き方</b><p>この分野の建物の働き方。⏸ 止める（働き手を使わない）／▶ ふつう／⏩ 残業（働き手2倍で産出1.5倍）。働き手が足りないときは、止める分野を選ぶ。</p>';
