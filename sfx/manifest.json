@@ -1738,5 +1738,21 @@
    0.3,
    10.9
   ]
+ },
+ "offer": {
+  "files": [
+   "offer-1.m4a",
+   "offer-2.m4a",
+   "offer-3.m4a"
+  ],
+  "lumina": [
+   "seed-packet-rustle",
+   "ceramic-mug-on-cork-set-down"
+  ],
+  "sec": 0.915,
+  "peakDb": -2.9,
+  "rmsDb": -27,
+  "note": "a bunch of flowers or a small light is set down gently",
+  "gain": 1.25
  }
 }
