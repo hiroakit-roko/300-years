@@ -415,6 +415,13 @@ export function siteTiles(s, id, x, y) {
   if (isHome(def)) for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const line = []; let hit = false;
     for (let d = 1; d <= VIEW.r; d++) { const nx = x + dx * d, ny = y + dy * d; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) break; const i = ny * s.w + nx, b = s.b[i]; if (b) { if (SHADE.tall[b.id] || SHADE.tall[b.of]) break; line.push({ x: nx, y: ny, d: 0.01 }); continue; } line.push({ x: nx, y: ny, d: 0.01 }); if (s.terrain[i] === T.WATER || s.terrain[i] === T.MOUNTAIN) { hit = true; break; } }
     if (hit) { out.push(...line); break; } }
+  /* 直送の相手（緑）、橋（緑）、境内をさわがしくするとなり（赤） */
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (!b) continue;
+    if (SUPPLY.to[id]?.includes(b.id) || SUPPLY.to[b.id]?.includes(id)) out.push({ x: nx, y: ny, d: 0.01 });
+    else if (b.id === 'bridge' && (districtKey(def) === 'gold' || def.tw)) out.push({ x: nx, y: ny, d: 0.01 }); }
+  { const k0 = districtKey(def), loud = k0 === 'gold' || k0 === 'craft';
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (!b || b.id === 'site') continue; const k = districtKey(B[b.id]);
+      if ((wantsCalm(def) && (k === 'gold' || k === 'craft')) || (loud && b.calm === 'calm')) out.push({ x: nx, y: ny, d: -0.01 }); } }
   const tall = SHADE.tall[id] || 0;
   for (let d = 1; d <= tall; d++) { const ny = y - d; if (ny < 0) break; const b = s.b[ny * s.w + x]; if (b && SHADE.low[b.id]) out.push({ x, y: ny, d: -0.01 }); }
   if (tall) { const i0 = y * s.w + x, keep = s.b[i0];
