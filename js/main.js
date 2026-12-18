@@ -346,6 +346,13 @@ function warmFade(then) {
 }
 const SCENE_SOUND = { smithy: 1, factory_shift: 1, haggling: 1, street_cafe: 1, open_air_lesson: 1, seminar: 1 };
 let sceneAt = 0;
+/* 夜明け：家ごとに少しずつずれて、朝の炊事の煙が上がる（電気の時代の前まで） */
+function morningSmoke() {
+  if (!s || s.era > 4) return; const homes = [];
+  for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && B[b.id].housing && !B[b.id].fixed && !b.out) homes.push(i); }
+  for (const i of homes.sort(() => Math.random() - 0.5).slice(0, 40)) { const x = i % s.w, y = (i / s.w) | 0, at = 500 + Math.random() * 11000;
+    for (let k = 0; k < 14; k++) setTimeout(() => { if (s && !s.over && s.b[i] && speed > 0) view.chimney(x, y); }, at + k * 420); }
+}
 /* 働いている建物に寄ると、その仕事の音がする。止まっている建物は静か */
 const WORK_SOUND = { woodcutter: 1, quarry: 1, factory: 1, coalplant: 1, lodge: 1, farm: 1, well: 1, fisher: 1, port: 1, canal: 1 };
 let workAt = 0;
@@ -1437,7 +1444,7 @@ function frame(now) {
   // 夕焼けのうちに、鳥の群れがねぐらへ帰る（暗くなる前に渡りきる）
   if (s && !s.over && $('#title').hidden) { const dn = view.day || 0; if (lastDay < 0.72 && dn >= 0.72 && dn < 0.8 && speed > 0 && view.ambient.flock(s)) { setTimeout(() => { const f = view.ambient.lastFlock; if (f && !f.dead) view.direct(f, 14, 12, 1); }, 5000); [0, 600, 1500].forEach((ms) => setTimeout(() => sfx.nature.chirp(), 5000 + ms)); } lastDay = dn; }
   // 夜明けと日暮れの合図
-  if (s && !s.over && $('#title').hidden) { const nt = (view.night || 0) > (wasNight ? 0.1 : 0.2);   /* 夕焼けの始まりで日暮れ、明けきって夜明け */ if (wasNight != null && nt !== wasNight && speed > 0 && $('#modal').hidden && performance.now() > cueAt) { cueAt = performance.now() + 45000; if (nt) sfx.dusk(s.era); else sfx.dawn(); dayCues++; }   /* 早送り中でも 45 秒に 1 回まで */ wasNight = nt; }
+  if (s && !s.over && $('#title').hidden) { const nt = (view.night || 0) > (wasNight ? 0.1 : 0.2);   /* 夕焼けの始まりで日暮れ、明けきって夜明け */ if (wasNight != null && nt !== wasNight && speed > 0 && $('#modal').hidden && performance.now() > cueAt) { cueAt = performance.now() + 45000; if (nt) sfx.dusk(s.era); else sfx.dawn(); dayCues++; } if (wasNight != null && nt !== wasNight && !nt) morningSmoke();   /* 早送り中でも 45 秒に 1 回まで */ wasNight = nt; }
   // 主人公が家族を思う姿になった瞬間：眺めるモードなら寄って映し、小さな音を鳴らす
   if (s && view.war.heroPose !== lastHeroPose) {
     const hp = view.war.heroPose, was = lastHeroPose; lastHeroPose = hp;

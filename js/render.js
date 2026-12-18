@@ -659,6 +659,12 @@ export class View {
     }
   }
   /** 建設・解体の土煙 */
+  /** 朝の炊事の煙：家の屋根の上から、白い煙がひとすじ上がる */
+  chimney(x, y) {
+    const p = new THREE.Vector3(x + 0.5 + this.ox + (Math.random() - 0.5) * 0.12, 0.72 + Math.random() * 0.08, y + 0.42 + this.oz);
+    this.#emit(p, '#ffffff', 0.34 + Math.random() * 0.16, 0.32 + Math.random() * 0.12, 2.6 + Math.random() * 0.8, 0.02);
+    p.y += 0.12; this.#emit(p, '#f4f1ea', 0.26 + Math.random() * 0.12, 0.36, 2.2, 0.03);
+  }
   burst(x, y, n = 12, color = '#cdbb98') {
     const p = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
