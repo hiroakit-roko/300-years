@@ -101,7 +101,7 @@ export class Stage {
     this.gifts ||= [];
     if (this.gifts.length !== s.gifts.length || this.giftsOf !== s) { for (const g of this.gifts) this.g.remove(g); this.gifts = []; this.giftsOf = s;
       let x1 = s.w, x2 = 0, y2 = 0; for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && (b.id === 'center' || b.id === 'plaza')) { x1 = Math.min(x1, i % s.w); x2 = Math.max(x2, i % s.w); y2 = Math.max(y2, (i / s.w) | 0); } }
-      s.gifts.forEach((gf, k) => { const o = createElderGift(k, gf.era); if (!o) return; o.userData.gx = (x1 + x2 + 1) / 2 + (k - 1) * 0.34; o.userData.gz = y2 + 1.14; o.scale.setScalar(1.5); this.g.add(o); this.gifts.push(o); }); }
+      s.gifts.forEach((gf, k) => { const o = createElderGift(k, gf.era); if (!o) return; o.userData.gx = x2 + 1.12; o.userData.gz = y2 + 0.86 - k * 0.3;   /* 集落の右わき（主人公の立つ正面を避ける）に、手前から順に */ o.scale.setScalar(1.15); this.g.add(o); this.gifts.push(o); }); }
     for (const o of this.gifts) { o.position.set(o.userData.gx + ox, 0, o.userData.gz + oz); o.userData.animate?.(this.t); }
     let e = this.eld;
     if (!e) {
