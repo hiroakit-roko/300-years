@@ -18,6 +18,7 @@ import { TERRAIN as T, FEAT } from './data.js';
 import { inTerr, age } from './sim.js';
 import { createElderPair, createElderGift } from './elder.js';   /* Astra 6.3 作：長老と孫、置いていく品 */
 const ELDER_YEARS = [50, 100, 200];
+import { createOffering } from './offering.js';   /* Astra 6.3 作：発射台に置かれていく花と灯り */
 import { route } from './haul.js';   /* 建物・水・山を避ける道筋 */
 /** (x,z) から主人公のマスの手前まで、歩ける所を通る点の列。無ければ null（まっすぐ歩く） */
 function walkPath(s, x, z, hero) {
@@ -47,6 +48,7 @@ export class Stage {
     for (const a of this.list) this.g.remove(a.obj);
     this.list.length = 0; this.acc = 9; this.party = 0;
     if (this.rib) { this.g.remove(this.rib.obj); this.rib = null; } this.ribIn = undefined;
+    if (this.offer) { this.g.remove(this.offer.obj); this.offer = null; }
     if (this.eld) { this.g.remove(this.eld.obj); this.eld = null; } for (const g of this.gifts || []) this.g.remove(g); this.gifts = []; this.giftsOf = null;
   }
   #add(id, x, z, opt = {}) {
@@ -106,6 +108,16 @@ export class Stage {
   /** 祝い事（時代が進んだ・災厄を退けた）: しばらく祭りが増える */
   celebrate(sec = 40) { this.party = Math.max(this.party, sec); this.acc = 9; }
 
+  /** 発射台の足元に、花と灯りが少しずつ置かれていく（最後の工程のあいだ。12 まで） */
+  offerAt(s, x, z) {
+    if (this.offer) return; const obj = createOffering(s.era || 0); if (!obj) return;
+    obj.scale.setScalar(1.5); obj.userData.setCount?.(0, true); this.g.add(obj); this.offer = { obj, x, z, n: 0, next: this.t + 2.5 };
+  }
+  #offering(s, ox, oz) {
+    const f = this.offer; if (!f) return;
+    if (f.n < 12 && this.t > f.next) { f.n++; f.next = this.t + 2.2 + rnd() * 2.4; f.obj.userData.setCount?.(f.n); this.onOffer?.(f.x, f.z, f.n); }
+    f.obj.position.set(f.x + ox, 0, f.z + oz); f.obj.userData.animate?.(this.t);
+  }
   /** 節目の年（50・100・200年）に、長老が孫の手を引いて主人公のもとへ来て、品を置いて帰る。品は集落の前に残る */
   #elder(dt, s, hero, ox, oz, night) {
     s.gifts ||= [];
@@ -245,6 +257,7 @@ export class Stage {
     const hero = s.units?.find((u) => u.type === 'hero' && !u.down);
     this.#ribbon(dt * Math.max(mv, 0.2), s, hero, ox, oz, night);
     this.#elder(dt * Math.max(mv, 0.2), s, hero, ox, oz, night);
+    this.#offering(s, ox, oz);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const a = this.list[i], o = a.obj;
       if (a.key === 'fire' && !a.dead && !s.b[a.fireAt]?.fire) a.until = Math.min(a.until, this.t + 1.2);

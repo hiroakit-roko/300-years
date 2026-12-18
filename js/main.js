@@ -1454,7 +1454,7 @@ function frame(now) {
   // 夜明けと日暮れの合図
   /* 時空船の最後の工程が始まった：街の人が発射台のまわりに見に集まり、リボンの子が主人公のもとへ来る（1回だけ） */
   if (s && !s.over && s.ship?.building && s.ship.stage >= SHIP.stages.length - 1 && !s.shipFarewell) { s.shipFarewell = 1;
-    const ci = s.b.findIndex((b) => b && b.id === 'spacecenter'); if (ci >= 0) { view.stage.sendoff(s, (ci % s.w) + 0.5, ((ci / s.w) | 0) + 0.5, 45, 7); view.popIcon(ci, '💐'); }
+    const ci = s.b.findIndex((b) => b && b.id === 'spacecenter'); if (ci >= 0) { view.stage.sendoff(s, (ci % s.w) + 0.5, ((ci / s.w) | 0) + 0.5, 45, 7); view.popIcon(ci, '💐'); view.stage.offerAt(s, (ci % s.w) + 0.5, ((ci / s.w) | 0) + 1.12); }
     view.stage.ribIn = 3; sfx.memory?.(); }
   if (s && !s.over && $('#title').hidden) { const nt = (view.night || 0) > (wasNight ? 0.1 : 0.2);   /* 夕焼けの始まりで日暮れ、明けきって夜明け */ if (wasNight != null && nt !== wasNight && speed > 0 && $('#modal').hidden && performance.now() > cueAt) { cueAt = performance.now() + 45000; if (nt) sfx.dusk(s.era); else sfx.dawn(); dayCues++; } if (wasNight != null && nt !== wasNight && !nt) morningSmoke();   /* 早送り中でも 45 秒に 1 回まで */ wasNight = nt; }
   // 主人公が家族を思う姿になった瞬間：眺めるモードなら寄って映し、小さな音を鳴らす
