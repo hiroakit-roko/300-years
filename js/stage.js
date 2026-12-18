@@ -15,7 +15,9 @@ const SCENES = { ...BASE, ...SEASONAL, ...FIRESCENES, ...CHEERS, ...VISITS, ...D
 const createScene = (id) => (DISTRICT_SCENES[id] ? createDistrictScene(id) : null) || createScene3(id) || (VISITS[id] ? createVisit(id) : CHEERS[id] ? createCheer(id) : FIRESCENES[id] ? createFireScene(id) : SEASONAL[id] ? createSeasonal(id) : createScene2(id) || baseScene(id));
 const seasonOf = (s) => Math.floor(s.tick / SEASON_TICKS) % 4;
 import { TERRAIN as T, FEAT } from './data.js';
-import { inTerr } from './sim.js';
+import { inTerr, age } from './sim.js';
+import { createElderPair, createElderGift } from './elder.js';   /* Astra 6.3 作：長老と孫、置いていく品 */
+const ELDER_YEARS = [50, 100, 200];
 
 const rnd = Math.random;
 const pick = (a) => a[Math.floor(rnd() * a.length)];
@@ -33,6 +35,7 @@ export class Stage {
     for (const a of this.list) this.g.remove(a.obj);
     this.list.length = 0; this.acc = 9; this.party = 0;
     if (this.rib) { this.g.remove(this.rib.obj); this.rib = null; } this.ribIn = undefined;
+    if (this.eld) { this.g.remove(this.eld.obj); this.eld = null; } for (const g of this.gifts || []) this.g.remove(g); this.gifts = []; this.giftsOf = null;
   }
   #add(id, x, z, opt = {}) {
     if (!SCENES[id]) return null;
@@ -91,6 +94,45 @@ export class Stage {
   /** 祝い事（時代が進んだ・災厄を退けた）: しばらく祭りが増える */
   celebrate(sec = 40) { this.party = Math.max(this.party, sec); this.acc = 9; }
 
+  /** 節目の年（50・100・200年）に、長老が孫の手を引いて主人公のもとへ来て、品を置いて帰る。品は集落の前に残る */
+  #elder(dt, s, hero, ox, oz, night) {
+    s.gifts ||= [];
+    /* 残っている品：集落の手前の縁に並べる */
+    this.gifts ||= [];
+    if (this.gifts.length !== s.gifts.length || this.giftsOf !== s) { for (const g of this.gifts) this.g.remove(g); this.gifts = []; this.giftsOf = s;
+      let x1 = s.w, x2 = 0, y2 = 0; for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && (b.id === 'center' || b.id === 'plaza')) { x1 = Math.min(x1, i % s.w); x2 = Math.max(x2, i % s.w); y2 = Math.max(y2, (i / s.w) | 0); } }
+      s.gifts.forEach((gf, k) => { const o = createElderGift(k, gf.era); if (!o) return; o.userData.gx = (x1 + x2 + 1) / 2 + (k - 1) * 0.34; o.userData.gz = y2 + 1.14; o.scale.setScalar(1.5); this.g.add(o); this.gifts.push(o); }); }
+    for (const o of this.gifts) { o.position.set(o.userData.gx + ox, 0, o.userData.gz + oz); o.userData.animate?.(this.t); }
+    let e = this.eld;
+    if (!e) {
+      const k = s.gifts.length; if (k >= ELDER_YEARS.length || age(s) < ELDER_YEARS[k] || !hero || night > 0.3 || s.raid?.live || s.over || this.rib) return;
+      this.eldIn = (this.eldIn || 0) - dt; if (this.eldIn > 0) return;
+      const a = 0.6 + rnd() * 1.9, x = hero.x + Math.cos(a) * 3.2, z = hero.y + Math.sin(a) * 3.2, tx = Math.floor(x), tz = Math.floor(z);
+      if (tx < 0 || tz < 0 || tx >= s.w || tz >= s.h || s.terrain[tz * s.w + tx] !== T.GRASS || (s.b[tz * s.w + tx] && s.b[tz * s.w + tx].id !== 'road')) { this.eldIn = 4; return; }
+      const obj = createElderPair(s.era || 0); if (!obj) return;
+      obj.scale.setScalar(0.01); this.g.add(obj); obj.userData.setPose?.('walk');
+      e = this.eld = { obj, x, z, st: 'come', t: 0, born: this.t, sc: 1.7 };
+    }
+    const o = e.obj, P = o.userData; e.t += dt;
+    const hx = hero ? hero.x : e.x, hz = hero ? hero.y : e.z, dx = hx - e.x, dz = hz - e.z, d = Math.hypot(dx, dz) || 1;
+    if (e.st === 'come') {
+      if (!hero || e.t > 40 || s.raid?.live) { e.st = 'leave'; e.t = 0; e.ax = -dx / d; e.az = -dz / d; P.setPose?.('leave'); this.eldIn = 20; }
+      else if (d <= 0.95) { e.st = 'give'; e.t = 0; P.setPose?.('give'); }
+      else { e.x += dx / d * dt * 0.55; e.z += dz / d * dt * 0.55; o.rotation.y = Math.atan2(dx, dz); }
+    } else if (e.st === 'give') {
+      o.rotation.y = Math.atan2(dx, dz);
+      if (e.t > 2.6) { e.st = 'bow'; e.t = 0; P.setPose?.('bow'); s.gifts.push({ era: s.era || 0, year: Math.round(age(s)) }); this.onElder?.(e.x, e.z, s.gifts.length); }
+    } else if (e.st === 'bow') {
+      if (e.t > 2.4) { e.st = 'leave'; e.t = 0; e.ax = -dx / d; e.az = -dz / d; P.setPose?.('leave'); }
+    } else {
+      e.x += e.ax * dt * 0.6; e.z += e.az * dt * 0.6; o.rotation.y = Math.atan2(e.ax, e.az);
+      if (e.t > 6) { this.g.remove(o); this.eld = null; return; }
+    }
+    const grow = Math.min(1, (this.t - e.born) / 0.5), fade = e.st === 'leave' ? Math.max(0.01, Math.min(1, (6 - e.t) / 0.6)) : 1;
+    o.scale.setScalar(Math.max(0.01, grow * fade) * e.sc);
+    o.position.set(e.x + ox, 0, e.z + oz);
+    P.animate?.(this.t, e.st === 'come' || e.st === 'leave');
+  }
   /** 赤いリボンの子：昼、ときどき主人公のそばへ駆け寄り、手を振って駆けていく（言葉は出さない） */
   #ribbon(dt, s, hero, ox, oz, night) {
     let r = this.rib;
@@ -188,6 +230,7 @@ export class Stage {
     if (this.acc > 2.5) { this.acc = 0; this.#plan(s, night); }
     const hero = s.units?.find((u) => u.type === 'hero' && !u.down);
     this.#ribbon(dt * Math.max(mv, 0.2), s, hero, ox, oz, night);
+    this.#elder(dt * Math.max(mv, 0.2), s, hero, ox, oz, night);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const a = this.list[i], o = a.obj;
       if (a.key === 'fire' && !a.dead && !s.b[a.fireAt]?.fire) a.until = Math.min(a.until, this.t + 1.2);
