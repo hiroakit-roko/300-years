@@ -1046,7 +1046,7 @@ function onHover(x, y, px, py) {
   lastHov = x == null ? null : [x, y];
   routeHint();
   const tip = $('#tip');
-  if (x == null || !B[tool]) view.showAura([], null);
+  if (x == null || !B[tool]) { view.auraExtra = []; view.showAura([], null); }
   if (hoverRange && !(x != null && (B[tool]?.tw || B[tool]?.well || B[tool]?.shelter || tool === 'campfire' || B[tool]?.power > 0))) { hoverRange = false; view.showRange(0, 0, null); }
   view.showCrewLine(null);
   if (x == null) { view.setHover(null); tip.hidden = true; return; }
@@ -1056,6 +1056,7 @@ function onHover(x, y, px, py) {
     const c = S.canPlace(s, tool, x, y), d = B[tool];
     view.setHover(x, y, c.ok ? 'ok' : 'bad');
     const au = c.ok || c.why === 'cost' ? S.auraPreview(s, tool, x, y) : [];
+    view.auraExtra = c.ok || c.why === 'cost' ? S.siteTiles(s, tool, x, y) : [];   /* 眺めの見通し・日陰に入るマス */
     if (d.tw) { const tr = Bt.towerRange(s, d, x, y); view.showAura([], null); view.showRange(x, y, tr.r, tr.r >= d.tw.r); hoverRange = true; }
     else if (d.shelter) { view.showAura([], null); view.showRange(x, y, Dz.SHELTER_R + 0.5, true); hoverRange = true; }
     else if (d.well) { view.showAura([], null); view.showRange(x, y, Bt.WELL_R + 0.5, true); hoverRange = true; }

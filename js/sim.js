@@ -409,6 +409,18 @@ export function viewOf(s, x, y) {
   }
   return null;
 }
+/** 置く前に地面へ示すマス：眺めの見通し（緑）、日陰に入る畑・家（赤）、眺めを失う家（赤）。[{x,y,d}] */
+export function siteTiles(s, id, x, y) {
+  const out = [], def = B[id]; if (!def) return out;
+  if (isHome(def)) for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const line = []; let hit = false;
+    for (let d = 1; d <= VIEW.r; d++) { const nx = x + dx * d, ny = y + dy * d; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) break; const i = ny * s.w + nx, b = s.b[i]; if (b) { if (SHADE.tall[b.id] || SHADE.tall[b.of]) break; line.push({ x: nx, y: ny, d: 0.01 }); continue; } line.push({ x: nx, y: ny, d: 0.01 }); if (s.terrain[i] === T.WATER || s.terrain[i] === T.MOUNTAIN) { hit = true; break; } }
+    if (hit) { out.push(...line); break; } }
+  const tall = SHADE.tall[id] || 0;
+  for (let d = 1; d <= tall; d++) { const ny = y - d; if (ny < 0) break; const b = s.b[ny * s.w + x]; if (b && SHADE.low[b.id]) out.push({ x, y: ny, d: -0.01 }); }
+  if (tall) { const i0 = y * s.w + x, keep = s.b[i0];
+    for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let d = 1; d <= VIEW.r; d++) { const nx = x + dx * d, ny = y + dy * d; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) break; const b = s.b[ny * s.w + nx]; if (b && b.view) { s.b[i0] = { id }; if (!viewOf(s, nx, ny)) out.push({ x: nx, y: ny, d: -0.01 }); s.b[i0] = keep; } } }
+  return out;
+}
 /** 背の高い建物 id を (x,y) に置くと、眺めを失う家の数 */
 export function viewHits(s, id, x, y) {
   if (!SHADE.tall[id]) return 0; const i0 = y * s.w + x, keep = s.b[i0]; let n = 0;

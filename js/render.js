@@ -934,6 +934,7 @@ export class View {
     this.rangeRing.material.color.set(c); this.rangeRing.children[0].material.color.set(c);
   }
   showAura(list, box) {
+    { const ex = (this.auraExtra || []).filter((e) => !list.some((q) => q.x === e.x && q.y === e.y)); if (ex.length) list = [...list, ...ex]; }
     const m4 = new THREE.Matrix4(), col = new THREE.Color();
     this.aura.count = Math.min(30, list.length);
     list.slice(0, 30).forEach((t, k) => {
