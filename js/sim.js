@@ -429,6 +429,20 @@ export function calmOf(s, def, x, y) {
     const d = B[b.id === 'site' ? b.of : b.id], k = districtKey(d); if (k === 'gold' || k === 'craft') noisy = true; else if (b.id === 'park') green++; }
   return noisy ? 'noisy' : green >= CALM.green ? 'calm' : null;
 }
+/** 直送：使い手のとなり（4方向）に原料の建物があると、1つにつき +6%（2つまで）。同じ種類を固める「街」とは両立しにくい */
+export const SUPPLY = { per: 0.06, max: 2, to: { market: ['farm', 'fisher', 'hunter', 'gatherer', 'port'], factory: ['quarry', 'woodcutter'] } };
+/** (x,y) に id を置いたとき、となりにある原料の建物の数（0〜max） */
+export function supplyOf(s, id, x, y) {
+  const from = SUPPLY.to[id]; if (!from) return 0; let n = 0;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && from.includes(b.id)) n++; }
+  return Math.min(SUPPLY.max, n);
+}
+/** 原料の建物 id を (x,y) に置くと、直送が増える使い手の数 */
+export function supplyTo(s, id, x, y) {
+  let n = 0;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && SUPPLY.to[b.id]?.includes(id) && supplyOf(s, b.id, nx, ny) < SUPPLY.max) n++; }
+  return n;
+}
 /** 橋のたもと：橋のとなりの陸は人の行き来が集まる。商いの建物は +12%（塔は遠くまで届く：battle.js） */
 export const BRIDGEHEAD = 0.12;
 export function bridgeAt(s, x, y) { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.b[ny * s.w + nx]?.id === 'bridge') return true; } return false; }
@@ -484,6 +498,8 @@ export function siteInfo(s, def, x, y) {
   if (head) m *= 1 + BRIDGEHEAD;
   const calm = calmOf(s, def, x, y);
   if (calm === 'calm') m *= 1 + CALM.bonus;
+  const supply = supplyOf(s, def.id, x, y);
+  if (supply) m *= 1 + SUPPLY.per * supply;
   const street = streetOf(s, def, x, y);
   if (street) m *= 1 + STREET[street.kind];
   if (def.id === 'farm' || def.id === 'gatherer') m *= SEASONS[season(s)].food;
@@ -506,7 +522,7 @@ export function siteInfo(s, def, x, y) {
   const h = heroOf(s);
   const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
   if (led) m *= 1.25;
-  return { ok: def.need == null || need > 0 || (def.id === 'quarry' && ore > 0), m, rd, rdd, led, dist, street, shade, view, head, calm };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
+  return { ok: def.need == null || need > 0 || (def.id === 'quarry' && ore > 0), m, rd, rdd, led, dist, street, shade, view, head, calm, supply };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
 }
 
 /** 水路：水辺（か、水の来ている水路）にとなり合う水路に水が流れる。b.wet を付け直す */
@@ -585,7 +601,7 @@ export function recalc(s) {
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
     if (inTerr(s, i % s.w, (i / s.w) | 0)) delete b.out; else b.out = 1;
-    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street; if (si.shade) b.shade = 1; else delete b.shade; if (si.view) b.view = si.view; else delete b.view; if (si.head) b.head = 1; else delete b.head; if (si.calm) b.calm = si.calm; else delete b.calm;
+    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street; if (si.shade) b.shade = 1; else delete b.shade; if (si.view) b.view = si.view; else delete b.view; if (si.head) b.head = 1; else delete b.head; if (si.calm) b.calm = si.calm; else delete b.calm; if (si.supply) b.supply = si.supply; else delete b.supply;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
     if (def.power < 0) { if (wired(s, i % s.w, (i / s.w) | 0)) { delete b.nowire; powerD -= def.power; } else b.nowire = 1; }
