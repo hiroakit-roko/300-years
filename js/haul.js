@@ -64,18 +64,22 @@ export class Haul {
     for (const p of this.piles.values()) { p.obj.position.set(p.x + ox, 0, p.z + oz); p.obj.userData.animate?.(this.t, 1); }
     for (let k = this.list.length - 1; k >= 0; k--) {
       const a = this.list[k], o = a.obj;
-      const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = (a.back ? HAUL.light : HAUL.heavy) * dt * mv;
+      const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = (a.back && !a.full ? HAUL.light : HAUL.heavy) * dt * mv;
       if (a.dead) { const f = 1 - (this.t - a.dead) / 0.35; if (f <= 0) { this.g.remove(o); this.list.splice(k, 1); continue; } o.scale.setScalar(Math.max(0.01, f) * HAUL.sc); }
       else {
-        if (d <= Math.max(step, 0.05)) {
+        if (a.pause > this.t) { o.rotation.y = a.r0 + Math.sin((a.pause - this.t) * 9) * 0.45; }
+        else if (d <= Math.max(step, 0.05)) {
           a.at += a.back ? -1 : 1;
-          if (a.at >= a.pts.length) { a.back = true; a.at = a.pts.length - 2; o.userData.setLoaded?.(false); this.onDrop?.(a.x, a.z, a.kind); }
+          if (a.at >= a.pts.length) { a.back = true; a.at = a.pts.length - 2;
+            /* 倉庫がいっぱいなら下ろせない：首を振って、荷を担いだまま重い足どりで戻る */
+            if (s.full?.[{ wood: 'wood', stone: 'stone', food: 'food', goods: 'gold' }[a.kind]]) { a.full = true; a.pause = this.t + 1.6; a.r0 = o.rotation.y; this.onFull?.(a.x, a.z, a.kind); }
+            else { o.userData.setLoaded?.(false); this.onDrop?.(a.x, a.z, a.kind); } }
           if (a.at < 0) a.dead = this.t; else { a.tx = a.pts[a.at][0]; a.tz = a.pts[a.at][1]; }
         } else { a.x += dx / d * step; a.z += dz / d * step; let df = Math.atan2(dx, dz) - o.rotation.y; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI; o.rotation.y += df * Math.min(1, dt * 8 * Math.max(mv, 0.5)); }
         o.scale.setScalar(Math.min(1, Math.max(0.01, (this.t - a.born) / 0.35)) * HAUL.sc);
       }
       o.position.set(a.x + ox, 0, a.z + oz);
-      o.userData.animate?.(this.t + a.ph, mv > 0 && !a.dead);
+      o.userData.animate?.(this.t + a.ph, mv > 0 && !a.dead && !(a.pause > this.t));
     }
   }
 }
