@@ -664,6 +664,23 @@ export class View {
   }
   /** 建設・解体の土煙 */
   /** 朝の炊事の煙：家の屋根の上から、白い煙がひとすじ上がる */
+  /** 寿命を払ったしるし：主人公の頭上から、琥珀色の粒が砂のようにほどけて昇る。x,z は主人公の位置（マス座標） */
+  sand(x, z) {
+    if (!this.moteTex) { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); this.moteTex = new THREE.CanvasTexture(c); this.motes = []; this.motePool = []; }
+    let p = this.motePool.pop();
+    if (!p) { p = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.moteTex, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); p.renderOrder = 6; this.scene.add(p); }
+    p.visible = true; p.material.color.set(Math.random() < 0.3 ? '#fff1c4' : '#ffae3a');
+    p.position.set(x + this.ox + (Math.random() - 0.5) * 0.22, 0.34 + Math.random() * 0.3, z + this.oz + (Math.random() - 0.5) * 0.22);
+    p.userData = { age: 0, life: 2 + Math.random() * 1, vy: 0.16 + Math.random() * 0.12, size: 0.05 + Math.random() * 0.04, ph: Math.random() * 6.28 };
+    this.motes.push(p);
+  }
+  #motes(dt) {
+    const L = this.motes; if (!L || !L.length) return;
+    for (let i = L.length - 1; i >= 0; i--) { const p = L[i], u = p.userData; u.age += dt;
+      if (u.age >= u.life) { p.visible = false; L.splice(i, 1); this.motePool.push(p); continue; }
+      const k = u.age / u.life; p.position.y += u.vy * dt; p.position.x += Math.sin(u.age * 2.2 + u.ph) * 0.05 * dt;
+      p.scale.setScalar(u.size * (1 - k * 0.4)); p.material.opacity = Math.sin(Math.min(1, k * 1.1) * Math.PI) * 0.95; }
+  }
   chimney(x, y) {
     const p = new THREE.Vector3(x + 0.5 + this.ox + (Math.random() - 0.5) * 0.12, 0.72 + Math.random() * 0.08, y + 0.42 + this.oz);
     this.#emit(p, '#ffffff', 0.34 + Math.random() * 0.16, 0.32 + Math.random() * 0.12, 2.6 + Math.random() * 0.8, 0.02);
@@ -1064,7 +1081,7 @@ export class View {
     this.time += dt;
     const t = this.time, s = this.s;
     if (this.cine && s) this.#cinema(dt);
-    if (s) this.#flow();
+    if (s) this.#flow(); this.#motes(dt);
     if (s && this.wire) { const W = this.wireTiles, m4 = this._wm || (this._wm = new THREE.Matrix4()); this.wire.count = W.length;
       for (let k = 0; k < W.length; k++) { const i = W[k], x = i % s.w, y = (i / s.w) | 0, ph = t * 1.6 + (x * 0.37 + y * 0.53), sc = 0.5 + 0.9 * Math.max(0, Math.sin(ph * 2)); m4.makeScale(sc, 1, sc).setPosition(x + 0.5 + this.ox + Math.sin(ph) * 0.3, 0, y + 0.5 + this.oz + Math.cos(ph * 0.9) * 0.3); this.wire.setMatrixAt(k, m4); }
       if (W.length) this.wire.instanceMatrix.needsUpdate = true; }
