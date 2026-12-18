@@ -1694,5 +1694,32 @@
   "rmsDb": -22.5,
   "note": "a hurried step through a rain puddle",
   "gain": 1.25
+ },
+ "work_well": {
+  "files": [
+   "work_well.m4a"
+  ],
+  "lumina": [
+   "well-bucket-lower"
+  ],
+  "sec": 1.974,
+  "peakDb": -3.2,
+  "rmsDb": -21.2,
+  "note": "a bucket is lowered into the well",
+  "gain": 1.15
+ },
+ "work_sickle": {
+  "files": [
+   "work_sickle-1.m4a",
+   "work_sickle-2.m4a"
+  ],
+  "lumina": [
+   "cut-grain-sheaf"
+  ],
+  "sec": 1.055,
+  "peakDb": -2.8,
+  "rmsDb": -23,
+  "note": "a sickle cuts a sheaf in the field",
+  "gain": 1.25
  }
 }
