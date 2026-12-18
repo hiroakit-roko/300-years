@@ -11,7 +11,7 @@ const KIND = (def) => (!def.prod || def.fixed ? null : def.prod.wood ? 'wood' : 
 export const HAUL = { max: 14, reach: 10, sc: 1.45, heavy: 0.4, light: 0.62 };
 
 /** 歩ける所だけを通る道筋（マスの列）。建物・水・山は避け、道と橋は通れる。見つからなければ null */
-function route(s, from, to, limit = 260) {
+export function route(s, from, to, limit = 260) {
   const pass = (i) => { const b = s.b[i]; if (b) return !!(B[b.id].road || B[b.id].bridge || b.id === 'gate'); const tt = s.terrain[i]; return tt !== T.WATER && tt !== T.MOUNTAIN; };
   const toCenter = s.b[to]?.id === 'center';   /* 集落は2×2：どのマスに着いてもよい */
   const prev = new Map([[from, -1]]), q = [from];

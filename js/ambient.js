@@ -11,7 +11,8 @@ import { createActor3 } from './life3.js';   /* Astra 6.3 作：乗り物・船�
 import { createParade2 } from './people4.js';   /* Astra 6.3 作：行列と職人 */
 const parade2 = (id) => createParade2(id) || createParade(id);
 import { createHeroWalk3, createHeroScene3 } from './hero3.js';
-import { createRainGear } from './raingear.js';   /* Astra 6.3 作：葉・笠・傘 */
+import { createRainGear } from './raingear.js';
+import { route } from './haul.js';   /* 建物・水・山を避ける道筋 */   /* Astra 6.3 作：葉・笠・傘 */
 const actor = (id) => createActor2(id) || createActor3(id) || createActor(id);
 
 const rnd = Math.random;
@@ -335,7 +336,10 @@ export class Ambient {
     let best = -1, bd = 8;
     for (const i of this.cen.blds) { const b = s.b[i]; if (!b || !B[b.id].housing) continue; const d = Math.hypot((i % s.w) + 0.5 - a.x, ((i / s.w) | 0) + 0.5 - a.z); if (d < bd) { bd = d; best = i; } }
     if (best < 0) return false;
-    a.tx = (best % s.w) + 0.5; a.tz = ((best / s.w) | 0) + 0.5; a.go = true; a.road = false; a.homing = true; a.wait = 0;
+    a.tx = (best % s.w) + 0.5; a.tz = ((best / s.w) | 0) + 0.5; a.go = true; a.road = false; a.homing = true; a.wait = 0; a.path = null;
+    /* 建物や水を突っ切らず、歩ける所を通って戸口まで */
+    { const from = Math.floor(a.z) * s.w + Math.floor(a.x), p = from !== best && route(s, from, best, 200);
+      if (p && p.length >= 2) { const pts = p.slice(1).map((j) => [(j % s.w) + 0.5, ((j / s.w) | 0) + 0.5]); const L = pts.length - 1, q = L > 0 ? pts[L - 1] : [a.x, a.z]; pts[L] = [(pts[L][0] + q[0]) / 2, (pts[L][1] + q[1]) / 2]; a.path = pts; [a.tx, a.tz] = pts.shift(); } }
     a.until = this.t + 30;   /* 着かないまま時間が過ぎたら片付ける */
     return true;
   }
@@ -411,7 +415,8 @@ export class Ambient {
         const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = a.speed * dt * mv * (a.flee > this.t ? 2.8 : a.slot === 'person' && !a.hero && this.rain > 0.6 ? 1.6 : 1);   /* 雨の中は小走り */
         if (d <= step || d < 1e-4) {
           a.x = a.tx; a.z = a.tz;
-          if (a.homing) { a.dead = this.t; this.onHome?.(a.x, a.z); continue; }   /* 家に着いた：戸口で消える */
+          if (a.homing && !a.dead && a.path?.length) { [a.tx, a.tz] = a.path.shift(); continue; }
+          if (a.homing) { if (!a.dead) { a.dead = this.t; this.onHome?.(a.x, a.z); } continue; }   /* 家に着いた：戸口で消える（消えかけの人を数え直さない） */   /* 家に着いた：戸口で消える */
           if (a.road) {
             if (rnd() < (a.slot === 'land' ? 0.04 : 0.12) || !s.b[a.rt] || !this.#nextRoad(s, a)) { a.go = false; a.wait = 1 + rnd() * 3; }
           } else if (a.slot === 'person' || a.slot === 'land') {
