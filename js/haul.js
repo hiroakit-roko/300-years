@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { BUILDINGS as B, TERRAIN as T } from './data.js';
 import { createPorter } from './porter.js';
-import { createStockpile } from './stockpile.js';   /* Astra 6.3 作：蓄えに応じて高くなる積み荷 */
+import { createStockpile } from './stockpile.js';
+import { createIdler, IDLE_KINDS } from './idle.js';   /* Astra 6.3 作：止まった職場の前で手持ちぶさたの働き手 */   /* Astra 6.3 作：蓄えに応じて高くなる積み荷 */
 
 const rnd = Math.random;
 const KIND = (def) => (!def.prod || def.fixed ? null : def.prod.wood ? 'wood' : def.prod.stone ? 'stone' : def.prod.food ? 'food' : def.prod.gold ? 'goods' : null);
@@ -24,8 +25,18 @@ function route(s, from, to, limit = 260) {
 }
 
 export class Haul {
-  constructor(scene, lowEnd) { this.g = new THREE.Group(); scene.add(this.g); this.list = []; this.piles = new Map(); this.pacc = 9; this.k = lowEnd ? 0.5 : 1; this.t = 0; this.acc = 0; }
-  reset() { for (const a of this.list) this.g.remove(a.obj); this.list.length = 0; this.acc = 0; for (const p of this.piles.values()) this.g.remove(p.obj); this.piles.clear(); }
+  constructor(scene, lowEnd) { this.g = new THREE.Group(); scene.add(this.g); this.list = []; this.piles = new Map(); this.idle = new Map(); this.pacc = 9; this.k = lowEnd ? 0.5 : 1; this.t = 0; this.acc = 0; }
+  reset() { for (const a of this.list) this.g.remove(a.obj); this.list.length = 0; this.acc = 0; for (const p of this.piles.values()) this.g.remove(p.obj); this.piles.clear(); for (const p of this.idle.values()) this.g.remove(p.obj); this.idle.clear(); }
+  /** 止まった職場（人手・電気・領土の外など）の戸口に、手持ちぶさたの働き手を出す。動きだせば消える */
+  #idlers(s) {
+    const want = new Set();
+    for (let i = 0; i < s.b.length && want.size < 16; i++) { const b = s.b[i]; if (!b || b.id === 'site') continue; const def = B[b.id]; if (!def.workers || def.tw || def.gar) continue;
+      if (b.out || b.nowire || b.flood || (b.eff !== undefined && b.eff < 0.5)) want.add(i); }
+    for (const [i, p] of this.idle) if (!want.has(i) || p.era !== (s.era || 0)) { this.g.remove(p.obj); this.idle.delete(i); }
+    for (const i of want) { if (this.idle.has(i)) continue; const x = i % s.w, y = (i / s.w) | 0, h = (x * 37 + y * 91) % 97 / 97;
+      const obj = createIdler(IDLE_KINDS[(x * 3 + y * 5) % IDLE_KINDS.length], s.era || 0); if (!obj) continue;
+      obj.scale.setScalar(HAUL.sc); obj.rotation.y = (h - 0.5) * 1.2; this.g.add(obj); this.idle.set(i, { obj, era: s.era || 0, x: x + 0.22 + h * 0.56, z: y + 0.93, ph: h * 9 }); }
+  }
   /** 積み荷：倉庫と集落のとなりの空き地（手前を優先）に置き、蓄えの割合で高さを変える */
   #piles(s) {
     const want = new Map(), cap = Math.max(1, s.st?.store || 1), lv = { wood: Math.min(1, (s.res.wood || 0) / cap), stone: Math.min(1, (s.res.stone || 0) / cap), food: Math.min(1, (s.res.food || 0) / cap), goods: Math.min(1, (s.res.gold || 0) / cap) };
@@ -60,7 +71,8 @@ export class Haul {
     const mv = Math.min(sp, 3); this.t += dt; this.acc += dt * Math.max(mv, 0.2);
     const rest = night > 0.4 || s.raid?.live || s.over;   /* 夜と侵攻中は新しく出さない（歩いている人は運び終える） */
     if (this.acc > 1.1) { this.acc = 0; if (!rest && this.list.length < Math.ceil(HAUL.max * this.k * (rain > 0.6 ? 0.5 : 1))) this.#spawn(s); }
-    this.pacc += dt; if (this.pacc > 1.5) { this.pacc = 0; this.#piles(s); }
+    this.pacc += dt; if (this.pacc > 1.5) { this.pacc = 0; this.#piles(s); this.#idlers(s); }
+    for (const p of this.idle.values()) { p.obj.position.set(p.x + ox, 0, p.z + oz); p.obj.userData.animate?.(this.t + p.ph); }
     for (const p of this.piles.values()) { p.obj.position.set(p.x + ox, 0, p.z + oz); p.obj.userData.animate?.(this.t, 1); }
     for (let k = this.list.length - 1; k >= 0; k--) {
       const a = this.list[k], o = a.obj;
