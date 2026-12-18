@@ -544,7 +544,8 @@ export class View {
     this.haul.onFull = (x, z) => { const now = performance.now(); if (now < (this.fullAt || 0)) return; this.fullAt = now + 6000; this.popIcon(Math.floor(z) * this.s.w + Math.floor(x), '📦'); };   /* いっぱいで下ろせない（出しすぎない） */
     this.haul.onDrop = (x, z) => this.burst(Math.floor(x), Math.floor(z), 3, '#e8d2a0');   /* 荷を下ろしたときの小さな土ぼこり */
     this.stage = new Stage(this.scene, matchMedia('(pointer: coarse)').matches);
-    this.stage.blocked = this.haul.piles;   /* 積み荷のあるマスには情景を出さない */
+    this.stage.blocked = this.haul.piles;
+    this.stage.onCome = (a, who) => this.direct(a, who === 'elder' ? 4.5 : 4, who === 'elder' ? 18 : 9, 2);   /* 眺めるモード：長老やリボンの子が来たら映す */   /* 積み荷のあるマスには情景を出さない */
     this.war = new WarView(this.scene, this);
     this.dis = new DisasterView(this.scene);
     this.build = new BuildView(this.scene);
@@ -830,6 +831,11 @@ export class View {
       const near = (a) => inTerr(s, a.x - 0.5, a.z - 0.5);
       for (const a of this.stage.list) if (!a.dead && a.key !== 'build' && near(a)) opts.push({ a, dist: 5 });
       for (const a of this.ambient.list) if ((a.slot === 'land' || a.slot === 'water') && !a.dead && near(a)) opts.push({ a, dist: 7 });
+      /* 荷を運ぶ人・立ち話・手持ちぶさたの働き手・積み荷にも寄る */
+      { const hl = this.haul.list.filter((a) => !a.dead && near(a)); for (let k = 0; k < 2 && hl.length; k++) opts.push({ a: hl[Math.floor(Math.random() * hl.length)], dist: 4.5 });
+        const ch = this.ambient.list.find((a) => a.chat > this.ambient.t + 1.5 && !a.dead && near(a)); if (ch) opts.push({ a: ch, dist: 4 }, { a: ch, dist: 4 });
+        const idl = [...this.haul.idle.values()]; if (idl.length) opts.push({ a: idl[Math.floor(Math.random() * idl.length)], dist: 4.5 });
+        const pl = [...this.haul.piles.values()]; if (pl.length) opts.push({ a: pl[Math.floor(Math.random() * pl.length)], dist: 5 }); }
       const b = [...this.models.keys()];
       for (let k = 0; k < 3 && b.length; k++) { const i = b[Math.floor(Math.random() * b.length)]; opts.push({ a: { x: (i % s.w) + 0.5, z: ((i / s.w) | 0) + 0.5 }, dist: 9 + Math.random() * 5 }); }
       opts.push({ a: { x: s.cx + 0.5, z: s.cy + 0.5 }, dist: 16 });

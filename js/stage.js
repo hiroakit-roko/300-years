@@ -26,6 +26,12 @@ function walkPath(s, x, z, hero) {
   const p = route(s, from, to, 200); if (!p || p.length < 3) return null;
   return p.slice(1, -1).map((j) => [(j % s.w) + 0.5, ((j / s.w) | 0) + 0.5]);
 }
+/** 主人公のまわりで、現れる場所を探す：まず手前（カメラ側）、だめなら全周・少し近くも。草地か道だけ。無ければ null */
+function spotNear(s, hero, r0) {
+  for (let k = 0; k < 24; k++) { const a = k < 8 ? 0.5 + rnd() * 2.14 : rnd() * Math.PI * 2, r = k < 8 ? r0 : 1.8 + rnd() * (r0 - 1.2), x = hero.x + Math.cos(a) * r, z = hero.y + Math.sin(a) * r, tx = Math.floor(x), tz = Math.floor(z);
+    if (tx < 0 || tz < 0 || tx >= s.w || tz >= s.h) continue; const i = tz * s.w + tx, b = s.b[i]; if (s.terrain[i] === T.GRASS && (!b || b.id === 'road')) return [x, z]; }
+  return null;
+}
 /** 道筋の次の点へ dt*v だけ進む。道筋を歩き終えたら false */
 function stepPath(o, path, dt, v) {
   while (path.length) { const [px, pz] = path[0], dx = px - o.x, dz = pz - o.z, d = Math.hypot(dx, dz); if (d < 0.12) { path.shift(); continue; } o.x += dx / d * dt * v; o.z += dz / d * dt * v; o.rot = Math.atan2(dx, dz); return true; }
@@ -131,11 +137,10 @@ export class Stage {
     if (!e) {
       const k = s.gifts.length; if (k >= ELDER_YEARS.length || age(s) < ELDER_YEARS[k] || !hero || night > 0.3 || s.raid?.live || s.over || this.rib) return;
       this.eldIn = (this.eldIn || 0) - dt; if (this.eldIn > 0) return;
-      const a = 0.6 + rnd() * 1.9, x = hero.x + Math.cos(a) * 3.2, z = hero.y + Math.sin(a) * 3.2, tx = Math.floor(x), tz = Math.floor(z);
-      if (tx < 0 || tz < 0 || tx >= s.w || tz >= s.h || s.terrain[tz * s.w + tx] !== T.GRASS || (s.b[tz * s.w + tx] && s.b[tz * s.w + tx].id !== 'road')) { this.eldIn = 4; return; }
+      const sp = spotNear(s, hero, 3.2); if (!sp) { this.eldIn = 4; return; } const [x, z] = sp;
       const obj = createElderPair(s.era || 0); if (!obj) return;
       obj.scale.setScalar(0.01); this.g.add(obj); obj.userData.setPose?.('walk');
-      e = this.eld = { obj, x, z, st: 'come', t: 0, born: this.t, sc: 1.7, path: walkPath(s, x, z, hero) }; e.back = e.path ? [...e.path].reverse() : null;
+      e = this.eld = { obj, x, z, st: 'come', t: 0, born: this.t, sc: 1.7, path: walkPath(s, x, z, hero) }; e.back = e.path ? [...e.path].reverse() : null; this.onCome?.(e, 'elder');
     }
     const o = e.obj, P = o.userData; e.t += dt;
     const hx = hero ? hero.x : e.x, hz = hero ? hero.y : e.z, dx = hx - e.x, dz = hz - e.z, d = Math.hypot(dx, dz) || 1;
@@ -166,11 +171,10 @@ export class Stage {
       if (this.ribIn > 0 || !hero || night > 0.3 || s.raid?.live || s.over) return;
       this.ribIn = 150 + rnd() * 120;
       /* 手前（カメラ側）から来る：主人公や護衛の陰に入らないように */
-      const a = 0.5 + rnd() * 2.14, x = hero.x + Math.cos(a) * 3, z = hero.y + Math.sin(a) * 3, tx = Math.floor(x), tz = Math.floor(z);
-      if (tx < 0 || tz < 0 || tx >= s.w || tz >= s.h || s.terrain[tz * s.w + tx] !== T.GRASS || (s.b[tz * s.w + tx] && s.b[tz * s.w + tx].id !== 'road')) { this.ribIn = 8; return; }
+      const sp = spotNear(s, hero, 3); if (!sp) { this.ribIn = 8; return; } const [x, z] = sp;
       const obj = createRibbonChild(s.era || 0); if (!obj) return;
       obj.scale.setScalar(0.01); this.g.add(obj);
-      r = this.rib = { obj, x, z, st: 'come', t: 0, born: this.t, sc: 1.9, path: walkPath(s, x, z, hero) }; r.back = r.path ? [...r.path].reverse() : null;
+      r = this.rib = { obj, x, z, st: 'come', t: 0, born: this.t, sc: 1.9, path: walkPath(s, x, z, hero) }; r.back = r.path ? [...r.path].reverse() : null; this.onCome?.(r, 'ribbon');
     }
     const o = r.obj, P = o.userData; r.t += dt;
     const hx = hero ? hero.x : r.x, hz = hero ? hero.y : r.z, dx = hx - r.x, dz = hz - r.z, d = Math.hypot(dx, dz) || 1;
