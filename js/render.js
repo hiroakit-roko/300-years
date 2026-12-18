@@ -544,6 +544,7 @@ export class View {
     this.haul.onFull = (x, z) => { const now = performance.now(); if (now < (this.fullAt || 0)) return; this.fullAt = now + 6000; this.popIcon(Math.floor(z) * this.s.w + Math.floor(x), '📦'); };   /* いっぱいで下ろせない（出しすぎない） */
     this.haul.onDrop = (x, z) => this.burst(Math.floor(x), Math.floor(z), 3, '#e8d2a0');   /* 荷を下ろしたときの小さな土ぼこり */
     this.stage = new Stage(this.scene, matchMedia('(pointer: coarse)').matches);
+    this.stage.blocked = this.haul.piles;   /* 積み荷のあるマスには情景を出さない */
     this.war = new WarView(this.scene, this);
     this.dis = new DisasterView(this.scene);
     this.build = new BuildView(this.scene);

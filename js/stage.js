@@ -193,6 +193,7 @@ export class Stage {
         if (s.b[ny * s.w + nx]) nb++;
         if (s.terrain[ny * s.w + nx] === T.WATER) wet++;
       }
+      if (this.blocked?.has(i)) continue;   /* 積み荷のあるマスには情景を出さない */
       if (nb) free.push(i);
       if (wet && nb) shore.push(i);
     }
