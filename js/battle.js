@@ -13,6 +13,7 @@ const heroDmg = (era) => UNITS.hero.dmg * Math.pow(era + 1, 1.9);
 export const WALL_REACH = 0.5;
 /** 守りの値（🛡️）は塔の威力になる：最大 +60% に向かって、上がるほど伸びがゆるむ */
 export const defBoost = (s) => 1 + 0.6 * (1 - Math.exp(-Math.max(0, s.st.defense || 0) / 60));   /* 上がるほど伸びがゆるむ（守り 20 で +17%、60 で +38%、150 で +55%） */
+export const BRIDGE_REACH = 0.8;
 export function towerRange(s, def, x, y) {
   let mt = 0, fo = 0, wl = 0;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -24,7 +25,9 @@ export function towerRange(s, def, x, y) {
     const nb = s.b[ny * s.w + nx]; if (nb && (B[nb.id].wall || B[nb.id].gate)) wl++;   /* 壁の上から撃つ：となりの壁・門ごとに射程が伸びる */
   }
   mt = Math.min(2, mt); fo = Math.min(4, fo); wl = Math.min(2, wl);
-  return { r: Math.max(1.5, def.tw.r + mt * 0.8 - fo * 0.3 + wl * WALL_REACH), mt, fo, wl };
+  /* 橋のたもと：渡ってくる敵を見通せるので遠くまで届く */
+  let br = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nb = s.b[(y + dy) * s.w + x + dx]; if (x + dx >= 0 && x + dx < s.w && nb && nb.id === 'bridge') br = 1; }
+  return { r: Math.max(1.5, def.tw.r + mt * 0.8 - fo * 0.3 + wl * WALL_REACH + br * BRIDGE_REACH), mt, fo, wl, br };
 }
 /** 主人公は、その時代の部族の戦士たち（TRIBE人）と1つの部隊として動く。強さは時代の兵に合わせて上がる */
 export const TRIBE = 3;
