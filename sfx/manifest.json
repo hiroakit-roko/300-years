@@ -1754,5 +1754,19 @@
   "rmsDb": -27,
   "note": "a bunch of flowers or a small light is set down gently",
   "gain": 1.25
+ },
+ "life_sand": {
+  "files": [
+   "life_sand.m4a"
+  ],
+  "lumina": [
+   "dune-sand-braking-skid-to-a-stop",
+   "dune-sand-careful-toe-placement"
+  ],
+  "sec": 1.383,
+  "peakDb": -3.4,
+  "rmsDb": -28.1,
+  "note": "fine sand slipping away, like an hourglass running",
+  "gain": 1.25
  }
 }

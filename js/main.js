@@ -184,7 +184,7 @@ function renderRaid() {
 }
 let burnArm = null;   /* 寿命で払う確認中の技術 */
 /** 残りの年が減ったことを、上の帯で見せる */
-let sandLeft = 0, sandAt = 0;   /* 寿命を払ったあと、主人公から昇る粒の残り数 */
+let sandLeft = 0, sandAt = 0, sandSnd = 0;   /* 寿命を払ったあと、主人公から昇る粒の残り数 */
 function flashLife(y) { const el = $('#eraChip'); el.classList.remove('burnt'); void el.offsetWidth; el.classList.add('burnt'); el.dataset.burn = `-${y}年`; setTimeout(() => el.classList.remove('burnt'), 2600); }
 function renderArmy() {
   const hero = s.units.find((u) => u.type === 'hero'), n = Bt.army(s).length;
@@ -1466,7 +1466,7 @@ function frame(now) {
   if (s && !s.over && s.ship?.building && s.ship.stage >= SHIP.stages.length - 1 && !s.shipFarewell) { s.shipFarewell = 1;
     const ci = s.b.findIndex((b) => b && b.id === 'spacecenter'); if (ci >= 0) { view.stage.sendoff(s, (ci % s.w) + 0.5, ((ci / s.w) | 0) + 0.5, 45, 7); view.popIcon(ci, '💐'); }
     view.stage.ribIn = 3; sfx.memory?.(); }
-  if (sandLeft > 0 && s && !s.over && $('#tech').hidden && $('#lore').hidden && $('#modal').hidden && performance.now() > sandAt) { const hu = s.units?.find((u) => u.type === 'hero' && !u.down); sandAt = performance.now() + 90; sandLeft--; if (hu) view.sand(hu.x, hu.y); else sandLeft = 0; }
+  if (sandLeft > 0 && s && !s.over && $('#tech').hidden && $('#lore').hidden && $('#modal').hidden && performance.now() > sandAt) { const hu = s.units?.find((u) => u.type === 'hero' && !u.down); sandAt = performance.now() + 90; sandLeft--; if (hu) { view.sand(hu.x, hu.y); if (performance.now() > sandSnd && sandLeft > 12) { sandSnd = performance.now() + 2700; sfx.play('life_sand', { vol: 0.7, rev: 0.25 }); } } else sandLeft = 0; }   /* 砂のこぼれる音（Lumina SFX） */
   if (s && !s.over && $('#title').hidden) { const nt = (view.night || 0) > (wasNight ? 0.1 : 0.2);   /* 夕焼けの始まりで日暮れ、明けきって夜明け */ if (wasNight != null && nt !== wasNight && speed > 0 && $('#modal').hidden && performance.now() > cueAt) { cueAt = performance.now() + 45000; if (nt) sfx.dusk(s.era); else sfx.dawn(); dayCues++; } if (wasNight != null && nt !== wasNight && !nt && speed > 0 && $('#modal').hidden) morningSmoke();   /* 早送り中でも 45 秒に 1 回まで */ wasNight = nt; }
   // 主人公が家族を思う姿になった瞬間：眺めるモードなら寄って映し、小さな音を鳴らす
   if (s && view.war.heroPose !== lastHeroPose) {
