@@ -24,15 +24,17 @@ export function route(s, from, to, limit = 260) {
   return null;
 }
 
+/** 取り除くときに、骨と実体の束が持つ描画用の領域を放す（形と材質は使い回しなので放さない） */
+export function free(g, obj) { g.remove(obj); obj.traverse((o) => { if (o.isSkinnedMesh) o.skeleton?.dispose(); else if (o.isInstancedMesh) o.dispose(); }); }
 export class Haul {
   constructor(scene, lowEnd) { this.g = new THREE.Group(); scene.add(this.g); this.list = []; this.piles = new Map(); this.idle = new Map(); this.pacc = 9; this.k = lowEnd ? 0.5 : 1; this.t = 0; this.acc = 0; }
-  reset() { for (const a of this.list) this.g.remove(a.obj); this.list.length = 0; this.acc = 0; for (const p of this.piles.values()) this.g.remove(p.obj); this.piles.clear(); for (const p of this.idle.values()) this.g.remove(p.obj); this.idle.clear(); }
+  reset() { for (const a of this.list) free(this.g, a.obj); this.list.length = 0; this.acc = 0; for (const p of this.piles.values()) free(this.g, p.obj); this.piles.clear(); for (const p of this.idle.values()) free(this.g, p.obj); this.idle.clear(); }
   /** 止まった職場（人手・電気・領土の外など）の戸口に、手持ちぶさたの働き手を出す。動きだせば消える */
   #idlers(s) {
     const want = new Set();
     for (let i = 0; i < s.b.length && want.size < 16; i++) { const b = s.b[i]; if (!b || b.id === 'site') continue; const def = B[b.id]; if (!def.workers || def.tw || def.gar) continue;
       if (b.out || b.nowire || b.flood || (b.eff !== undefined && b.eff < 0.5)) want.add(i); }
-    for (const [i, p] of this.idle) if (!want.has(i) || p.era !== (s.era || 0)) { this.g.remove(p.obj); this.idle.delete(i); }
+    for (const [i, p] of this.idle) if (!want.has(i) || p.era !== (s.era || 0)) { free(this.g, p.obj); this.idle.delete(i); }
     for (const i of want) { if (this.idle.has(i)) continue; const x = i % s.w, y = (i / s.w) | 0, h = (x * 37 + y * 91) % 97 / 97;
       const obj = createIdler(IDLE_KINDS[(x * 3 + y * 5) % IDLE_KINDS.length], s.era || 0); if (!obj) continue;
       obj.scale.setScalar(HAUL.sc); obj.rotation.y = (h - 0.5) * 1.2; this.g.add(obj); this.idle.set(i, { obj, era: s.era || 0, x: x + 0.22 + h * 0.56, z: y + 0.93, ph: h * 9 }); }
@@ -42,7 +44,7 @@ export class Haul {
     const want = new Map(), cap = Math.max(1, s.st?.store || 1), lv = { wood: Math.min(1, (s.res.wood || 0) / cap), stone: Math.min(1, (s.res.stone || 0) / cap), food: Math.min(1, (s.res.food || 0) / cap), goods: Math.min(1, (s.res.gold || 0) / cap) };
     for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (!b || b.site || !(B[b.id].store || b.id === 'center')) continue; const x = i % s.w, y = (i / s.w) | 0;
       for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || s.b[j] || s.terrain[j] !== T.GRASS || want.has(j)) continue; want.set(j, { x: nx + 0.5 - dx * 0.26, z: ny + 0.5 - dy * 0.26, rot: dx ? Math.PI / 2 : 0 }); break; } }
-    for (const [j, p] of this.piles) if (!want.has(j) || p.era !== (s.era || 0)) { this.g.remove(p.obj); this.piles.delete(j); }
+    for (const [j, p] of this.piles) if (!want.has(j) || p.era !== (s.era || 0)) { free(this.g, p.obj); this.piles.delete(j); }
     for (const [j, w] of want) { let p = this.piles.get(j); if (!p) { const obj = createStockpile(s.era || 0); if (!obj) continue; obj.rotation.y = w.rot; this.g.add(obj); obj.userData.setLevels?.(lv, true); p = { obj, era: s.era || 0, ...w }; this.piles.set(j, p); } else p.obj.userData.setLevels?.(lv); }
   }
   #spawn(s) {
@@ -77,7 +79,7 @@ export class Haul {
     for (let k = this.list.length - 1; k >= 0; k--) {
       const a = this.list[k], o = a.obj;
       const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = (a.back && !a.full ? HAUL.light : HAUL.heavy) * dt * mv;
-      if (a.dead) { const f = 1 - (this.t - a.dead) / 0.35; if (f <= 0) { this.g.remove(o); this.list.splice(k, 1); continue; } o.scale.setScalar(Math.max(0.01, f) * HAUL.sc); }
+      if (a.dead) { const f = 1 - (this.t - a.dead) / 0.35; if (f <= 0) { free(this.g, o); this.list.splice(k, 1); continue; } o.scale.setScalar(Math.max(0.01, f) * HAUL.sc); }
       else {
         if (a.pause > this.t) { o.rotation.y = a.r0 + Math.sin((a.pause - this.t) * 9) * 0.45; }
         else if (d <= Math.max(step, 0.05)) {

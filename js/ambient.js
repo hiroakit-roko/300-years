@@ -12,6 +12,7 @@ import { createParade2 } from './people4.js';   /* Astra 6.3 作：行列と職�
 const parade2 = (id) => createParade2(id) || createParade(id);
 import { createHeroWalk3, createHeroScene3 } from './hero3.js';
 import { createRainGear } from './raingear.js';
+const freeGear = (a) => a.gear?.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });   /* 雨具の雨粒の束を放す */
 import { route } from './haul.js';   /* 建物・水・山を避ける道筋 */   /* Astra 6.3 作：葉・笠・傘 */
 const actor = (id) => createActor2(id) || createActor3(id) || createActor(id);
 
@@ -31,7 +32,7 @@ export class Ambient {
   }
 
   reset() {
-    for (const a of this.list) this.g.remove(a.obj);
+    for (const a of this.list) { this.g.remove(a.obj); freeGear(a); }
     this.list.length = 0;
     this.acc = 9;
   }
@@ -380,7 +381,7 @@ export class Ambient {
       const a = this.list[i], o = a.obj;
       if (a.dead) {
         const k = 1 - (this.t - a.dead) / 0.4;
-        if (k <= 0) { this.g.remove(o); this.list.splice(i, 1); continue; }
+        if (k <= 0) { this.g.remove(o); freeGear(a); this.list.splice(i, 1); continue; }
         o.scale.setScalar(k * a.sc);
       } else {
         const age = this.t - a.born;
