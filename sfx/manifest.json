@@ -1768,5 +1768,33 @@
   "rmsDb": -28.1,
   "note": "fine sand slipping away, like an hourglass running",
   "gain": 1.25
+ },
+ "lamp_on": {
+  "files": [
+   "lamp_on-1.m4a",
+   "lamp_on-2.m4a",
+   "lamp_on-3.m4a"
+  ],
+  "lumina": [
+   "physical-light-switch"
+  ],
+  "sec": 0.109,
+  "peakDb": -2.8,
+  "rmsDb": -25.1,
+  "note": "a wall light switch clicks on",
+  "gain": 1.25
+ },
+ "power_first": {
+  "files": [
+   "power_first.m4a"
+  ],
+  "lumina": [
+   "power-core-spool-up"
+  ],
+  "sec": 0.799,
+  "peakDb": -2.7,
+  "rmsDb": -10.6,
+  "note": "a generator spools up as the first electric lights come on",
+  "gain": 0.45
  }
 }

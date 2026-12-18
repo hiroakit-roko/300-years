@@ -351,8 +351,18 @@ function warmFade(then) {
 const SCENE_SOUND = { smithy: 1, factory_shift: 1, haggling: 1, street_cafe: 1, open_air_lesson: 1, seminar: 1 };
 let sceneAt = 0;
 /* 夜明け：家ごとに少しずつずれて、朝の炊事の煙が上がる（電気の時代の前まで） */
+/** 発電所が動いてから初めての夜：発電所に近い家から順に、💡 がともっていく（一度きり） */
+function firstLights() {
+  const pi = s.b.findIndex((b) => b && b.id !== 'site' && B[b.id].power > 0 && b.ok !== false); if (pi < 0) return;
+  s.firstLight = 1; const px = pi % s.w, py = (pi / s.w) | 0, s0 = s, homes = [];
+  for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && b.id !== 'site' && B[b.id].housing && !b.nowire) homes.push([Math.hypot((i % s.w) - px, ((i / s.w) | 0) - py), i]); }
+  homes.sort((a, b) => a[0] - b[0]); if (!homes.length) return;
+  sfx.play('power_first', { vol: 0.6, rev: 0.3 }); view.popIcon(pi, '⚡'); view.direct({ x: (homes[0][1] % s.w) + 0.5, z: ((homes[0][1] / s.w) | 0) + 0.5 }, 8, 14, 2);
+  homes.slice(0, 40).forEach(([d, i], k) => lightT.push(setTimeout(() => { if (s === s0 && !s.over && s.b[i]) { view.popIcon(i, '💡'); sfx.play('lamp_on', { vol: Math.max(0.15, 0.5 - k * 0.012), jit: 0.12, pan: Math.random() * 1.2 - 0.6 }); } }, 900 + d * 300 + Math.random() * 250)));
+}
 const smokeT = [];
 const clearSmoke = () => { for (const id of smokeT) clearTimeout(id); smokeT.length = 0; };
+const lightT = [], clearLights = () => { for (const id of lightT) clearTimeout(id); lightT.length = 0; };
 function morningSmoke() {
   clearSmoke();
   if (!s || s.era > 4) return; const homes = [];
@@ -835,7 +845,7 @@ function renderTitle() {
   if (!bc.hidden) bc.querySelector('span').textContent = `${ERAS[sv.era].icon} ⏳${S.yearsLeft(sv)}年`;
 }
 function toTitle() {
-  clearSmoke(); wasNight = null; view.auraExtra = []; view.showAura([], null); view.haul.reset(); view.stage.reset();
+  clearSmoke(); clearLights(); wasNight = null; view.auraExtra = []; view.showAura([], null); view.haul.reset(); view.stage.reset();
   setCine(false);   /* 眺めるモードのまま戻ると、カメラが消えた盤面を追い続ける */
   s = null; ending = false;
   $('#hud').hidden = true; $('#modal').hidden = true; $('#tech').hidden = true;
@@ -890,7 +900,7 @@ function renderCoach() {
 }
 
 function startGame(state) {
-  s = state; sandLeft = 0; clearSmoke(); wasNight = null; view.auraExtra = [];
+  s = state; sandLeft = 0; clearSmoke(); clearLights(); wasNight = null; view.auraExtra = [];
   S.recalc(s);
   Bt.init(s); Bt.events.length = 0; selU = []; selE = null;
   lastSeq = s.seq; tool = null; sel = null; acc = 0; speed = 1; ending = false;
@@ -1467,7 +1477,7 @@ function frame(now) {
     const ci = s.b.findIndex((b) => b && b.id === 'spacecenter'); if (ci >= 0) { view.stage.sendoff(s, (ci % s.w) + 0.5, ((ci / s.w) | 0) + 0.5, 45, 7); view.popIcon(ci, '💐'); }
     view.stage.ribIn = 3; sfx.memory?.(); }
   if (sandLeft > 0 && s && !s.over && $('#tech').hidden && $('#lore').hidden && $('#modal').hidden && performance.now() > sandAt) { const hu = s.units?.find((u) => u.type === 'hero' && !u.down); sandAt = performance.now() + 90; sandLeft--; if (hu) { view.sand(hu.x, hu.y); if (performance.now() > sandSnd && sandLeft > 12) { sandSnd = performance.now() + 2700; sfx.play('life_sand', { vol: 0.7, rev: 0.25 }); } } else sandLeft = 0; }   /* 砂のこぼれる音（Lumina SFX） */
-  if (s && !s.over && $('#title').hidden) { const nt = (view.night || 0) > (wasNight ? 0.1 : 0.2);   /* 夕焼けの始まりで日暮れ、明けきって夜明け */ if (wasNight != null && nt !== wasNight && speed > 0 && $('#modal').hidden && performance.now() > cueAt) { cueAt = performance.now() + 45000; if (nt) sfx.dusk(s.era); else sfx.dawn(); dayCues++; } if (wasNight != null && nt !== wasNight && !nt && speed > 0 && $('#modal').hidden) morningSmoke();   /* 早送り中でも 45 秒に 1 回まで */ wasNight = nt; }
+  if (s && !s.over && $('#title').hidden) { const nt = (view.night || 0) > (wasNight ? 0.1 : 0.2);   /* 夕焼けの始まりで日暮れ、明けきって夜明け */ if (wasNight != null && nt !== wasNight && speed > 0 && $('#modal').hidden && performance.now() > cueAt) { cueAt = performance.now() + 45000; if (nt) sfx.dusk(s.era); else sfx.dawn(); dayCues++; } if (wasNight != null && nt !== wasNight && !nt && speed > 0 && $('#modal').hidden) morningSmoke(); if (wasNight != null && nt && !wasNight && !s.firstLight && speed > 0 && $('#modal').hidden) firstLights();   /* 早送り中でも 45 秒に 1 回まで */ wasNight = nt; }
   // 主人公が家族を思う姿になった瞬間：眺めるモードなら寄って映し、小さな音を鳴らす
   if (s && view.war.heroPose !== lastHeroPose) {
     const hp = view.war.heroPose, was = lastHeroPose; lastHeroPose = hp;
