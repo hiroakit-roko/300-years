@@ -11,13 +11,14 @@ export const HAUL = { max: 14, reach: 10, sc: 1.45, heavy: 0.4, light: 0.62 };
 
 /** 歩ける所だけを通る道筋（マスの列）。建物・水・山は避け、道と橋は通れる。見つからなければ null */
 function route(s, from, to, limit = 260) {
-  const pass = (i) => { const b = s.b[i]; if (b) return !!(B[b.id].road || B[b.id].bridge); const tt = s.terrain[i]; return tt !== T.WATER && tt !== T.MOUNTAIN; };
+  const pass = (i) => { const b = s.b[i]; if (b) return !!(B[b.id].road || B[b.id].bridge || b.id === 'gate'); const tt = s.terrain[i]; return tt !== T.WATER && tt !== T.MOUNTAIN; };
+  const toCenter = s.b[to]?.id === 'center';   /* 集落は2×2：どのマスに着いてもよい */
   const prev = new Map([[from, -1]]), q = [from];
   for (let h = 0; h < q.length && h < limit; h++) {
     const i = q[h], x = i % s.w, y = (i / s.w) | 0;
     /* 道のマスを先に調べる：同じ歩数なら道を通る */
     const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [x + dx, y + dy]).filter(([nx, ny]) => nx >= 0 && ny >= 0 && nx < s.w && ny < s.h).map(([nx, ny]) => ny * s.w + nx).sort((a, b2) => (s.b[b2] ? 1 : 0) - (s.b[a] ? 1 : 0));
-    for (const j of nb) { if (prev.has(j)) continue; if (j === to) { const out = [j]; let c = i; while (c !== -1) { out.push(c); c = prev.get(c); } return out.reverse(); } if (!pass(j)) continue; prev.set(j, i); q.push(j); }
+    for (const j of nb) { if (prev.has(j)) continue; if (j === to || (toCenter && s.b[j]?.id === 'plaza')) { const out = [j]; let c = i; while (c !== -1) { out.push(c); c = prev.get(c); } return out.reverse(); } if (!pass(j)) continue; prev.set(j, i); q.push(j); }
   }
   return null;
 }

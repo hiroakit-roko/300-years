@@ -327,7 +327,7 @@ export class Ambient {
   /** 建ち上がった建物のそばの人が寄ってきて、しばらく跳ねて喜ぶ */
   cheerAt(x, z, r = 3.5, sec = 3.5) {
     let n = 0;
-    for (const a of this.list) { if (a.dead || a.slot !== 'person' || a.hero || a.parade || a.flee > this.t) continue; const d = Math.hypot(a.x - x, a.z - z); if (d > r || n >= 8) continue; n++; a.cheer = this.t + sec + Math.random(); const an = Math.atan2(a.z - z, a.x - x); a.tx = x + Math.cos(an) * 0.75; a.tz = z + Math.sin(an) * 0.75; a.go = true; a.road = false; a.pref = null; }
+    for (const a of this.list) { if (a.dead || a.slot !== 'person' || a.hero || a.parade || a.homing || a.flee > this.t) continue; const d = Math.hypot(a.x - x, a.z - z); if (d > r || n >= 8) continue; n++; a.cheer = this.t + sec + Math.random(); const an = Math.atan2(a.z - z, a.x - x); a.tx = x + Math.cos(an) * 0.75; a.tz = z + Math.sin(an) * 0.75; a.go = true; a.road = false; a.pref = null; }
     return n;
   }
   /** 夜と雨：いちばん近い家（なければ建物）の戸口へ歩いて帰らせる。8マス以内に無ければ false */
@@ -386,7 +386,7 @@ export class Ambient {
           a.tx = Math.max(1, Math.min(s.w - 1, Math.round(a.x + ex * k))); a.tz = Math.max(1, Math.min(s.h - 1, Math.round(a.z + ez * k)));
           /* 近くに避難所があれば、そこへ走る */
           if (a.slot === 'person' && this.shelters) { let bd = 6.5; for (const [hx, hz] of this.shelters) { const hd = Math.hypot(hx - a.x, hz - a.z); if (hd < bd) { bd = hd; a.tx = hx; a.tz = hz + 0.45; } } }
-          a.go = true; a.road = false; a.pref = null; a.flee = this.t + 1.2;
+          a.go = true; a.road = false; a.pref = null; a.flee = this.t + 1.2; a.homing = false;
           break;
         }
       }

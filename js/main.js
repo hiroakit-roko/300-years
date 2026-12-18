@@ -346,7 +346,7 @@ let sceneAt = 0;
 let puddleAt = 0;
 function puddles() {
   const now = performance.now(); if (now < puddleAt || !s || s.over || speed <= 0 || !(view.wetK > 0.6) || view.wxKind === 'snow') return;
-  puddleAt = now + 500 + Math.random() * 900;
+  puddleAt = now + 900 + Math.random() * 1500;
   const t = view.controls.target, zoom = view.camera.position.distanceTo(t), zk = Math.max(0, Math.min(1, (18 - zoom) / 10)); if (zk < 0.1) return;
   const cx = t.x - view.ox, cz = t.z - view.oz; let best = null, bd = 5;
   for (const a of view.ambient.list) { if (a.slot !== 'person' || a.dead || !a.go) continue; const d = Math.hypot(a.x - cx, a.z - cz); if (d < bd && Math.random() < 0.6) { bd = d; best = a; } }

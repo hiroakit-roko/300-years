@@ -100,7 +100,7 @@ export class Stage {
       this.ribIn = 150 + rnd() * 120;
       /* 手前（カメラ側）から来る：主人公や護衛の陰に入らないように */
       const a = 0.5 + rnd() * 2.14, x = hero.x + Math.cos(a) * 3, z = hero.y + Math.sin(a) * 3, tx = Math.floor(x), tz = Math.floor(z);
-      if (tx < 0 || tz < 0 || tx >= s.w || tz >= s.h || s.terrain[tz * s.w + tx] !== T.GRASS && !s.b[tz * s.w + tx]) { this.ribIn = 8; return; }
+      if (tx < 0 || tz < 0 || tx >= s.w || tz >= s.h || s.terrain[tz * s.w + tx] !== T.GRASS || (s.b[tz * s.w + tx] && s.b[tz * s.w + tx].id !== 'road')) { this.ribIn = 8; return; }
       const obj = createRibbonChild(s.era || 0); if (!obj) return;
       obj.scale.setScalar(0.01); this.g.add(obj);
       r = this.rib = { obj, x, z, st: 'come', t: 0, born: this.t, sc: 1.9 };
@@ -196,7 +196,7 @@ export class Stage {
       // 主人公の立ち位置に重なる情景は、場所をゆずって片付ける（工事・消火・行列の見物は除く）
       if (!a.dead && !a.key && hero && Math.hypot(a.x - hero.x, a.z - hero.y) < 0.75) a.until = Math.min(a.until, this.t);
       // 場所に建物が建った・時間切れ・時代遅れになったら片付ける
-      if (!a.dead && (this.t > a.until || (a.key !== 'build' && a.tile != null && a.id !== 'dance_fire' && s.b[a.tile]) || (a.id === 'dance_fire' && !s.b[a.tile]) || s.era > SCENES[a.id].eraMax || (SCENES[a.id].season != null && SCENES[a.id].season !== seasonOf(s)))) a.dead = this.t;
+      if (!a.dead && (this.t > a.until || (a.key !== 'build' && a.tile != null && a.id !== 'dance_fire' && s.b[a.tile]) || (a.id === 'dance_fire' && s.b[a.tile]?.id !== 'campfire') || s.era > SCENES[a.id].eraMax || (SCENES[a.id].season != null && SCENES[a.id].season !== seasonOf(s)))) a.dead = this.t;
       if (a.dead) {
         const k = 1 - (this.t - a.dead) / 0.4;
         if (k <= 0) { this.g.remove(o); this.list.splice(i, 1); continue; }
