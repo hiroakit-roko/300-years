@@ -484,6 +484,9 @@ export class View {
     /* 街区の石畳：街になった建物の足もとに色のついた敷石 */
     /* 日陰のマス：背の高い建物の北側を少し暗くする */
     this.shd = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0d1830', transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), 200);
+    /* 水路の流れ：水面を下流へすべる細い光の筋 */
+    this.flow = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.03).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e8fbff', transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }), 300);
+    this.flow.count = 0; this.flow.frustumCulled = false; this.flow.renderOrder = 3; this.scene.add(this.flow);
     this.shd.count = 0; this.shd.renderOrder = 2; this.shd.frustumCulled = false; this.scene.add(this.shd);
     /* 道の形の印：賑わう辻には明るい石畳の円、静かな行き止まりには緑の円 */
     this.plz = new THREE.InstancedMesh(new THREE.CircleGeometry(0.36, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), 120);
@@ -817,6 +820,22 @@ export class View {
     }
     return false;
   }
+  /** 水の来ている水路に、上流から下流へ流れる光の筋を置く */
+  #flow() {
+    const s = this.s, f = this.flow, m4 = this.flowM ||= new THREE.Matrix4(), q = this.flowQ ||= new THREE.Quaternion(), e = this.flowE ||= new THREE.Euler(), p = this.flowP ||= new THREE.Vector3(), sc = this.flowS ||= new THREE.Vector3();
+    let n = 0;
+    for (const [i, m] of this.models) {
+      if (n >= 298) break; const b = s.b[i]; if (!b || !b.wet || !m.wet || !m.pool) continue;
+      if (m.fw !== b.wet) { m.fw = b.wet; const x = i % s.w, y = (i / s.w) | 0; let dx = 0, dz = 0;
+        for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + ax, ny = y + ay; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const j = ny * s.w + nx, nb = s.b[j]; if (b.wet === 1 ? s.terrain[j] === 2 : nb && nb.wet === b.wet - 1) { dx = -ax; dz = -ay; break; } }
+        m.fdx = dx; m.fdz = dz; if (!m.pool.geometry.boundingBox) m.pool.geometry.computeBoundingBox(); m.fy = m.pool.geometry.boundingBox.max.y * m.pool.parent.scale.y + 0.004; }   /* 建つ途中の伸び縮みに左右されないよう、形そのものの高さで測る */
+      if (!m.fdx && !m.fdz) continue;
+      const x = (i % s.w) + 0.5 + this.ox, z = ((i / s.w) | 0) + 0.5 + this.oz; e.set(0, Math.atan2(-m.fdz, m.fdx), 0); q.setFromEuler(e);
+      for (let k = 0; k < 2; k++) { const ph = (this.time * 0.55 - b.wet * 0.5 + k * 0.5 + (i % 7) * 0.09) % 1, u = (ph + 1) % 1 - 0.5, side = (k ? 0.045 : -0.05) * (i % 2 ? 1 : -1), a = Math.sin(Math.PI * (u + 0.5));
+        p.set(x + m.fdx * u * 0.9 - m.fdz * side, m.fy, z + m.fdz * u * 0.9 + m.fdx * side); sc.set(0.5 + a * 0.7, 1, a); m4.compose(p, q, sc); f.setMatrixAt(n++, m4); }
+    }
+    f.count = n; f.instanceMatrix.needsUpdate = true;
+  }
   #cinema(dt) {
     const c = this.cine, s = this.s;
     c.next -= dt;
@@ -1045,6 +1064,7 @@ export class View {
     this.time += dt;
     const t = this.time, s = this.s;
     if (this.cine && s) this.#cinema(dt);
+    if (s) this.#flow();
     if (s && this.wire) { const W = this.wireTiles, m4 = this._wm || (this._wm = new THREE.Matrix4()); this.wire.count = W.length;
       for (let k = 0; k < W.length; k++) { const i = W[k], x = i % s.w, y = (i / s.w) | 0, ph = t * 1.6 + (x * 0.37 + y * 0.53), sc = 0.5 + 0.9 * Math.max(0, Math.sin(ph * 2)); m4.makeScale(sc, 1, sc).setPosition(x + 0.5 + this.ox + Math.sin(ph) * 0.3, 0, y + 0.5 + this.oz + Math.cos(ph * 0.9) * 0.3); this.wire.setMatrixAt(k, m4); }
       if (W.length) this.wire.instanceMatrix.needsUpdate = true; }
