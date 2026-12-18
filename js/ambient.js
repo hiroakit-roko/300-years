@@ -343,6 +343,12 @@ export class Ambient {
     /* 夜が明けた・雨が上がった：しばらくは家から人が出てくる */
     { const shut = night > 0.4 || rain > 0.6; if (this.shut && !shut) this.outUntil = this.t + 14; this.shut = shut; }
     this.night = night; this.rain = rain;
+    /* 道ですれ違った2人が、ときどき立ち止まって話す（昼・晴れ・平時だけ） */
+    this.chatAcc = (this.chatAcc || 0) + dt * Math.min(sp, 3);
+    if (this.chatAcc > 0.6) { this.chatAcc = 0;
+      if (night < 0.3 && rain < 0.4 && !s.raid?.live) { const ps = this.list.filter((a) => a.slot === 'person' && !a.hero && !a.dead && a.go && a.road && !a.homing && !a.parade && !(a.flee > this.t) && !(a.cheer > this.t) && !(a.chat > this.t) && !(a.chatCd > this.t));
+        for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) { const a = ps[i], b = ps[j]; if (a.chat > this.t || b.chat > this.t || Math.hypot(a.x - b.x, a.z - b.z) > 0.55 || Math.random() > 0.5) continue;
+          const sec = 3 + Math.random() * 3; a.chat = b.chat = this.t + sec; a.chatCd = b.chatCd = this.t + sec + 25 + Math.random() * 20; a.pal = b; b.pal = a; this.onChat?.((a.x + b.x) / 2, (a.z + b.z) / 2); } } }
     if (!s || !s.st) return;
     this.t += dt;
     this.acc += dt;
@@ -397,6 +403,10 @@ export class Ambient {
       } else if (!a.go) {
         a.wait -= dt * Math.max(mv, 0.2);
         if (a.wait <= 0 && mv > 0) this.#think(s, a);
+      } else if (a.chat > this.t && a.pal && !a.pal.dead) {
+        /* 立ち話：相手のほうを向いて、うなずく */
+        let df = Math.atan2(a.pal.x - a.x, a.pal.z - a.z) - a.rot; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI;
+        a.rot += df * Math.min(1, dt * 7); y += Math.max(0, Math.sin(this.t * 5 + i * 2)) * 0.012;
       } else {
         const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = a.speed * dt * mv * (a.flee > this.t ? 2.8 : a.slot === 'person' && !a.hero && this.rain > 0.6 ? 1.6 : 1);   /* 雨の中は小走り */
         if (d <= step || d < 1e-4) {
@@ -430,7 +440,7 @@ export class Ambient {
         (moving ? a.walk : a.pose).userData.animate(this.t, true);
       }
       const f = o.userData.animate;
-      if (f) f(this.t * (a.go ? Math.max(mv, 0.4) : 1) + i, a.go && mv > 0);
+      if (f) f(this.t * (a.go ? Math.max(mv, 0.4) : 1) + i, a.go && mv > 0 && !(a.chat > this.t));
       /* 雨具：降りだすと、歩いている人が葉・笠・傘を出す */
       if (a.slot === 'person' && !a.hero && !a.mark) {
         const wet = this.rain > 0.45;
