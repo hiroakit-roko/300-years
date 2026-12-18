@@ -354,8 +354,15 @@ function morningSmoke() {
   for (const i of homes.sort(() => Math.random() - 0.5).slice(0, 40)) { const x = i % s.w, y = (i / s.w) | 0, at = 500 + Math.random() * 11000;
     for (let k = 0; k < 14; k++) setTimeout(() => { if (s && !s.over && s.b[i] && speed > 0) view.chimney(x, y); }, at + k * 420); }
 }
+/* カメラの中心が、きれいな水の流れる水路にどれだけ近いか（0〜1。寄っているほど大きい） */
+function canalNear() {
+  const t = view.controls.target, zoom = view.camera.position.distanceTo(t), zk = Math.max(0, Math.min(1, (16 - zoom) / 9)); if (zk <= 0) return 0;
+  const cx = t.x - view.ox, cz = t.z - view.oz; let bd = 4;
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = Math.floor(cx) + dx, y = Math.floor(cz) + dy; if (x < 0 || y < 0 || x >= s.w || y >= s.h) continue; const b = s.b[y * s.w + x]; if (b && b.id === 'canal' && b.wet && !b.dirty) bd = Math.min(bd, Math.hypot(x + 0.5 - cx, y + 0.5 - cz)); }
+  return zk * Math.max(0, 1 - bd / 4);
+}
 /* 働いている建物に寄ると、その仕事の音がする。止まっている建物は静か */
-const WORK_SOUND = { woodcutter: 1, quarry: 1, factory: 1, coalplant: 1, lodge: 1, farm: 1, well: 1, fisher: 1, port: 1, canal: 1 };
+const WORK_SOUND = { woodcutter: 1, quarry: 1, factory: 1, coalplant: 1, lodge: 1, farm: 1, well: 1, fisher: 1, port: 1 };
 let workAt = 0;
 function workSounds() {
   const now = performance.now(); if (now < workAt || !s || s.over || speed <= 0 || s.raid?.live || (view.night || 0) > 0.4) return;
@@ -1488,7 +1495,7 @@ function frame(now) {
     { const nb = s.b.reduce((n, q) => n + (q && q.id === 'site' && !(q.walk > 0) ? 1 : 0), 0);   /* 建設中の敷地からも金づちの音 */
       if (nb && speed > 0 && !s.over && $('#modal').hidden && performance.now() > buildSndAt) { buildSndAt = performance.now() + (700 + Math.random() * 1300) / Math.min(3, nb); const kinds = BUILD_SND[Math.min(BUILD_SND.length - 1, s.era)], key = kinds[(Math.random() * kinds.length) | 0], o = { vol: 0.26, rev: 0.25, jit: 0.15, pan: Math.random() * 1.2 - 0.6 }; if (!sfx.play(key, o)) sfx.play('hammer', o); } }
     if (view.war.scaf.size && speed > 0 && !s.over && $('#modal').hidden && performance.now() > hammerAt) { hammerAt = performance.now() + (900 + Math.random() * 1600) / Math.min(3, view.war.scaf.size); sfx.play('hammer', { vol: 0.3, rev: 0.25, jit: 0.12, pan: Math.random() * 1.2 - 0.6 }); if (Math.random() < 0.35) sfx.play('hammer', { vol: 0.24, at: 0.18, rev: 0.25, jit: 0.12 }); }
-    sfx.ambient({ camps: (s.camps || []).length, dis: disNear(), rain: !!s.rainy, fire: s.b.some((b) => b && b.fire), era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
+    sfx.ambient({ canal: canalNear(), camps: (s.camps || []).length, dis: disNear(), rain: !!s.rainy, fire: s.b.some((b) => b && b.fire), era: s.era, night: view.night || 0, active: !s.over && $('#title').hidden, season: S.season(s), pop: s.pop, near: Math.max(0, Math.min(1, (30 - view.camera.position.distanceTo(view.controls.target)) / 22)) });
     const cr = s.crises[0] && s.crises[0].at - s.tick < 60 ? s.crises[0].i : -1;
     /* 災害は空模様も変える：竜巻・洪水は嵐、吹雪は雪、干ばつの間は降らない。竜巻と吹雪は空が暗くなる */
     const dk = new Set((s.dis || []).map((d) => d.k));

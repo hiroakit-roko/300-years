@@ -111,7 +111,7 @@ const S = {
   /* 荷を下ろす音：丸太・石・袋・品物 */
   haul(kind, near = 1, pan = 0) { const k = { wood: 'build_wood', stone: 'haul_stone', food: 'haul_sack', goods: 'coin' }[kind]; if (k) play(k, { vol: (kind === 'goods' ? 0.2 : kind === 'stone' ? 0.55 : 0.32) * near, rev: 0.12, jit: 0.1, pan }); },
   /* 働いている建物に寄ったときの仕事の音（止まっている建物は鳴らない） */
-  work(id, near = 1, pan = 0) { const k = { woodcutter: 'build_wood', quarry: 'build_chisel', factory: 'build_steam', coalplant: 'build_steam', lodge: 'hammer', farm: 'work_sickle', well: 'work_well', fisher: 'splash', port: 'build_rope', canal: 'canal_trickle' }[id]; if (k) play(k, { vol: (k === 'build_steam' ? 0.2 : 0.28) * near, rev: 0.12, jit: 0.12, pan }); },
+  work(id, near = 1, pan = 0) { const k = { woodcutter: 'build_wood', quarry: 'build_chisel', factory: 'build_steam', coalplant: 'build_steam', lodge: 'hammer', farm: 'work_sickle', well: 'work_well', fisher: 'splash', port: 'build_rope' }[id]; if (k) play(k, { vol: (k === 'build_steam' ? 0.2 : 0.28) * near, rev: 0.12, jit: 0.12, pan }); },
   /* 雨の中を急ぐ人の、水たまりを踏む音 */
   puddle(near = 1, pan = 0) { play('puddle', { vol: 0.3 * near, rev: 0.1, jit: 0.15, pan }); },
   /* 日暮れに家へ帰った人の、戸を閉める音 */
@@ -185,8 +185,8 @@ function bed(key) {
   src.connect(g).connect(out); src.start(0, m.loop ? m.loop[0] : 0);
   return { g, k: m.gain ?? 1 };
 }
-const BEDS = ['amb_wind', 'amb_winter', 'amb_rain', 'amb_night', 'amb_fire', 'amb_city', 'amb_market', 'amb_tornado', 'amb_quake', 'amb_flood', 'amb_blizzard', 'amb_drought'];
-function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, near = 0, rain = false, fire = false, dis = {}, camps = 0 } = {}) {
+const BEDS = ['amb_wind', 'amb_winter', 'amb_rain', 'amb_night', 'amb_fire', 'amb_canal', 'amb_city', 'amb_market', 'amb_tornado', 'amb_quake', 'amb_flood', 'amb_blizzard', 'amb_drought'];
+function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, near = 0, canal = 0, rain = false, fire = false, dis = {}, camps = 0 } = {}) {
   if (!ok()) return;
   if (!amb) {
     // 人のざわめき（録音の素材が無いので、声の帯域のノイズを話す速さで揺らして作る）
@@ -212,6 +212,7 @@ function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, ne
     amb_rain: rain ? 0.6 : 0,
     amb_night: winter ? 0 : 0.55 * Math.max(0, night - 0.3) / 0.7 * (1 - urban * 0.6),
     amb_fire: fire ? 0.55 * (0.4 + 0.6 * near) : 0,
+    amb_canal: 0.5 * canal,   /* きれいな水の流れる水路に寄るほど大きく */
     amb_city: 0.5 * urban,
     amb_market: 0.5 * folk,
     /* 災害：近いほど大きい（0〜1 を受け取る） */
