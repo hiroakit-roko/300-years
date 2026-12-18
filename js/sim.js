@@ -418,6 +418,17 @@ export function viewHits(s, id, x, y) {
   }
   return n;
 }
+/** 境内の余白：学びと祈りの建物は、まわり8マスに商い・工業が無く、緑（空き地・森・公園）が3つ以上あると静かで +10% */
+export const CALM = { bonus: 0.1, green: 3 };
+export const wantsCalm = (def) => !!def && !def.fixed && def.cat !== 'wonder' && districtKey(def) === 'know';
+/** 'calm'（静か）/ 'noisy'（となりに商い・工業）/ null（緑が足りない） */
+export function calmOf(s, def, x, y) {
+  if (!wantsCalm(def)) return null; let green = 0, noisy = false;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const i = ny * s.w + nx, b = s.b[i];
+    if (!b) { if (s.terrain[i] === T.GRASS || s.terrain[i] === T.FOREST) green++; continue; }
+    const d = B[b.id === 'site' ? b.of : b.id], k = districtKey(d); if (k === 'gold' || k === 'craft') noisy = true; else if (b.id === 'park') green++; }
+  return noisy ? 'noisy' : green >= CALM.green ? 'calm' : null;
+}
 /** 橋のたもと：橋のとなりの陸は人の行き来が集まる。商いの建物は +12%（塔は遠くまで届く：battle.js） */
 export const BRIDGEHEAD = 0.12;
 export function bridgeAt(s, x, y) { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.b[ny * s.w + nx]?.id === 'bridge') return true; } return false; }
@@ -471,6 +482,8 @@ export function siteInfo(s, def, x, y) {
   if (view) m *= 1 + VIEW.home;
   const head = districtKey(def) === 'gold' && bridgeAt(s, x, y);
   if (head) m *= 1 + BRIDGEHEAD;
+  const calm = calmOf(s, def, x, y);
+  if (calm === 'calm') m *= 1 + CALM.bonus;
   const street = streetOf(s, def, x, y);
   if (street) m *= 1 + STREET[street.kind];
   if (def.id === 'farm' || def.id === 'gatherer') m *= SEASONS[season(s)].food;
@@ -493,7 +506,7 @@ export function siteInfo(s, def, x, y) {
   const h = heroOf(s);
   const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
   if (led) m *= 1.25;
-  return { ok: def.need == null || need > 0 || (def.id === 'quarry' && ore > 0), m, rd, rdd, led, dist, street, shade, view, head };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
+  return { ok: def.need == null || need > 0 || (def.id === 'quarry' && ore > 0), m, rd, rdd, led, dist, street, shade, view, head, calm };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
 }
 
 /** 水路：水辺（か、水の来ている水路）にとなり合う水路に水が流れる。b.wet を付け直す */
@@ -572,7 +585,7 @@ export function recalc(s) {
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
     if (inTerr(s, i % s.w, (i / s.w) | 0)) delete b.out; else b.out = 1;
-    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street; if (si.shade) b.shade = 1; else delete b.shade; if (si.view) b.view = si.view; else delete b.view; if (si.head) b.head = 1; else delete b.head;
+    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street; if (si.shade) b.shade = 1; else delete b.shade; if (si.view) b.view = si.view; else delete b.view; if (si.head) b.head = 1; else delete b.head; if (si.calm) b.calm = si.calm; else delete b.calm;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
     if (def.power < 0) { if (wired(s, i % s.w, (i / s.w) | 0)) { delete b.nowire; powerD -= def.power; } else b.nowire = 1; }
