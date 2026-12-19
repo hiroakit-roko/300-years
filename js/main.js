@@ -122,8 +122,8 @@ function defChips(def) {
     const a = def.adj, ic = a.t != null ? TERRAIN_ICON[a.t] : a.b ? B[a.b].icon : CATS[a.cat].icon;
     out.push(`${ic}×n +${Math.round(a.per * 100)}%|となり（まわり 8 マス）の ${ic} 1 つごとに効率 +${Math.round(a.per * 100)}%`);
   }
-  if (def.id === 'farm' || def.id === 'gatherer') out.push('🌼+50%|花畑の上に置くと産出 +50%');
-  if (def.id === 'quarry') out.push('🔶+50%|鉱脈の上に置くと産出 +50%');
+  if (def.id === 'farm' || def.id === 'gatherer') out.push('🌼+20%|肥えた土地（花畑）の上に置くと産出 +20%。肥えた土地は、はじめの領土の外にある');
+  if (def.id === 'quarry') out.push('🔶+20%|鉱脈のある山のとなりに置くと産出 +20%。鉱脈は、はじめの領土の外にある');
   out.push(...fxK(def.fx));
   /* 弱い災害：青い枠のマスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
   if (!def.road && !def.bridge && !def.site && def.cost) out.push(`⏳${S.buildTime(s, def.id)}|建てるのにかかる秒数（職人が歩く時間は別）`);   /* 建てるのにかかる秒数（職人が歩く時間は別） */
@@ -1100,6 +1100,7 @@ function onHover(x, y, px, py) {
     if (c.ok && d.tw) { const tr = Bt.towerRange(s, d, x, y); T(`🎯${tr.r.toFixed(1)}`, 'ここに置いたときの射程（マス）'); if (tr.mt) T(`⛰️+${(tr.mt * 0.8).toFixed(1)}`, 'となりの山の高さで射程が伸びる'); if (tr.fo) T(`🌲-${(tr.fo * 0.3).toFixed(1)}`, 'まわりの森にさえぎられて射程が縮む'); if (tr.wl) T(`🧱+${(tr.wl * Bt.WALL_REACH).toFixed(1)}`, 'となりの壁の上から撃てるので射程が伸びる'); }
     else if (c.ok) { if (Math.abs(c.m - 1) > 0.001) T(`×${c.m.toFixed(2)}`, 'この場所での効率。地形・となりの建物・道などを掛け合わせた倍率で、産出や住める人数に掛かる'); if (au.some((q) => q.d > 0)) T(`▲${au.filter((q) => q.d > 0).length}`, 'ここに置くと、まわりの建物（緑の輪）の効率が上がる。数字はその軒数'); if (au.some((q) => q.d < 0)) T(`▼${au.filter((q) => q.d < 0).length}`, 'ここに置くと、まわりの建物（赤い輪）の効率が下がる。数字はその軒数'); }
     else txt = whyText(c, tool);
+    if (c.ok && d.claim) { let land = 0, fert = 0, ore = 0; for (let yy = y - d.claim; yy <= y + d.claim; yy++) for (let xx = x - d.claim; xx <= x + d.claim; xx++) { if (xx < 0 || yy < 0 || xx >= s.w || yy >= s.h || Math.hypot(xx - x, yy - y) > d.claim + 0.01 || S.inTerr(s, xx, yy)) continue; land++; const ft = s.feat[yy * s.w + xx]; if (ft === FEAT.FERTILE) fert++; else if (ft === FEAT.ORE) ore++; } T(`🚩+${land}`, '新しく領土になるマスの数'); if (fert) T(`🌼${fert}`, '広がる領土にある、肥えた土地の数（畑・採集場 +20%）'); if (ore) T(`🔶${ore}`, '広がる領土にある、鉱脈の数（となりの石切り場 +20%）'); T('⚠️', '敵は開拓地と外の建物を先に襲う。壊されると、その先の領土と建物が止まる'); }
     if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) T(`🔥${fr}`, '火事の危うさ。となり合う建物の数で、多いほど火が燃え移りやすい'); else if (!d.well && !d.road && !d.wall && !d.tw && Bt.watered(s, x, y)) T('💧', '井戸のそば。火が燃え移らず、疫病もうつらない'); }
     /* 災害に弱い場所：水辺から2マスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
     if (c.ok && !d.road && !d.bridge) { const dp = S.dispatch(s, tool, x, y); view.showCrewLine(dp.from, x, y); T(`⏳${Math.ceil(dp.walk + S.buildTime(s, tool))}${dp.road ? '🛣️' : ''}${S.crewBusy(s) >= S.crewCap(s) ? '💤' : ''}`, '建つまでの秒数（職人が集落から歩く時間を含む）' + (dp.road ? '。🛣️ 道づたいなので職人が速い' : '') + (S.crewBusy(s) >= S.crewCap(s) ? '。💤 職人の手がふさがっていて順番待ちになる' : '')); }   /* 建つまでの秒数。道でつながっていれば職人が速い */
@@ -1359,6 +1360,7 @@ function techHint(id) {
   if (unl.length) h += `<p>建てられるようになる</p><p>${unl.map(bldLine).join('<br>')}</p>`;
   if (fx.length) h += `<p>効果：${fx.join('、')}</p>`;
   if (!unl.length && !fx.length) h += '<p>次の技術へ進むための土台。</p>';
+  if (S.focusOff(s, id) < 1) h += `<p>${S.FOCUS[s.focus].icon} ${S.FOCUS[s.focus].name}：研究費 −15%</p>`;
   if (t.req?.length) h += `<p>${t.req.every((r) => s.techs[r]) ? '' : '<span class="ng">先に要る：</span>'}${t.req.filter((r) => !s.techs[r]).map((r) => TECHS[r].icon + TECHS[r].name).join('、')}</p>`;
   if (st === 'done') h += '<p>✔ 研究済み</p>';
   else if (st === 'ok' && s.res.know < cost) h += `<p class="ng">💡 あと ${fmt(cost - s.res.know)}</p>`;

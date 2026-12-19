@@ -111,8 +111,15 @@ function genMap(seed) {
   // 特殊タイル
   for (let i = 0; i < n; i++) {
     const x = i % w, y = (i / w) | 0, d = Math.hypot(x - cx, y - cy);
-    if (terrain[i] === T.GRASS && d > 2 && m2[i] > 0.7 && !atGate(x, y)) feat[i] = FEAT.FERTILE;
-    if (terrain[i] === T.MOUNTAIN && r() < 0.22) feat[i] = FEAT.ORE;
+    if (terrain[i] === T.GRASS && d > TERR_R && m2[i] > 0.66 && !atGate(x, y)) feat[i] = FEAT.FERTILE;   /* 肥えた土地と鉱脈は、はじめの領土の外にだけある */
+    if (terrain[i] === T.MOUNTAIN && d > TERR_R && r() < 0.3) feat[i] = FEAT.ORE;
+  }
+  /* 開拓地ひとつで届くあたり（集落から 7〜10 マス）に、肥えた土地と鉱脈が必ずあるようにする */
+  { const ring = []; let fert = 0, ore = 0;
+    for (let i = 0; i < n; i++) { const x = i % w, y = (i / w) | 0, d = Math.hypot(x - cx, y - cy); if (d < 7 || d > 10 || x < 1 || y < 1 || x >= w - 1 || y >= h - 1 || atGate(x, y) || x === cx || y === cy) continue; if (feat[i] === FEAT.FERTILE) fert++; else if (feat[i] === FEAT.ORE) ore++; else ring.push(i); }
+    for (let k = ring.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [ring[k], ring[j]] = [ring[j], ring[k]]; }
+    for (const i of ring) { if (fert < 6 && terrain[i] === T.GRASS) { feat[i] = FEAT.FERTILE; fert++; } else if (ore < 2 && terrain[i] === T.MOUNTAIN) { feat[i] = FEAT.ORE; ore++; } }
+    for (const i of ring) { if (ore >= 2) break; if (terrain[i] === T.GRASS && feat[i] === 0) { terrain[i] = T.MOUNTAIN; hgt[i] = 1.1; feat[i] = FEAT.ORE; ore++; } }
   }
   let ruins = 0, guard = 0;
   while (ruins < 9 && guard++ < 4000) {
@@ -175,7 +182,9 @@ export function newGame(opt = {}) {
   const seed = opt.seed ?? Math.floor(rnd() * 1e9);
   const m = genMap(seed);
   const leader = LEADERS[opt.leader] ? opt.leader : 'chief';
+  let nw = 0, nm = 0; for (let i = 0; i < m.terrain.length; i++) { const d = Math.hypot((i % m.w) - m.cx, ((i / m.w) | 0) - m.cy); if (d > 11) continue; if (m.terrain[i] === T.WATER) nw++; else if (m.terrain[i] === T.MOUNTAIN) nm++; }
   const s = {
+    focus: nw >= nm ? 'water' : 'mountain',
     v: SAVE_V, seed, diff: opt.diff ?? 1, leader,
     w: m.w, h: m.h, terrain: m.terrain, feat: m.feat, hgt: m.hgt, cx: m.cx, cy: m.cy, gates: m.gates,
     b: new Array(m.w * m.h).fill(null), mapVer: 0,
@@ -200,15 +209,24 @@ export function log(s, icon, msg, kind = '') {
 }
 
 // ---------- 領土・隣接 ----------
-export const terrR = (s) => 6 + s.era * 2 + (s.fx ? s.fx.terr : 0);
+/** 集落の領土の半径。時代が進んでも広がらない：広げる手段は開拓地だけ（広げるほど実入りは増えるが、守る場所も増える） */
+export const TERR_R = 6;
+/** 外の土地の実り：肥えた土地の畑・採集場と、鉱脈のとなりの石切り場は産出 +20% */
+export const FRONTIER = 0.2;
+export const terrR = () => TERR_R;
 /** 開拓地が広げている領土の円 [x, y, r] */
 export function claimsOf(s) {
-  const out = [];
-  for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && B[b.id].claim) out.push([i % s.w, (i / s.w) | 0, B[b.id].claim]); }
+  /* 集落の領土から、開拓地を順につないでいく。途中の開拓地を失うと、その先は領土でなくなる */
+  const all = [], out = [];
+  for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && B[b.id].claim) all.push([i % s.w, (i / s.w) | 0, B[b.id].claim]); }
+  const inside = (x, y) => Math.hypot(x - s.cx, y - s.cy) <= TERR_R + 0.01 || out.some((c) => Math.hypot(x - c[0], y - c[1]) <= c[2] + 0.01);
+  for (let grew = true; grew;) { grew = false; for (let k = all.length - 1; k >= 0; k--) if (inside(all[k][0], all[k][1])) { out.push(all[k]); all.splice(k, 1); grew = true; } }
   return out;
 }
-export const outpostCap = (s) => 2 + s.era;
+/** 開拓地の数の上限（時代+1）。多く建てるほど、守る場所が増える */
+export const outpostCap = (s) => 1 + s.era;
 export function inTerr(s, x, y) {
+  for (const g of s.gates || []) if (Math.hypot(g.x - x, g.y - y) <= 2.01) return false;   /* 敵の砦のまわりは、領土にならない */
   if (Math.hypot(x - s.cx, y - s.cy) <= terrR(s) + 0.01) return true;
   for (const c of s.claims || []) if (Math.hypot(x - c[0], y - c[1]) <= c[2] + 0.01) return true;
   return false;
@@ -516,8 +534,8 @@ export function siteInfo(s, def, x, y) {
   });
   let m = 1;
   if (def.adj) m += Math.min(def.adj.max, def.adj.per * bonus) * (s.fx ? s.fx.adj : 1);
-  if (ore) m += Math.min(1, ore * 0.5);
-  if ((def.id === 'farm' || def.id === 'gatherer') && s.feat[y * s.w + x] === FEAT.FERTILE) m += 0.5;
+  if (ore) m += FRONTIER;                                                                                   /* 鉱脈のとなりの石切り場 */
+  if ((def.id === 'farm' || def.id === 'gatherer') && s.feat[y * s.w + x] === FEAT.FERTILE) m += FRONTIER;   /* 肥えた土地の畑・採集場 */
   m = isHome(def) ? auraMult(s, def, x, y) : Math.max(0.2, m + auraMult(s, def, x, y) - 1);
   if (nC && isHome(def)) m *= 1 + CANAL_HOME;   /* 水の流れる水路に面した家は、住める人数が増える */
   if (nCw && usesCanal(def)) m *= 1 + CANAL_CRAFT;   /* 工業は水路の水を使える（そのかわり下流を濁らせる） */
@@ -735,7 +753,11 @@ export function costOf(s, id) {
   for (const k in def.cost) out[k] = Math.max(1, Math.round(def.cost[k] * m));
   return out;
 }
-export const techCost = (s, id) => Math.round(TECHS[id].cost * s.fx.tech * (s.fx.techOff[id] || 1) * DIFFS[s.diff].tech);
+/** 土地柄：水辺の多い土地は航海が、山の多い土地は鉄が、15% 安く研究できる（地図ごとに最短の道が変わる） */
+export const FOCUS = { water: { tech: 'navigation', icon: '🌊', name: '水辺の多い土地' }, mountain: { tech: 'iron', icon: '⛰️', name: '山の多い土地' } };
+export const focusOff = (s, id) => (s.focus && FOCUS[s.focus].tech === id ? 0.85 : 1);
+/** 研究費。個別の割引（土地柄・体制）は合わせて 20% まで */
+export const techCost = (s, id) => Math.round(TECHS[id].cost * s.fx.tech * Math.max(0.8, (s.fx.techOff[id] || 1) * focusOff(s, id)) * DIFFS[s.diff].tech);
 export function canAfford(s, cost) {
   for (const k in cost) if (s.res[k] < cost[k]) return false;
   return true;
@@ -749,7 +771,7 @@ export const unlocked = (s, id) => !B[id].fixed && (!B[id].tech || !!s.techs[B[i
 /** why: 'terr' 'tile' 'need' 'unique' 'cost' 'lock' */
 /** 家（集落を除く住居）の数の上限。時代ごとに増える。人口を増やすには、数ではなく改築で質を上げる */
 /** セーブの版。ルールを変えたら上げる（古い「つづき」は出さない） */
-export const SAVE_V = 5;
+export const SAVE_V = 6;
 export const HOME_CAP = [6, 9, 13, 18, 24, 30, 38, 46];
 export const homeCap = (s) => HOME_CAP[Math.min(s.era, HOME_CAP.length - 1)];
 export function homeCount(s) { let n = 0; for (const b of s.b) if (b && !b.part) { const d = B[b.id === 'site' ? b.of : b.id]; if (d && d.housing && !d.fixed) n++; } return n; }
