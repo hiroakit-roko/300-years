@@ -1,5 +1,5 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
-import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP } from './data.js';
+import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, RAID, WAVES, WAVE_KEY, BOSS, FORT, TMP, GATE, CENTER_GUN, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP } from './data.js';
 import { recalc, log, terrR, inTerr, canAfford, season, windOf } from './sim.js';
 
 const rnd = Math.random;
@@ -58,9 +58,11 @@ export function init(s) {
   s.units ||= [];
   s.foes ||= [];
   s.raid ||= { n: 0 };
-  delete s.raid.plan; s.raid.n ||= 0; s.raid.live = !!s.foes.length;
-  s.camps ||= [];
-  s.campIn ??= Math.max(20, CAMP.first - (s.tick || 0));
+  s.raid.n ||= 0; s.raid.live = !!s.foes.length;
+  s.raid.w ??= 0; s.raid.at ??= (s.tick || 0) + RAID.first; s.raid.q ||= [];
+  /* 敵の砦：4つの侵入口に1つずつ。壊しても建て直される（s.camps に常に4件） */
+  if (!s.camps || !s.camps.some((c) => c.fort)) s.camps = (s.gates || []).map((g) => ({ uid: s.uid++, x: g.x, y: g.y, gate: g.k, fort: true, spot: 1, tier: 0, era: 0, hp: FORT.hp[0], max: FORT.hp[0], born: s.tick || 0, gcd: 0 }));
+  if (!s.raid.plan) s.raid.plan = planWave(s, s.raid.w + 1);
   if (!s.units.some((u) => u.type === 'hero')) {
     const h = { uid: s.uid++, type: 'hero', x: s.cx + 0.5, y: s.cy + 1.45, hp: 1 }; s.units.push(h); h.hp = unitMaxHp(s, h);
   }
@@ -212,6 +214,7 @@ function nearestUnseen(s, x0, y0) {
 }
 /** 攻撃の指示：敵（foe の uid）か敵の拠点（camp）を狙わせる。倒すまで追う */
 export function attack(s, uids, target) {
+  if (target.camp && !fortOpen(s, target.camp)) return 0;
   const list = s.units.filter((u) => uids.includes(u.uid) && !u.down);
   for (const u of list) { u.tgt = target.foe != null ? { f: target.foe } : { cx: target.camp.x, cy: target.camp.y }; u.path = null; u.rp = 0; u.post = null; u.pat = null; u.idle = 0; }
   return list.length;
@@ -248,81 +251,86 @@ function field(s, to = -1) {
 // ---------- 敵の拠点 ----------
 // 拠点は領土の外にできて、壊されるまで敵を送り続ける。放っておくほど強くなる（lv）。
 const wealth = (s) => { let a = 0, n = 0; for (const r of RES_KEYS) if (r !== 'know') { a += Math.min(1, s.res[r] / Math.max(1, s.st.store)); n++; } return a / n; };
-export const campMaxHp = (era) => CAMP.hpEra[era] ?? Math.round(CAMP.hp * Math.pow(era + 1, 2.3));
-export const campLv = (s, c) => Math.min(CAMP.maxLv, Math.floor((s.tick - c.born) / CAMP.grow));
-const campCap = (s) => CAMP.max[s.era] + (s.diff === 2 ? 1 : 0);
-function newCamp(s) {
-  const d = field(s);
-  for (let k = 0; k < 80; k++) {
-    const a = rnd() * 6.283, R = terrR(s) + 2.5 + rnd() * (4.5 + (s.claims?.length ? 5 : 0)), x = Math.round(s.cx + Math.cos(a) * R), y = Math.round(s.cy + Math.sin(a) * R);
-    if (x < 1 || y < 1 || x >= s.w - 1 || y >= s.h - 1) continue;
-    const i = y * s.w + x;
-    if (!passable(s, x, y) || s.b[i] || s.terrain[i] === T.WATER || d[i] > 1e8 || inTerr(s, x, y)) continue;
-    if (s.camps.some((c) => Math.hypot(c.x - x, c.y - y) < 6)) continue;
-    const max = campMaxHp(s.era);
-    const c = { uid: s.uid++, x, y, tier: CAMP.tier[s.era], era: s.era, hp: max, max, born: s.tick, cd: s.camps.length || s.raid.n ? CAMP.wave * 0.5 : 8, guard: 0 };
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = (y + dy) * s.w + x + dx; if (s.terrain[j] === T.FOREST && !s.b[j]) { s.terrain[j] = T.GRASS; s.mapVer++; } }   /* 森を切り開いて陣取る */
-    s.camps.push(c);
-    events.push({ t: 'camp', x, y });
-    log(s, '☠️', '敵の拠点ができた', 'bad');
-    return c;
-  }
-  return null;
+/** 波の基準時代：4波ごとに1つ上がる（時代を進めなくても敵は強くなる） */
+export const waveEra = (n) => Math.min(7, Math.floor(n / 4));
+export const fortMaxHp = (b) => Math.round(FORT.hp[b] * TMP.hp[b]);
+export const campMaxHp = fortMaxHp;
+export const campLv = () => 0;
+/** 敵を1体出す。強さは基準時代 b で決まり、いまの時代が b より先なら体力が少し増える（1時代につき+10%、最大+20%） */
+function mkFoe(s, id, x, y, b, o = {}) {
+  const d = FOES[id], K = 1 + 0.1 * b, ahead = 1 + 0.1 * Math.max(0, Math.min(2, s.era - b)), diff = [0.85, 1, 1.15][s.diff] ?? 1;
+  const hp = (o.hp ?? d.hp) * K * TMP.hp[b] * ahead * diff * (o.k || 1);
+  const f = { uid: s.uid++, type: id, camp: -1, x, y, hp, max: hp, ad: (o.dmg ?? d.dmg) * K * TMP.dmg[b], ab: (o.bd ?? d.bd) * K * TMP.bd[b], cd: rnd() + (o.wait || 0), lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 };
+  if (o.boss) f.boss = true; if (o.gate) f.gate = o.gate; if (o.ship) f.ship = true;
+  s.foes.push(f);
+  return f;
 }
-function spawnFoe(s, c, lv, slow) {
-  const kinds = FOES_OF_ERA[s.era];
-  let id = kinds[Math.floor(rnd() * kinds.length)];
-  if (id === 'ram' && (lv < 2 || s.foes.filter((f) => f.type === 'ram').length >= 2)) id = kinds[0];
-  if (!s.raid.n && !lv && s.era === 0) id = kinds[0];   // 最初の拠点は狼だけ
-  const def = FOES[id], k = 1 + lv * CAMP.lvHp + Math.min(6, s.raid.n) * 0.03;
-  s.foes.push({ uid: s.uid++, type: id, camp: c.uid, x: c.x + 0.5 + (rnd() - 0.5) * 0.9, y: c.y + 0.5 + (rnd() - 0.5) * 0.9, hp: def.hp * k, max: def.hp * k, cd: rnd() + (slow || 0), lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 });
+/** n 番目（1始まり）の波の中身を決める。砦を壊された方角は、列が半分になる */
+function planWave(s, n) {
+  const row = WAVES[Math.min(n, WAVES.length) - 1], b = waveEra(n), lists = row[1].split('/'), cols = {}, boss = BOSS[Math.min(n, WAVES.length)];
+  [...row[0]].forEach((g, i) => { cols[g] = [...lists[i]].map((ch) => (ch === 'B' ? (boss ? { id: boss.id, boss: 1 } : { id: 'raider' }) : { id: WAVE_KEY[ch] })); });
+  const sup = s.raid.sup; let cut = 0;
+  if (sup && sup.left > 0) { sup.left--; const c = cols[sup.gate]; if (c) { const keep = Math.ceil(c.length / 2); cut = c.length - keep; cols[sup.gate] = c.slice(0, keep); } }
+  /* 砦の強さも、その波の基準時代に合わせる（残りの体力の割合は保つ） */
+  for (const c of s.camps || []) if (c.fort && c.era !== b) { const k = c.max ? c.hp / c.max : 1; c.era = b; c.max = fortMaxHp(b); c.hp = c.ruin ? 0 : c.max * k; if (c.tier !== CAMP.tier[b]) { c.tier = CAMP.tier[b]; c.uid = s.uid++; } }
+  return { n, b, cols, cut, cutGate: cut ? sup.gate : null };
 }
-function camps(s, dt) {
-  s.campIn -= dt;
-  if (s.campIn <= 0) {
-    if (s.camps.length < campCap(s) && newCamp(s)) s.campIn = CAMP.every[0] + rnd() * (CAMP.every[1] - CAMP.every[0]);
-    else s.campIn = 20;
-  }
-  const diff = [0.7, 1, 1.35][s.diff] ?? 1, rich = wealth(s) > 0.6 ? 1 : 0;
+/** 砦と波を進める */
+function waves(s, dt) {
+  const r = s.raid;
+  if (!r.plan) r.plan = planWave(s, r.w + 1);
+  /* 砦は、近づいた兵を撃つ */
   for (const c of s.camps) {
-    const lv = campLv(s, c), mine = s.foes.filter((f) => f.camp === c.uid).length;
-    c.guard = Math.max(0, c.guard - dt);
-    // 兵が近づくと、守りの敵が飛び出してくる
-    const near = s.units.some((u) => !u.down && Math.hypot(u.x - c.x - 0.5, u.y - c.y - 0.5) <= 3.2);
-    c.alert = near;
-    if (near && c.guard <= 0 && mine < CAMP.alive) { c.guard = CAMP.guardEvery; const n = Math.max(1, Math.round((1 + lv * 0.6 + s.era * 0.25) * diff)); for (let k = 0; k < n; k++) spawnFoe(s, c, lv); events.push({ t: 'wave', x: c.x, y: c.y, n, guard: true }); }
-    c.cd -= dt;
-    if (c.cd > 0) continue;
-    c.cd = CAMP.wave * (0.85 + rnd() * 0.3);
-    const n = Math.min(CAMP.alive - mine, Math.max(1, Math.round((CAMP.squad[0] + lv * CAMP.squad[1] + s.era * CAMP.squad[2] + rich) * diff)));
-    if (n <= 0) continue;
-    for (let k = 0; k < n; k++) spawnFoe(s, c, lv, k * 0.25);
-    events.push({ t: 'wave', x: c.x, y: c.y, n });
+    if (!c.fort || c.ruin) continue;
+    c.gcd = Math.max(0, (c.gcd || 0) - dt);
+    const u = nearest(s.units, c.x + 0.5, c.y + 0.5, FORT.r);
+    c.alert = !!u;
+    if (u && c.gcd <= 0) { c.gcd = FORT.cd; hurtUnit(s, u, FORT.dmg[c.era] * TMP.dmg[c.era]); events.push({ t: 'shot', kind: c.era >= 4 ? 'bullet' : 'arrow', x: c.x + 0.5, y: c.y + 0.5, tx: u.x, ty: u.y, h: 0.5, foe: true }); }
   }
+  /* 列に並んだ敵を、順に出す */
+  for (const q of r.q) q.w -= dt;
+  while (r.q.length && r.q.some((q) => q.w <= 0)) {
+    const k = r.q.findIndex((q) => q.w <= 0), q = r.q.splice(k, 1)[0], g = s.camps.find((c) => c.gate === q.g);
+    if (!g) continue;
+    const bs = q.boss ? BOSS[Math.min(q.n, WAVES.length)] : null;
+    mkFoe(s, q.id, g.x + 0.5 + (rnd() - 0.5) * 0.9, g.y + 0.5 + (rnd() - 0.5) * 0.9, q.b, bs ? { hp: bs.hp, dmg: bs.dmg, bd: bs.bd, boss: true, gate: q.g } : { gate: q.g });
+  }
+  if (s.tick < r.at) return;
+  /* 出撃：予定した砦すべてから、同時に */
+  const p = r.plan || planWave(s, r.w + 1); let n = 0;
+  for (const g in p.cols) p.cols[g].forEach((e, k) => { r.q.push({ g, id: e.id, boss: e.boss, b: p.b, n: p.n, w: k * RAID.gap }); n++; });
+  r.w = p.n; r.at += RAID.every;
+  events.push({ t: 'wave', n, wave: p.n, gates: Object.keys(p.cols).map((g) => s.camps.find((c) => c.gate === g)).filter(Boolean).map((c) => ({ x: c.x, y: c.y })), boss: Object.values(p.cols).some((c) => c.some((e) => e.boss)) });
+  /* 抑えていた波が出おわったら、砦は建て直される */
+  if (r.sup && r.sup.left <= 0) { const c = s.camps.find((q) => q.gate === r.sup.gate); if (c) { c.ruin = false; c.hp = c.max; c.gcd = FORT.cd; events.push({ t: 'fortUp', x: c.x, y: c.y, gate: c.gate }); log(s, '🏴', `${GATE[c.gate].name}の砦が建て直された`, 'bad'); } r.sup = null; }
+  r.plan = planWave(s, r.w + 1);
 }
+/** 砦を攻められるか。壊れている砦と、ほかの砦を抑えているあいだの砦は攻められない */
+export const fortOpen = (s, c) => !!c && !c.ruin && !s.raid.sup;
 function hurtCamp(s, c, dmg) {
-  if (c.dead) return;
+  if (!fortOpen(s, c)) return;
   c.hp -= dmg; c.hit = s.tick;
   if (c.hp > 0) return;
-  c.dead = true;
-  const lv = campLv(s, c), gold = Math.round(CAMP.gold * Math.pow(c.era + 1, 2.2) * (1 + lv * 0.35));
+  c.hp = 0; c.ruin = true;
+  const gold = Math.round(CAMP.gold * Math.pow(c.era + 1, 2.2));
   s.res.gold += gold;
   s.raid.n++; s.raidsWon = (s.raidsWon || 0) + 1;
-  // 拠点を失った敵は逃げ散る
-  for (const f of s.foes) if (f.camp === c.uid) { f.rout = true; }
-  log(s, '🛡️', `敵の拠点を壊した 💰+${gold}`, 'good');
-  events.push({ t: 'campDown', x: c.x, y: c.y, tier: c.tier, gold });
-  s.campIn = Math.max(s.campIn, CAMP.every[0] * 0.6);
+  /* その方角の次の2波は、出てくる敵が半分になる。予告の前なら、次の波から */
+  s.raid.sup = { gate: c.gate, left: FORT.sup };
+  if (s.tick < s.raid.at - RAID.warn) s.raid.plan = planWave(s, s.raid.w + 1);
+  log(s, '🛡️', `${GATE[c.gate].name}の砦を壊した 💰+${gold}（次の${FORT.sup}波は半分）`, 'good');
+  events.push({ t: 'campDown', x: c.x, y: c.y, tier: c.tier, gold, gate: c.gate });
 }
 /** 表示用：それぞれの拠点から集落まで、敵が歩く道すじ（マスの並び） */
 const ROUTES = new WeakMap();
 export function foeRoutes(s) {
   /* 盤面（建物の並び・拠点）が変わったときだけ引き直す。マウスを動かすたびに全マップを計算しない */
-  let sig = s.mapVer * 31; for (const c of s.camps || []) sig = (sig * 33 + c.x * 131 + c.y) | 0; for (let i = 0; i < s.b.length; i++) if (s.b[i]) { const id = s.b[i].id; sig = (sig * 33 + i) | 0; for (let k = 0; k < id.length; k++) sig = (sig * 31 + id.charCodeAt(k)) | 0; }
+  let sig = s.mapVer * 31 + (s.raid?.plan?.n || 0) * 7 + (s.foes?.length ? 3 : 0); for (const c of s.camps || []) sig = (sig * 33 + c.x * 131 + c.y) | 0; for (let i = 0; i < s.b.length; i++) if (s.b[i]) { const id = s.b[i].id; sig = (sig * 33 + i) | 0; for (let k = 0; k < id.length; k++) sig = (sig * 31 + id.charCodeAt(k)) | 0; }
   const c0 = ROUTES.get(s); if (c0 && c0.sig === sig) return c0.out;
   FIELD.delete(s); FIELD2.delete(s);   /* 建てた直後でも、いまの配置で引き直す */
-  const d = field(s), out = [];
+  const d = field(s), out = [], plan = s.raid && s.raid.plan;
   for (const c of s.camps || []) {
+    if (plan && !plan.cols[c.gate] && !s.foes.some((f) => f.gate === c.gate)) continue;   /* 次の波で出る砦と、いま敵が来ている砦だけ */
     let x = c.x, y = c.y;
     for (let k = 0; k < 90 && !(x === s.cx && y === s.cy); k++) {
       let bi = -1, bv = d[y * s.w + x];
@@ -336,14 +344,12 @@ export function foeRoutes(s) {
   ROUTES.set(s, { sig, out });
   return out;
 }
-/** 表示用：拠点と敵の数、集落にいちばん近い拠点 */
+/** 表示用：次の波（番号・残り秒・砦ごとの中身）と、いまいる敵の数 */
 export function raidInfo(s) {
-  const cs = s.camps || [];
-  if (!cs.length && !s.foes?.length) return null;
-  let near = null, bd = 1e9;
-  for (const c of cs) { const d = Math.hypot(c.x - s.cx, c.y - s.cy); if (d < bd) { bd = d; near = c; } }
-  const f = s.foes[0];
-  return { camps: cs, foes: s.foes.length, live: s.foes.length > 0, x: near ? near.x : Math.floor(f.x), y: near ? near.y : Math.floor(f.y), near };
+  const r = s.raid; if (!r || !r.plan) return null;
+  const p = r.plan, left = Math.max(0, Math.ceil(r.at - s.tick));
+  const main = (s.camps || []).find((c) => c.gate === Object.keys(p.cols)[0]) || { x: s.cx, y: s.cy };
+  return { n: p.n, b: p.b, left, warn: left <= RAID.warn, x: main.x, y: main.y, cols: p.cols, cut: p.cut, cutGate: p.cutGate, sup: r.sup || null, camps: s.camps || [], foes: s.foes.length + r.q.length, live: s.foes.length > 0 };
 }
 
 // ---------- 戦い ----------
@@ -525,60 +531,23 @@ function towers(s) {
 }
 
 /** dt 秒ぶん戦いを進める（ゲーム内の秒。1 tick = 1 秒） */
-/** 大侵攻の入り口を二つ決める（集落から歩いて届く、領土の外の地点） */
-function hordeGates(s) {
-  const d = field(s), out = [], a0 = rnd() * 6.283;
-  for (const da of [0, 1.7 + rnd() * 1.4]) {
-    let best = null;
-    for (let k = 0; k < 40 && !best; k++) {
-      const a = a0 + da + (rnd() - 0.5) * (k < 10 ? 0.5 : 1.6), R = terrR(s) + 2.2 + Math.min(4, k * 0.12),   /* 領土のすぐ外：見えるところから来る */ x = Math.round(s.cx + Math.cos(a) * R), y = Math.round(s.cy + Math.sin(a) * R);
-      if (x < 1 || y < 1 || x >= s.w - 1 || y >= s.h - 1) continue;
-      const i = y * s.w + x;
-      if (!passable(s, x, y) || s.b[i] || s.terrain[i] === T.WATER || d[i] > 1e8 || inTerr(s, x, y)) continue;
-      best = { x, y };
-    }
-    if (best) out.push(best);
-  }
-  return out;
-}
-/** 大侵攻（時代の危機）：予告した入り口から大軍を出し、全滅させたか・時間切れかを見る */
-function horde(s) {
-  const c = s.crises && s.crises[0], def = c && CRISES[c.i];
-  if (def && def.horde && !c.from && c.at - s.tick < 90) { c.from = hordeGates(s); if (c.from.length) events.push({ t: 'gates', gates: c.from }); }
-  /* 時空船の組み立て：始めるたびに二方から大軍（段階ごとに増える） */
-  if (s.shipRaid && s.shipRaid.want) {
-    s.shipRaid.want = false;
-    const gates = hordeGates(s), diff = [0.7, 1, 1.35][s.diff] ?? 1, kinds = FOES_OF_ERA[s.era].filter((q) => q !== 'ram'), per = Math.round((SHIP.raid.n + s.shipRaid.stage * SHIP.raid.perStage) * diff);
-    let n = 0;
-    for (const g of gates) for (let k = 0; k < per; k++) { const id = kinds[k % kinds.length], fd = FOES[id]; s.foes.push({ uid: s.uid++, type: id, camp: -1, ship: true, x: g.x + 0.5 + (rnd() - 0.5) * 1.6, y: g.y + 0.5 + (rnd() - 0.5) * 1.6, hp: fd.hp * SHIP.raid.hp, max: fd.hp * SHIP.raid.hp, cd: rnd() + k * 0.3, lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 }); n++; }
-    s.shipRaid.gates = gates; s.shipRaid.until = s.tick + 12;
-    if (n) events.push({ t: 'horde', gates, n, ship: true });
-  }
-  const h = s.horde;
-  if (!h || h.done) return;
-  if (h.want) {
-    h.want = false;
-    const H = def.horde, gates = c.from && c.from.length ? c.from : hordeGates(s), diff = [0.7, 1, 1.35][s.diff] ?? 1, kinds = FOES_OF_ERA[s.era];
-    const per = Math.max(3, Math.round((H.n + s.era * H.perEra) * diff));
-    h.n = 0; h.until = s.tick + H.time; h.gates = gates;
-    for (const g of gates) for (let k = 0; k < per; k++) {
-      const id = k === per - 1 && kinds.includes('ram') ? 'ram' : kinds.filter((q) => q !== 'ram')[k % kinds.filter((q) => q !== 'ram').length], fd = FOES[id];
-      s.foes.push({ uid: s.uid++, type: id, camp: -1, horde: true, x: g.x + 0.5 + (rnd() - 0.5) * 1.6, y: g.y + 0.5 + (rnd() - 0.5) * 1.6, hp: fd.hp * H.hp, max: fd.hp * H.hp, cd: rnd() + k * 0.3, lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 });
-      h.n++;
-    }
-    if (!h.n) { h.done = 'ok'; return; }
-    events.push({ t: 'horde', gates, n: h.n });
-  }
-  h.left = s.foes.filter((f) => f.horde && !f.dead).length;
-  if (!h.left) h.done = 'ok';
-  else if (s.tick >= h.until) { h.done = 'fail'; for (const f of s.foes) if (f.horde) f.rout = true; }
+/** 時空船の組み立て：始めるたびに、二つの砦から大軍が船へ向かう（段階ごとに増える） */
+function shipRaid(s) {
+  if (!s.shipRaid || !s.shipRaid.want) return;
+  s.shipRaid.want = false;
+  const forts = [...s.camps].sort(() => rnd() - 0.5).slice(0, 2), gates = forts.map((c) => ({ x: c.x, y: c.y }));
+  const kinds = FOES_OF_ERA[s.era].filter((q) => q !== 'ram'), per = SHIP.raid.n + s.shipRaid.stage * SHIP.raid.perStage;
+  let n = 0;
+  for (const c of forts) for (let k = 0; k < per; k++) { mkFoe(s, kinds[k % kinds.length], c.x + 0.5 + (rnd() - 0.5) * 1.6, c.y + 0.5 + (rnd() - 0.5) * 1.6, s.era, { k: SHIP.raid.hp, wait: k * 0.3, ship: true, gate: c.gate }); n++; }
+  s.shipRaid.gates = gates; s.shipRaid.until = s.tick + 12;
+  if (n) events.push({ t: 'horde', gates, n, ship: true });
 }
 export function step(s, dt) {
   if (!s.units) init(s);
   s.garT = (s.garT || 0) + dt; if (s.garT >= 1) { s.garT -= 1; garrisons(s); }
   const r = s.raid, hero = s.units.find((u) => u.type === 'hero');
-  camps(s, dt);
-  horde(s);
+  waves(s, dt);
+  shipRaid(s);
   const live = s.foes.some((f) => !f.rout && inTerr(s, Math.floor(f.x), Math.floor(f.y)));   /* 領土に踏み込まれている間が「戦い」 */
   if (live !== !!r.live) { r.live = live; events.push({ t: live ? 'start' : 'end', win: true }); }
 
@@ -599,7 +568,7 @@ export function step(s, dt) {
     // 指示された的：届くまで道をたどって追い、届いたらそれだけを攻める
     let tf = null, tc = null;
     if (u.tgt) {
-      if (u.tgt.f != null) tf = s.foes.find((q) => q.uid === u.tgt.f && !q.dead) || null; else tc = s.camps.find((c) => !c.dead && c.x === u.tgt.cx && c.y === u.tgt.cy) || null;
+      if (u.tgt.f != null) tf = s.foes.find((q) => q.uid === u.tgt.f && !q.dead) || null; else { tc = s.camps.find((c) => c.x === u.tgt.cx && c.y === u.tgt.cy) || null; if (!fortOpen(s, tc)) tc = null; }
       if (!tf && !tc) { u.tgt = null; u.path = null; u.post = [u.x, u.y]; }
       else {
         const gx = tf ? tf.x : tc.x + 0.5, gy = tf ? tf.y : tc.y + 0.5;
@@ -627,7 +596,6 @@ export function step(s, dt) {
     let f = tf || (tc ? null : nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8 + cov)));
     let camp = tc;
     if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 };
-    if (!f) { camp = nearCamp(s, u.x, u.y, Math.max(3, def.r + 0.8 + cov)); if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 }; }
     if (!f) {
       // 平時の見回り：兵は持ち場（最後に止まった場所）のまわりを、ときどき歩いて回る
       if (!calm || u.type === 'hero') { u.pat = null; continue; }
@@ -680,7 +648,7 @@ export function step(s, dt) {
       f.a = Math.atan2(u.x - f.x, u.y - f.y);
       if (d > def.r) { walk(s, f, u.x, u.y, def.sp, dt); continue; }
       f.act = 'attack';
-      if (f.cd <= 0) { f.cd = def.cd; hurtUnit(s, u, def.dmg); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: u.x, ty: u.y, h: def.fly ? 0.3 : 0.12, foe: true }); }
+      if (f.cd <= 0) { f.cd = def.cd; hurtUnit(s, u, f.ad ?? def.dmg); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: u.x, ty: u.y, h: def.fly ? 0.3 : 0.12, foe: true }); }
       continue;
     }
     // 開拓地が近くにあれば、寄り道して壊しにいく（領土を削りにくる）
@@ -689,7 +657,7 @@ export function step(s, dt) {
       if (oc) {
         const px = oc[0] + 0.5, py = oc[1] + 0.5;
         f.a = Math.atan2(px - f.x, py - f.y);
-        if (od <= Math.max(0.95, def.r)) { f.act = 'attack'; if (f.cd <= 0) { f.cd = def.cd; hurtBld(s, oc[1] * s.w + oc[0], def.bd); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true }); } }
+        if (od <= Math.max(0.95, def.r)) { f.act = 'attack'; if (f.cd <= 0) { f.cd = def.cd; hurtBld(s, oc[1] * s.w + oc[0], f.ab ?? def.bd); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true }); } }
         else { const fl = f.fly; f.fly = true; walk(s, f, px, py, def.sp, dt); f.fly = fl; }
         continue;
       } }
@@ -699,7 +667,7 @@ export function step(s, dt) {
       for (let yy = Math.max(0, cy - 3); yy <= Math.min(s.h - 1, cy + 3); yy++) for (let xx = Math.max(0, cx - 3); xx <= Math.min(s.w - 1, cx + 3); xx++) { const q = s.b[yy * s.w + xx]; if (!q || walkOn(B[q.id]) || B[q.id].fixed || B[q.id].part || B[q.id].bridge) continue; const d = Math.hypot(xx + 0.5 - f.x, yy + 0.5 - f.y); if (d < bd2 && (def.fly || clearTo(s, f.x, f.y, xx, yy))) { bd2 = d; bt = yy * s.w + xx; } }
       if (bt >= 0) { const px = (bt % s.w) + 0.5, py = ((bt / s.w) | 0) + 0.5;
         f.a = Math.atan2(px - f.x, py - f.y);
-        if (bd2 <= Math.max(0.95, def.r)) { f.act = 'attack'; if (f.cd <= 0) { f.cd = def.cd; hurtBld(s, bt, def.bd); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true }); } }
+        if (bd2 <= Math.max(0.95, def.r)) { f.act = 'attack'; if (f.cd <= 0) { f.cd = def.cd; hurtBld(s, bt, f.ab ?? def.bd); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true }); } }
         else { const fl = f.fly; f.fly = true; walk(s, f, px, py, def.sp, dt); f.fly = fl; }
         continue; } }
     let tx = toShip ? sci % s.w : s.cx, ty = toShip ? (sci / s.w) | 0 : s.cy;
@@ -726,13 +694,23 @@ export function step(s, dt) {
       f.a = Math.atan2(px - f.x, py - f.y);
       if (f.cd <= 0) {
         f.cd = def.cd;
-        if (atCenter) { const cb = s.b[ti]; if (cb && (cb.hp ?? 1) > 0) { if (cb.hp == null) events.push({ t: 'siege', x: s.cx, y: s.cy }); hurtBld(s, ti, def.bd); } else loot(s, f); }   /* まず集落の守り（HP）を削り、破ってから奪う */
-        else if (!atShip) hurtBld(s, ti, def.bd);   /* 宇宙センターは壊さない：取り囲んで組み立てを止める */
+        if (atCenter) { const cb = s.b[ti]; if (cb && (cb.hp ?? 1) > 0) { if (cb.hp == null) events.push({ t: 'siege', x: s.cx, y: s.cy }); hurtBld(s, ti, f.ab ?? def.bd); } else loot(s, f); }   /* まず集落の守り（HP）を削り、破ってから奪う */
+        else if (!atShip) hurtBld(s, ti, f.ab ?? def.bd);   /* 宇宙センターは壊さない：取り囲んで組み立てを止める */
         events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true });
       }
     } else walk(s, f, px, py, def.sp, dt);
   }
 
+  // 集落の自動射撃：いちばん近い地上の敵を撃つ（操作はいらない。塔とちがって飛ぶ敵は撃てない）
+  if (s.foes.length) {
+    const r = s.raid, gx = s.cx + 0.5, gy = s.cy + 0.5;
+    r.cg = Math.max(0, (r.cg || 0) - dt);
+    if (r.cg <= 0) {
+      let f = null, bd = CENTER_GUN.r;
+      for (const o of s.foes) { if (o.dead || FOES[o.type].fly) continue; const q = Math.hypot(o.x - gx, o.y - gy); if (q < bd) { bd = q; f = o; } }
+      if (f) { r.cg = CENTER_GUN.cd; hurtFoe(s, f, CENTER_GUN.dmg[s.era] * TMP.hp[s.era]); events.push({ t: 'shot', kind: CENTER_GUN.shot[s.era], x: gx, y: gy, tx: f.x, ty: f.y, h: 0.7, center: true }); }
+    }
+  }
   // 塔
   if (s.foes.length) {
     const tw = towers(s), cds = TOWERS.get(s).cd;
@@ -760,6 +738,5 @@ export function step(s, dt) {
   }
   fires(s, dt);
   if (s.foes.some((f) => f.dead)) s.foes = s.foes.filter((f) => !f.dead);
-  if (s.camps.some((c) => c.dead)) { s.camps = s.camps.filter((c) => !c.dead); FIELD.delete(s); FIELD2.delete(s); }
   if (s.units.some((u) => u.dead)) { s.units = s.units.filter((u) => !u.dead); recalc(s); }
 }

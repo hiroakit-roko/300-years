@@ -193,7 +193,7 @@ export class WarView {
     let best = null, bd = 0.75;
     for (const f of s.foes || []) { if (f.dead || !fogVis(s, f.x, f.y)) continue; const d = Math.hypot(f.x - x, f.y - y); if (d < bd) { bd = d; best = { foe: f.uid }; } }
     if (best) return best;
-    for (const c of s.camps || []) if (!c.dead && fogSeen(s, c.x + 0.5, c.y + 0.5) && Math.hypot(c.x + 0.5 - x, c.y + 0.5 - y) < 1) return { camp: c };
+    for (const c of s.camps || []) if (!c.dead && (c.fort || fogSeen(s, c.x + 0.5, c.y + 0.5)) && Math.hypot(c.x + 0.5 - x, c.y + 0.5 - y) < 1) return { camp: c };
     return null;
   }
   /** 移動先の旗を少しの間立てる */
@@ -283,7 +283,7 @@ export class WarView {
       while (this.pinRings.length < Math.min(24, pin.length)) { const r = new THREE.Mesh(this.ringGeo, (this.pinMat ||= new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.95, depthTest: false }))); r.renderOrder = 4; this.g.add(r); this.pinRings.push(r); }
       this.pinRings.forEach((r, k) => { const f = pin[k]; r.visible = !!f; if (f) { r.position.set(f.x + ox, 0.035, f.y + oz); r.scale.setScalar((BIG[f.type] || 1) * (1.25 + Math.sin(this.t * 14 + k) * 0.22)); } }); }
     /* 大侵攻の入り口：予告のあいだ、赤い輪が脈打つ */
-    { const c = s.crises && s.crises[0], gs = (s.horde && s.horde.gates) || (c && c.from) || [];
+    { const r = s.raid, gs = (s.shipRaid && s.tick < s.shipRaid.until && s.shipRaid.gates) || (r && r.plan && r.at - s.tick <= 25 ? Object.keys(r.plan.cols).map((g) => (s.camps || []).find((c) => c.gate === g)).filter(Boolean) : []);   /* 次の波で出る砦：予告のあいだ、赤い輪が脈打つ */
       this.gateRings ||= [];
       while (this.gateRings.length < gs.length) { const r = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.8, depthTest: false })); r.renderOrder = 4; const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.16, 5, 8, 1, true).translate(0, 2.5, 0), new THREE.MeshBasicMaterial({ color: '#ff4a3a', transparent: true, opacity: 0.55, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); beam.renderOrder = 4; r.userData.beam = beam; this.g.add(r, beam); this.gateRings.push(r); }
       this.gateRings.forEach((r, k) => { const g = gs[k]; r.visible = !!g; if (g) { const p = (this.t * 0.9 + k * 0.5) % 1; r.position.set(g.x + 0.5 + ox, 0.06, g.y + 0.5 + oz); r.scale.setScalar(0.6 + p * 1.6); r.material.opacity = 0.9 * (1 - p); r.userData.beam.position.set(g.x + 0.5 + ox, 0, g.y + 0.5 + oz); r.userData.beam.material.opacity = 0.4 + 0.25 * Math.sin(this.t * 6 + k); } r.userData.beam.visible = !!g; }); }
@@ -346,8 +346,8 @@ export class WarView {
       const pulse = 0.5 + 0.5 * Math.sin(this.t * (c.alert || c.cd < 3 ? 9 : 3));
       e.ring.position.set(c.x + 0.5 + ox, 0.03, c.y + 0.5 + oz); e.ring.scale.setScalar(1 + pulse * 0.08); e.ring.material.opacity = 0.45 + 0.4 * pulse;
       e.beam.position.set(c.x + 0.5 + ox, 0, c.y + 0.5 + oz); e.beam.material.opacity = 0.14 + 0.16 * pulse;
-      { const sv = fogSeen(s, c.x + 0.5, c.y + 0.5); e.obj.visible = e.ring.visible = e.beam.visible = sv; e.hid = !sv; }
-      e.obj.userData.setDamage?.(1 - c.hp / c.max); e.obj.userData.setAlert?.(!!c.alert || c.cd < 3);
+      { const sv = c.fort || fogSeen(s, c.x + 0.5, c.y + 0.5); e.obj.visible = sv; e.ring.visible = e.beam.visible = sv && !c.ruin; e.hid = !sv || !!c.ruin; }   /* 砦は霧の中でも見える。壊れているあいだは輪もバーも出さない */
+      e.obj.userData.setDamage?.(c.ruin ? 1 : 1 - c.hp / c.max); e.obj.userData.setAlert?.(!!c.alert || c.cd < 3);
       e.obj.userData.animate?.(this.t);
       e.bar.set(c.x + 0.5 + ox, (e.obj.userData.height || 0.8) * CAMP_SC + 0.25, c.y + 0.5 + oz, c.hp / c.max, !e.hid, 0.9);
       if (c.hp < c.max * 0.6 && Math.random() < dt * 3) this.view.smoke(c.x + 0.5, c.y + 0.5, c.hp < c.max * 0.3);

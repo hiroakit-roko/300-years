@@ -97,18 +97,29 @@ function genMap(seed) {
     const i = (cy + dy) * w + cx + dx;
     if (terrain[i] !== T.GRASS) { terrain[i] = T.GRASS; hgt[i] = clamp(hgt[i], 0.2, 0.8); }
   }
+  // 4つの侵入口：集落の東西南北に敵の砦が建つ。砦から集落まで、軸の上は必ず歩いて通れるようにする
+  const gates = [];
+  for (const [k, dx, dy] of [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]]) {
+    const room = dx ? (dx > 0 ? w - 3 - cx : cx - 2) : (dy > 0 ? h - 3 - cy : cy - 2), dist = Math.max(6, Math.min(dx ? 13 : 12, room));
+    const open = (x, y) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = y * w + x; if (terrain[i] === T.WATER || terrain[i] === T.MOUNTAIN) { terrain[i] = T.GRASS; hgt[i] = 0.5; } };
+    for (let q = 1; q <= dist; q++) open(cx + dx * q, cy + dy * q);
+    const gx = cx + dx * dist, gy = cy + dy * dist;
+    for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) { open(gx + xx, gy + yy); const i = (gy + yy) * w + gx + xx; if (terrain[i] === T.FOREST) terrain[i] = T.GRASS; }
+    gates.push({ k, x: gx, y: gy });
+  }
+  const atGate = (x, y) => gates.some((g) => Math.abs(g.x - x) <= 1 && Math.abs(g.y - y) <= 1);
   // 特殊タイル
   for (let i = 0; i < n; i++) {
     const x = i % w, y = (i / w) | 0, d = Math.hypot(x - cx, y - cy);
-    if (terrain[i] === T.GRASS && d > 2 && m2[i] > 0.7) feat[i] = FEAT.FERTILE;
+    if (terrain[i] === T.GRASS && d > 2 && m2[i] > 0.7 && !atGate(x, y)) feat[i] = FEAT.FERTILE;
     if (terrain[i] === T.MOUNTAIN && r() < 0.22) feat[i] = FEAT.ORE;
   }
   let ruins = 0, guard = 0;
   while (ruins < 9 && guard++ < 4000) {
     const i = Math.floor(r() * n), x = i % w, y = (i / w) | 0, d = Math.hypot(x - cx, y - cy);
-    if (terrain[i] === T.GRASS && feat[i] === 0 && d > 5 + ruins * 1.6 && d < 9 + ruins * 2.2) { feat[i] = FEAT.RUINS; ruins++; }
+    if (terrain[i] === T.GRASS && feat[i] === 0 && !atGate(x, y) && d > 5 + ruins * 1.6 && d < 9 + ruins * 2.2) { feat[i] = FEAT.RUINS; ruins++; }
   }
-  return { w, h, terrain, feat, hgt, cx, cy };
+  return { w, h, terrain, feat, hgt, cx, cy, gates };
 }
 
 // ---------- 効果（fx）の合成 ----------
@@ -166,7 +177,7 @@ export function newGame(opt = {}) {
   const leader = LEADERS[opt.leader] ? opt.leader : 'chief';
   const s = {
     v: SAVE_V, seed, diff: opt.diff ?? 1, leader,
-    w: m.w, h: m.h, terrain: m.terrain, feat: m.feat, hgt: m.hgt, cx: m.cx, cy: m.cy,
+    w: m.w, h: m.h, terrain: m.terrain, feat: m.feat, hgt: m.hgt, cx: m.cx, cy: m.cy, gates: m.gates,
     b: new Array(m.w * m.h).fill(null), mapVer: 0,
     res: { food: 60, wood: 50, stone: 10, gold: 0, know: 8 },
     rate: { food: 0, wood: 0, stone: 0, gold: 0, know: 0 },
@@ -738,7 +749,7 @@ export const unlocked = (s, id) => !B[id].fixed && (!B[id].tech || !!s.techs[B[i
 /** why: 'terr' 'tile' 'need' 'unique' 'cost' 'lock' */
 /** 家（集落を除く住居）の数の上限。時代ごとに増える。人口を増やすには、数ではなく改築で質を上げる */
 /** セーブの版。ルールを変えたら上げる（古い「つづき」は出さない） */
-export const SAVE_V = 4;
+export const SAVE_V = 5;
 export const HOME_CAP = [6, 9, 13, 18, 24, 30, 38, 46];
 export const homeCap = (s) => HOME_CAP[Math.min(s.era, HOME_CAP.length - 1)];
 export function homeCount(s) { let n = 0; for (const b of s.b) if (b && !b.part) { const d = B[b.id === 'site' ? b.of : b.id]; if (d && d.housing && !d.fixed) n++; } return n; }
@@ -748,7 +759,7 @@ export function canPlace(s, id, x, y) {
   if (x < 0 || y < 0 || x >= s.w || y >= s.h) return { ok: false, why: 'tile' };
   const i = y * s.w + x, t = s.terrain[i];
   if (!inTerr(s, x, y)) return { ok: false, why: 'terr' };
-  if ((s.camps || []).some((c) => c.x === x && c.y === y)) return { ok: false, why: 'tile' };
+  if ((s.gates || []).some((g) => Math.hypot(g.x - x, g.y - y) <= 2.01)) return { ok: false, why: 'gate' };   /* 敵の砦のまわりには建てられない */
   if (s.b[i] || (def.water ? t !== T.WATER : t === T.WATER) || t === T.MOUNTAIN || s.feat[i] === FEAT.RUINS) return { ok: false, why: 'tile' };
   if (def.claim && (s.st.counts[id] || 0) >= outpostCap(s)) return { ok: false, why: 'unique' };
   if ((def.unique && s.st.counts[id]) || (def.max && (s.st.counts[id] || 0) >= def.max)) return { ok: false, why: 'unique' };

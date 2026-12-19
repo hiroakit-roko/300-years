@@ -567,3 +567,14 @@ body.cine #dis { display: none; }
 .eb .es.fut { opacity: 0.45; }
 .eb i { font-style: normal; color: var(--dim); }
 .eb b { margin-left: 10px; color: #9fd0ff; font-variant-numeric: tabular-nums; }
+
+/* 波の予告：方角ごとの中身 */
+#raid { flex-wrap: wrap; justify-content: center; row-gap: 2px; }
+#raid .wg { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 8px; background: rgba(0,0,0,0.28); }
+#raid .wg b { color: #ffb3b3; font-size: 12px; }
+#raid .wg.cut { opacity: 0.6; outline: 1px dashed #ffb3b3; }
+#raid .now { color: #ffd6d6; }
+#raid.soon { border-color: #ffd166; box-shadow: 0 0 10px #ffd16688; }
+@media (max-width: 720px) { #raid { white-space: normal; } }
+#raid .wg { white-space: nowrap; }
+@media (max-width: 720px) { #raid { max-width: calc(100vw - 20px); } }

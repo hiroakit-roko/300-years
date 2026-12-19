@@ -1,6 +1,6 @@
 // UIとゲームループ
 import * as S from './sim.js';
-import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS } from './data.js';
+import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, TMP } from './data.js';
 import * as Bt from './battle.js';
 import * as Fog from './fog.js';
 import * as Dz from './disaster.js';
@@ -106,6 +106,7 @@ function defChips(def) {
   if (def.power) out.push(`⚡${def.power > 0 ? '+' : ''}${def.power}|${def.power > 0 ? '電力を生む。範囲内の建物に届く' : '電力を使う。届かないと働かない'}`);
   if (def.pollution) out.push(`☁️${def.pollution > 0 ? '+' : ''}${def.pollution}|${def.pollution > 0 ? '汚染を出す。風下の家や畑の効率と幸福が下がる' : '汚染を減らす'}`);
   if (def.store) out.push(`📦+${fmt(def.store)}|資源をためておける上限が増える`);
+  if (def.gun) out.push(`🎯${CENTER_GUN.r}|自動で撃つ射程（マス）。飛ぶ敵は撃てない`, `💥${Math.round(CENTER_GUN.dmg[s.era] * TMP.hp[s.era] / CENTER_GUN.cd)}/秒|近づいた地上の敵に与える傷（1 秒あたり）。時代が進むと強くなる`);
   if (def.tw) out.push(`🎯${def.tw.r}|射程（マス）。山のとなりで伸び、森で縮む`, `💥${Math.round(def.tw.dmg / def.tw.cd)}/秒|敵に与える傷（1 秒あたり）`);
   if (def.hp && !def.road) out.push(`❤️${fmt(def.hp)}|耐久。敵に攻められて 0 になると壊れる`);
   for (const r in def.keep || {}) out.push(`${RES[r].icon}-${def.keep[r]}|維持費。建っているあいだ${RES[r].name}が減り続ける`);
@@ -180,14 +181,16 @@ function renderTop() {
 // ---------- 侵攻・兵 ----------
 let selU = [];
 let selE = null;   /* 選んだ敵 { foe: uid } か敵の拠点 { camp: uid } */
+/** 波の列を「👑1 🪵1 👹2」の形にまとめる */
+const colIcons = (list) => { const n = {}; for (const e of list) { const k = e.boss ? '👑' : FOES[e.id].icon; n[k] = (n[k] || 0) + 1; } return Object.entries(n).map(([ic, c]) => ic + (c > 1 ? c : '')).join(''); };
 function renderRaid() {
   const r = Bt.raidInfo(s), el = $('#raid');
   el.hidden = !r;
   if (!r) return;
-  el.classList.toggle('live', r.live);
+  el.classList.toggle('live', r.live); el.classList.toggle('soon', r.warn && !r.live);
   el.dataset.tip = 'raid';
-  const kinds = [...new Set(s.foes.map((f) => f.type))].slice(0, 3).map((k) => FOES[k].icon).join('');
-  setHTML(el, `<span class="ic">${r.camps.length ? '☠️' : '⚔️'}</span>${r.camps.length ? `<b>×${r.camps.length}</b>` : ''}${r.near ? `<span class="hpbar"><i style="width:${Math.round(100 * r.near.hp / r.near.max)}%"></i></span><span>${'▲'.repeat(Math.min(3, Math.ceil(Bt.campLv(s, r.near) / 2)))}</span>` : ''}${r.foes ? `<span>${kinds}×${r.foes}</span>` : ''}`);
+  const cols = Object.keys(r.cols).map((g) => `<span class="wg${r.cutGate === g ? ' cut' : ''}"><b>${GATE[g].name}</b>${colIcons(r.cols[g])}</span>`).join('');
+  setHTML(el, `<span class="ic">⚔️</span><b>${r.n}</b><span class="left">⏳${r.left}</span>${cols}${s.foes.length ? `<span class="now">👹×${s.foes.length}</span>` : ''}`);
 }
 let burnArm = null;   /* 寿命で払う確認中の技術 */
 /** 残りの年が減ったことを、上の帯で見せる */
@@ -206,10 +209,10 @@ function renderArmy() {
     const f = selE.foe != null ? s.foes.find((q) => q.uid === selE.foe && !q.dead) : null, c = selE.camp != null ? s.camps.find((q) => q.uid === selE.camp && !q.dead) : null;
     if (!f && !c) selE = null;
     else {
-      const d = f ? FOES[f.type] : null, hp = Math.max(0, f ? f.hp : c.hp), max = f ? f.max : (c.max || Bt.campMaxHp(s.era)), k = hp / Math.max(1, max);
-      const chips = f ? [`❤️${fmt(hp)}/${fmt(max)}`, `⚔️${fmt(d.dmg)}`, d.r > 1 ? `🎯${d.r.toFixed(1)}` : '🗡️近接', `🏚️${fmt(d.bd)}`, `👟${d.sp.toFixed(1)}`] : [`❤️${fmt(hp)}/${fmt(max)}`, `⭐${Bt.campLv(s, c)}`, `👹${s.foes.filter((q) => q.camp === c.uid && !q.dead).length}`];
+      const d = f ? FOES[f.type] : null, hp = Math.max(0, f ? f.hp : c.hp), max = f ? f.max : c.max, k = hp / Math.max(1, max), kd = f ? FOE_KIND[f.boss ? 'boss' : d.kind] : null;
+      const chips = f ? [`${kd.icon}${kd.name}|${kd.tip}`, `❤️${fmt(hp)}/${fmt(max)}|体力`, `⚔️${fmt(f.ad ?? d.dmg)}|兵への1回の威力`, d.r > 1 ? `🎯${d.r.toFixed(1)}|離れて撃つ。届く距離（マス）` : '🗡️近接|となりまで来て殴る', `🏚️${fmt(f.ab ?? d.bd)}|建物への1回の威力`, `👟${d.sp.toFixed(1)}|歩く速さ（マス/秒）`] : [`❤️${fmt(hp)}/${fmt(max)}|砦の体力`, `🏹${fmt(FORT.dmg[c.era])}|近づいた兵を撃つ（射程 ${FORT.r} マス）`, c.ruin ? '🏚️ 壊れている|次の波が出おわると建て直される' : s.raid.sup ? '🔒 いまは壊せない|ほかの砦を抑えているあいだは、同時に壊せない' : `⚔️ 壊すと次の${FORT.sup}波は半分|兵を選んで右クリック（タップ）で攻める。壊すと、この方角から出る敵が次の${FORT.sup}波のあいだ半分になる。そのあと建て直される`];
       el.hidden = false;
-      setHTML(el, `<div class="pt foe">${f ? d.icon : '🏴'}</div><div class="bd"><div class="hd"><b>${f ? d.name : '敵の拠点'}</b></div><div class="eff"><i style="width:${Math.round(k * 100)}%" class="low"></i></div><div class="ks">${chips.map((x) => `<span class="k">${x}</span>`).join('')}</div></div><div class="acts"><button class="ibtn sm x" data-unit="none">✕</button></div>`);
+      setHTML(el, `<div class="pt foe">${f ? d.icon : '🏴'}</div><div class="bd"><div class="hd"><b>${f ? (f.boss ? '隊長（' + d.name + '）' : d.name) : GATE[c.gate].name + 'の砦'}</b></div><div class="eff"><i style="width:${Math.round(k * 100)}%" class="low"></i></div><div class="ks">${chipsHTML(chips)}</div></div><div class="acts"><button class="ibtn sm x" data-unit="none">✕</button></div>`);
       document.body.classList.add('unitOpen');
       return;
     }
@@ -245,6 +248,7 @@ function selectUnits(uids, add) {
 const heroSel = () => !!s && s.units.some((u) => u.type === 'hero' && selU.includes(u.uid));
 function moveUnits(pt) {
   const en = view.war.pickEnemy(s, pt.x, pt.y);
+  if (en && en.camp && !Bt.fortOpen(s, en.camp)) { S.log(s, '🔒', en.camp.ruin ? 'この砦は壊れている' : 'ほかの砦を抑えているあいだは、同時に壊せない', 'bad'); sfx.deny?.(); return; }
   if (en) { if (Bt.attack(s, selU, en)) { if (!sfx.play('order_attack', { vol: 0.5, gap: 0.5, rev: 0.15 })) sfx.move(); voice.say(heroSel() ? 'hero_attack' : 'army_attack'); } return; }
   if (!Bt.order(s, selU, pt.x, pt.y)) return;
   view.war.flag(pt.x, pt.y, view.ox, view.oz);
@@ -549,7 +553,8 @@ function warEvents() {
     else if (e.t === 'blast') view.burst(Math.floor(e.x), Math.floor(e.y), 10, '#ffb060');
     else if (e.t === 'raze') { razed = true; if (!B[e.id]?.road && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
-    else if (e.t === 'wave') { if (!e.guard) sfx.horn(); }
+    else if (e.t === 'wave') { sfx.horn(); if (e.boss) sfx.play('drums', { vol: 0.7, rev: 0.4 }); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); }
+    else if (e.t === 'fortUp') { sfx.campSpawn(); view.burst(e.x, e.y, 14, '#ff6a5a'); }
     else if (e.t === 'gates') { tell('horde'); sfx.warn(); sfx.play('firebell', { vol: 0.7, rev: 0.4 }); setTimeout(() => sfx.play('drums', { vol: 0.55, rate: 0.9, rev: 0.4 }), 500); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 5, 2); }
     else if (e.t === 'horde') { if (e.ship) tell('shipraid'); sfx.horn(); sfx.play('drums', { vol: 0.85, rev: 0.45 }); setTimeout(() => sfx.play('drums', { vol: 0.7, rate: 1.08, rev: 0.45 }), 1900); setTimeout(() => sfx.horn(), 700); view.shake?.(0.5); for (const g of e.gates) view.burst(g.x, g.y, 30, '#ff3b3b'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 6, 3); }
     else if (e.t === 'exploreEnd') { S.log(s, '🧭', e.why === 'hurt' ? '傷ついたので探索をやめて戻る' : '歩いて行ける場所はすべて見た', e.why === 'hurt' ? 'bad' : 'good'); renderArmy(); }
@@ -647,7 +652,7 @@ function renderInfo() {
   el.hidden = !b;
   document.body.classList.toggle('infoOpen', !!b);
   // 選んだ塔の射程を地面に出す（建設中のプレビューが優先）
-  if (!hoverRange) { if (b && B[b.id].well) view.showRange(sel.x, sel.y, Bt.WELL_R + 0.5, true); else if (b && b.id === 'campfire') view.showRange(sel.x, sel.y, Dz.WARM_R + 0.5, true); else if (b && B[b.id].power > 0) view.showRange(sel.x, sel.y, S.GRID_R, true); else if (b && B[b.id].tw) { const tr = Bt.towerRange(s, B[b.id], sel.x, sel.y); view.showRange(sel.x, sel.y, tr.r, tr.r >= B[b.id].tw.r); } else view.showRange(0, 0, null); }
+  if (!hoverRange) { if (b && B[b.id].gun) view.showRange(s.cx, s.cy, CENTER_GUN.r, true); else if (b && B[b.id].well) view.showRange(sel.x, sel.y, Bt.WELL_R + 0.5, true); else if (b && b.id === 'campfire') view.showRange(sel.x, sel.y, Dz.WARM_R + 0.5, true); else if (b && B[b.id].power > 0) view.showRange(sel.x, sel.y, S.GRID_R, true); else if (b && B[b.id].tw) { const tr = Bt.towerRange(s, B[b.id], sel.x, sel.y); view.showRange(sel.x, sel.y, tr.r, tr.r >= B[b.id].tw.r); } else view.showRange(0, 0, null); }
   if (!b) { sel = null; return; }
   const d = B[b.id], out = S.outputOf(s, b), up = S.upgradeInfo(s, sel.x, sel.y);
   const chips = [];
@@ -874,7 +879,7 @@ const TUT = [
   { text: '働き手が足りないときは、分野ごとに ⏸停止 / ▶通常 / ⏩残業 を切り替えて人手を回せる。', go: () => (cat !== 'food' ? '#cats [data-cat="food"]' : '#work') },
   { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、石切り場や工場があると減る。水辺や森の隣も好まれる。建てる前に枠と ▲▼ で確認できる。', go: () => null },
   { text: 'これが主人公。押して選び、地面をクリック（右クリックでも可）で歩かせよう。' + (matchMedia('(pointer: coarse)').matches ? '⚔️ を押すと兵をまとめて選べる。' : '兵は左ドラッグで囲んでまとめて選べる。') + '主人公はいつも部族の護衛を連れていて、一緒に戦う。見えるのは領土と部隊のまわりだけで、歩かせると黒い場所が晴れていく。', go: () => '#army [data-unit="hero"]', done: () => s.units.some((u) => u.type === 'hero' && u.path && u.path.length) },
-  { text: '領土の外に ☠️ 敵の拠点ができ、壊すまで敵を送り続ける。放っておくと人をさらわれて滅びる。🛡️ の見張り台や柵で守り、主人公の部隊を選び、敵や拠点を' + (matchMedia('(pointer: coarse)').matches ? 'タップ' : '右クリック') + 'して攻撃する。拠点は探して見つけるまで見えない。主人公の部隊だけでは守りきれないので、⚔️ から兵の小屋を建てよう。小屋1つに兵が1体つき、倒れても小屋から戻る。建物と兵には 👷 働き手が要る。', go: () => (cat !== 'army' ? '#cats [data-cat="army"]' : null) },
+  { text: '東西南北に 🏴 敵の砦があり、1分ごとに2か所以上から同時に敵が出る。上の ⚔️ の帯に、次の波の番号・残り秒・どの方角から何が来るかが出る。🛡️ の見張り台や柵で守り、⚔️ から兵の小屋を建てよう。小屋1つに兵が1体つき、倒れても小屋から戻る。兵を選んで砦を' + (matchMedia('(pointer: coarse)').matches ? 'タップ' : '右クリック') + 'すると攻め、壊すとその方角の次の2波は敵が半分になる。', go: () => (cat !== 'army' ? '#cats [data-cat="army"]' : null) },
   { text: '🛣️ の道で集落とつないだ建物は産出・収容が増える（近いほど大きく、最大+20%）。道ぞいの敷地へは職人も速く着く。資源には上限があり、あふれた分は捨てられるので、使い切るか貯蔵庫を建てよう。数字にカーソルを合わせると説明が出る。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '災害は置き場所で被害が変わる。青い枠のマスは洪水で浸かる（🧱 堤防のとなりは浸からない）。井戸の届かない家は疫病がうつる。森は竜巻を弱める。🚩 開拓地を端に建てると領土が広がる。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '建物をクリックすると改築や撤去ができる。あとは自由に。300年のうちに時空船を飛ばせば帰れる。', go: () => null, last: true },
@@ -991,7 +996,7 @@ function onTile(x, y) {
   renderInfo();
 }
 
-const whyText = (c, id) => ({ homecap: `🏠 ${S.homeCount(s)}/${S.homeCap(s)} 家はこの時代の上限。⬆ 改築で住める人数を増やす`, terr: '🚩 領土の外', tile: '🚫 ここには建てられない', unique: '✔ もう建っている（数の上限）', lock: '🔒 まだ研究していない', need: `📍${TERRAIN_ICON[B[id].need]} この地形のとなりにしか置けない`, work: '👷✖ 働き手が足りない', cost: Object.keys(S.costOf(s, id)).filter((k) => s.res[k] < S.costOf(s, id)[k]).map((k) => `${RES[k].icon}✖`).join(' ') + ' 資源が足りない' }[c.why]);
+const whyText = (c, id) => ({ homecap: `🏠 ${S.homeCount(s)}/${S.homeCap(s)} 家はこの時代の上限。⬆ 改築で住める人数を増やす`, terr: '🚩 領土の外', tile: '🚫 ここには建てられない', gate: '🏴 敵の砦のまわりには建てられない', unique: '✔ もう建っている（数の上限）', lock: '🔒 まだ研究していない', need: `📍${TERRAIN_ICON[B[id].need]} この地形のとなりにしか置けない`, work: '👷✖ 働き手が足りない', cost: Object.keys(S.costOf(s, id)).filter((k) => s.res[k] < S.costOf(s, id)[k]).map((k) => `${RES[k].icon}✖`).join(' ') + ' 資源が足りない' }[c.why]);
 let tipTimer = 0;
 function flashTip(txt, x, y) {
   const tip = $('#tip'), p = view.project(x, y, 0.5);
@@ -1374,7 +1379,8 @@ function hintText(key) {
   if (key.startsWith('role:')) { const R = ROLE[key.slice(5)]; return `<b>${R.icon} ${R.name}</b><p>${{ melee: '受ける傷が 3/4 になる。前に立たせて、後ろの兵を守る。', ranged: '離れて撃つ。壁・門のとなりに立つと物陰から撃てる（🧱）：射程 +1、受ける傷が 6 割になる。山のとなりに立つと高台から撃てる（⛰️）：射程 +1。', mounted: '飛び道具を使う敵に 1.6 倍の傷を与える。', siege: '敵の拠点に 2.5 倍。当たったまわりの敵にも半分の傷。' }[key.slice(5)]}</p>`; }
   if (key === 'hero') return `<b>🧑‍🔬 主人公</b><p>${UNITS.hero.tip}</p><p>押すと選択（H キー）。</p>`;
   if (key === 'army') return `<b>⚔️ 兵</b><p>${TIPS.army}</p><p>押すと全員を選択（G キー）。</p>`;
-if (key === 'raid') return '<b>☠️ 敵の拠点</b><p>壊すまで敵を送り続ける。放っておくほど強くなる（▲）。兵と主人公を送って壊すと金が手に入る。</p><p>敵は壁を避けてすき間や道を通り、ふさがれると壊しにくる。家を壊されると住民を失い、集落に取りつかれると資源と人をさらわれる。</p><p>押すと拠点を映す。</p>';
+if (key === 'raid') { const r = Bt.raidInfo(s); if (!r) return ''; const word = (list) => { const n = {}; for (const e of list) { const k = e.boss ? '隊長' : FOES[e.id].name; n[k] = (n[k] || 0) + 1; } return Object.entries(n).map(([k, c]) => `${k}${c}`).join('、'); }; const kinds = new Set(); for (const g in r.cols) for (const e of r.cols[g]) kinds.add(e.boss ? 'boss' : FOES[e.id].kind);
+    return `<b>⚔️ 第${r.n}波　あと${r.left}秒</b><p>1分ごとに、東西南北の敵の砦のうち2〜4か所から同時に敵が出る。4波ごとに敵は強くなる。</p>` + Object.keys(r.cols).map((g) => `<p><b>${GATE[g].name}</b>から：${word(r.cols[g])}${r.cutGate === g ? '（砦を壊したので半分）' : ''}</p>`).join('') + [...kinds].map((k) => `<p>${FOE_KIND[k].icon} <b>${FOE_KIND[k].name}</b>：${FOE_KIND[k].tip}</p>`).join('') + '<p>兵を選んで砦を右クリック（タップ）すると攻める。壊すと、その方角の次の2波は敵が半分になる。押すと主攻の砦を映す。</p>'; }
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。近いほど効く：道を 6 マス歩くまでは産出・収容 +20%、遠くなるほど減って 20 マスより先は +5%。</p><p>道につながった 🏪 市場・貯蔵庫は中継点になり、そこから数え直す。</p>';
   if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
   if (key === 'slab') return '<b>🖼️ 石板のそば</b><p>主人公が描き残した石板。12年で花、40年で屋根がつく。近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）。建物を上に建てると失われる。</p>';

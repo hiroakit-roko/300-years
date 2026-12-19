@@ -185,22 +185,52 @@ export const UNIT_OF_ERA = ['warrior', 'spearman', 'knight', 'musketeer', 'muske
 export const UNIT_CAP = {};   /* 雇う仕組みは廃止。兵は兵の小屋（gar）から出る */
 /** 兵の小屋の兵が倒れてから、戻るまでの秒数 */
 export const GAR_RESPAWN = 30;
-// 敵。bd: 建物への威力 / fly: 壁を無視して飛ぶ
+// 敵（基礎値）。kind: 種別 / dmg: 兵への威力 / bd: 建物への威力 / fly: 壁と地形を越える
+// 実際の強さは、波の基準時代 b で決まる（battle.js の mkFoe：基礎値 × (1+0.1b) × TMP）
 export const FOES = {
-  wolf: { name: '狼', icon: '🐺', hp: 22, dmg: 4, bd: 3, r: 0.5, cd: 0.8, sp: 1.3 },
-  raider: { name: '蛮族', icon: '👹', hp: 38, dmg: 6, bd: 8, r: 0.5, cd: 0.9, sp: 0.9 },
-  raider_spear: { name: '襲撃兵', icon: '🗡️', hp: 100, dmg: 13, bd: 16, r: 0.6, cd: 0.9, sp: 0.9 },
-  horseman: { name: '騎馬賊', icon: '🏇', hp: 240, dmg: 30, bd: 30, r: 0.6, cd: 0.8, sp: 1.7 },
-  ram: { name: '破城槌', icon: '🪵', hp: 900, dmg: 5, bd: 220, r: 0.7, cd: 1.6, sp: 0.6 },
-  brigand: { name: '山賊', icon: '🏴‍☠️', hp: 400, dmg: 46, bd: 90, r: 2, cd: 1.4, sp: 1, shot: 'bullet' },
-  rebel: { name: '武装兵', icon: '🚀', hp: 700, dmg: 70, bd: 300, r: 2.4, cd: 1.5, sp: 1.1, shot: 'rocket' },
-  armored: { name: '装甲車', icon: '🚙', hp: 1900, dmg: 75, bd: 500, r: 2.6, cd: 0.6, sp: 1.6, shot: 'bullet' },
-  drone: { name: 'ドローン', icon: '🛸', hp: 1800, dmg: 150, bd: 700, r: 2.2, cd: 0.7, sp: 2, shot: 'bullet', fly: true },
-  warmech: { name: '機動兵器', icon: '👾', hp: 10000, dmg: 600, bd: 2500, r: 3, cd: 1.1, sp: 1.1, shot: 'laser' },
+  wolf: { name: '狼', icon: '🐺', kind: 'swarm', hp: 20, dmg: 4, bd: 4, r: 0.55, cd: 1, sp: 1.2 },
+  raider: { name: '蛮族', icon: '👹', kind: 'swarm', hp: 24, dmg: 5, bd: 6, r: 0.55, cd: 1, sp: 0.95 },
+  raider_spear: { name: '襲撃兵', icon: '🗡️', kind: 'heavy', hp: 55, dmg: 7, bd: 9, r: 0.65, cd: 1, sp: 0.85 },
+  horseman: { name: '騎馬賊', icon: '🏇', kind: 'fast', hp: 34, dmg: 5, bd: 7, r: 0.6, cd: 0.8, sp: 1.75 },
+  ram: { name: '破城槌', icon: '🪵', kind: 'siege', hp: 85, dmg: 3, bd: 42, r: 0.8, cd: 1.5, sp: 0.65 },
+  brigand: { name: '山賊', icon: '🏴‍☠️', kind: 'swarm', hp: 32, dmg: 7, bd: 7, r: 1.8, cd: 1.2, sp: 1, shot: 'bullet' },
+  rebel: { name: '武装兵', icon: '🚀', kind: 'siege', hp: 95, dmg: 8, bd: 34, r: 2.2, cd: 1.4, sp: 0.85, shot: 'rocket' },
+  armored: { name: '装甲車', icon: '🚙', kind: 'heavy', hp: 100, dmg: 10, bd: 14, r: 1.4, cd: 1.1, sp: 1.05, shot: 'bullet' },
+  drone: { name: 'ドローン', icon: '🛸', kind: 'air', hp: 48, dmg: 4, bd: 9, r: 1.2, cd: 1, sp: 1.4, shot: 'bullet', fly: true },
+  warmech: { name: '機動兵器', icon: '👾', kind: 'boss', hp: 320, dmg: 16, bd: 28, r: 1.6, cd: 1.2, sp: 0.85, shot: 'laser' },
+};
+export const FOE_KIND = {
+  swarm: { icon: '👥', name: '群れ', tip: '数で押してくる。近い建物から襲う。範囲攻撃と連射が効く。' },
+  heavy: { icon: '🛡️', name: '重装', tip: '硬い。矢と銃弾が効きにくい。石の塔や弩で貫く。' },
+  fast: { icon: '💨', name: '高速', tip: '足が速く、守りの薄いところを抜ける。近接の兵で足を止める。' },
+  siege: { icon: '🪓', name: '攻城', tip: '壁と塔を壊しにくる。近づく前に集中して倒す。' },
+  air: { icon: '🪽', name: '飛行', tip: '壁も地形も越えて飛んでくる。' },
+  boss: { icon: '👑', name: '隊長', tip: '体力がとても多い。集落へまっすぐ向かう。' },
 };
 export const FOES_OF_ERA = [['wolf', 'raider'], ['raider', 'raider_spear'], ['raider_spear', 'horseman', 'ram'], ['horseman', 'brigand', 'ram'], ['brigand', 'brigand', 'ram'], ['rebel', 'armored'], ['armored', 'drone'], ['drone', 'warmech']];
-// 侵攻の間隔（秒）と、最初の侵攻まで
-export const RAID = { first: 170, every: [150, 210], warn: 45 };
+// ---- 波：1分ごとに、4つの砦（北N・東E・南S・西W）のうち2〜4か所から同時に出る ----
+// first: 最初の波まで / every: 間隔 / warn: 何秒前から強く予告するか / gap: 同じ列の敵が出る間隔
+export const RAID = { first: 60, every: 60, warn: 25, gap: 0.65 };
+export const WAVE_KEY = { w: 'wolf', r: 'raider', s: 'raider_spear', h: 'horseman', m: 'ram', b: 'brigand', u: 'rebel', a: 'armored', d: 'drone', X: 'warmech' };
+/** 節目の波（4の倍数）に1体まじる隊長（B）。模型は id のものを使い、強さはここの値 */
+export const BOSS = { 4: { id: 'raider', hp: 65, dmg: 6, bd: 8 }, 8: { id: 'raider_spear', hp: 95, dmg: 8, bd: 10 }, 12: { id: 'horseman', hp: 140, dmg: 10, bd: 14 }, 16: { id: 'brigand', hp: 180, dmg: 12, bd: 18 }, 20: { id: 'armored', hp: 230, dmg: 14, bd: 22 }, 24: { id: 'armored', hp: 270, dmg: 15, bd: 25 }, 28: { id: 'warmech', hp: 320, dmg: 16, bd: 28 } };
+/** 波の予定表：[出る砦, 砦ごとの列（/ 区切り。先頭が主攻）]。n 番目の波の基準時代は b = min(7, floor(n/4)) */
+export const WAVES = [
+  ['NS', 'ww/rr'], ['EW', 'rww/rr'], ['NE', 'rrr/rww'], ['SW', 'Bsw/rrr'], ['NW', 'sw/hrr'], ['ES', 'hrr/srr'], ['NS', 'srr/srr'],
+  ['EW', 'Bmrr/srr'], ['NE', 'shrr/srr'], ['SW', 'mrr/shrr'], ['ENS', 'mrr/hrr/srr'], ['NEW', 'Bmbrw/bbbr/shrr'], ['ESW', 'sshh/bbbr/mbrw'],
+  ['SWN', 'mbbrr/shrr/bbrhhw'], ['WNE', 'sshh/mbbrr/srbbbr'], ['NES', 'Bmbbrr/ubbhh/abbbr'], ['ESW', 'bbrhhw/srbbbr/abbbr'], ['SWN', 'ubbhh/abbbr/mbbrr'],
+  ['WNE', 'ubbhh/arbbhhw/aubbrr'], ['NES', 'Babbbr/ubbhh/uhhbbd'], ['ESW', 'arbbhhw/aubbrr/abbdd'], ['SWNE', 'abbbr/ubbhh/bbrhhw/srbbbr'],
+  ['WNES', 'aubbrr/arbbhhw/uhhbbd/abbbr'], ['NESW', 'Babbdd/aubbrr/abbbr/ubbhh'], ['ESWN', 'dddhbb/arbbhhw/aubbrr/uhhbbd'], ['SWNE', 'aahbbd/dddhbb/uhhbbd/aubbrr'],
+  ['WNES', 'aahbbd/arbbhhw/auhhbbd/auddhbb'], ['NESW', 'Baabbbrrh/aahbbd/auubbd/dddhbb'], ['ESWN', 'abr/auddhbb/auhhbbd/aauhbbr'], ['SWNE', 'auubbd/aauhbbr/aahbbd/aabbbrrh'],
+  ['WNES', 'adbbr/auddhbb/aauhbbr/auhhbbd'], ['NESW', 'auddhhbb/aauhbbr/auubbd/aabbbrrh'], ['ESWN', 'Xdbbr/aauhbbr/auddhhbb/auddhbb'], ['SWNE', 'Xdbbr/aauhbbr/auddhhbb/auubbd'],
+];
+export const GATE = { N: { name: '北', arrow: '↑', dx: 0, dy: -1 }, E: { name: '東', arrow: '→', dx: 1, dy: 0 }, S: { name: '南', arrow: '↓', dx: 0, dy: 1 }, W: { name: '西', arrow: '←', dx: -1, dy: 0 } };
+/** 敵の砦（基準時代ごと）。hp・dmg は基礎値。r 射程 / cd 間隔。壊すと、その方角の次の sup 波が半分になり、そのあと建て直される */
+export const FORT = { hp: [180, 240, 320, 400, 500, 620, 760, 900], dmg: [6, 7, 9, 10, 12, 14, 16, 18], r: 4.5, cd: 1.5, sup: 2 };
+/** 集落の自動射撃：集落は最初から、近づいた地上の敵を自分で撃つ。時代が進むと弾と威力が変わる（dmg は基礎値） */
+export const CENTER_GUN = { r: 3, cd: 1.25, dmg: [5, 6, 7, 8, 9, 10, 11, 13], shot: ['arrow', 'arrow', 'bolt', 'bolt', 'bullet', 'bullet', 'laser', 'laser'] };
+/** 段階⑥（経済の付け替え）までの仮の倍率：いまの建物・兵・塔の桁に、敵の基礎値を合わせる。基準時代 b で引く */
+export const TMP = { hp: [1, 1.2, 1.6, 3, 4, 7, 12, 18], dmg: [1, 1.1, 1.5, 2, 4, 6, 10, 16], bd: [1, 1, 1.2, 1.5, 2, 2.5, 3, 4] };
 // 敵の拠点：first 最初にできるまで / every 次ができるまで / max 時代ごとの同時数 / wave 敵を送り出す間隔
 // squad [基本, 拠点の強さ1段あたり, 時代1つあたり] / grow 強さが1段上がる秒数 / alive 拠点1つが同時に出しておける敵の数
 export const CAMP = { first: 120, every: [70, 110], max: [1, 1, 2, 2, 2, 3, 3, 3], tier: [0, 1, 2, 2, 3, 3, 4, 4], wave: 32, squad: [1.3, 0.45, 0.35], lvHp: 0.08, hpEra: [240, 520, 2200, 3600, 9700, 14800, 16000, 40000]   /* 拠点の体力（時代ごと）。主人公＋兵3体で20〜30秒 */, grow: 110, maxLv: 5, alive: 12, hp: 240, gold: 22, guardEvery: 14, lootCd: 2.4, lootKill: 3 };
@@ -246,7 +276,7 @@ export const CATS = {
 const T = TERRAIN;
 // adj: 隣接ボーナス {t:地形}|{b:建物}|{cat:カテゴリ} per=1つあたり max=上限 / need: 隣接必須の地形
 export const BUILDINGS = {
-  center: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, hp: 600, cost: {}, housing: 9, happy: 5, defense: 2, prod: { food: 0.5, wood: 0.2, know: 0.25 } },
+  center: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, hp: 600, gun: true, tip: '近づいた地上の敵を、自分で撃つ（射程 3 マス。飛ぶ敵は撃てない）。時代が進むと、矢から弩、銃、光線へと強くなる。体力が 0 になると、資源と人をさらわれる。', cost: {}, housing: 9, happy: 5, defense: 2, prod: { food: 0.5, wood: 0.2, know: 0.25 } },
   plaza: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, part: true, cost: {}, hp: 99999 },   /* 集落の残り3マス（集落は 2×2） */
 
   tent: { name: 'テント', icon: '⛺', cat: 'house', era: 0, cost: { wood: 10 }, housing: 4, up: 'hut' },
@@ -475,7 +505,7 @@ export const GOVS = {
 for (const k in GOVS) GOVS[k].id = k;
 export const CRISES = [
   { name: '大寒波', desc: '集落じゅうが凍りついた。吹雪のあいだ建物はほとんど働かない。焚き火のそばは凍らない。飢えずに越せば勝ち。', icon: '❄️', win: '飢えずに吹雪が明けるまで', prep: ['🍖 食料をためる', '🔥 建物のそばに焚き火'], stat: 'food', per: 8, base: 30, fail: { sad: 10 }, delay: 200, board: 'blizzard', time: 55 },   /* 盤面で起きる：領土を覆う吹雪 */
-  { name: '大侵攻', desc: '大軍が二方から押し寄せた。壁と塔と兵で迎え撃ち、すべて倒せば勝ち。', icon: '⚔️', win: '敵をすべて倒す', prep: ['🧱 来る向きに壁', '🗼 塔', '⚔️ 兵'], stat: 'defense', base: 24, fail: { sad: 10 }, delay: 170, horde: { n: 5, perEra: 1.5, time: 120, hp: 1.3 } },   /* 盤面で起きる：予告した二方から敵の大軍が来る */
+  null,   /* 古代：大侵攻は廃止（毎分の波と、4の倍数の波の隊長に吸収した） */
   { name: '黒死病', desc: '病がいくつもの家から同時に広がった。井戸のまわりにはうつらず、科学者がそばにいれば早く治る。死者を 3 人までに抑えれば勝ち。', icon: '☠️', win: '死者 3 人まで', prep: ['⛲ 家のそばに井戸', '🧑‍🔬 科学者を近くに'], stat: 'happy', base: 62, fail: { sad: 15 }, delay: 170, board: 'plague', time: 110, seeds: 4, maxDead: 3 },   /* 盤面で起きる：あちこちで同時に出る疫病 */
   { name: '大飢饉', desc: '雨が降らない。水辺から離れた畑と採集場がすべて枯れる。飢えずに越せば勝ち。', icon: '🥀', win: '飢えずに雨が戻るまで', prep: ['🍖 食料をためる', '💧 畑は水辺・水路のそば'], stat: 'food', per: 12, base: 0, fail: { sad: 10 }, delay: 170, board: 'drought', time: 60 },   /* 盤面で起きる：水辺から遠い畑が枯れる */
   { name: '大恐慌', desc: '市場が崩れ、客が消えた。集落から道で 10 マスより遠い、金を生む建物は 60 秒ほとんど働かない。金を切らさずに越せば勝ち。', icon: '📉', win: '金を切らさない', prep: ['💰 金をためる', '🛣️ 店は集落から道で 10 マス以内'], stat: 'gold', base: 3500, fail: { sad: 15 }, delay: 180, board: 'panic', time: 60 },   /* 盤面で起きる：道で遠い商いの建物が止まる */

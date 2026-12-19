@@ -14,6 +14,8 @@ function stamp(s, v, cx, cy, r) {
 /** 視界を計算し直す */
 export function update(s) {
   if (!s.seen || s.seen.length !== s.w * s.h) s.seen = new Array(s.w * s.h).fill(0);
+  /* 敵の砦のまわりは、はじめから見えている（どこから来るかは隠さない） */
+  if (!s.fogInit) for (const g of s.gates || []) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = at(s, g.x + dx, g.y + dy); if (i >= 0) s.seen[i] = 1; }
   let v = VIS.get(s);
   if (!v) { v = new Uint8Array(s.w * s.h); VIS.set(s, v); } else v.fill(0);
   stamp(s, v, s.cx + 0.5, s.cy + 0.5, terrR(s) + SIGHT.terr);
