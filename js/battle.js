@@ -270,13 +270,16 @@ function mkFoe(s, id, x, y, b, o = {}) {
 }
 /** n 番目（1始まり）の波の中身を決める。砦を壊された方角は、列が半分になる */
 function planWave(s, n) {
-  const row = WAVES[Math.min(n, WAVES.length) - 1], b = waveEra(n), lists = row[1].split('/'), cols = {}, boss = BOSS[Math.min(n, WAVES.length)];
+  /* 組み立てを始めたあとは、最後の 3 編成（宇宙の敵）が順に来る。半分の方角は宇宙センターを狙う */
+  const fin = s.ship && s.ship.building ? ((s.ship.fk = (s.ship.fk ?? -1) + 1), s.ship.fk % SHIP.final.rows.length) : -1;
+  const row = WAVES[(fin >= 0 ? SHIP.final.rows[fin] : Math.min(n, WAVES.length)) - 1], b = fin >= 0 ? 7 : waveEra(n), lists = row[1].split('/'), cols = {}, boss = BOSS[fin >= 0 ? SHIP.final.rows[fin] : Math.min(n, WAVES.length)];
   [...row[0]].forEach((g, i) => { cols[g] = [...lists[i]].map((ch) => (ch === 'B' ? (boss ? { id: boss.id, boss: 1 } : { id: 'raider' }) : { id: WAVE_KEY[ch] })); });
   const sup = s.raid.sup; let cut = 0;
   if (sup && sup.left > 0) { sup.left--; const c = cols[sup.gate]; if (c) { const keep = Math.ceil(c.length / 2); cut = c.length - keep; cols[sup.gate] = c.slice(0, keep); } }
   /* 砦の強さも、その波の基準時代に合わせる（残りの体力の割合は保つ） */
   for (const c of s.camps || []) if (c.fort && c.era !== b) { const k = c.max ? c.hp / c.max : 1; c.era = b; c.max = fortMaxHp(b); c.hp = c.ruin ? 0 : c.max * k; if (c.tier !== CAMP.tier[b]) { c.tier = CAMP.tier[b]; c.uid = s.uid++; } }
-  return { n, b, cols, cut, cutGate: cut ? sup.gate : null };
+  const toShip = fin >= 0 ? Object.keys(cols).filter((g, i) => (i + s.ship.fk) % 2 === 0) : [];
+  return { n, b, cols, cut, cutGate: cut ? sup.gate : null, toShip, k: fin >= 0 ? SHIP.final.hp[fin] : 1, fin: fin >= 0 };
 }
 /** 砦と波を進める */
 function waves(s, dt) {
@@ -296,10 +299,10 @@ function waves(s, dt) {
     const k = r.q.findIndex((q) => q.w <= 0), q = r.q.splice(k, 1)[0], g = s.camps.find((c) => c.gate === q.g);
     if (!g) continue;
     const bs = q.boss ? BOSS[Math.min(q.n, WAVES.length)] : null;
-    mkFoe(s, q.id, g.x + 0.5 + (rnd() - 0.5) * 0.9, g.y + 0.5 + (rnd() - 0.5) * 0.9, q.b, bs ? { hp: bs.hp, dmg: bs.dmg, bd: bs.bd, boss: true, gate: q.g } : { gate: q.g });
+    mkFoe(s, q.id, g.x + 0.5 + (rnd() - 0.5) * 0.9, g.y + 0.5 + (rnd() - 0.5) * 0.9, q.b, bs ? { hp: bs.hp, dmg: bs.dmg, bd: bs.bd, boss: true, gate: q.g, ship: q.ship, k: q.k } : { gate: q.g, ship: q.ship, k: q.k });
   }
   /* 波を退けた：出おわって、敵が残っていない。報酬（資材）と修復は 1 波につき 1 回 */
-  if (r.w > 0 && (r.done || 0) < r.w && !r.q.length && !s.foes.some((f) => !f.dead && !f.ship)) {
+  if (r.w > 0 && (r.done || 0) < r.w && !r.q.length && !s.foes.some((f) => !f.dead)) {
     r.done = r.w; r.paid = 0;
     const wb = waveEra(r.w), st = BOUNTY.clear(wb); s.res.stone += st;
     let mended = 0;
@@ -307,10 +310,12 @@ function waves(s, dt) {
     events.push({ t: 'waveEnd', wave: r.w, stone: st, mended });
     log(s, '🛡️', `第${r.w}波を退けた 🪨+${st}${mended ? ' 🔧' : ''}`, 'good');
   }
+  /* 組み立てを予約したら、まだ予告していない次の波から最終編成に切り替える */
+  if (s.ship && s.ship.building && r.plan && !r.plan.fin && s.tick < r.at - RAID.warn) r.plan = planWave(s, r.w + 1);
   if (s.tick < r.at) return;
   /* 出撃：予定した砦すべてから、同時に */
   const p = r.plan || planWave(s, r.w + 1); let n = 0;
-  for (const g in p.cols) p.cols[g].forEach((e, k) => { r.q.push({ g, id: e.id, boss: e.boss, b: p.b, n: p.n, w: k * RAID.gap }); n++; });
+  for (const g in p.cols) p.cols[g].forEach((e, k) => { r.q.push({ g, id: e.id, boss: e.boss, b: p.b, n: p.n, w: k * RAID.gap, ship: (p.toShip || []).includes(g), k: p.k || 1 }); n++; });
   r.w = p.n; r.at += RAID.every;
   events.push({ t: 'wave', n, wave: p.n, gates: Object.keys(p.cols).map((g) => s.camps.find((c) => c.gate === g)).filter(Boolean).map((c) => ({ x: c.x, y: c.y })), boss: Object.values(p.cols).some((c) => c.some((e) => e.boss)) });
   /* 抑えていた波が出おわったら、砦は建て直される */
@@ -361,7 +366,7 @@ export function raidInfo(s) {
   const r = s.raid; if (!r || !r.plan) return null;
   const p = r.plan, left = Math.max(0, Math.ceil(r.at - s.tick));
   const main = (s.camps || []).find((c) => c.gate === Object.keys(p.cols)[0]) || { x: s.cx, y: s.cy };
-  return { n: p.n, b: p.b, left, warn: left <= RAID.warn, x: main.x, y: main.y, cols: p.cols, cut: p.cut, cutGate: p.cutGate, sup: r.sup || null, camps: s.camps || [], foes: s.foes.length + r.q.length, live: s.foes.length > 0 };
+  return { n: p.n, b: p.b, left, warn: left <= RAID.warn, x: main.x, y: main.y, cols: p.cols, cut: p.cut, cutGate: p.cutGate, toShip: p.toShip || [], fin: !!p.fin, sup: r.sup || null, camps: s.camps || [], foes: s.foes.length + r.q.length, live: s.foes.length > 0 };
 }
 
 // ---------- 戦い ----------
@@ -437,7 +442,7 @@ function hurtFoe(s, f, dmg, shot) {
   f.hp -= dmg;
   if (f.hp <= 0) {
     f.dead = true; s.raid.killed = (s.raid.killed || 0) + 1; events.push({ t: 'die', x: f.x, y: f.y, foe: true });
-    if (!f.ship) { const r = s.raid, wb = f.wb ?? 0, g = Math.min(f.boss ? BOUNTY.boss : FOES[f.type].kind === 'siege' ? BOUNTY.siege : BOUNTY.kill, Math.max(0, BOUNTY.cap(wb) - (r.paid || 0))); if (g > 0) { r.paid = (r.paid || 0) + g; s.res.gold += g; s.bounty = (s.bounty || 0) + g; } }
+    { const r = s.raid, wb = f.wb ?? 0, g = Math.min(f.boss ? BOUNTY.boss : FOES[f.type].kind === 'siege' ? BOUNTY.siege : BOUNTY.kill, Math.max(0, BOUNTY.cap(wb) - (r.paid || 0))); if (g > 0) { r.paid = (r.paid || 0) + g; s.res.gold += g; s.bounty = (s.bounty || 0) + g; } }
   }
 }
 /**
@@ -527,6 +532,7 @@ export function hurtBld(s, i, dmg, burn) {
   if (s.b[i] && B[s.b[i].id].part) i = s.cy * s.w + s.cx;   /* 集落の端を叩かれたら、集落そのものが傷む */
   const b = s.b[i];
   if (!b) return;
+  if (b.id === 'spacecenter' && s.ship) return;   /* 組み立てを始めた宇宙センターは壊れない。敵がそばにいるあいだ、作業が遅くなる */
   const def = B[b.id];
   b.hp = (b.hp ?? bldMaxHp(def)) - dmg;
   b.hit = s.tick;
@@ -638,7 +644,6 @@ export function step(s, dt) {
   s.garT = (s.garT || 0) + dt; if (s.garT >= 1) { s.garT -= 1; garrisons(s); }
   const r = s.raid, hero = s.units.find((u) => u.type === 'hero');
   waves(s, dt);
-  shipRaid(s);
   const live = s.foes.some((f) => !f.rout && inTerr(s, Math.floor(f.x), Math.floor(f.y)));   /* 領土に踏み込まれている間が「戦い」 */
   if (live !== !!r.live) { r.live = live; events.push({ t: live ? 'start' : 'end', win: true }); }
 

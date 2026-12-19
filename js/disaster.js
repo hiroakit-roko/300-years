@@ -311,7 +311,11 @@ export function step(s, dt) {
   if (s.disIn <= 0) {
     const diff = DIFFS[s.diff]?.crisis ?? 1;
     s.disIn = (DIS_TIME.every[0] + rnd() * (DIS_TIME.every[1] - DIS_TIME.every[0])) / Math.max(0.7, diff);
-    if (s.dis.filter((d) => d.k !== 'meteor' || !d.hit).length < 1 + (s.era >= 4 ? 1 : 0)) start(s);
+    /* 災害は時代ごとに 1 回まで。時代の災厄（大寒波・黒死病など）がある時代は、それが 1 回ぶん。
+       戦いの最中・波の予告中・ロケットの組み立て中には起こさない（守りの判断をじゃましない） */
+    const busy = (s.foes && s.foes.length) || (s.raid && s.raid.at - s.tick <= 25) || s.ship;
+    if (busy) s.disIn = 6;
+    else if (!CRISES[s.era] && s.disEra !== s.era && !s.dis.length) { s.disEra = s.era; start(s); }
   }
   for (const d of s.dis) {
     d.t += dt;

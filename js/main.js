@@ -145,7 +145,7 @@ function defChips(def) {
   if (def.pollution > 0) out.push('<span class="rk">💨→🏠🌾✖</span>|煙が風下へ流れ、そこの家と畑の効率を下げる');                    /* 煙は風下の家と食料を悪くする */
   if (def.power < 0) out.push('<span class="rk">⚡🛣️/⭕5</span>|電気が要る。発電所から 5 マス以内か、道づたいに届く');                          /* 発電所から道づたいか 5 マス以内 */
   if (def.power > 0) out.push('<span class="rk">⚡→🛣️ ⭕5</span>|電気を 5 マス以内と、道づたいの建物へ届ける');
-  { const dk = S.districtKey(def); if (dk) out.push(`<span class="rk">${S.DISTRICT[dk].icon}×3 +15%</span>|同じ種類の建物を 3 軒となり合わせると街区になり、効率 +15%（軒数でさらに伸びる）`); }   /* 3 軒つなぐと街 */
+  { const dk = S.districtKey(def); if (dk) out.push(`<span class="rk">${S.DISTRICT[dk].icon}×3 +10%</span>|同じ種類の建物を 3 軒となり合わせると街区になり、効率 +10%（5 軒で +20%）`); }   /* 3 軒つなぐと街 */
   if (def.canal) out.push('<span class="rk">🌊→💧→🌾</span>|水辺からつなぐと水が流れ、畑を干ばつから守る', '<span class="rk">💧🏠+15%</span>|水の流れる水路のとなりの家は、住める人数 +15%', '<span class="rk">💧🏭+15% 🟤⬇✖</span>|工房や工場はとなりの水路で産出 +15%。ただし下流の水が濁り、役に立たなくなる');
   if (def.happy > 0 && !def.fixed && def.cat !== 'wonder') out.push('<span class="rk">🏠⭕2 😊+10%</span>|2 マス以内の家が多いほど、幸福の効き目が上がる');                 /* 家に囲まれた場所ほど効く */
   if (S.CROWD.ids.includes(def.id)) out.push(`<span class="rk">${def.icon}${def.icon} ⭕2 −20%</span>|同じ建物を 2 マス以内に並べると、1 軒ごとに効率 −20%`);   /* 近くに同じ建物があると獲物を分け合う */                              /* 水辺からつなぐ */
@@ -196,7 +196,7 @@ function renderRaid() {
   if (!r) return;
   el.classList.toggle('live', r.live); el.classList.toggle('soon', r.warn && !r.live);
   el.dataset.tip = 'raid';
-  const cols = Object.keys(r.cols).map((g) => `<span class="wg${r.cutGate === g ? ' cut' : ''}"><b>${GATE[g].name}</b>${colIcons(r.cols[g])}</span>`).join('');
+  const cols = Object.keys(r.cols).map((g) => `<span class="wg${r.cutGate === g ? ' cut' : ''}"><b>${GATE[g].name}</b>${r.toShip.includes(g) ? '<i class="ts">→🛰️</i>' : r.fin ? '<i class="ts">→🏕️</i>' : ''}${colIcons(r.cols[g])}</span>`).join('');
   setHTML(el, `<span class="ic">⚔️</span><b>${r.n}</b><span class="left">⏳${r.left}</span>${cols}${s.foes.length ? `<span class="now">👹×${s.foes.length}</span>` : ''}`);
 }
 let burnArm = null;   /* 寿命で払う確認中の技術 */
@@ -604,14 +604,21 @@ function renderCrisis() {
 /** 災厄の帯の下段：どうなれば勝ちか（🏁）と、備えになるもの */
 const crisisHow = (def) => (def.win ? `<div class="how"><span class="win">🏁 ${def.win}</span>${(def.prep || []).map((t) => `<span>${t}</span>`).join('')}</div>` : '');
 
+/** 組み立てが遅れている理由：敵がそば（遅くなる）／電気が届かない・足りない／人手が足りない */
+function shipWhy() {
+  if (!s.ship || !s.ship.building) return '';
+  const sc = s.b.find((q) => q && q.id === 'spacecenter');
+  const w = s.ship.halt ? ['⚔️ 🐢', '宇宙センターのそばに敵がいる。組み立てが 3 分の 1 の速さになっている'] : !sc ? null : sc.nowire || s.st.pr < 1 ? ['⚡ ⏸', '宇宙センターに電気が届いていない（発電所が壊された・足りない）。組み立てが止まっている'] : (sc.eff ?? 1) < 0.9 ? ['👷 ⏸', '宇宙センターの働き手が足りない。組み立てが遅れている'] : null;
+  return w ? `<div class="halt" data-tip="x:${w[1]}">${w[0]}</div>` : '';
+}
 function renderSide() {
   const n = Object.keys(TECHS).filter((id) => S.techState(s, id) === 'ok' && s.res.know >= S.techCost(s, id) && S.canAfford(s, S.techRes(s, id))).length;
   $('#techBadge').hidden = !n;
   $('#techBadge').textContent = n;
   const a = S.advanceInfo(s) || S.launchInfo(s), btn = $('#btnEra');
   const icon = s.era < ERAS.length - 1 ? ERAS[s.era + 1].icon : SHIP.icon;
-  btn.classList.toggle('ready', a.ok);
-  const ship = a.stage == null ? '' : `${s.ship && s.ship.building && s.ship.halt ? '<div class="halt">⚔️ ⏸</div>' : ''}<div class="pips">${SHIP.stages.map((ic, i) => `<i class="${i < a.stage || (i === a.stage && a.prog >= 1) ? 'done' : i === a.stage && a.building ? 'now' : ''}">${ic}</i>`).join('')}</div>${a.building ? `<div class="eff"><i style="width:${Math.round(a.prog * 100)}%"></i></div>` : ''}`;
+  btn.classList.toggle('ready', a.ok); btn.dataset.tip = 'eraBtn';
+  const ship = a.stage == null ? '' : `${shipWhy()}<div class="pips">${SHIP.stages.map((ic, i) => `<i class="${i < a.stage || (i === a.stage && a.prog >= 1) ? 'done' : i === a.stage && a.building ? 'now' : ''}">${ic}</i>`).join('')}</div>${a.building ? `<div class="eff"><i style="width:${Math.round(a.prog * 100)}%"></i></div>` : ''}`;
   setHTML(btn, `<span>${icon}</span>${ship}<div class="checks"${a.building || a.stage >= SHIP.stages.length ? ' hidden' : ''}>${a.checks.map((c) => `<em class="${c.ok ? 'ok' : ''}">${c.icon} ${c.need === 1 && c.have <= 1 ? (c.ok ? '✔' : '✖') : `${fmt(c.have)}/${fmt(c.need)}`}</em>`).join('')}</div>`);
   const q = S.questInfo(s), qe = $('#quest');
   qe.hidden = !q;
@@ -888,8 +895,8 @@ const TUT = [
   { text: 'これが主人公。押して選び、地面をクリック（右クリックでも可）で歩かせよう。' + (matchMedia('(pointer: coarse)').matches ? '⚔️ を押すと兵をまとめて選べる。' : '兵は左ドラッグで囲んでまとめて選べる。') + '主人公はいつも部族の護衛を連れていて、一緒に戦う。見えるのは領土と部隊のまわりだけで、歩かせると黒い場所が晴れていく。', go: () => '#army [data-unit="hero"]', done: () => s.units.some((u) => u.type === 'hero' && u.path && u.path.length) },
   { text: '東西南北に 🏴 敵の砦があり、1分ごとに2か所以上から同時に敵が出る。上の ⚔️ の帯に、次の波の番号・残り秒・どの方角から何が来るかが出る。🛡️ の見張り台や柵で守り、⚔️ から兵の小屋を建てよう。小屋1つに兵が1体つき、倒れても小屋から戻る。兵を選んで砦を' + (matchMedia('(pointer: coarse)').matches ? 'タップ' : '右クリック') + 'すると攻め、壊すとその方角の次の2波は敵が半分になる。', go: () => (cat !== 'army' ? '#cats [data-cat="army"]' : null) },
   { text: '🛣️ の道で集落とつないだ建物は産出・収容が増える（近いほど大きく、最大+20%）。道ぞいの敷地へは職人も速く着く。資源には上限があり、あふれた分は捨てられるので、使い切るか貯蔵庫を建てよう。数字にカーソルを合わせると説明が出る。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
-  { text: '災害は置き場所で被害が変わる。青い枠のマスは洪水で浸かる（🧱 堤防のとなりは浸からない）。井戸の届かない家は疫病がうつる。森は竜巻を弱める。🚩 開拓地を端に建てると領土が広がる。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
-  { text: '建物をクリックすると改築や撤去ができる。あとは自由に。300年のうちに時空船を飛ばせば帰れる。', go: () => null, last: true },
+  { text: '災害は置き場所で被害が変わる。青い枠のマスは洪水で浸かる（🧱 堤防のとなりは浸からない）。井戸の届かない家は疫病がうつる。森は竜巻を弱める。🚩 開拓地を端に建てると領土が広がる。領土は時代が進んでも広がらない。外には肥えた土地と鉱脈があって実入りが増えるが、敵は開拓地と外の建物を先に襲う。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
+  { text: '建物をクリックすると改築や撤去ができる。塔・兵の小屋・壁には時代ごとの数の上限があるので、どの方角を厚くするかを選ぶ。集落の耐久が 0 になると終わり。300年のうちに 🚀 時空ロケットを組み立てれば帰れる。', go: () => null, last: true },
 ];
 function tutNext() {
   if (!s.tut) return;
@@ -1389,12 +1396,19 @@ function hintText(key) {
   if (key === 'hero') return `<b>🧑‍🔬 主人公</b><p>${UNITS.hero.tip}</p><p>押すと選択（H キー）。</p>`;
   if (key === 'army') return `<b>⚔️ 兵</b><p>${TIPS.army}</p><p>押すと全員を選択（G キー）。</p>`;
 if (key === 'raid') { const r = Bt.raidInfo(s); if (!r) return ''; const word = (list) => { const n = {}; for (const e of list) { const k = e.boss ? '隊長' : FOES[e.id].name; n[k] = (n[k] || 0) + 1; } return Object.entries(n).map(([k, c]) => `${k}${c}`).join('、'); }; const kinds = new Set(); for (const g in r.cols) for (const e of r.cols[g]) kinds.add(e.boss ? 'boss' : FOES[e.id].kind);
-    return `<b>⚔️ 第${r.n}波　あと${r.left}秒</b><p>1分ごとに、東西南北の敵の砦のうち2〜4か所から同時に敵が出る。4波ごとに敵は強くなる。</p>` + Object.keys(r.cols).map((g) => `<p><b>${GATE[g].name}</b>から：${word(r.cols[g])}${r.cutGate === g ? '（砦を壊したので半分）' : ''}</p>`).join('') + [...kinds].map((k) => `<p>${FOE_KIND[k].icon} <b>${FOE_KIND[k].name}</b>：${FOE_KIND[k].tip} 得意な守り：${goodVs(k)}。</p>`).join('') + '<p>兵を選んで砦を右クリック（タップ）すると攻める。壊すと、その方角の次の2波は敵が半分になる。押すと主攻の砦を映す。</p>'; }
+    return `<b>⚔️ 第${r.n}波　あと${r.left}秒</b><p>1分ごとに、東西南北の敵の砦のうち2〜4か所から同時に敵が出る。4波ごとに敵は強くなる。</p>` + Object.keys(r.cols).map((g) => `<p><b>${GATE[g].name}</b>から：${word(r.cols[g])}${r.cutGate === g ? '（砦を壊したので半分）' : ''}</p>`).join('') + [...kinds].map((k) => `<p>${FOE_KIND[k].icon} <b>${FOE_KIND[k].name}</b>：${FOE_KIND[k].tip} 得意な守り：${goodVs(k)}。</p>`).join('') + (r.fin ? '<p><b>🚀 最終防衛</b>：→🛰️ の方角の敵は宇宙センターへ、→🏕️ の方角の敵は集落へ向かう。センターのそばに敵がいるあいだ、組み立てが 3 分の 1 の速さになる。</p>' : '') + '<p>兵を選んで砦を右クリック（タップ）すると攻める。壊すと、その方角の次の2波は敵が半分になる。押すと主攻の砦を映す。</p>'; }
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。近いほど効く：道を 6 マス歩くまでは産出・収容 +20%、遠くなるほど減って 20 マスより先は +5%。</p><p>道につながった 🏪 市場・貯蔵庫は中継点になり、そこから数え直す。</p>';
   if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
   if (key === 'slab') return '<b>🖼️ 石板のそば</b><p>主人公が描き残した石板。12年で花、40年で屋根がつく。近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）。建物を上に建てると失われる。</p>';
   if (key === 'parade') return '<b>🏮 沿道</b><p>祝いの行列が前を通る。収穫祭と時代が進んだとき、沿道の家2軒につき幸福+1、焚き火・神殿・公園・大聖堂は1軒で+2（合わせて最大+15）。行列は集落からいちばん遠い道の端から来る。</p>';
-  if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+25%。</p>';
+  if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+10%。</p>';
+  if (key === 'eraBtn') {
+    const a = S.advanceInfo(s);
+    if (a) return `<b>${ERAS[a.next].icon} 次の時代：${ERAS[a.next].name}</b><p>🔬 時代ポイント ${a.checks[0].have}/${a.checks[0].need}。技術を研究すると 2〜4 点ずつたまり、そろうと自動で進む。</p><p>時代が進むと、塔・兵の小屋・壁・家などの数の上限が増え、国家の体制を選び直す。敵の波は時代に関係なく、4 波ごとに強くなる。</p>`;
+    const l = S.launchInfo(s); if (!l) return '';
+    if (s.ship) return `<b>${SHIP.icon} ${SHIP.name}　組み立て ${l.stage + 1}/${SHIP.stages.length}</b><p>3 工程で ${l.secs} 秒。宇宙センターのそば（${SHIP.haltR} マス以内）に敵がいるあいだは、作業が 3 分の 1 の速さになる。電気か人手が足りないと、そのぶん遅くなる。</p><p>組み立てのあいだ、波の半分の方角は宇宙センター（→🛰️）を、残りは集落（→🏕️）を狙う。300 年が尽きる前に組み上げれば帰れる。</p>`;
+    return `<b>${SHIP.icon} ${SHIP.name}の組み立て</b><p>要るもの：🛰️ 宇宙センター（稼働中）、🚀 ロケット、🫧 生命維持の技術、そして 3 工程ぶんの 💰${fmt(SHIP.stage.gold * 3)} 🪨${fmt(SHIP.stage.stone * 3)} 💡${fmt(SHIP.stage.know * 3)}。払うのは 1 回。</p><p>押すと ${l.secs} 秒の組み立てが始まる。そのあいだ敵の波は宇宙センターと集落の両方を狙い、センターのそばに敵がいると作業が 3 分の 1 の速さになる。寿命の残りが ${Math.ceil(l.secs / LIFE.ticksPerYear)} 年より少ないと間に合わない。</p>`;
+  }
   if (key === 'season') { const q = SEASONS[S.season(s)]; return `<b>${q.icon} ${q.name}</b><p>${TIPS.season}</p>`; }
   if (key === 'district') return `<b>🏘️ 街区</b><p>${TIPS.district}</p>`;
   if (key === 'range') return `<b>🎯 射程</b><p>${TIPS.range}</p>`;

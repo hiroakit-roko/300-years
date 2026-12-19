@@ -580,3 +580,4 @@ body.cine #dis { display: none; }
 @media (max-width: 720px) { #raid { max-width: calc(100vw - 20px); } }
 /* スマホ：波の帯は画面幅いっぱいまで使える（中央寄せのままだと半分の幅で折り返す） */
 @media (max-width: 720px) { body:not(.coaching) #raid { left: 10px; right: 10px; transform: none; width: fit-content; margin-inline: auto; } }
+#raid .wg .ts { font-style: normal; font-size: 11px; opacity: 0.9; }

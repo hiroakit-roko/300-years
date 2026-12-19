@@ -388,7 +388,7 @@ export const season = (s) => Math.floor(s.tick / SEASON_TICKS) % 4;
 const nearB = (s, x, y, id, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.b[ny * s.w + nx]?.id === id && Math.hypot(dx, dy) <= r + 0.3) return true; } return false; };
 /** 街区：同じ働きの建物が 3 軒以上つながると街になり、産出が上がる（3 軒 +15%、5 軒 +30%） */
 export const DISTRICT = { know: { icon: '🎓', name: '学術街', color: '#6fa8ff' }, gold: { icon: '🏪', name: '市場通り', color: '#ffc94a' }, craft: { icon: '🏭', name: '工業区', color: '#c98a5a' } };
-export const DISTRICT_AT = [[5, 0.3], [3, 0.15]];
+export const DISTRICT_AT = [[5, 0.2], [3, 0.1]];
 export const districtKey = (def) => (!def || def.fixed || def.cat === 'wonder' || !def.prod || !def.workers ? null : def.cat === 'material' || def.pollution > 0 ? 'craft' : def.prod.know ? 'know' : def.prod.gold ? 'gold' : null);   /* 働き手のいる建物だけ。煙を出す建物は金を生んでも工業区 */
 /** (x,y) に def があるとしたときの街区 { k, n, add }（街でなければ null） */
 export function districtOf(s, def, x, y) {
@@ -901,6 +901,7 @@ export function plant(s, x, y) {
 export function demolish(s, x, y) {
   const i = y * s.w + x, b = s.b[i];
   if (!b || B[b.id].fixed) return false;
+  if (b.id === 'spacecenter' && s.ship) return false;   /* 組み立てを始めたら、宇宙センターは取り壊せない */
   const c = costOf(s, b.of || b.id);
   /* 建てるたびに高くなる建物は、今の値段にその1棟ぶんが含まれている。戻すのは払った額をもとにする */
   const paid = B[b.of || b.id].more || 1;
@@ -1001,18 +1002,18 @@ export function launchInfo(s) {
   const sc = s.b.find((b) => b && b.id === 'spacecenter');
   const checks = [{ icon: B.spacecenter.icon, have: sc && sc.eff >= 0.5 ? 1 : 0, need: 1 }];
   for (const t of SHIP.techs) checks.push({ icon: TECHS[t].icon, have: s.techs[t] ? 1 : 0, need: 1 });
-  for (const k in SHIP.stage) checks.push({ icon: RES[k].icon, have: Math.floor(s.res[k]), need: SHIP.stage[k] });
+  for (const k in SHIP.stage) checks.push({ icon: RES[k].icon, have: Math.floor(s.res[k]), need: SHIP.stage[k] * SHIP.stages.length });   /* 3 工程ぶんをまとめて払う */
   for (const c of checks) c.ok = c.have >= c.need;
-  return { checks, stage, building: !!(sh && sh.building), prog: sh ? sh.prog : 0, ok: !(sh && sh.building) && stage < SHIP.stages.length && checks.every((c) => c.ok) };
+  return { checks, stage: sh ? sh.stage : 0, building: !!(sh && sh.building), prog: sh ? sh.prog : 0, secs: SHIP.time * SHIP.stages.length, ok: !sh && checks.every((c) => c.ok) };
 }
 /** 移民船の次の工程を開始する */
 export function launch(s) {
   const l = launchInfo(s);
   if (!l || !l.ok || s.over) return false;
-  pay(s, SHIP.stage);
-  s.ship = { stage: l.stage, prog: 0, building: true };
-  s.shipRaid = { want: true, stage: l.stage };   /* 船を組むたびに、最後の大軍が押し寄せる（出すのは battle.js） */
-  log(s, SHIP.stages[l.stage], `${l.stage + 1}/${SHIP.stages.length}`, 'era');
+  const all = {}; for (const k in SHIP.stage) all[k] = SHIP.stage[k] * SHIP.stages.length;
+  pay(s, all);
+  s.ship = { stage: 0, prog: 0, building: true, at: s.tick };   /* 予約は 1 回。ここからの波は、宇宙センターと集落の両方を狙う（battle.js の planWave） */
+  log(s, SHIP.icon, `${SHIP.name}の組み立てを始めた。${SHIP.time * SHIP.stages.length}秒、宇宙センターを守り抜く`, 'era');
   return true;
 }
 export const shipFrac = (s) => (s.ship ? (s.ship.stage + s.ship.prog) / SHIP.stages.length : 0);
@@ -1020,14 +1021,13 @@ function tickShip(s) {
   const sh = s.ship;
   if (!sh || !sh.building) return;
   const sc = s.b.find((b) => b && b.id === 'spacecenter');
-  /* 宇宙センターのそばに敵がいるあいだは、組み立てが止まる */
+  /* 宇宙センターのそばに敵がいるあいだは、組み立てが遅くなる */
   const si = sc ? s.b.indexOf(sc) : -1, sx = si % s.w + 0.5, sy = ((si / s.w) | 0) + 0.5;
   sh.halt = !!sc && (s.foes || []).some((f) => !f.dead && !f.rout && Math.hypot(f.x - sx, f.y - sy) < SHIP.haltR);
-  if (sh.halt) return;
-  sh.prog = Math.min(1, sh.prog + (sc ? Math.min(1, sc.eff) : 0) / SHIP.time);
+  sh.prog = Math.min(1, sh.prog + (sc ? Math.min(1, sc.eff) : 0) * (sh.halt ? SHIP.slow : 1) / SHIP.time);   /* 敵がそばにいるあいだは、作業が 3 分の 1 の速さになる */
   if (sh.prog >= 1) {
-    sh.building = false;
-    if (sh.stage >= SHIP.stages.length - 1) { s.over = 'win'; log(s, '🚀', SHIP.name, 'era'); }
+    if (sh.stage >= SHIP.stages.length - 1) { sh.building = false; s.over = 'win'; log(s, '🚀', SHIP.name, 'era'); }
+    else { sh.stage++; sh.prog = 0; log(s, SHIP.stages[sh.stage], `${SHIP.name} ${sh.stage + 1}/${SHIP.stages.length}`, 'era'); }   /* 次の工程へ、そのまま進む */
   }
 }
 
