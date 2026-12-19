@@ -156,7 +156,7 @@ body[data-tool]:not([data-tool=""]) #view { cursor: crosshair; }
 .tn.can { box-shadow: 0 0 12px #4da3ff99; }
 .tn.can .tc { color: #9fd0ff; font-weight: 700; }
 .tn.ok:not(.can) .tc { color: var(--ng); }
-.tn.req, .tn.era { opacity: 0.5; cursor: default; }
+.tn.req { filter: brightness(0.62) saturate(0.7); cursor: default; }   /* 透かさない：うしろの線が札に重ならないように */
 .tn.excl { opacity: 0.3; border-style: dashed; cursor: default; }
 
 #modalBox { background: var(--bg2); border: 1px solid var(--line); border-radius: 20px; padding: 18px; max-width: 640px; width: 100%; box-shadow: 0 20px 60px #000a; animation: pop 0.22s; }
@@ -557,3 +557,13 @@ body.cine #dis { display: none; }
 
 #homes { align-self: center; padding: 4px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); font-size: 12px; white-space: nowrap; cursor: help; }
 #homes.full { color: var(--ng); outline: 1px solid var(--ng); }
+
+/* 技術ツリーの上の帯：時代ポイントの進み */
+.eb { position: sticky; left: 12px; top: 6px; z-index: 3; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); white-space: nowrap; }
+.eb .es { display: inline-flex; align-items: baseline; gap: 2px; font-size: 16px; }
+.eb .es small { font-size: 10px; color: var(--dim); }
+.eb .es.cur { filter: drop-shadow(0 0 4px var(--gold)); }
+.eb .es.cur small { color: var(--gold); font-weight: 700; }
+.eb .es.fut { opacity: 0.45; }
+.eb i { font-style: normal; color: var(--dim); }
+.eb b { margin-left: 10px; color: #9fd0ff; font-variant-numeric: tabular-nums; }

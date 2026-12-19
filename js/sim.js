@@ -114,13 +114,13 @@ function genMap(seed) {
 // ---------- 効果（fx）の合成 ----------
 const ADD_KEYS = ['happy', 'defAdd', 'terr', 'pollAdd', 'tax'];
 function emptyFx() {
-  return { rule: {}, mult: {}, res: {}, happy: 0, housing: 1, defense: 1, defAdd: 0, growth: 1, cost: 1, tech: 1, terr: 0, poll: 1, pollAdd: 0, power: 1, adj: 1, all: 1, wonder: 1, guard: 1, tax: 0 };
+  return { rule: {}, mult: {}, res: {}, happy: 0, housing: 1, defense: 1, defAdd: 0, growth: 1, cost: 1, tech: 1, terr: 0, poll: 1, pollAdd: 0, power: 1, adj: 1, all: 1, wonder: 1, guard: 1, tax: 0, techOff: {} };
 }
 function addFx(a, f) {
   if (!f) return;
   for (const k in f) {
     if (k === 'rule') Object.assign(a.rule, f.rule);
-    else if (k === 'mult' || k === 'res') for (const j in f[k]) a[k][j] = (a[k][j] || 1) * f[k][j];
+    else if (k === 'mult' || k === 'res' || k === 'techOff') for (const j in f[k]) a[k][j] = (a[k][j] || 1) * f[k][j];
     else if (ADD_KEYS.includes(k)) a[k] += f[k];
     else a[k] *= f[k];
   }
@@ -144,6 +144,7 @@ export function fxChips(f) {
   if (f.growth) out.push('👶' + pct(f.growth));
   if (f.cost) out.push('🔨' + pct(f.cost));
   if (f.tech) out.push('🔬' + pct(f.tech));
+  for (const k in f.techOff || {}) out.push(TECHS[k].icon + '💡' + pct(f.techOff[k]));
   if (f.wonder) out.push('🏆' + pct(f.wonder));
   if (f.terr) out.push('🚩+' + f.terr);
   if (f.poll) out.push('☁️' + pct(f.poll));
@@ -164,7 +165,7 @@ export function newGame(opt = {}) {
   const m = genMap(seed);
   const leader = LEADERS[opt.leader] ? opt.leader : 'chief';
   const s = {
-    v: 3, seed, diff: opt.diff ?? 1, leader,
+    v: SAVE_V, seed, diff: opt.diff ?? 1, leader,
     w: m.w, h: m.h, terrain: m.terrain, feat: m.feat, hgt: m.hgt, cx: m.cx, cy: m.cy,
     b: new Array(m.w * m.h).fill(null), mapVer: 0,
     res: { food: 60, wood: 50, stone: 10, gold: 0, know: 8 },
@@ -723,7 +724,7 @@ export function costOf(s, id) {
   for (const k in def.cost) out[k] = Math.max(1, Math.round(def.cost[k] * m));
   return out;
 }
-export const techCost = (s, id) => Math.round(TECHS[id].cost * s.fx.tech * DIFFS[s.diff].tech);
+export const techCost = (s, id) => Math.round(TECHS[id].cost * s.fx.tech * (s.fx.techOff[id] || 1) * DIFFS[s.diff].tech);
 export function canAfford(s, cost) {
   for (const k in cost) if (s.res[k] < cost[k]) return false;
   return true;
@@ -736,6 +737,8 @@ export const workNeed = (s, id, from) => ((B[id].workers || 0) - (from ? B[from]
 export const unlocked = (s, id) => !B[id].fixed && (!B[id].tech || !!s.techs[B[id].tech]);
 /** why: 'terr' 'tile' 'need' 'unique' 'cost' 'lock' */
 /** 家（集落を除く住居）の数の上限。時代ごとに増える。人口を増やすには、数ではなく改築で質を上げる */
+/** セーブの版。ルールを変えたら上げる（古い「つづき」は出さない） */
+export const SAVE_V = 4;
 export const HOME_CAP = [6, 9, 13, 18, 24, 30, 38, 46];
 export const homeCap = (s) => HOME_CAP[Math.min(s.era, HOME_CAP.length - 1)];
 export function homeCount(s) { let n = 0; for (const b of s.b) if (b && !b.part) { const d = B[b.id === 'site' ? b.of : b.id]; if (d && d.housing && !d.fixed) n++; } return n; }
@@ -874,11 +877,10 @@ export function upgradeAll(s, id) {
 }
 
 // ---------- 研究 ----------
-/** 'done' | 'ok' | 'excl'（二者択一で封鎖）| 'era'（未来の時代）| 'req'（前提不足） */
+/** 'done' | 'ok' | 'req'（前提不足）。時代では縛らない */
 export function techState(s, id) {
   const t = TECHS[id];
   if (s.techs[id]) return 'done';
-  if (t.excl && s.techs[t.excl]) return 'excl';
   if (t.req && !t.req.every((r) => s.techs[r])) return 'req';
   return 'ok';
 }
@@ -912,7 +914,7 @@ export function techRes(s, id) {
   for (const k in TECH_RES[t.era]) out[k] = Math.max(1, Math.round((c * TECH_RES[t.era][k]) / 5) * 5);
   return out;
 }
-export const techPts = (id) => TECHS[id].era + 1;
+export const techPts = (id) => TECHS[id].pts;
 export const eraPts = (s) => Object.keys(s.techs).reduce((a, id) => a + techPts(id), 0);
 export const eraTechCount = (s, era) => Object.keys(s.techs).filter((id) => TECHS[id].era === era).length;
 

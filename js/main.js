@@ -704,35 +704,30 @@ function toasts() {
 
 // ---------- 技術ツリー ----------
 const NW = 172, NH = 94, CG = 50, RG = 12, PADX = 20, PADY = 50;
-const nodePos = (t) => ({ x: PADX + t.era * (NW + CG), y: PADY + t.row * (NH + RG) });
+const nodePos = (t) => ({ x: PADX + t.col * (NW + CG), y: PADY + t.row * (NH + RG) });   /* 列は前提の深さ。時代とは対応しない */
 function renderTree() {
   $('#techKnow').textContent = fmt(s.res.know);
-  const W = PADX * 2 + ERAS.length * (NW + CG) - CG, H = PADY + 7 * (NH + RG) + 10;
+  const W = PADX * 2 + 8 * (NW + CG) - CG, H = PADY + 8 * (NH + RG) + 10;
   let svg = '', nodes = '', heads = '';
-  ERAS.forEach((e, i) => {
-    heads += `<div class="eh${i === s.era ? ' cur' : i > s.era ? ' fut' : ''}" style="left:${PADX + i * (NW + CG)}px;width:${NW}px">${e.icon} ${e.name}<small>${i > s.era ? `🔬${ERA_PTS[i]}` : i === s.era && i < ERAS.length - 1 ? `🔬${S.eraPts(s)}/${ERA_PTS[i + 1]}` : '✔'}</small></div>`;
-  });
+  /* 上の帯：時代ポイントの進み。どの技術でも点が入り、合計が次の数に届くと時代が進む */
+  { const pts = S.eraPts(s), nx = s.era < ERAS.length - 1 ? ERA_PTS[s.era + 1] : null;
+    heads = `<div class="eb" data-tip="x:時代ポイント。技術を研究するたびに、その技術の 🔬 の点が入る。合計が次の時代の数に届くと、時代が進む。守りの技術は 2 点、経済と生産は 3 点、学問と医療は 4 点。">` + ERAS.map((e, i) => `<span class="es${i === s.era ? ' cur' : i > s.era ? ' fut' : ''}">${e.icon}<small>${ERA_PTS[i]}</small></span>`).join('<i>›</i>') + `<b>🔬 ${pts}${nx != null ? ` / ${nx}　${ERAS[s.era + 1].icon}まで あと ${Math.max(0, nx - pts)}` : ''}</b></div>`; }
   for (const t of Object.values(TECHS)) {
     const p = nodePos(t), st = S.techState(s, t.id), cost = S.techCost(s, t.id);
     for (const r of t.req || []) {
       const q = nodePos(TECHS[r]), x1 = q.x + NW, y1 = q.y + NH / 2, x2 = p.x, y2 = p.y + NH / 2, mx = (x1 + x2) / 2;
       svg += `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" class="${s.techs[r] ? (st === 'done' ? 'done' : 'on') : ''}"/>`;
     }
-    if (t.excl && t.id < t.excl) {
-      const q = nodePos(TECHS[t.excl]), y1 = Math.min(p.y, q.y) + NH, y2 = Math.max(p.y, q.y);
-      svg += `<path d="M${p.x + NW / 2},${y1} L${p.x + NW / 2},${y2}" class="excl"/>`;
-      nodes += `<div class="or" style="left:${p.x + NW / 2 - 13}px;top:${(y1 + y2) / 2 - 11}px">⚖️</div>`;
-    }
     const unl = Object.values(B).filter((d) => d.tech === t.id).map((d) => `<span class="u${d.cat === 'wonder' ? ' w' : ''}" title="${d.name}">${d.icon}</span>`).join('');
     const rc = S.techRes(s, t.id), can = st === 'ok' && s.res.know >= cost && S.canAfford(s, rc);
-    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span><span class="tc">${st === 'done' ? '✔' : st === 'excl' ? '✖' : burnArm === t.id && S.canBurn(s, t.id) ? `<em class="burn go">⏳-${S.burnYears(s, t.id)}年 ?</em>` : `💡${fmt(cost)}${S.canBurn(s, t.id) ? `<em class="burn">⏳${S.burnYears(s, t.id)}</em>` : ''}`}</span>${st === 'done' || st === 'excl' ? '' : `<span class="rc">${costHTML(rc)}<i>🔬+${S.techPts(t.id)}</i></span>`}<span class="un">${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
+    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span><span class="tc">${st === 'done' ? '✔' : burnArm === t.id && S.canBurn(s, t.id) ? `<em class="burn go">⏳-${S.burnYears(s, t.id)}年 ?</em>` : `💡${fmt(cost)}${S.canBurn(s, t.id) ? `<em class="burn">⏳${S.burnYears(s, t.id)}</em>` : ''}`}</span>${st === 'done' ? `<span class="rc"><i>🔬+${S.techPts(t.id)}</i></span>` : `<span class="rc">${costHTML(rc)}<i>🔬+${S.techPts(t.id)}</i></span>`}<span class="un">${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
   }
   setHTML($('#tree'), `<div class="tw" style="width:${W}px;height:${H}px">${heads}<svg width="${W}" height="${H}">${svg}</svg>${nodes}</div>`);
 }
 function openTech() {
   $('#tech').hidden = false;
   renderTree();
-  const cur = $('#tree .eh.cur');
+  const cur = $('#tree .tn.can') || $('#tree .tn.ok');   /* いま研究できるいちばん左へ */
   if (cur) $('#tree').scrollLeft = cur.offsetLeft - 80;
 }
 
@@ -853,7 +848,7 @@ function renderTitle() {
   setHTML($('#diffs'), DIFFS.map((d, i) => `<button data-diff="${i}" class="${meta.diff === i ? 'on' : ''}">${d.icon} ${d.name}<small>×${d.score}</small></button>`).join(''));
   setHTML($('#tuts'), [[1, '🎓 チュートリアルあり'], [0, 'なし']].map(([v, n]) => `<button data-tut="${v}" class="${+meta.tut === v ? 'on' : ''}">${n}</button>`).join(''));
   const sv = readJSON(SAVE), bc = $('#btnContinue');
-  bc.hidden = !(sv && sv.v === 3 && !sv.over);
+  bc.hidden = !(sv && sv.v === S.SAVE_V && !sv.over);
   if (!bc.hidden) bc.querySelector('span').textContent = `${ERAS[sv.era].icon} ⏳${S.yearsLeft(sv)}年`;
 }
 function toTitle() {
@@ -874,7 +869,7 @@ const TUT = [
   { text: '💡知識が貯まったら 🔬 を開いて技術を研究しよう。まずは「石器」。新しい建物が解放される。', go: () => ($('#tech').hidden ? '#btnTech' : '#tree [data-tech="tools"]'), done: () => !!s.techs.tools },
   { text: '解放された「伐採所」を建てよう。森の隣にしか置けない。木材はほとんどの建設に使う。', go: () => (!$('#tech').hidden ? '#tech [data-close]' : buildStep('material', 'woodcutter')()), count: 'woodcutter' },
   { text: '画面上の帯は迫っている災厄。⏳が 0 になると集落じゅうが吹雪に覆われ、建物がほとんど働かなくなる。食料を蓄え、🔥 焚き火を建物のそばに置いて備えよう。', go: () => '#crisis' },
-  { text: 'ここが次の時代までの進み具合。技術を研究するとポイント（🔬）がたまり、そろうと自動で次の時代へ進む。進むたびに特性を1つ選べる。', go: () => '#btnEra' },
+  { text: 'ここが次の時代までの進み具合。技術を研究すると、その技術の時代ポイント（🔬 2〜4点）がたまり、そろうと自動で次の時代へ進む。どの技術から取るかで、進む速さと守りの固さが変わる。進むたびに国家の体制を選ぶ。', go: () => '#btnEra' },
   { text: '📜 は依頼。達成すると報酬がもらえる。何を建てるか迷ったときの目安にもなる。', go: () => '#quest' },
   { text: '働き手が足りないときは、分野ごとに ⏸停止 / ▶通常 / ⏩残業 を切り替えて人手を回せる。', go: () => (cat !== 'food' ? '#cats [data-cat="food"]' : '#work') },
   { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、石切り場や工場があると減る。水辺や森の隣も好まれる。建てる前に枠と ▲▼ で確認できる。', go: () => null },
@@ -1326,6 +1321,7 @@ function fxWords(f) {
   if (f.growth) out.push(`人口の増える速さ ${pctW(f.growth)}`);
   if (f.cost) out.push(`建設費 ${pctW(f.cost)}`);
   if (f.tech) out.push(`研究費 ${pctW(f.tech)}`);
+  for (const k in f.techOff || {}) out.push(`${TECHS[k].name}の研究費 ${pctW(f.techOff[k])}`);
   if (f.wonder) out.push(`遺産の建設費 ${pctW(f.wonder)}`);
   if (f.terr) out.push(`領土が ${f.terr} マス広がる`);
   if (f.poll) out.push(`汚染 ${pctW(f.poll)}`);
@@ -1348,12 +1344,11 @@ const bldLine = (d) => {
 function techHint(id) {
   const t = TECHS[id], st = S.techState(s, id), cost = S.techCost(s, id);
   const unl = Object.values(B).filter((d) => d.tech === id), fx = fxWords(t.fx);
-  let h = `<b>${t.icon} ${t.name}</b><small>${ERAS[t.era].icon}${ERAS[t.era].name}</small><p>費用：💡${fmt(cost)} ${costHTML(S.techRes(s, id))}　時代のポイント 🔬+${S.techPts(id)}</p>`;
+  let h = `<b>${t.icon} ${t.name}</b><p>費用：💡${fmt(cost)} ${costHTML(S.techRes(s, id))}　時代のポイント 🔬+${S.techPts(id)}</p>`;
   if (unl.length) h += `<p>建てられるようになる</p><p>${unl.map(bldLine).join('<br>')}</p>`;
   if (fx.length) h += `<p>効果：${fx.join('、')}</p>`;
   if (!unl.length && !fx.length) h += '<p>次の技術へ進むための土台。</p>';
   if (t.req?.length) h += `<p>${t.req.every((r) => s.techs[r]) ? '' : '<span class="ng">先に要る：</span>'}${t.req.filter((r) => !s.techs[r]).map((r) => TECHS[r].icon + TECHS[r].name).join('、')}</p>`;
-  if (t.excl) h += `<p class="ng">⚖️ ${TECHS[t.excl].icon}${TECHS[t.excl].name} とはどちらか一方だけ</p>`;
   if (st === 'done') h += '<p>✔ 研究済み</p>';
   else if (st === 'ok' && s.res.know < cost) h += `<p class="ng">💡 あと ${fmt(cost - s.res.know)}</p>`;
   return h;
