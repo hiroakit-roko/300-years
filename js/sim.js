@@ -824,7 +824,7 @@ export function place(s, id, x, y) {
   if (s.terrain[i] === T.FOREST) { s.terrain[i] = T.GRASS; s.res.wood += Math.min(5, Math.floor((costOf(s, id).wood || 0) * 0.2)); s.mapVer++; }   /* 森を切って得る木はわずか（道を敷いて木を稼ぐことはできない） */
   if (s.feat[i] === FEAT.FERTILE) { if (id !== 'farm' && id !== 'gatherer') s.feat[i] = 0; s.mapVer++; }
   // すぐには建たない：職人が集落の中心から歩いて来て、時間をかけて建てる（道・橋・柵はその場で）
-  if (s.instant || B[id].road || B[id].bridge) { s.b[i] = { id }; if (B[id].cat === 'wonder') log(s, B[id].icon, B[id].name, 'good'); }
+  if (s.instant || B[id].road || B[id].bridge) { s.b[i] = { id }; if (B[id].cat === 'wonder') log(s, B[id].icon, `${B[id].name}が建った`, 'good'); }
   else { const d = dispatch(s, id, x, y); s.b[i] = { id: 'site', of: id, t: 0, need: buildTime(s, id), walk: d.walk, walk0: d.walk, from: d.from, n: (s.siteN = (s.siteN || 0) + 1) }; if (crewBusy(s) > crewCap(s)) s.b[i].wait = 1; }
   recalc(s);
   return c;
@@ -876,7 +876,7 @@ function buildStep(s) {
     if (b.t >= b.need) {
       s.b[i] = { id: b.of }; done = true;
       (s.built ||= []).push([i, b.of]);
-      if (B[b.of].cat === 'wonder') log(s, B[b.of].icon, B[b.of].name, 'good');
+      if (B[b.of].cat === 'wonder') log(s, B[b.of].icon, `${B[b.of].name}が建った`, 'good');
     }
   }
   if (done) recalc(s);
@@ -957,12 +957,12 @@ export function research(s, id, burn) {
     if (!canBurn(s, id)) return false;
     const y = burnYears(s, id);
     s.burn = (s.burn || 0) + y; s.burnN = (s.burnN || 0) + 1; s.res.know = c;
-    log(s, '⏳', `-${y}年`, 'bad');
+    log(s, '⏳', `寿命を${y}年払って研究した`, 'bad');
   }
   if (s.res.know < c || !canAfford(s, rc)) return false;
   s.res.know -= c; pay(s, rc);
   s.techs[id] = 1;
-  log(s, TECHS[id].icon, TECHS[id].name, 'tech');
+  log(s, TECHS[id].icon, `「${TECHS[id].name}」を研究した 🔬時代ポイント+${TECHS[id].pts}`, 'tech');
   recalc(s);
   while (advance(s)) { /* ポイントがそろえば、時代は自動で進む */ }
   return true;
@@ -990,7 +990,7 @@ export function advance(s) {
   s.era = a.next; s.eraUp = (s.eraUp || 0) + 1;
   s.year = Math.max(s.year, ERAS[s.era].year);
   (s.eraAt ||= [0])[s.era] = Math.floor(age(s));
-  log(s, ERAS[s.era].icon, ERAS[s.era].name, 'era');
+  log(s, ERAS[s.era].icon, `${ERAS[s.era].name}の時代へ進んだ`, 'era');
   if (CRISES[s.era]) s.crises.push({ i: s.era, at: s.tick + CRISES[s.era].delay });
   { const gv = Object.keys(GOVS).filter((id) => GOVS[id].era === s.era); if (gv.length) s.pend.push({ type: 'gov', opts: gv }); }   /* 時代が進んだら、国家の体制を選び直す */
   recalc(s);
@@ -1026,8 +1026,8 @@ function tickShip(s) {
   sh.halt = !!sc && (s.foes || []).some((f) => !f.dead && !f.rout && Math.hypot(f.x - sx, f.y - sy) < SHIP.haltR);
   sh.prog = Math.min(1, sh.prog + (sc ? Math.min(1, sc.eff) : 0) * (sh.halt ? SHIP.slow : 1) / SHIP.time);   /* 敵がそばにいるあいだは、作業が 3 分の 1 の速さになる */
   if (sh.prog >= 1) {
-    if (sh.stage >= SHIP.stages.length - 1) { sh.building = false; s.over = 'win'; log(s, '🚀', SHIP.name, 'era'); }
-    else { sh.stage++; sh.prog = 0; log(s, SHIP.stages[sh.stage], `${SHIP.name} ${sh.stage + 1}/${SHIP.stages.length}`, 'era'); }   /* 次の工程へ、そのまま進む */
+    if (sh.stage >= SHIP.stages.length - 1) { sh.building = false; s.over = 'win'; log(s, '🚀', `${SHIP.name}が組み上がった`, 'era'); }
+    else { sh.stage++; sh.prog = 0; log(s, SHIP.stages[sh.stage], `${SHIP.name}の組み立て：工程 ${sh.stage + 1}/${SHIP.stages.length} へ`, 'era'); }   /* 次の工程へ、そのまま進む */
   }
 }
 
@@ -1051,10 +1051,10 @@ export function explore(s, x, y) {
   if (s.feat[i] !== FEAT.RUINS || !inTerr(s, x, y)) return false;
   s.feat[i] = 0; s.mapVer++; s.ruins++;
   const k = (s.era + 1) * (s.era + 1), r = rnd();
-  if (r < 0.2) { s.pend.push({ type: 'perk', opts: rollPerks(s) }); log(s, '🏺', '遺物', 'good'); }
-  else if (r < 0.5) { const a = 25 * k; s.res.know += a; log(s, '🏺', `💡+${a}`, 'good'); }
-  else if (r < 0.75) { const a = 40 * k; s.res.wood += a; s.res.stone += a; log(s, '🏺', `🪵+${a} 🪨+${a}`, 'good'); }
-  else { const a = 60 * k; s.res.food += a; if (s.era > 0) s.res.gold += a / 2; log(s, '🏺', `🍖+${a}` + (s.era > 0 ? ` 💰+${a / 2}` : ''), 'good'); }
+  if (r < 0.2) { s.pend.push({ type: 'perk', opts: rollPerks(s) }); log(s, '🏺', '遺跡で遺物を見つけた', 'good'); }
+  else if (r < 0.5) { const a = 25 * k; s.res.know += a; log(s, '🏺', `遺跡を調べた 💡知識+${a}`, 'good'); }
+  else if (r < 0.75) { const a = 40 * k; s.res.wood += a; s.res.stone += a; log(s, '🏺', `遺跡を調べた 🪵木+${a} 🪨資材+${a}`, 'good'); }
+  else { const a = 60 * k; s.res.food += a; if (s.era > 0) s.res.gold += a / 2; log(s, '🏺', `遺跡を調べた 🍖食料+${a}` + (s.era > 0 ? ` 💰金+${a / 2}` : ''), 'good'); }
   return true;
 }
 
@@ -1110,7 +1110,7 @@ function resolveCrisis(s) {
     const a = 30 * (s.era + 1) * (s.era + 1);
     s.res.know += a; res.loss.push(`💡+${a}`);
     if (res.i >= 2) res.loss.push('🎁');
-    log(s, def.icon, def.name + ' ✔', 'good');
+    log(s, def.icon, `${def.name}を乗り切った`, 'good');
   } else {
     s.crisesLost++;
     const f = def.fail;
@@ -1119,7 +1119,7 @@ function resolveCrisis(s) {
     if (f.goldLoss) { const a = Math.floor(s.res.gold * f.goldLoss * s.fx.guard); s.res.gold -= a; res.loss.push(`💰-${a}`); }
     if (f.sad) { addMod(s, { k: 'happy', add: -f.sad, icon: def.icon }, 90); res.loss.push(`😊-${f.sad}`); }
     if (f.famine) { addMod(s, { k: 'food', m: 0.5, icon: def.icon }, 120); res.loss.push('🍖-50%'); }
-    log(s, def.icon, def.name + ' ✖', 'bad');
+    log(s, def.icon, `${def.name}を乗り切れなかった（しばらく幸福が下がる）`, 'bad');
   }
   s.pend.push(res);
   if (res.ok && res.i >= 2) s.pend.push({ type: 'perk', opts: rollPerks(s) });
@@ -1211,12 +1211,12 @@ export function choose(s, idx) {
     const id = p.opts[idx];
     if (!id) return false;
     s.perks.push(id);
-    log(s, PERKS[id].icon, PERKS[id].name, 'good');
+    log(s, PERKS[id].icon, `特性「${PERKS[id].name}」を得た`, 'good');
   } else if (p.type === 'gov') {
     const id = p.opts[idx];
     if (!id) return false;
     s.gov = id;
-    log(s, GOVS[id].icon, GOVS[id].name, 'good');
+    log(s, GOVS[id].icon, `国家の体制を「${GOVS[id].name}」にした`, 'good');
   } else if (p.type === 'event') {
     const e = EV[p.id], o = e.opts(s)[idx];
     if (!o || !o.can) return false;
@@ -1274,7 +1274,7 @@ function tickQuest(s) {
     if (s.tick > s.quest.until) { s.quest = null; s.questAt = s.tick + 5; } return; }
   for (const k in s.quest.reward) s.res[k] += s.quest.reward[k];
   s.questsDone = (s.questsDone || 0) + 1;
-  log(s, '📜', `${qi.icon} ✔ ${qi.reward.join(' ')}`, 'good');
+  log(s, '📜', `依頼を果たした ${qi.icon} 報酬 ${qi.reward.join(' ')}`, 'good');
   s.quest = null; s.questAt = s.tick + 12;
 }
 
@@ -1290,7 +1290,7 @@ export function tick(s) {
     const rich = s.res.food >= st.store * 0.7;
     s.mods.push({ k: 'happy', add: rich ? 5 : -5, until: s.tick + SEASON_TICKS });
     s.feast = rich ? s.tick : 0;
-    log(s, rich ? '🌾' : '🍂', rich ? '収穫祭 😊+5' : '蓄えが少ない 😟-5', rich ? 'good' : 'bad');
+    log(s, rich ? '🌾' : '🍂', rich ? '収穫祭：蓄えが十分。秋のあいだ 😊幸福+5' : '冬を前に蓄えが少ない。秋のあいだ 😟幸福-5', rich ? 'good' : 'bad');
   }
   // 隊商：45秒ごと、道でつながった商いの建物（金を生む建物）に金を落としていく。道が混んでいると減る
   if (s.tick > 0 && s.tick % 45 === 0) {
@@ -1299,7 +1299,7 @@ export function tick(s) {
     if (at.length) {
       const g = Math.round(Math.min(24, at.length * 4) * st.flow);   /* 隊商：商いの建物 1 軒につき金 4、最大 24 */
       s.res.gold += g; s.caravan = { n: s.tick, at: at.slice(0, 12), gold: g };
-      log(s, '🐫', `隊商 💰+${g}`, 'good');
+      log(s, '🐫', `隊商が着いた 💰金+${g}`, 'good');
     }
   }
   const demand = {}, cons = [];
@@ -1364,8 +1364,8 @@ export function tick(s) {
   tickShip(s);
   s.year += ERAS[s.era].rate;
   s.tick++;
-  if (s.pop <= 2) { s.pop = Math.max(0, s.pop); s.over = 'lose'; log(s, '💀', '', 'bad'); }
-  else if (!s.over && age(s) >= LIFE.years) { s.over = 'time'; log(s, '⏳', '', 'bad'); }
+  if (s.pop <= 2) { s.pop = Math.max(0, s.pop); s.over = 'lose'; log(s, '💀', '人がいなくなった', 'bad'); }
+  else if (!s.over && age(s) >= LIFE.years) { s.over = 'time'; log(s, '⏳', '300年が尽きた', 'bad'); }
   const yr = Math.floor(age(s));
   if (yr !== s.yr) { s.yr = yr; if (STORY.years[yr]) log(s, '💭', STORY.years[yr], 'story'); }
 }

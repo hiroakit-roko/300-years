@@ -190,14 +190,21 @@ let selU = [];
 let selE = null;   /* 選んだ敵 { foe: uid } か敵の拠点 { camp: uid } */
 /** 波の列を「👑1 🪵1 👹2」の形にまとめる */
 const colIcons = (list) => { const n = {}; for (const e of list) { const k = e.boss ? '👑' : FOES[e.id].icon; n[k] = (n[k] || 0) + 1; } return Object.entries(n).map(([ic, c]) => ic + (c > 1 ? c : '')).join(''); };
+/** 波の列を言葉つきで：「🐺狼×2」。種類が多い波は絵だけにする（説明はカーソルを合わせると出る） */
+const colWords = (list) => { const n = {}; for (const e of list) { const k = e.boss ? '👑隊長' : FOES[e.id].icon + FOES[e.id].name; n[k] = (n[k] || 0) + 1; } return Object.entries(n).map(([w, c]) => w + (c > 1 ? '×' + c : '')).join(' '); };
 function renderRaid() {
   const r = Bt.raidInfo(s), el = $('#raid');
   el.hidden = !r;
   if (!r) return;
   el.classList.toggle('live', r.live); el.classList.toggle('soon', r.warn && !r.live);
   el.dataset.tip = 'raid';
-  const cols = Object.keys(r.cols).map((g) => `<span class="wg${r.cutGate === g ? ' cut' : ''}"><b>${GATE[g].name}</b>${r.toShip.includes(g) ? '<i class="ts">→🛰️</i>' : r.fin ? '<i class="ts">→🏕️</i>' : ''}${colIcons(r.cols[g])}</span>`).join('');
-  setHTML(el, `<span class="ic">⚔️</span><b>${r.n}</b><span class="left">⏳${r.left}</span>${cols}${s.foes.length ? `<span class="now">👹×${s.foes.length}</span>` : ''}`);
+  /* どの方角から来るかは出さない（予告で分かると、先にその砦を壊しに行くのが強すぎる）。出すのは、いつ・何が・何体 */
+  const all = Object.values(r.cols).flat(), kinds = new Set(all.map((e) => (e.boss ? 'B' : e.id)));
+  const cols = `<span class="wg">${(kinds.size <= 4 ? colWords : colIcons)(all)}</span><span class="left">${Object.keys(r.cols).length}方向から</span>${r.fin ? '<span class="wg">半分は🛰️宇宙センターへ</span>' : ''}`;
+  /* 戦いの最中は「いま何体残っているか」を先に、静かなときは「次はいつ・どこから・何が」を出す */
+  setHTML(el, s.foes.length
+    ? `<span class="ic">⚔️</span><span class="lbl">敵襲中</span><b>第${r.n - 1}波</b><span class="now">敵 残り${s.foes.length}体</span><span class="left">次の第${r.n}波まで ${r.left}秒</span>`
+    : `<span class="ic">⚔️</span><span class="lbl">${r.warn ? 'まもなく敵襲' : '次の敵襲'}</span><b>第${r.n}波</b><span class="left">あと${r.left}秒</span>${cols}`);
 }
 let burnArm = null;   /* 寿命で払う確認中の技術 */
 /** 残りの年が減ったことを、上の帯で見せる */
@@ -328,9 +335,9 @@ function drawMini(now) {
 /** 敵の現れる場所が画面の外なら、その方向を画面の端の矢印で示す */
 function raidArrow() {
   const el = $('#raidArrow'), r = s && !$('#hud').hidden && !s.over && Bt.raidInfo(s);
-  if (!r) { el.hidden = true; return; }
-  // 領土に入った敵がいればその敵を、いなければ拠点を指す
-  const f = s.foes.find((q) => S.inTerr(s, Math.floor(q.x), Math.floor(q.y)));
+  if (!r || !s.foes.length) { el.hidden = true; return; }
+  // 領土に入った敵がいればその敵を、いなければ集落にいちばん近い敵を指す（出てくる前の砦は指さない）
+  const f = s.foes.find((q) => S.inTerr(s, Math.floor(q.x), Math.floor(q.y))) || s.foes.reduce((a, q) => (Math.hypot(q.x - s.cx, q.y - s.cy) < Math.hypot(a.x - s.cx, a.y - s.cy) ? q : a));
   const p = view.project(f ? f.x - 0.5 : r.x, f ? f.y - 0.5 : r.y, 0.3), m = innerWidth < 720 ? 84 : 46;
   const inside = p.z < 1 && p.x > m && p.y > m + 40 && p.x < innerWidth - m && p.y < innerHeight - m - 60;
   el.hidden = inside;
@@ -343,7 +350,10 @@ function raidArrow() {
   // 左は左の列（研究・目標・依頼）の右まで、下はミニマップと建設ボタンの上まで
   const leftM = Math.max(m, $('#side').getBoundingClientRect().right + 30), botM = innerWidth < 720 ? m + 50 : 150;
   const k = Math.min((dx < 0 ? cx - leftM : cx - m) / Math.abs(dx || 1e-6), (dy < 0 ? cy - topM : cy - botM) / Math.abs(dy || 1e-6));
-  el.style.left = cx + dx * k + 'px'; el.style.top = cy + dy * k + 'px';
+  let ax = cx + dx * k, ay = cy + dy * k;
+  for (const q of ['#alerts', '#coach']) { const e = $(q); if (!e || e.hidden) continue; const a = e.getBoundingClientRect(), pad = 30;   /* 知らせの帯と、案内の吹き出しには重ねない */
+    if (a.height > 4 && ax > a.left - pad && ax < a.right + pad && ay > a.top - pad && ay < a.bottom + pad) ay = a.top > innerHeight / 2 ? a.top - pad : a.bottom + pad; }
+  el.style.left = ax + 'px'; el.style.top = ay + 'px';
   el.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dy, dx)}rad)`;
 }
 /** 初めての出来事で、主人公の独白を一度だけ出す */
@@ -598,11 +608,11 @@ function renderCrisis() {
     el.classList.toggle('soon', c.live || c.left < 40); el.dataset.gate = c.gates[0] ? `${c.gates[0].x},${c.gates[0].y}` : '';
     return;
   }
-  setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b>${c.def.name}</b><span class="${c.ok ? 'ok' : 'ng'}">${c.hint ? c.hint : `${c.icon} ${fmt(c.val)}${c.live && !c.less ? '' : ` ${c.less ? '≤' : '/'} ${fmt(c.need)}`}`}</span></div><div class="bar"><i style="width:${p}%"></i></div></div><span class="left">⏳${c.left}</span>` + crisisHow(c.def));
-  el.classList.toggle('soon', c.left < 40 && !c.ok);
+  setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b><small>${c.live ? 'いま起きている災厄' : '災厄の予告'}</small>${c.def.name}</b><span class="${c.ok ? 'ok' : 'ng'}">${c.hint ? '' : `${c.icon} ${fmt(c.val)}${c.live && !c.less ? '' : ` ${c.less ? '≤' : '/'} ${fmt(c.need)}`}`}</span></div><div class="bar"><i style="width:${p}%"></i></div></div><span class="left">${c.live ? `あと${c.left}秒で終わる` : `あと${c.left}秒で来る`}</span>` + crisisHow(c.def));
+  el.classList.toggle('soon', c.left < 40 && !c.ok); el.classList.toggle('near', !!c.live || c.left < 60);
 }
 /** 災厄の帯の下段：どうなれば勝ちか（🏁）と、備えになるもの */
-const crisisHow = (def) => (def.win ? `<div class="how"><span class="win">🏁 ${def.win}</span>${(def.prep || []).map((t) => `<span>${t}</span>`).join('')}</div>` : '');
+const crisisHow = (def) => (def.win ? `<div class="how"><span class="win">🏁 乗り切る条件：${def.win}</span>${(def.prep || []).length ? '<span class="pre">備え</span>' : ''}${(def.prep || []).map((t) => `<span>${t}</span>`).join('')}</div>` : '');
 
 /** 組み立てが遅れている理由：敵がそば（遅くなる）／電気が届かない・足りない／人手が足りない */
 function shipWhy() {
@@ -893,7 +903,7 @@ const TUT = [
   { text: '働き手が足りないときは、分野ごとに ⏸停止 / ▶通常 / ⏩残業 を切り替えて人手を回せる。', go: () => (cat !== 'food' ? '#cats [data-cat="food"]' : '#work') },
   { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、石切り場や工場があると減る。水辺や森の隣も好まれる。建てる前に枠と ▲▼ で確認できる。', go: () => null },
   { text: 'これが主人公。押して選び、地面をクリック（右クリックでも可）で歩かせよう。' + (matchMedia('(pointer: coarse)').matches ? '⚔️ を押すと兵をまとめて選べる。' : '兵は左ドラッグで囲んでまとめて選べる。') + '主人公はいつも部族の護衛を連れていて、一緒に戦う。見えるのは領土と部隊のまわりだけで、歩かせると黒い場所が晴れていく。', go: () => '#army [data-unit="hero"]', done: () => s.units.some((u) => u.type === 'hero' && u.path && u.path.length) },
-  { text: '東西南北に 🏴 敵の砦があり、1分ごとに2か所以上から同時に敵が出る。上の ⚔️ の帯に、次の波の番号・残り秒・どの方角から何が来るかが出る。🛡️ の見張り台や柵で守り、⚔️ から兵の小屋を建てよう。小屋1つに兵が1体つき、倒れても小屋から戻る。兵を選んで砦を' + (matchMedia('(pointer: coarse)').matches ? 'タップ' : '右クリック') + 'すると攻め、壊すとその方角の次の2波は敵が半分になる。', go: () => (cat !== 'army' ? '#cats [data-cat="army"]' : null) },
+  { text: '東西南北に 🏴 敵の砦があり、1分ごとに2か所以上から同時に敵が出る。上の ⚔️ の帯に、次の波の番号・残り秒・来る敵の種類が出る（どの方角から来るかは、出てくるまで分からない）。🛡️ の見張り台や柵で守り、⚔️ から兵の小屋を建てよう。小屋1つに兵が1体つき、倒れても小屋から戻る。兵を選んで砦を' + (matchMedia('(pointer: coarse)').matches ? 'タップ' : '右クリック') + 'すると攻め、壊すとその方角の次の2波は敵が半分になる。', go: () => (cat !== 'army' ? '#cats [data-cat="army"]' : null) },
   { text: '🛣️ の道で集落とつないだ建物は産出・収容が増える（近いほど大きく、最大+20%）。道ぞいの敷地へは職人も速く着く。資源には上限があり、あふれた分は捨てられるので、使い切るか貯蔵庫を建てよう。数字にカーソルを合わせると説明が出る。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '災害は置き場所で被害が変わる。青い枠のマスは洪水で浸かる（🧱 堤防のとなりは浸からない）。井戸の届かない家は疫病がうつる。森は竜巻を弱める。🚩 開拓地を端に建てると領土が広がる。領土は時代が進んでも広がらない。外には肥えた土地と鉱脈があって実入りが増えるが、敵は開拓地と外の建物を先に襲う。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '建物をクリックすると改築や撤去ができる。塔・兵の小屋・壁には時代ごとの数の上限があるので、どの方角を厚くするかを選ぶ。集落の耐久が 0 になると終わり。300年のうちに 🚀 時空ロケットを組み立てれば帰れる。', go: () => null, last: true },
@@ -1255,8 +1265,8 @@ document.addEventListener('click', (e) => {
   if (d.opt) { if (S.choose(s, +d.opt)) { sfx.click(); view.sync(s); renderAll(); toasts(); showPending(); save(); } else sfx.bad(); return; }
   if (d.end) return toTitle();
   if (t.id === 'btnMenu') return showMenu();
-  if (t.id === 'raidArrow') { const r = Bt.raidInfo(s); if (r) view.focus(r.x + 0.5, r.y + 0.5); return sfx.click(); }
-  if (t.id === 'raid') { const r = Bt.raidInfo(s); if (r) view.focus(r.x + 0.5, r.y + 0.5); return sfx.click(); }
+  if (t.id === 'raidArrow') { const f = s.foes.find((q) => S.inTerr(s, Math.floor(q.x), Math.floor(q.y))) || s.foes.reduce((a, q) => (!a || Math.hypot(q.x - s.cx, q.y - s.cy) < Math.hypot(a.x - s.cx, a.y - s.cy) ? q : a), null); if (f) view.focus(f.x, f.y); return sfx.click(); }   /* 出ている敵へ。出る前の砦は映さない */
+  if (t.id === 'raid') { const f = s.foes.find((q) => S.inTerr(s, Math.floor(q.x), Math.floor(q.y))) || s.foes.reduce((a, q) => (!a || Math.hypot(q.x - s.cx, q.y - s.cy) < Math.hypot(a.x - s.cx, a.y - s.cy) ? q : a), null); if (f) view.focus(f.x, f.y); return sfx.click(); }
   if (d.one) return selectUnits([+d.one]);
   if (d.unit) {
     if (d.unit === 'none') return selectUnits([]);
@@ -1396,7 +1406,7 @@ function hintText(key) {
   if (key === 'hero') return `<b>🧑‍🔬 主人公</b><p>${UNITS.hero.tip}</p><p>押すと選択（H キー）。</p>`;
   if (key === 'army') return `<b>⚔️ 兵</b><p>${TIPS.army}</p><p>押すと全員を選択（G キー）。</p>`;
 if (key === 'raid') { const r = Bt.raidInfo(s); if (!r) return ''; const word = (list) => { const n = {}; for (const e of list) { const k = e.boss ? '隊長' : FOES[e.id].name; n[k] = (n[k] || 0) + 1; } return Object.entries(n).map(([k, c]) => `${k}${c}`).join('、'); }; const kinds = new Set(); for (const g in r.cols) for (const e of r.cols[g]) kinds.add(e.boss ? 'boss' : FOES[e.id].kind);
-    return `<b>⚔️ 第${r.n}波　あと${r.left}秒</b><p>1分ごとに、東西南北の敵の砦のうち2〜4か所から同時に敵が出る。4波ごとに敵は強くなる。</p>` + Object.keys(r.cols).map((g) => `<p><b>${GATE[g].name}</b>から：${word(r.cols[g])}${r.cutGate === g ? '（砦を壊したので半分）' : ''}</p>`).join('') + [...kinds].map((k) => `<p>${FOE_KIND[k].icon} <b>${FOE_KIND[k].name}</b>：${FOE_KIND[k].tip} 得意な守り：${goodVs(k)}。</p>`).join('') + (r.fin ? '<p><b>🚀 最終防衛</b>：→🛰️ の方角の敵は宇宙センターへ、→🏕️ の方角の敵は集落へ向かう。センターのそばに敵がいるあいだ、組み立てが 3 分の 1 の速さになる。</p>' : '') + '<p>兵を選んで砦を右クリック（タップ）すると攻める。壊すと、その方角の次の2波は敵が半分になる。押すと主攻の砦を映す。</p>'; }
+    return `<b>⚔️ 第${r.n}波　あと${r.left}秒</b><p>1分ごとに、東西南北の敵の砦のうち2〜4か所から同時に敵が出る。4波ごとに敵は強くなる。</p>` + `<p>次に来る敵：${word(Object.values(r.cols).flat())}。${Object.keys(r.cols).length} つの方角から同時に来る。どの方角かは、出てくるまで分からない。</p>` + [...kinds].map((k) => `<p>${FOE_KIND[k].icon} <b>${FOE_KIND[k].name}</b>：${FOE_KIND[k].tip} 得意な守り：${goodVs(k)}。</p>`).join('') + (r.fin ? '<p><b>🚀 最終防衛</b>：敵の半分は宇宙センターへ、残りは集落へ向かう。センターのそばに敵がいるあいだ、組み立てが 3 分の 1 の速さになる。</p>' : '') + '<p>兵を選んで砦を右クリック（タップ）すると攻める。壊すと、その方角から来る敵は、次の2波のあいだ半分になる。</p>'; }
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。近いほど効く：道を 6 マス歩くまでは産出・収容 +20%、遠くなるほど減って 20 マスより先は +5%。</p><p>道につながった 🏪 市場・貯蔵庫は中継点になり、そこから数え直す。</p>';
   if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
   if (key === 'slab') return '<b>🖼️ 石板のそば</b><p>主人公が描き残した石板。12年で花、40年で屋根がつく。近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）。建物を上に建てると失われる。</p>';
@@ -1406,7 +1416,7 @@ if (key === 'raid') { const r = Bt.raidInfo(s); if (!r) return ''; const word = 
     const a = S.advanceInfo(s);
     if (a) return `<b>${ERAS[a.next].icon} 次の時代：${ERAS[a.next].name}</b><p>🔬 時代ポイント ${a.checks[0].have}/${a.checks[0].need}。技術を研究すると 2〜4 点ずつたまり、そろうと自動で進む。</p><p>時代が進むと、塔・兵の小屋・壁・家などの数の上限が増え、国家の体制を選び直す。敵の波は時代に関係なく、4 波ごとに強くなる。</p>`;
     const l = S.launchInfo(s); if (!l) return '';
-    if (s.ship) return `<b>${SHIP.icon} ${SHIP.name}　組み立て ${l.stage + 1}/${SHIP.stages.length}</b><p>3 工程で ${l.secs} 秒。宇宙センターのそば（${SHIP.haltR} マス以内）に敵がいるあいだは、作業が 3 分の 1 の速さになる。電気か人手が足りないと、そのぶん遅くなる。</p><p>組み立てのあいだ、波の半分の方角は宇宙センター（→🛰️）を、残りは集落（→🏕️）を狙う。300 年が尽きる前に組み上げれば帰れる。</p>`;
+    if (s.ship) return `<b>${SHIP.icon} ${SHIP.name}　組み立て ${l.stage + 1}/${SHIP.stages.length}</b><p>3 工程で ${l.secs} 秒。宇宙センターのそば（${SHIP.haltR} マス以内）に敵がいるあいだは、作業が 3 分の 1 の速さになる。電気か人手が足りないと、そのぶん遅くなる。</p><p>組み立てのあいだ、敵の半分は宇宙センターを、残りは集落を狙う。300 年が尽きる前に組み上げれば帰れる。</p>`;
     return `<b>${SHIP.icon} ${SHIP.name}の組み立て</b><p>要るもの：🛰️ 宇宙センター（稼働中）、🚀 ロケット、🫧 生命維持の技術、そして 3 工程ぶんの 💰${fmt(SHIP.stage.gold * 3)} 🪨${fmt(SHIP.stage.stone * 3)} 💡${fmt(SHIP.stage.know * 3)}。払うのは 1 回。</p><p>押すと ${l.secs} 秒の組み立てが始まる。そのあいだ敵の波は宇宙センターと集落の両方を狙い、センターのそばに敵がいると作業が 3 分の 1 の速さになる。寿命の残りが ${Math.ceil(l.secs / LIFE.ticksPerYear)} 年より少ないと間に合わない。</p>`;
   }
   if (key === 'season') { const q = SEASONS[S.season(s)]; return `<b>${q.icon} ${q.name}</b><p>${TIPS.season}</p>`; }

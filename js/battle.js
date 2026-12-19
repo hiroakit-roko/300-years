@@ -308,7 +308,7 @@ function waves(s, dt) {
     let mended = 0;
     for (const bb of s.b) if (bb && bb.hp != null) { const def = B[bb.id], mx = bldMaxHp(def); bb.hp += def.fixed ? MEND.center : mx * MEND.other; mended++; if (bb.hp >= mx) delete bb.hp; }
     events.push({ t: 'waveEnd', wave: r.w, stone: st, mended });
-    log(s, '🛡️', `第${r.w}波を退けた 🪨+${st}${mended ? ' 🔧' : ''}`, 'good');
+    log(s, '🛡️', `第${r.w}波を退けた。報酬 🪨資材+${st}${mended ? '、傷んだ建物が少し直った' : ''}`, 'good');
   }
   /* 組み立てを予約したら、まだ予告していない次の波から最終編成に切り替える */
   if (s.ship && s.ship.building && r.plan && !r.plan.fin && s.tick < r.at - RAID.warn) r.plan = planWave(s, r.w + 1);
@@ -317,9 +317,10 @@ function waves(s, dt) {
   const p = r.plan || planWave(s, r.w + 1); let n = 0;
   for (const g in p.cols) p.cols[g].forEach((e, k) => { r.q.push({ g, id: e.id, boss: e.boss, b: p.b, n: p.n, w: k * RAID.gap, ship: (p.toShip || []).includes(g), k: p.k || 1 }); n++; });
   r.w = p.n; r.at += RAID.every;
+  log(s, '⚔️', `第${p.n}波：${Object.keys(p.cols).map((g) => GATE[g].name).join('・')}の砦から敵が出た（${n}体）`, 'bad');
   events.push({ t: 'wave', n, wave: p.n, gates: Object.keys(p.cols).map((g) => s.camps.find((c) => c.gate === g)).filter(Boolean).map((c) => ({ x: c.x, y: c.y })), boss: Object.values(p.cols).some((c) => c.some((e) => e.boss)) });
   /* 抑えていた波が出おわったら、砦は建て直される */
-  if (r.sup && r.sup.left <= 0) { const c = s.camps.find((q) => q.gate === r.sup.gate); if (c) { c.ruin = false; c.hp = c.max; c.gcd = FORT.cd; events.push({ t: 'fortUp', x: c.x, y: c.y, gate: c.gate }); log(s, '🏴', `${GATE[c.gate].name}の砦が建て直された`, 'bad'); } r.sup = null; }
+  if (r.sup && r.sup.left <= 0) { const c = s.camps.find((q) => q.gate === r.sup.gate); if (c) { c.ruin = false; c.hp = c.max; c.gcd = FORT.cd; events.push({ t: 'fortUp', x: c.x, y: c.y, gate: c.gate }); log(s, '🏴', `${GATE[c.gate].name}の砦が建て直された。${GATE[c.gate].name}からの敵が元の数に戻る`, 'bad'); } r.sup = null; }
   r.plan = planWave(s, r.w + 1);
 }
 /** 砦を攻められるか。壊れている砦と、ほかの砦を抑えているあいだの砦は攻められない */
@@ -335,7 +336,7 @@ function hurtCamp(s, c, dmg) {
   /* その方角の次の2波は、出てくる敵が半分になる。予告の前なら、次の波から */
   s.raid.sup = { gate: c.gate, left: FORT.sup };
   if (s.tick < s.raid.at - RAID.warn) s.raid.plan = planWave(s, s.raid.w + 1);
-  log(s, '🛡️', `${GATE[c.gate].name}の砦を壊した 💰+${gold}（次の${FORT.sup}波は半分）`, 'good');
+  log(s, '🛡️', `${GATE[c.gate].name}の砦を壊した 💰金+${gold}。${GATE[c.gate].name}から来る敵は、次の${FORT.sup}波のあいだ半分になる`, 'good');
   events.push({ t: 'campDown', x: c.x, y: c.y, tier: c.tier, gold, gate: c.gate });
 }
 /** 表示用：それぞれの拠点から集落まで、敵が歩く道すじ（マスの並び） */
@@ -433,7 +434,7 @@ export function hurtUnit(s, u, dmg) {
   else if (covered(s, u)) dmg *= ROLE.ranged.cover;
   u.hp -= dmg;
   if (u.hp > 0) return;
-  if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '主人公が倒れた', 'bad'); }
+  if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '主人公が倒れた。しばらくすると集落で起き上がる', 'bad'); }
   else { u.dead = true; events.push({ t: 'die', x: u.x, y: u.y, foe: false }); const hb = u.home != null && s.b[u.home]; if (hb && B[hb.id].gar) hb.rt = Math.round(GAR_RESPAWN * (restNear(s, u.home % s.w, (u.home / s.w) | 0) ? 0.5 : 1)); }
 }
 function hurtFoe(s, f, dmg, shot) {
@@ -488,7 +489,7 @@ export function strike(s) {
   }
   if (!ignite(s, i)) return -1;
   s.b[i].fire = 7;
-  log(s, '⚡', '落雷', 'bad');
+  log(s, '⚡', '建物に雷が落ちて、火が出た', 'bad');
   return i;
 }
 export function ignite(s, i) {
@@ -504,7 +505,7 @@ function fires(s, dt) {
   if (s.fireIn <= 0) {
     s.fireIn = 140 + rnd() * 160;
     const c = []; for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && !b.fire && burnable(B[b.id]) && B[b.id].cat === 'house') c.push(i); }
-    if (c.length >= 4 && ignite(s, c[Math.floor(rnd() * c.length)])) log(s, '🔥', '火事だ', 'bad');
+    if (c.length >= 4 && ignite(s, c[Math.floor(rnd() * c.length)])) log(s, '🔥', '火事が起きた。となりの建物へ燃え移る', 'bad');
   }
   for (let i = 0; i < s.b.length; i++) {
     const b = s.b[i];
@@ -537,7 +538,7 @@ export function hurtBld(s, i, dmg, burn) {
   b.hp = (b.hp ?? bldMaxHp(def)) - dmg;
   b.hit = s.tick;
   if (b.hp > 0) return;
-  if (def.fixed) { b.hp = 0; if (!s.over) { s.over = 'lose'; s.lostBy = 'center'; events.push({ t: 'breach', x: s.cx, y: s.cy }); log(s, '🏕️', '集落が落ちた', 'bad'); } return; }   /* 集落の耐久が 0 になったら、そこで終わり */
+  if (def.fixed) { b.hp = 0; if (!s.over) { s.over = 'lose'; s.lostBy = 'center'; events.push({ t: 'breach', x: s.cx, y: s.cy }); log(s, '🏕️', '集落の耐久が 0 になった', 'bad'); } return; }   /* 集落の耐久が 0 になったら、そこで終わり */
   s.b[i] = null;
   if (!burn && def.housing && s.pop > 3) s.pop = Math.max(3, s.pop - Math.ceil(def.housing * 0.5));   /* 家を壊されると、住んでいた人の半分を失う */
   events.push({ t: 'raze', x: i % s.w, y: (i / s.w) | 0, id: b.id, burn: !!burn });

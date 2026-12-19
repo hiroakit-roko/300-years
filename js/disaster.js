@@ -117,7 +117,7 @@ export function start(s, k) {
   if (!d) return null;
   d.k = k; d.uid = (s.uid = (s.uid || 1) + 1); d.t = 0;
   s.dis.push(d); s.lastDis = k;
-  log(s, DIS[k].icon, DIS[k].name, 'bad');
+  log(s, DIS[k].icon, `${DIS[k].name}が起きた`, 'bad');
   events.push({ t: 'start', k, d });
   return d;
 }
@@ -189,7 +189,7 @@ const STEP = {
     for (const u of s.units || []) if (!u.down && Math.hypot(u.x - d.x - 0.5, u.y - d.y - 0.5) < 1.8) hurtUnit(s, u, 40 * Math.pow(s.era + 1, 1.8));
     if (s.terrain[i] === T.FOREST) { s.terrain[i] = T.GRASS; s.mapVer++; }
     /* 爪痕：落ちた跡に鉱脈が残る（となりの採石場が潤う） */
-    if (s.terrain[i] === T.GRASS && !s.b[i] && s.feat[i] === FEAT.NONE) { s.feat[i] = FEAT.ORE; s.mapVer++; events.push({ t: 'scar', k: 'meteor', tiles: [[d.x, d.y]] }); log(s, '☄️', '→ ⛏️✨', 'good'); }
+    if (s.terrain[i] === T.GRASS && !s.b[i] && s.feat[i] === FEAT.NONE) { s.feat[i] = FEAT.ORE; s.mapVer++; events.push({ t: 'scar', k: 'meteor', tiles: [[d.x, d.y]] }); log(s, '☄️', '隕石の跡に鉱脈が残った（となりの石切り場の産出が増える）', 'good'); }
     d.dead = dead;
     events.push({ t: 'hit', k: 'meteor', x: d.x, y: d.y });
   },
@@ -257,7 +257,7 @@ function end(s, d) {
   if (d.k === 'flood') {
     const got = [];
     for (const [x, y] of d.tiles || []) { const i = y * s.w + x; if (got.length < SILT_MAX && s.terrain[i] === T.GRASS && !s.b[i] && s.feat[i] === FEAT.NONE && rnd() < 0.55) { s.feat[i] = FEAT.FERTILE; got.push([x, y]); } }
-    if (got.length) { s.mapVer++; ch = true; events.push({ t: 'scar', k: 'flood', tiles: got }); log(s, '🌊', `→ 🌱×${got.length}`, 'good'); }
+    if (got.length) { s.mapVer++; ch = true; events.push({ t: 'scar', k: 'flood', tiles: got }); log(s, '🌊', `水が引いた跡の ${got.length} マスが、肥えた土になった`, 'good'); }
   }
   if (ch) recalc(s);
   if (d.k === 'plague' && d.dead) log(s, DIS.plague.icon, `疫病がおさまった 👥-${d.dead}`, '');
@@ -293,7 +293,7 @@ function ordeal(s) {
     o.uids = [];
     for (const d of ds) { d.uid = (s.uid = (s.uid || 1) + 1); d.t = 0; s.dis.push(d); o.uids.push(d.uid); events.push({ t: 'start', k: d.k, d, big: true }); }
     o.total = Math.max(...ds.map((d) => d.life)); o.live = true;
-    log(s, def.icon, def.name, 'bad');
+    log(s, def.icon, `${def.name}が始まった`, 'bad');
   }
   const live = s.dis.filter((q) => o.uids.includes(q.uid));
   if (o.k === 'blizzard' || o.k === 'drought') { if (s.starving) o.starved = true; o.val = Math.floor(s.res.food); o.need = 0; o.ok = !o.starved; }

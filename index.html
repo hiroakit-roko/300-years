@@ -33,10 +33,13 @@
     <button id="btnMenu" class="ibtn">☰</button>
   </div>
 
-  <div id="crisis" data-tip="crisis" hidden></div>
-  <button id="raid" hidden></button>
+  <!-- 上の知らせ（敵襲・災厄）は 1 つの縦の並びに入れる：別々に置くと重なる -->
+  <div id="alerts">
+    <button id="raid" hidden></button>
+    <div id="crisis" data-tip="crisis" hidden></div>
+  </div>
   <div id="dis" hidden></div>
-  <button id="raidArrow" hidden>➤</button>
+  <button id="raidArrow" data-tip="x:敵のいる方角（領土に入った敵がいればその敵、いなければ集落にいちばん近い敵）。押すと、そこへ画面が動く" hidden>➤</button>
   <div id="toasts"></div>
 
   <aside id="side">
