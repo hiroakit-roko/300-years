@@ -604,3 +604,8 @@ body.cine #alerts { opacity: 0; pointer-events: none; }
 /* スマホ：災厄がまだ遠いうちは、備えの札をたたんで 2 行に収める（60 秒前からと、起きているあいだは全部出す。押せば説明が出る） */
 @media (max-width: 720px) { #crisis:not(.near) .how > :not(.win) { display: none; } }
 @media (max-width: 720px) { #crisis .how span { white-space: normal; } }
+/* 技術の朗読：後半（この集落で何ができるようになるか）は、区切って少し明るく */
+#loreBox .ltext { margin-bottom: 8px; }
+#loreBox .ltext.luse { color: #ffe9b8; padding-top: 8px; border-top: 1px solid #ffffff1c; margin-bottom: 12px; animation-delay: 1.1s; }
+@media (max-width: 720px) { #loreBox .ltext { font-size: 13.5px; line-height: 1.7; } #loreBox { max-height: calc(100dvh - 24px); overflow-y: auto; } }
+#loreBox .lera { white-space: nowrap; }
