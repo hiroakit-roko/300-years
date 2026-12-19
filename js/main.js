@@ -1,6 +1,6 @@
 // UIとゲームループ
 import * as S from './sim.js';
-import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, TMP } from './data.js';
+import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, TMP, MATCHUP, MATCH_COLS } from './data.js';
 import * as Bt from './battle.js';
 import * as Fog from './fog.js';
 import * as Dz from './disaster.js';
@@ -92,6 +92,10 @@ const chipsHTML = (arr, cls = '') => arr.map((c) => { const [a, t] = String(c).s
 /** チップを 1 行ずつ、説明つきで並べる（カーソルを合わせられない場所用） */
 const chipLines = (arr) => arr.map((c) => { const [a, t] = String(c).split('|'); return `<div class="kl"><span class="k">${a}</span>${t ? `<span>${t}</span>` : ''}</div>`; }).join('');
 /** 効果 fx を「チップ|言葉」の並びにする */
+/** 相性の札：得意な敵（◎）と、攻撃できない敵（✕）。col は塔の id・'gun'・兵の役割 */
+const matchChips = (col) => { const i = MATCH_COLS.indexOf(col); if (i < 0) return []; const g = [], x = []; for (const k in MATCHUP) { if (MATCHUP[k][i] === 3) g.push(k); else if (MATCHUP[k][i] === 0) x.push(k); } const nm = (a) => a.map((k) => FOE_KIND[k].name).join('・'), ic = (a) => a.map((k) => FOE_KIND[k].icon).join(''); const out = []; if (g.length) out.push(`◎${ic(g)}|得意な敵：${nm(g)}`); if (x.length) out.push(`✕${ic(x)}|攻撃できない敵：${nm(x)}`); return out; };
+/** 敵の種別 k に得意な守りの名前 */
+const goodVs = (k) => MATCH_COLS.filter((c, i) => MATCHUP[k][i] === 3).map((c) => (c === 'gun' ? '集落の射撃' : B[c] ? B[c].name : ROLE[c].name + 'の兵')).join('・');
 const fxK = (f) => { const c = S.fxChips(f), w = fxWords(f); return c.map((x, i) => (w[i] ? `${x}|${w[i]}` : x)); };
 
 function defChips(def) {
@@ -106,7 +110,9 @@ function defChips(def) {
   if (def.power) out.push(`⚡${def.power > 0 ? '+' : ''}${def.power}|${def.power > 0 ? '電力を生む。範囲内の建物に届く' : '電力を使う。届かないと働かない'}`);
   if (def.pollution) out.push(`☁️${def.pollution > 0 ? '+' : ''}${def.pollution}|${def.pollution > 0 ? '汚染を出す。風下の家や畑の効率と幸福が下がる' : '汚染を減らす'}`);
   if (def.store) out.push(`📦+${fmt(def.store)}|資源をためておける上限が増える`);
-  if (def.gun) out.push(`🎯${CENTER_GUN.r}|自動で撃つ射程（マス）。飛ぶ敵は撃てない`, `💥${Math.round(CENTER_GUN.dmg[s.era] * TMP.hp[s.era] / CENTER_GUN.cd)}/秒|近づいた地上の敵に与える傷（1 秒あたり）。時代が進むと強くなる`);
+  if (def.gun) { const g = Bt.gunOf(s, def.id); out.push(`🎯${g.r}|自動で撃つ射程（マス）。飛ぶ敵は撃てない`, `💥${Math.round(g.dmg / g.cd)}/秒|近づいた地上の敵に、自分で与える傷（1 秒あたり）${def.id === 'center' ? '。時代が進むと強くなる' : ''}`); if (!def.gar) out.push(...matchChips('gun')); }
+  if (def.tw) out.push(...matchChips(def.id));
+  if (def.gar && def.role) out.push(`${ROLE[def.role].icon}${ROLE[def.role].name}|${ROLE[def.role].tip}`, ...matchChips(def.role));
   if (def.tw) out.push(`🎯${def.tw.r}|射程（マス）。山のとなりで伸び、森で縮む`, `💥${Math.round(def.tw.dmg / def.tw.cd)}/秒|敵に与える傷（1 秒あたり）`);
   if (def.hp && !def.road) out.push(`❤️${fmt(def.hp)}|耐久。敵に攻められて 0 になると壊れる`);
   for (const r in def.keep || {}) out.push(`${RES[r].icon}-${def.keep[r]}|維持費。建っているあいだ${RES[r].name}が減り続ける`);
@@ -142,8 +148,8 @@ function defChips(def) {
   if (def.canal) out.push('<span class="rk">🌊→💧→🌾</span>|水辺からつなぐと水が流れ、畑を干ばつから守る', '<span class="rk">💧🏠+15%</span>|水の流れる水路のとなりの家は、住める人数 +15%', '<span class="rk">💧🏭+15% 🟤⬇✖</span>|工房や工場はとなりの水路で産出 +15%。ただし下流の水が濁り、役に立たなくなる');
   if (def.happy > 0 && !def.fixed && def.cat !== 'wonder') out.push('<span class="rk">🏠⭕2 😊+10%</span>|2 マス以内の家が多いほど、幸福の効き目が上がる');                 /* 家に囲まれた場所ほど効く */
   if (S.CROWD.ids.includes(def.id)) out.push(`<span class="rk">${def.icon}${def.icon} ⭕2 −20%</span>|同じ建物を 2 マス以内に並べると、1 軒ごとに効率 −20%`);   /* 近くに同じ建物があると獲物を分け合う */                              /* 水辺からつなぐ */
-  if (def.tw) out.push('<span class="rk">🧱🎯+</span>');
-  if (def.tw) out.push('<span class="rk">🗼🗼🎯→🐢</span>');                                 /* 射程を重ねると十字砲火で敵の足が止まる */                                     /* 壁のとなりで射程が伸びる */
+  if (def.tw) out.push('<span class="rk">🧱🎯+</span>|壁・門のとなりに置くと射程が伸びる');
+  if (def.tw) out.push('<span class="rk">🗼🗼🎯→🐢</span>|2 つの塔の射程を重ねると、同じ敵を続けて撃ったときに敵の足が遅くなる（十字砲火）');                                 /* 射程を重ねると十字砲火で敵の足が止まる */                                     /* 壁のとなりで射程が伸びる */
   if (def.gar && Bt.roleOf(def.gar) === 'ranged') out.push('<span class="rk">🧱⛰️🎯+1</span>');  /* 壁のとなりで物陰から撃つ */
   return out;
 }
@@ -210,7 +216,7 @@ function renderArmy() {
     if (!f && !c) selE = null;
     else {
       const d = f ? FOES[f.type] : null, hp = Math.max(0, f ? f.hp : c.hp), max = f ? f.max : c.max, k = hp / Math.max(1, max), kd = f ? FOE_KIND[f.boss ? 'boss' : d.kind] : null;
-      const chips = f ? [`${kd.icon}${kd.name}|${kd.tip}`, `❤️${fmt(hp)}/${fmt(max)}|体力`, `⚔️${fmt(f.ad ?? d.dmg)}|兵への1回の威力`, d.r > 1 ? `🎯${d.r.toFixed(1)}|離れて撃つ。届く距離（マス）` : '🗡️近接|となりまで来て殴る', `🏚️${fmt(f.ab ?? d.bd)}|建物への1回の威力`, `👟${d.sp.toFixed(1)}|歩く速さ（マス/秒）`] : [`❤️${fmt(hp)}/${fmt(max)}|砦の体力`, `🏹${fmt(FORT.dmg[c.era])}|近づいた兵を撃つ（射程 ${FORT.r} マス）`, c.ruin ? '🏚️ 壊れている|次の波が出おわると建て直される' : s.raid.sup ? '🔒 いまは壊せない|ほかの砦を抑えているあいだは、同時に壊せない' : `⚔️ 壊すと次の${FORT.sup}波は半分|兵を選んで右クリック（タップ）で攻める。壊すと、この方角から出る敵が次の${FORT.sup}波のあいだ半分になる。そのあと建て直される`];
+      const chips = f ? [`${kd.icon}${kd.name}|${kd.tip}`, `◎|この敵に得意な守り：${goodVs(f.boss ? 'boss' : d.kind)}`, `❤️${fmt(hp)}/${fmt(max)}|体力`, `⚔️${fmt(f.ad ?? d.dmg)}|兵への1回の威力`, d.r > 1 ? `🎯${d.r.toFixed(1)}|離れて撃つ。届く距離（マス）` : '🗡️近接|となりまで来て殴る', `🏚️${fmt(f.ab ?? d.bd)}|建物への1回の威力`, `👟${d.sp.toFixed(1)}|歩く速さ（マス/秒）`] : [`❤️${fmt(hp)}/${fmt(max)}|砦の体力`, `🏹${fmt(FORT.dmg[c.era])}|近づいた兵を撃つ（射程 ${FORT.r} マス）`, c.ruin ? '🏚️ 壊れている|次の波が出おわると建て直される' : s.raid.sup ? '🔒 いまは壊せない|ほかの砦を抑えているあいだは、同時に壊せない' : `⚔️ 壊すと次の${FORT.sup}波は半分|兵を選んで右クリック（タップ）で攻める。壊すと、この方角から出る敵が次の${FORT.sup}波のあいだ半分になる。そのあと建て直される`];
       el.hidden = false;
       setHTML(el, `<div class="pt foe">${f ? d.icon : '🏴'}</div><div class="bd"><div class="hd"><b>${f ? (f.boss ? '隊長（' + d.name + '）' : d.name) : GATE[c.gate].name + 'の砦'}</b></div><div class="eff"><i style="width:${Math.round(k * 100)}%" class="low"></i></div><div class="ks">${chipsHTML(chips)}</div></div><div class="acts"><button class="ibtn sm x" data-unit="none">✕</button></div>`);
       document.body.classList.add('unitOpen');
@@ -1376,11 +1382,11 @@ function hintText(key) {
     const k = key.slice(4), r = RES[k];
     return `<b>${r.icon} ${r.name}</b>${k === 'know' ? '' : `<small>上限 ${fmt(s.st.store)}</small>`}<p>${r.tip}</p>${k !== 'know' && s.res[k] >= s.st.store - 0.5 ? '<p class="ng">上限に達している。使うか、🛣️ の貯蔵庫を建てよう。</p>' : ''}${s.st.keep[k] ? `<p>維持費 -${fmtRate(s.st.keep[k])}/秒</p>` : ''}`;
   }
-  if (key.startsWith('role:')) { const R = ROLE[key.slice(5)]; return `<b>${R.icon} ${R.name}</b><p>${{ melee: '受ける傷が 3/4 になる。前に立たせて、後ろの兵を守る。', ranged: '離れて撃つ。壁・門のとなりに立つと物陰から撃てる（🧱）：射程 +1、受ける傷が 6 割になる。山のとなりに立つと高台から撃てる（⛰️）：射程 +1。', mounted: '飛び道具を使う敵に 1.6 倍の傷を与える。', siege: '敵の拠点に 2.5 倍。当たったまわりの敵にも半分の傷。' }[key.slice(5)]}</p>`; }
+  if (key.startsWith('role:')) { const R = ROLE[key.slice(5)]; return `<b>${R.icon} ${R.name}</b><p>${R.tip}</p>`; }
   if (key === 'hero') return `<b>🧑‍🔬 主人公</b><p>${UNITS.hero.tip}</p><p>押すと選択（H キー）。</p>`;
   if (key === 'army') return `<b>⚔️ 兵</b><p>${TIPS.army}</p><p>押すと全員を選択（G キー）。</p>`;
 if (key === 'raid') { const r = Bt.raidInfo(s); if (!r) return ''; const word = (list) => { const n = {}; for (const e of list) { const k = e.boss ? '隊長' : FOES[e.id].name; n[k] = (n[k] || 0) + 1; } return Object.entries(n).map(([k, c]) => `${k}${c}`).join('、'); }; const kinds = new Set(); for (const g in r.cols) for (const e of r.cols[g]) kinds.add(e.boss ? 'boss' : FOES[e.id].kind);
-    return `<b>⚔️ 第${r.n}波　あと${r.left}秒</b><p>1分ごとに、東西南北の敵の砦のうち2〜4か所から同時に敵が出る。4波ごとに敵は強くなる。</p>` + Object.keys(r.cols).map((g) => `<p><b>${GATE[g].name}</b>から：${word(r.cols[g])}${r.cutGate === g ? '（砦を壊したので半分）' : ''}</p>`).join('') + [...kinds].map((k) => `<p>${FOE_KIND[k].icon} <b>${FOE_KIND[k].name}</b>：${FOE_KIND[k].tip}</p>`).join('') + '<p>兵を選んで砦を右クリック（タップ）すると攻める。壊すと、その方角の次の2波は敵が半分になる。押すと主攻の砦を映す。</p>'; }
+    return `<b>⚔️ 第${r.n}波　あと${r.left}秒</b><p>1分ごとに、東西南北の敵の砦のうち2〜4か所から同時に敵が出る。4波ごとに敵は強くなる。</p>` + Object.keys(r.cols).map((g) => `<p><b>${GATE[g].name}</b>から：${word(r.cols[g])}${r.cutGate === g ? '（砦を壊したので半分）' : ''}</p>`).join('') + [...kinds].map((k) => `<p>${FOE_KIND[k].icon} <b>${FOE_KIND[k].name}</b>：${FOE_KIND[k].tip} 得意な守り：${goodVs(k)}。</p>`).join('') + '<p>兵を選んで砦を右クリック（タップ）すると攻める。壊すと、その方角の次の2波は敵が半分になる。押すと主攻の砦を映す。</p>'; }
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。近いほど効く：道を 6 マス歩くまでは産出・収容 +20%、遠くなるほど減って 20 マスより先は +5%。</p><p>道につながった 🏪 市場・貯蔵庫は中継点になり、そこから数え直す。</p>';
   if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
   if (key === 'slab') return '<b>🖼️ 石板のそば</b><p>主人公が描き残した石板。12年で花、40年で屋根がつく。近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）。建物を上に建てると失われる。</p>';

@@ -174,10 +174,10 @@ export const UNITS = {
 };
 // 兵の役割：何に強いか。兵の小屋の role と同じ分け方
 export const ROLE = {
-  melee: { icon: '🛡️', name: '近接', guard: 0.75 },                 /* 受ける傷を 3/4 に */
-  ranged: { icon: '🏹', name: '飛び道具', cover: 0.6, reach: 1 },                          /* 離れて撃つ（壁の内側から届く） */
-  mounted: { icon: '🐎', name: '機動', vsRanged: 1.6 },              /* 飛び道具の敵に 1.6 倍 */
-  siege: { icon: '💥', name: '攻城', camp: 2.5, splash: 0.5, blast: 0.9 },   /* 拠点に 2.5 倍。当たったまわりの敵にも半分 */
+  melee: { icon: '🛡️', name: '近接', guard: 0.8, hold: 2, tip: '足止め役。となりに来た地上の敵を 2 体まで引きつけ、その場で戦わせる（隊長は 2 体ぶん）。受ける傷は 2 割減る。3 体目からは素通りするので、後ろに射手や塔を置く。飛ぶ敵には手が出ない。' },
+  ranged: { icon: '🏹', name: '射手', cover: 0.6, reach: 1, air: true, tip: '離れて撃つ。飛ぶ敵を撃てる唯一の兵で、いれば先に狙う。壁・門のとなりに立つと物陰から撃てる（🧱）：射程 +1、受ける傷が 6 割になる。山のとなりは高台（⛰️）：射程 +1。' },
+  mounted: { icon: '🐎', name: '機動', vs: 1.15, tip: '足が速い予備隊。手薄な方角へ回す。攻城の敵と敵の砦に与える傷が +15%。敵を足止めはできない。' },
+  siege: { icon: '💥', name: '攻城', camp: 1.2, splash: 0.4, blast: 1.2, max: 3, tip: '範囲攻撃。当たった敵のまわり 1.2 マスの地上の敵 3 体までに、4 割の傷。敵の砦に与える傷が +20%。足が遅く、飛ぶ敵は撃てない。' },
 };
 export const ROLE_OF = { warrior: 'melee', spearman: 'melee', swordsman: 'melee', archer: 'ranged', crossbow: 'ranged', musketeer: 'ranged', rifleman: 'ranged', skydrone: 'ranged', knight: 'mounted', tank: 'mounted', mech: 'mounted', cannon: 'siege', missile: 'siege' };
 export const UNIT_OF_ERA = ['warrior', 'spearman', 'knight', 'musketeer', 'musketeer', 'rifleman', 'tank', 'mech'];
@@ -200,13 +200,15 @@ export const FOES = {
   warmech: { name: '機動兵器', icon: '👾', kind: 'boss', hp: 320, dmg: 16, bd: 28, r: 1.6, cd: 1.2, sp: 0.85, shot: 'laser' },
 };
 export const FOE_KIND = {
-  swarm: { icon: '👥', name: '群れ', tip: '数で押してくる。近い建物から襲う。範囲攻撃と連射が効く。' },
-  heavy: { icon: '🛡️', name: '重装', tip: '硬い。矢と銃弾が効きにくい。石の塔や弩で貫く。' },
-  fast: { icon: '💨', name: '高速', tip: '足が速く、守りの薄いところを抜ける。近接の兵で足を止める。' },
-  siege: { icon: '🪓', name: '攻城', tip: '壁と塔を壊しにくる。近づく前に集中して倒す。' },
-  air: { icon: '🪽', name: '飛行', tip: '壁も地形も越えて飛んでくる。' },
-  boss: { icon: '👑', name: '隊長', tip: '体力がとても多い。集落へまっすぐ向かう。' },
+  swarm: { icon: '👥', name: '群れ', tip: '数で押してくる。目についた近い建物から襲う。範囲攻撃と連射が効く。' },
+  heavy: { icon: '🛡️', name: '重装', tip: '硬い。矢と銃弾の傷が 2 割減る。開拓地と家を先に狙う。石の塔や弩で貫く。' },
+  fast: { icon: '💨', name: '高速', tip: '足が速い。手前の家を素通りして、奥の資源の建物や開拓地を襲う。近接の兵で足を止める。' },
+  siege: { icon: '🪓', name: '攻城', tip: '壁・門・塔を壊しにくる（ほかの建物には弱い）。近づく前に集中して倒す。' },
+  air: { icon: '🪽', name: '飛行', tip: '壁も地形も兵も越えて、塔か集落へ飛ぶ。集落の射撃は当たらない。' },
+  boss: { icon: '👑', name: '隊長', tip: '体力がとても多い。寄り道せず、集落へまっすぐ向かう。' },
 };
+/** 種別ごとの狙い：sight 建物が見える距離 / claim 開拓地が見える距離 / armor 矢と銃弾の効き / soft 壁と塔のほかを殴る威力（基礎値） */
+export const FOE_AIM = { swarm: { sight: 2.6, claim: 3.2 }, heavy: { sight: 2.6, claim: 3.2, armor: 0.8 }, fast: { sight: 4, claim: 4 }, siege: { sight: 3.2, claim: 3.2, soft: 12 }, air: { sight: 3.5 }, boss: { sight: 0 } };
 export const FOES_OF_ERA = [['wolf', 'raider'], ['raider', 'raider_spear'], ['raider_spear', 'horseman', 'ram'], ['horseman', 'brigand', 'ram'], ['brigand', 'brigand', 'ram'], ['rebel', 'armored'], ['armored', 'drone'], ['drone', 'warmech']];
 // ---- 波：1分ごとに、4つの砦（北N・東E・南S・西W）のうち2〜4か所から同時に出る ----
 // first: 最初の波まで / every: 間隔 / warn: 何秒前から強く予告するか / gap: 同じ列の敵が出る間隔
@@ -229,6 +231,16 @@ export const GATE = { N: { name: '北', arrow: '↑', dx: 0, dy: -1 }, E: { name
 export const FORT = { hp: [180, 240, 320, 400, 500, 620, 760, 900], dmg: [6, 7, 9, 10, 12, 14, 16, 18], r: 4.5, cd: 1.5, sup: 2 };
 /** 集落の自動射撃：集落は最初から、近づいた地上の敵を自分で撃つ。時代が進むと弾と威力が変わる（dmg は基礎値） */
 export const CENTER_GUN = { r: 3, cd: 1.25, dmg: [5, 6, 7, 8, 9, 10, 11, 13], shot: ['arrow', 'arrow', 'bolt', 'bolt', 'bullet', 'bullet', 'laser', 'laser'] };
+/** 相性表：縦は敵の種別、横は守りの手段。3 得意 / 2 有効 / 1 補助向き / 0 攻撃できない。説明文（カーソルを合わせたときの言葉）はここから作る */
+export const MATCH_COLS = ['watchtower', 'stonetower', 'cannontower', 'turret', 'lasertower', 'gun', 'melee', 'ranged', 'siege', 'mounted'];
+export const MATCHUP = {
+  swarm: [2, 2, 3, 3, 2, 2, 2, 2, 3, 2],
+  heavy: [1, 3, 2, 1, 3, 1, 2, 3, 2, 2],
+  fast: [1, 2, 1, 3, 2, 1, 3, 2, 1, 2],
+  siege: [1, 3, 2, 2, 2, 1, 2, 2, 2, 3],
+  air: [0, 0, 0, 3, 3, 0, 0, 3, 0, 0],
+  boss: [1, 3, 1, 2, 3, 1, 2, 2, 1, 2],
+};
 /** 段階⑥（経済の付け替え）までの仮の倍率：いまの建物・兵・塔の桁に、敵の基礎値を合わせる。基準時代 b で引く */
 export const TMP = { hp: [1, 1.2, 1.6, 3, 4, 7, 12, 18], dmg: [1, 1.1, 1.5, 2, 4, 6, 10, 16], bd: [1, 1, 1.2, 1.5, 2, 2.5, 3, 4] };
 // 敵の拠点：first 最初にできるまで / every 次ができるまで / max 時代ごとの同時数 / wave 敵を送り出す間隔
@@ -255,7 +267,7 @@ export const TIPS = {
   district: '働き手のいる同じ働きの建物（知識・金・工業。煙を出す建物は工業）を 3 軒以上、縦横にとなり合わせると街になり、産出が上がる（3 軒 +15%、5 軒 +30%）。足もとに色のついた敷石が出る。',
   poll: '汚染。多いと幸福が下がる。公園で減らせる。煙は風下へ5マス流れ、家の住み心地と食料の建物の産出を下げる。森（木が残るマス）と山で止まる。火事も風下へ移りやすく、火の粉は 1 マス飛びこえる。',
   flow: '道の効き目。集落から道で近いほど大きい（6マスまで +20%、20マスより先は +5%）。市場・貯蔵庫を道につなぐと、そこから数え直す。',
-  army: 'いま動ける兵の数 / 兵の小屋の数。⚔️ の兵の小屋を1つ建てると兵が1体つき、倒れても30秒ほどで小屋から戻る（焚き火・神殿・病院が2マス以内なら半分）。主人公の部隊は兵の数に入らない。兵を選び、敵や敵の拠点を右クリックすると攻撃する。',
+  army: 'いま動ける兵の数 / 兵の小屋の数。🛡️近接は敵を2体まで足止めし、🏹射手は飛ぶ敵も撃て、💥攻城は範囲攻撃、🐎機動は足が速い。敵は、足止めされないかぎり兵にかまわず建物と集落へ向かう。⚔️ の兵の小屋を1つ建てると兵が1体つき、倒れても30秒ほどで小屋から戻る（焚き火・神殿・病院が2マス以内なら半分）。主人公の部隊は兵の数に入らない。兵を選び、敵や敵の拠点を右クリックすると攻撃する。',
   life: '主人公の残り寿命。0になる前に時空船を飛ばす。⏱ は次の時代の自己最速までの年数（過ぎると ▼）。',
 };
 export const SHIP = { name: '時空船', icon: '🚀', stages: ['🛠️', '🫧', '🔥'], stage: { gold: 15000, stone: 5000, know: 16000 }, time: 45, techs: ['rocketry', 'lifesupport'], haltR: 3.5, raid: { n: 7, perStage: 3, hp: 1.2 } };   /* raid：組み立てを始めるたびに二方から来る敵の数（1方向あたり） */
@@ -317,16 +329,17 @@ export const BUILDINGS = {
   hut_drone: { name: '無人機の格納庫', icon: '🛸', cat: 'army', era: 6, tech: 'computer', cost: { stone: 4000, gold: 6000 }, hp: 5000, gar: 'skydrone', role: 'ranged', hut: true },
   hut_missile: { name: 'ミサイル基地', icon: '🚀', cat: 'army', era: 7, tech: 'rocketry', cost: { stone: 10000, gold: 15000 }, hp: 9000, gar: 'missile', role: 'siege', hut: true },
   hut_mech: { name: '機動兵の格納庫', icon: '🤖', cat: 'army', era: 7, tech: 'fusion', cost: { stone: 12000, gold: 18000 }, hp: 9000, gar: 'mech', role: 'mounted', hut: true },
-  castle: { name: '城', icon: '🏰', cat: 'army', era: 2, tech: 'castle', cost: { stone: 360 }, workers: 3, defense: 40, happy: 15, gar: 'knight', role: 'mounted' },
+  castle: { name: '城', icon: '🏰', cat: 'army', era: 2, tech: 'castle', cost: { stone: 360 }, workers: 3, defense: 40, happy: 15, gar: 'knight', role: 'mounted', gun: { r: 2.8, dmg: 10, cd: 1.5, shot: 'bolt' }, tip: '騎士が1体つく。城そのものも、近づいた地上の敵を弩で撃つ（騎士が出ているあいだも）。' },
   coalplant: { name: '火力発電所', icon: '🔌', cat: 'infra', era: 4, tech: 'electricity', cost: { stone: 600, gold: 400 }, workers: 10, power: 50, pollution: 12, cons: { gold: 1 } },
   fusion: { name: '核融合炉', icon: '⚛️', cat: 'infra', era: 7, tech: 'fusion', cost: { stone: 3000, gold: 12000 }, workers: 30, power: 300 },
   spacecenter: { name: '宇宙センター', icon: '🛰️', cat: 'infra', era: 7, tech: 'rocketry', cost: { stone: 4500, gold: 10000 }, workers: 80, power: -60, prod: { know: 100 }, unique: true },
 
   // 防御塔・壁（敵の侵攻を止める。tw: 射程・威力・間隔・弾 / hp: 耐久 / keep: 毎秒の維持費）
-  watchtower: { name: '見張り台', icon: '🏹', cat: 'infra', era: 0, tech: 'tools', workers: 1, cost: { wood: 30 }, defense: 3, hp: 120, tw: { r: 2.6, dmg: 6, cd: 1.1, shot: 'arrow' }, up: 'stonetower', tip: '近づく敵を弓で撃つ。山のとなりは遠くまで届き、森のとなりは届きにくい。壁・門のとなりに建てると射程が伸びる（🧱）。' },
-  stonetower: { name: '石の塔', icon: '🗼', cat: 'infra', era: 2, tech: 'castle', workers: 2, cost: { stone: 180 }, defense: 10, hp: 500, keep: { gold: 0.1 }, tw: { r: 3.2, dmg: 22, cd: 1.3, shot: 'bolt' }, up: 'cannontower', tip: '射程の長い弩で撃つ。' },
-  cannontower: { name: '砲台', icon: '💣', cat: 'infra', era: 3, tech: 'navigation', workers: 3, cost: { stone: 370, gold: 150 }, defense: 20, hp: 1100, keep: { gold: 0.3 }, tw: { r: 3.6, dmg: 70, cd: 2.2, shot: 'ball', splash: 0.9 }, up: 'turret', tip: '着弾の周りも巻き込む。' },
-  turret: { name: '機銃塔', icon: '🔫', cat: 'infra', era: 5, tech: 'massprod', workers: 3, cost: { stone: 500, gold: 600 }, defense: 40, hp: 2600, keep: { gold: 1 }, power: -3, tw: { r: 4, dmg: 45, cd: 0.25, shot: 'bullet' }, tip: '連射で群れを止める。電力が要る。' },
+  watchtower: { name: '見張り台', icon: '🏹', cat: 'infra', era: 0, tech: 'tools', workers: 1, cost: { wood: 30 }, defense: 3, hp: 120, tw: { r: 2.6, dmg: 6, cd: 1.1, shot: 'arrow' }, up: 'stonetower', tip: '集落にいちばん近づいた地上の敵を弓で撃つ。飛ぶ敵は撃てない。山のとなりは遠くまで届き、森のとなりは届きにくい。壁・門のとなりに建てると射程が伸びる（🧱）。' },
+  stonetower: { name: '石の塔', icon: '🗼', cat: 'infra', era: 2, tech: 'castle', workers: 2, cost: { stone: 180 }, defense: 10, hp: 500, keep: { gold: 0.1 }, tw: { r: 3.2, dmg: 22, cd: 1.3, shot: 'bolt', prio: ['siege', 'heavy', 'boss'] }, tip: '射程の長い弩で、1 体を深く貫く。攻城・重装・隊長を先に狙う。飛ぶ敵は撃てない。' },
+  cannontower: { name: '砲台', icon: '💣', cat: 'infra', era: 3, tech: 'navigation', workers: 3, cost: { stone: 370, gold: 150 }, defense: 20, hp: 1100, keep: { gold: 0.3 }, tw: { r: 3.6, dmg: 70, cd: 2.2, shot: 'ball', splash: 1.2, dense: true }, tip: '範囲攻撃。地上の敵がいちばん固まっているところへ撃ち、まわり 1.2 マスの 3 体までにも 4 割の傷。飛ぶ敵は撃てない。' },
+  turret: { name: '機銃塔', icon: '🔫', cat: 'infra', era: 5, tech: 'massprod', workers: 3, cost: { stone: 500, gold: 600 }, defense: 40, hp: 2600, keep: { gold: 1 }, power: -3, tw: { r: 4, dmg: 45, cd: 0.25, shot: 'bullet', air: true, prio: ['air', 'fast'] }, tip: '連射。飛ぶ敵と足の速い敵を先に狙う。重装には効きにくい。電力が要る。' },
+  lasertower: { name: 'レーザー塔', icon: '🔆', cat: 'infra', era: 6, tech: 'internet', workers: 4, cost: { stone: 1600, gold: 2400 }, defense: 40, hp: 4000, keep: { gold: 2 }, power: -4, tw: { r: 4.3, dmg: 360, cd: 1.2, shot: 'laser', air: true, prio: ['air', 'boss', 'heavy'] }, tip: '遠くまで届く光線で 1 体を貫く。飛ぶ敵・隊長・重装を先に狙う。電力が要る。' },
   palisade: { name: '柵', icon: '🪵', cat: 'infra', era: 0, tech: 'building', cost: { wood: 6 }, hp: 90, wall: true, up: 'stonewall', tip: '敵の足を止める。敵はすき間や道を選んで進む。' },
   gate: { name: '城門', icon: '⛩️', cat: 'infra', era: 2, tech: 'feudal', cost: { stone: 60, wood: 30 }, hp: 600, wall: true, gate: true, tip: '道をつないだまま壁を閉じられる。味方と住民は通れ、敵は通れない。' },
   stonewall: { name: '城壁', icon: '🧱', cat: 'infra', era: 2, tech: 'iron', cost: { stone: 25 }, hp: 700, wall: true, defense: 1, tip: '壊されにくい壁。すき間に塔を置いて敵を集める。' },
@@ -336,7 +349,7 @@ export const BUILDINGS = {
   canal: { name: '水路', icon: '💧', cat: 'logi', era: 1, tech: 'farming', cost: { stone: 6, wood: 4 }, canal: true, hp: 300, tip: '水辺からつなげて引くと水が流れる。水の流れる水路から 2 マス以内の畑・採集場は干ばつで枯れず、となりの農場は水辺のとなりと同じだけ収穫が増える。水辺につながっていない水路は乾いたまま。' },
   well: { name: '井戸', icon: '⛲', cat: 'logi', era: 0, tech: 'sanitation', cost: { wood: 8, stone: 12 }, more: 1.5, well: true, tip: 'まわり2マスの建物を火事と病から守る。火が移ってこなくなり、出火してもすぐ消える。近くの家は住みやすくなる。建てるたびに 1.5 倍ずつ高くなるので、守りたい場所を選んで置く。' },
   bridge: { name: '橋', icon: '🌉', cat: 'logi', era: 0, cost: { wood: 14 }, hp: 9999, road: true, bridge: true, water: true, tip: '水の上に道を通す。対岸を道でつなぐ近道になり、兵も渡れる。ただし敵も渡ってくる。' },
-  outpost: { name: '開拓地', icon: '🚩', cat: 'logi', era: 0, tech: 'bronze', cost: { wood: 40, food: 30 }, workers: 2, hp: 260, claim: 4, keep: { food: 0.2 }, tip: 'まわり4マスを領土にする。領土の中にしか建てられないので、端に置いて外へ広げる。壊されると領土が縮み、領土の外に残った建物は止まる。時代+2か所まで。' },
+  outpost: { name: '開拓地', icon: '🚩', cat: 'logi', era: 0, tech: 'bronze', cost: { wood: 40, food: 30 }, workers: 2, hp: 260, claim: 4, keep: { food: 0.2 }, gun: { r: 2.2, dmg: 4, cd: 1.5, shot: 'arrow' }, tip: '近づいた地上の敵を自分で撃つ（弱い）。まわり4マスを領土にする。領土の中にしか建てられないので、端に置いて外へ広げる。壊されると領土が縮み、領土の外に残った建物は止まる。時代+2か所まで。' },
   levee: { name: '堤防', icon: '🧱', cat: 'logi', era: 0, cost: { wood: 12, stone: 6 }, levee: true, hp: 300, tip: 'となりの8マスを洪水から守る。水辺に沿って並べると、内側を広く守れる。堤防そのものは水に浸からない。' },
   shelter: { name: '避難所', icon: '⛑️', cat: 'logi', era: 0, tech: 'fire', cost: { wood: 30, stone: 20 }, workers: 1, shelter: 3, hp: 500, tip: 'まわり3マスの家は、竜巻・地震・隕石で人を失わない（建物は壊れる）。災害のとき、近くの人はここへ走る。' },
   lodge: { name: '職人小屋', icon: '🛠️', cat: 'logi', era: 0, tech: 'writing', cost: { wood: 45, stone: 15 }, workers: 2, lodge: 1, hp: 300, tip: '職人の組が1つ増え、同時に建てられる数が1つ増える。職人はここからも出るので、建てたい場所の近くに置くと早く着く。' },

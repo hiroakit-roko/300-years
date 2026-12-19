@@ -1,5 +1,5 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
-import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, RAID, WAVES, WAVE_KEY, BOSS, FORT, TMP, GATE, CENTER_GUN, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP } from './data.js';
+import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, RAID, WAVES, WAVE_KEY, BOSS, FORT, TMP, GATE, CENTER_GUN, FOE_AIM, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP } from './data.js';
 import { recalc, log, terrR, inTerr, canAfford, season, windOf } from './sim.js';
 
 const rnd = Math.random;
@@ -256,6 +256,8 @@ export const waveEra = (n) => Math.min(7, Math.floor(n / 4));
 export const fortMaxHp = (b) => Math.round(FORT.hp[b] * TMP.hp[b]);
 export const campMaxHp = fortMaxHp;
 export const campLv = () => 0;
+/** 拠点の自動射撃の強さ（集落は時代で変わる）。威力は仮の倍率こみ */
+export function gunOf(s, id) { const g = id === 'center' ? { r: CENTER_GUN.r, cd: CENTER_GUN.cd, dmg: CENTER_GUN.dmg[s.era], shot: CENTER_GUN.shot[s.era] } : B[id].gun; return { ...g, dmg: g.dmg * TMP.hp[s.era] }; }
 /** 敵を1体出す。強さは基準時代 b で決まり、いまの時代が b より先なら体力が少し増える（1時代につき+10%、最大+20%） */
 function mkFoe(s, id, x, y, b, o = {}) {
   const d = FOES[id], K = 1 + 0.1 * b, ahead = 1 + 0.1 * Math.max(0, Math.min(2, s.era - b)), diff = [0.85, 1, 1.15][s.diff] ?? 1;
@@ -369,6 +371,48 @@ export function highGround(s, u) {
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; if (s.terrain[ny * s.w + nx] === T.MOUNTAIN) return true; }
   return false;
 }
+/** 範囲攻撃の巻き添え：当たった敵 f のまわり r マスの地上の敵を、近い順に max 体まで */
+function splashOf(s, f, r, max) {
+  const out = [];
+  for (const o of s.foes) { if (o === f || o.dead || FOES[o.type].fly) continue; const q = Math.hypot(o.x - f.x, o.y - f.y); if (q <= r) out.push([q, o]); }
+  return out.sort((a, c) => a[0] - c[0]).slice(0, max).map((e) => e[1]);
+}
+/** 塔が撃つ相手を選ぶ。飛ぶ敵は対空の塔だけ。優先の種別（prio）→ 集落にいちばん近づいた敵（先頭）の順。dense は地上の敵がいちばん固まっているところ */
+function pickFoe(s, x, y, r, tw, fd) {
+  let best = null, bs = 1e18;
+  for (const f of s.foes) {
+    if (f.dead) continue;
+    const fly = !!FOES[f.type].fly; if (fly && !tw.air) continue;
+    if (Math.hypot(f.x - x, f.y - y) > r) continue;
+    const kind = f.boss ? 'boss' : FOES[f.type].kind;
+    let rank = tw.prio ? tw.prio.indexOf(kind) : -1; if (rank < 0) rank = 9;
+    if (tw.dense) rank = 9 - Math.min(9, splashOf(s, f, tw.splash, 9).length);
+    const lead = fly || !fd ? Math.hypot(f.x - s.cx - 0.5, f.y - s.cy - 0.5) : Math.min(1e6, fd[Math.floor(f.y) * s.w + Math.floor(f.x)] ?? 1e6);
+    const sc = rank * 1e7 + lead;
+    if (sc < bs) { bs = sc; best = f; }
+  }
+  return best;
+}
+/** 近接の兵と主人公の部隊が、となりの地上の敵を引きつける（足止め）。近接は ROLE.melee.hold 体、主人公の部隊は 1 体。隊長は 2 体ぶん */
+export const HOLD_R = 0.9;
+function holds(s) {
+  const used = new Map();
+  for (const f of s.foes) {
+    if (f.holder == null) continue;
+    const u = s.units.find((q) => q.uid === f.holder);
+    if (f.dead || !u || u.down || u.dead || (u.path && u.path.length) || Math.hypot(u.x - f.x, u.y - f.y) > HOLD_R + 0.6) { f.holder = null; continue; }
+    used.set(u.uid, (used.get(u.uid) || 0) + (f.boss ? 2 : 1));
+  }
+  for (const u of s.units) {
+    if (u.down || u.dead || (u.path && u.path.length)) continue;
+    let free = (u.type === 'hero' ? 1 : roleOf(u.type) === 'melee' ? ROLE.melee.hold : 0) - (used.get(u.uid) || 0);
+    if (free <= 0) continue;
+    const near = [];
+    for (const f of s.foes) { if (f.dead || f.holder != null || FOES[f.type].fly) continue; const q = Math.hypot(f.x - u.x, f.y - u.y); if (q <= HOLD_R) near.push([q, f]); }
+    near.sort((a, c) => a[0] - c[0]);
+    for (const [, f] of near) { const need = f.boss ? 2 : 1; if (free < need) continue; f.holder = u.uid; free -= need; }
+  }
+}
 export function hurtUnit(s, u, dmg) {
   if (roleOf(u.type) === 'melee') dmg *= ROLE.melee.guard;
   else if (covered(s, u)) dmg *= ROLE.ranged.cover;
@@ -377,8 +421,9 @@ export function hurtUnit(s, u, dmg) {
   if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '主人公が倒れた', 'bad'); }
   else { u.dead = true; events.push({ t: 'die', x: u.x, y: u.y, foe: false }); const hb = u.home != null && s.b[u.home]; if (hb && B[hb.id].gar) hb.rt = Math.round(GAR_RESPAWN * (restNear(s, u.home % s.w, (u.home / s.w) | 0) ? 0.5 : 1)); }
 }
-function hurtFoe(s, f, dmg) {
+function hurtFoe(s, f, dmg, shot) {
   if (f.dead) return;
+  if (!f.boss && FOES[f.type].kind === 'heavy' && (shot === 'arrow' || shot === 'bullet')) dmg *= FOE_AIM.heavy.armor;   /* 重装：矢と銃弾が効きにくい */
   f.hp -= dmg;
   if (f.hp <= 0) { f.dead = true; s.raid.killed = (s.raid.killed || 0) + 1; events.push({ t: 'die', x: f.x, y: f.y, foe: true }); }
 }
@@ -501,6 +546,38 @@ const nearest = (list, x, y, r, skip) => {
 };
 /** 敵が建物に気づく距離（マス） */
 export const SIGHT = 2.6;
+const isRes = (d) => d.cat === 'food' || d.cat === 'material' || d.cat === 'economy' || !!d.store;
+/** 敵の種別 kind が、建物 q（マス i）を狙うか。狙うなら優先の段（小さいほど先）、狙わないなら null */
+function aimRank(s, kind, q, i) {
+  const d = B[q.id];
+  if (walkOn(d) || d.fixed || d.part || d.bridge || d.site) return null;
+  const wall = !!(d.wall || d.gate), tower = !!d.tw || q.id === 'castle';
+  if (kind === 'siege') return wall ? 0 : tower ? 1 : d.claim ? 2 : null;       /* 攻城：壁と門 → 塔と城 → 開拓地 */
+  if (wall) return null;                                                            /* 壁は、道をふさがれたときだけ壊す */
+  if (kind === 'air') return d.tw ? 0 : null;                                       /* 飛行：塔だけ */
+  if (kind === 'fast') return d.claim || isRes(d) ? 0 : null;                       /* 高速：開拓地と資源の建物だけ */
+  if (kind === 'heavy') return d.claim ? 0 : d.housing ? 1 : 2;                     /* 重装：開拓地 → 家 → そのほか */
+  return 0;                                                                         /* 群れ：近い建物 */
+}
+/** 敵 f が、いま見えている建物のうちどれを襲うか（なければ -1）。見える距離と優先は種別で変わる（data.js の FOE_AIM） */
+function pickAim(s, f, def, kind) {
+  const A = FOE_AIM[kind]; if (!A || !A.sight) return -1;
+  const R = Math.ceil(Math.max(A.sight, A.claim || 0)), cx = Math.floor(f.x), cy = Math.floor(f.y);
+  let bt = -1, br = 1e9, bv = 1e9;
+  for (let yy = Math.max(0, cy - R); yy <= Math.min(s.h - 1, cy + R); yy++) for (let xx = Math.max(0, cx - R); xx <= Math.min(s.w - 1, cx + R); xx++) {
+    const i = yy * s.w + xx, q = s.b[i]; if (!q) continue;
+    const rank = aimRank(s, kind, q, i); if (rank == null) continue;
+    const dist = Math.hypot(xx + 0.5 - f.x, yy + 0.5 - f.y);
+    if (dist > (B[q.id].claim ? (A.claim || A.sight) : A.sight) + 0.01) continue;
+    const v = kind === 'fast' ? Math.hypot(xx - s.cx, yy - s.cy) : dist;   /* 高速は、いちばん奥（集落に近い）を狙って抜ける */
+    if (rank > br || (rank === br && v >= bv)) continue;
+    if (!def.fly && !clearTo(s, f.x, f.y, xx, yy)) continue;
+    bt = i; br = rank; bv = v;
+  }
+  return bt;
+}
+/** 敵 f が建物 d を殴るときの威力。攻城は壁・門・塔・城にだけ本来の力、ほかの建物には弱い */
+const foeBd = (f, def, d) => { const ab = f.ab ?? def.bd; return def.kind === 'siege' && !f.boss && !(d.wall || d.gate || d.tw || d.gar === 'knight') ? ab * FOE_AIM.siege.soft / def.bd : ab; };
 /** (x,y) から建物のマス (tx,ty) まで、山・水・ほかの建物にさえぎられずに歩けるか */
 function clearTo(s, x, y, tx, ty) {
   const ex = tx + 0.5, ey = ty + 0.5, n = Math.ceil(Math.hypot(ex - x, ey - y) / 0.25);
@@ -593,7 +670,9 @@ export function step(s, dt) {
       continue;
     }
     const cov = covered(s, u) || highGround(s, u) ? ROLE.ranged.reach : 0;
-    let f = tf || (tc ? null : nearest(s.foes, u.x, u.y, Math.max(3, def.r + 0.8 + cov)));
+    const air = roleOf(u.type === 'hero' ? UNIT_OF_ERA[s.era] : u.type) === 'ranged', flies = (o) => !!FOES[o.type].fly, R0 = Math.max(3, def.r + 0.8 + cov);
+    if (tf && flies(tf) && !air) { tf = null; u.tgt = null; }   /* 飛ぶ敵には手が出ない */
+    let f = tf || (tc ? null : (air && nearest(s.foes, u.x, u.y, R0, (o) => !flies(o))) || nearest(s.foes, u.x, u.y, R0, air ? null : flies));
     let camp = tc;
     if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 };
     if (!f) {
@@ -620,16 +699,17 @@ export function step(s, dt) {
       u.cd = def.cd;
       const dmg = (u.type === 'hero' ? def.dmg : def.dmg * lead(u.x, u.y)) * weak;   /* 主人公の部隊は、率いている部族が戦う */
       const role = roleOf(u.type);
-      if (camp) hurtCamp(s, camp, dmg * (role === 'siege' ? ROLE.siege.camp : 1));
+      if (camp) hurtCamp(s, camp, dmg * (role === 'siege' ? ROLE.siege.camp : role === 'mounted' ? ROLE.mounted.vs : 1));
       else {
-        hurtFoe(s, f, dmg * (role === 'mounted' && FOES[f.type].r > 1 ? ROLE.mounted.vsRanged : 1));
-        if (role === 'siege') { let hit = 0; for (const o of s.foes) if (o !== f && !o.dead && Math.hypot(o.x - f.x, o.y - f.y) < ROLE.siege.blast) { hurtFoe(s, o, dmg * ROLE.siege.splash); hit++; } if (hit) events.push({ t: 'blast', x: f.x, y: f.y }); }
+        hurtFoe(s, f, dmg * (role === 'mounted' && FOES[f.type].kind === 'siege' ? ROLE.mounted.vs : 1), def.shot);
+        if (role === 'siege') { let hit = 0; for (const o of splashOf(s, f, ROLE.siege.blast, ROLE.siege.max)) { hurtFoe(s, o, dmg * ROLE.siege.splash, def.shot); hit++; } if (hit) events.push({ t: 'blast', x: f.x, y: f.y }); }
       }
       events.push({ t: 'shot', kind: def.shot || 'melee', x: u.x, y: u.y, tx: f.x, ty: f.y, h: 0.12, camp: !!camp });
     }
   }
 
   // 敵
+  holds(s);
   const fd0 = s.foes.length ? field(s) : null;
   /* 船を狙う敵は、集落ではなく宇宙センターへ向かう */
   const sci = s.foes.some((f) => f.ship && !f.dead) ? s.b.findIndex((q) => q && q.id === 'spacecenter') : -1, fdS = sci >= 0 ? field(s, sci) : null;
@@ -642,34 +722,29 @@ export function step(s, dt) {
     f.act = 'walk';
     if (f.rout) { const dx = f.x - s.cx - 0.5, dy = f.y - s.cy - 0.5, d = Math.hypot(dx, dy) || 1; f.fly = true; walk(s, f, f.x + dx / d * 3, f.y + dy / d * 3, def.sp * 1.5, dt); f.fly = def.fly; f.rt = (f.rt || 0) + dt; if (f.rt > 7 || f.x < 0.5 || f.y < 0.5 || f.x > s.w - 0.5 || f.y > s.h - 0.5) f.dead = true; continue; }
     // 近くの兵を優先して襲う
-    const u = nearest(s.units, f.x, f.y, Math.max(1.5, def.r));
-    if (u) {
-      const d = Math.hypot(u.x - f.x, u.y - f.y);
-      f.a = Math.atan2(u.x - f.x, u.y - f.y);
-      if (d > def.r) { walk(s, f, u.x, u.y, def.sp, dt); continue; }
-      f.act = 'attack';
-      if (f.cd <= 0) { f.cd = def.cd; hurtUnit(s, u, f.ad ?? def.dmg); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: u.x, ty: u.y, h: def.fly ? 0.3 : 0.12, foe: true }); }
-      continue;
-    }
-    // 開拓地が近くにあれば、寄り道して壊しにいく（領土を削りにくる）
-    { let oc = null, od = 3.2;
-      for (const c of s.claims || []) { const d = Math.hypot(c[0] + 0.5 - f.x, c[1] + 0.5 - f.y); if (d < od) { od = d; oc = c; } }
-      if (oc) {
-        const px = oc[0] + 0.5, py = oc[1] + 0.5;
-        f.a = Math.atan2(px - f.x, py - f.y);
-        if (od <= Math.max(0.95, def.r)) { f.act = 'attack'; if (f.cd <= 0) { f.cd = def.cd; hurtBld(s, oc[1] * s.w + oc[0], f.ab ?? def.bd); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true }); } }
-        else { const fl = f.fly; f.fly = true; walk(s, f, px, py, def.sp, dt); f.fly = fl; }
+    if (f.holder != null) {
+      const u = s.units.find((q) => q.uid === f.holder);
+      if (u) {
+        f.a = Math.atan2(u.x - f.x, u.y - f.y); f.act = 'attack';
+        if (f.cd <= 0) { f.cd = def.cd; hurtUnit(s, u, f.ad ?? def.dmg); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: u.x, ty: u.y, h: 0.12, foe: true }); }
         continue;
-      } }
-    const cx = Math.floor(f.x), cy = Math.floor(f.y);
-    /* 目についた建物を先に壊す：まわり SIGHT マスの建物のうち、いちばん近いもの（道・水路・集落は除く。集落は最後） */
-    if (!toShip) { let bt = -1, bd2 = SIGHT + 0.01;
-      for (let yy = Math.max(0, cy - 3); yy <= Math.min(s.h - 1, cy + 3); yy++) for (let xx = Math.max(0, cx - 3); xx <= Math.min(s.w - 1, cx + 3); xx++) { const q = s.b[yy * s.w + xx]; if (!q || walkOn(B[q.id]) || B[q.id].fixed || B[q.id].part || B[q.id].bridge) continue; const d = Math.hypot(xx + 0.5 - f.x, yy + 0.5 - f.y); if (d < bd2 && (def.fly || clearTo(s, f.x, f.y, xx, yy))) { bd2 = d; bt = yy * s.w + xx; } }
-      if (bt >= 0) { const px = (bt % s.w) + 0.5, py = ((bt / s.w) | 0) + 0.5;
+      }
+      f.holder = null;
+    }
+    if (def.r > 1 && !def.fly && f.cd <= 0) { const u = nearest(s.units, f.x, f.y, def.r); if (u) { f.cd = def.cd; hurtUnit(s, u, f.ad ?? def.dmg); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: u.x, ty: u.y, h: 0.12, foe: true }); } }
+    const cx = Math.floor(f.x), cy = Math.floor(f.y), kind = f.boss ? 'boss' : def.kind;
+    /* 目についた建物を襲う：何を狙うかは種別で決まる。いちど決めたら、壊すか無くなるまで変えない */
+    if (!toShip && kind !== 'boss') {
+      let bt = f.aim ?? -1;
+      if (bt >= 0 && (!s.b[bt] || aimRank(s, kind, s.b[bt], bt) == null)) bt = -1;
+      if (bt < 0) { f.aimT = (f.aimT || 0) - dt; if (f.aimT <= 0) { f.aimT = 0.25; bt = pickAim(s, f, def, kind); } }
+      f.aim = bt >= 0 ? bt : null;
+      if (bt >= 0) { const px = (bt % s.w) + 0.5, py = ((bt / s.w) | 0) + 0.5, d2 = Math.hypot(px - f.x, py - f.y);
         f.a = Math.atan2(px - f.x, py - f.y);
-        if (bd2 <= Math.max(0.95, def.r)) { f.act = 'attack'; if (f.cd <= 0) { f.cd = def.cd; hurtBld(s, bt, f.ab ?? def.bd); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true }); } }
+        if (d2 <= Math.max(0.95, def.r)) { f.act = 'attack'; if (f.cd <= 0) { f.cd = def.cd; hurtBld(s, bt, foeBd(f, def, B[s.b[bt].id])); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true }); } }
         else { const fl = f.fly; f.fly = true; walk(s, f, px, py, def.sp, dt); f.fly = fl; }
-        continue; } }
+        continue; }
+    }
     let tx = toShip ? sci % s.w : s.cx, ty = toShip ? (sci / s.w) | 0 : s.cy;
     if (!def.fly) {
       // 距離の場を下る
@@ -695,20 +770,22 @@ export function step(s, dt) {
       if (f.cd <= 0) {
         f.cd = def.cd;
         if (atCenter) { const cb = s.b[ti]; if (cb && (cb.hp ?? 1) > 0) { if (cb.hp == null) events.push({ t: 'siege', x: s.cx, y: s.cy }); hurtBld(s, ti, f.ab ?? def.bd); } else loot(s, f); }   /* まず集落の守り（HP）を削り、破ってから奪う */
-        else if (!atShip) hurtBld(s, ti, f.ab ?? def.bd);   /* 宇宙センターは壊さない：取り囲んで組み立てを止める */
+        else if (!atShip) hurtBld(s, ti, foeBd(f, def, B[tb.id]));   /* 宇宙センターは壊さない：取り囲んで組み立てを止める */
         events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: px, ty: py, h: def.fly ? 0.3 : 0.12, foe: true, bld: true });
       }
     } else walk(s, f, px, py, def.sp, dt);
   }
 
-  // 集落の自動射撃：いちばん近い地上の敵を撃つ（操作はいらない。塔とちがって飛ぶ敵は撃てない）
+  // 拠点の自動射撃：集落・開拓地・城は、近づいた地上の敵を自分で撃つ（操作はいらない。飛ぶ敵は撃てない）
   if (s.foes.length) {
-    const r = s.raid, gx = s.cx + 0.5, gy = s.cy + 0.5;
-    r.cg = Math.max(0, (r.cg || 0) - dt);
-    if (r.cg <= 0) {
-      let f = null, bd = CENTER_GUN.r;
-      for (const o of s.foes) { if (o.dead || FOES[o.type].fly) continue; const q = Math.hypot(o.x - gx, o.y - gy); if (q < bd) { bd = q; f = o; } }
-      if (f) { r.cg = CENTER_GUN.cd; hurtFoe(s, f, CENTER_GUN.dmg[s.era] * TMP.hp[s.era]); events.push({ t: 'shot', kind: CENTER_GUN.shot[s.era], x: gx, y: gy, tx: f.x, ty: f.y, h: 0.7, center: true }); }
+    for (let i = 0; i < s.b.length; i++) {
+      const q = s.b[i]; if (!q || !B[q.id].gun || q.out) continue;
+      q.gcd = Math.max(0, (q.gcd || 0) - dt); if (q.gcd > 0) continue;
+      const g = gunOf(s, q.id), gx = (i % s.w) + 0.5, gy = ((i / s.w) | 0) + 0.5;
+      const f = pickFoe(s, gx, gy, g.r, g, fd0);
+      if (!f) continue;
+      q.gcd = g.cd; hurtFoe(s, f, g.dmg * weak, g.shot);
+      events.push({ t: 'shot', kind: g.shot, x: gx, y: gy, tx: f.x, ty: f.y, h: 0.7, gun: true });
     }
   }
   // 塔
@@ -721,12 +798,12 @@ export function step(s, dt) {
       const def = B[b.id], x = (i % s.w) + 0.5, y = ((i / s.w) | 0) + 0.5;
       const cd = (cds.get(i) || 0) - dt;
       if (cd > 0) { cds.set(i, cd); continue; }
-      const f = nearest(s.foes, x, y, towerRange(s, def, i % s.w, (i / s.w) | 0).r);
+      const f = pickFoe(s, x, y, towerRange(s, def, i % s.w, (i / s.w) | 0).r, def.tw, fd0);
       if (!f) { cds.set(i, 0); continue; }
       const k = weak * lead(x, y) * (def.power < 0 ? (b.nowire ? 0.3 : Math.max(0.3, s.st.pr)) : 1) * defBoost(s);   /* 電気の届かない機銃塔は 3 割 */
       cds.set(i, def.tw.cd / (lead(x, y) > 1 ? 1.15 : 1));
-      if (def.tw.splash) { for (const o of s.foes) if (Math.hypot(o.x - f.x, o.y - f.y) <= def.tw.splash) hurtFoe(s, o, def.tw.dmg * k * (o === f ? 1 : 0.6)); }
-      else hurtFoe(s, f, def.tw.dmg * k);
+      if (def.tw.splash) for (const o of splashOf(s, f, def.tw.splash, 3)) hurtFoe(s, o, def.tw.dmg * k * 0.4, def.tw.shot);
+      hurtFoe(s, f, def.tw.dmg * k, def.tw.shot);
       events.push({ t: 'shot', kind: def.tw.shot, x, y, tx: f.x, ty: f.y, h: 0.6, tower: i, fly: f.fly });
       /* 十字砲火：別の塔が続けて同じ敵を撃つと、足が止まる */
       if (!f.dead && f.hp > 0 && f.twI != null && f.twI !== i && f.twT <= CROSS.within) { events.push({ t: 'cross', x: f.x, y: f.y, first: !(f.pin > 0), tw: [f.twI, i], kind: def.tw.shot }); f.pin = CROSS.hold; }
