@@ -1,7 +1,7 @@
 // シミュレーション本体（DOM非依存）
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY,
-  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, RULES, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS , ERA_PTS, TECH_RES } from './data.js';
+  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, RULES, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS , ERA_PTS, TECH_RES, CAPS } from './data.js';
 
 const rnd = Math.random;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -188,9 +188,9 @@ export function newGame(opt = {}) {
     v: SAVE_V, seed, diff: opt.diff ?? 1, leader,
     w: m.w, h: m.h, terrain: m.terrain, feat: m.feat, hgt: m.hgt, cx: m.cx, cy: m.cy, gates: m.gates,
     b: new Array(m.w * m.h).fill(null), mapVer: 0,
-    res: { food: 60, wood: 50, stone: 10, gold: 0, know: 8 },
+    res: { food: 100, wood: 150, stone: 25, gold: 0, know: 27 },
     rate: { food: 0, wood: 0, stone: 0, gold: 0, know: 0 },
-    pop: 8, growth: 0, era: 0, techs: {}, perks: [], year: ERAS[0].year, tick: 0,
+    pop: 12, growth: 0, era: 0, techs: {}, perks: [], year: ERAS[0].year, tick: 0,
     mods: [], nextEvent: 70, crises: [{ i: 0, at: CRISES[0].delay }], crisesWon: 0, crisesLost: 0,
     pend: [], log: [], seq: 0, over: null, peak: 8, ruins: 0, quest: null, questAt: 25, questsDone: 0,
   };
@@ -570,7 +570,7 @@ export function siteInfo(s, def, x, y) {
   m *= crowdOf(s, def, x, y).mult;   /* 同じ猟場・漁場を分け合う */
   const h = heroOf(s);
   const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
-  if (led) m *= 1.25;
+  if (led) m *= 1.1;
   return { ok: def.need == null || need > 0 || (def.id === 'quarry' && ore > 0), m, rd, rdd, led, dist, street, shade, view, head, calm, supply };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
 }
 
@@ -772,6 +772,29 @@ export const unlocked = (s, id) => !B[id].fixed && (!B[id].tech || !!s.techs[B[i
 /** 家（集落を除く住居）の数の上限。時代ごとに増える。人口を増やすには、数ではなく改築で質を上げる */
 /** セーブの版。ルールを変えたら上げる（古い「つづき」は出さない） */
 export const SAVE_V = 6;
+/**
+ * 建物の数の上限。同じ建物の上限（max・時代ごとの表）と、塔・兵の小屋・壁の共有枠のうち、きついほうが効く。
+ * 返り値：{ n: いまの数（建設中を含む）, cap: 上限, name: 何の枠か } / 上限がなければ null
+ */
+const CAP_NAME = { tw: '塔', gar: '兵の小屋', early: '戦士・弓兵の小屋', mounted: '機動の兵舎', siege: '攻城の兵舎', wall: '柵・城壁・門', gate: '門' };
+export function capsOf(s, id) {
+  const def = B[id], e = Math.min(s.era, 7), cnt = s.st.counts, out = [];
+  const sum = (f) => { let n = 0; for (const k in cnt) if (B[k] && f(B[k], k)) n += cnt[k]; return n; };
+  const grp = (key, f) => out.push({ n: sum(f), cap: CAPS[key][e], name: CAP_NAME[key] });
+  if (CAPS.id[id]) out.push({ n: cnt[id] || 0, cap: Math.min(CAPS.id[id][e], def.max || 1e9), name: def.name });
+  else if (def.max) out.push({ n: cnt[id] || 0, cap: def.max, name: def.name });
+  if (def.tw) grp('tw', (d) => d.tw);
+  if (def.gar) {
+    grp('gar', (d) => d.gar);
+    if (id === 'hut_warrior' || id === 'hut_archer') grp('early', (d, k) => k === 'hut_warrior' || k === 'hut_archer');
+    if (def.role === 'mounted') grp('mounted', (d) => d.gar && d.role === 'mounted');
+    if (def.role === 'siege') grp('siege', (d) => d.gar && d.role === 'siege');
+  }
+  if (def.wall) { grp('wall', (d) => d.wall); if (def.gate) grp('gate', (d) => d.gate); }
+  return out;
+}
+/** いちばんきつい枠（残りが少ないもの） */
+export function capOf(s, id) { const c = capsOf(s, id); if (!c.length) return null; return c.reduce((a, b) => (b.cap - b.n < a.cap - a.n ? b : a)); }
 export const HOME_CAP = [6, 9, 13, 18, 24, 30, 38, 46];
 export const homeCap = (s) => HOME_CAP[Math.min(s.era, HOME_CAP.length - 1)];
 export function homeCount(s) { let n = 0; for (const b of s.b) if (b && !b.part) { const d = B[b.id === 'site' ? b.of : b.id]; if (d && d.housing && !d.fixed) n++; } return n; }
@@ -784,7 +807,8 @@ export function canPlace(s, id, x, y) {
   if ((s.gates || []).some((g) => Math.hypot(g.x - x, g.y - y) <= 2.01)) return { ok: false, why: 'gate' };   /* 敵の砦のまわりには建てられない */
   if (s.b[i] || (def.water ? t !== T.WATER : t === T.WATER) || t === T.MOUNTAIN || s.feat[i] === FEAT.RUINS) return { ok: false, why: 'tile' };
   if (def.claim && (s.st.counts[id] || 0) >= outpostCap(s)) return { ok: false, why: 'unique' };
-  if ((def.unique && s.st.counts[id]) || (def.max && (s.st.counts[id] || 0) >= def.max)) return { ok: false, why: 'unique' };
+  if (def.unique && s.st.counts[id]) return { ok: false, why: 'unique' };
+  { const cp = capOf(s, id); if (cp && cp.n >= cp.cap) return { ok: false, why: 'cap', cap: cp }; }
   if (def.housing && !def.fixed && homeCount(s) >= homeCap(s)) return { ok: false, why: 'homecap' };
   const si = siteInfo(s, def, x, y);
   if (!si.ok) return { ok: false, why: 'need', m: si.m };
@@ -797,7 +821,7 @@ export function place(s, id, x, y) {
   if (!c.ok) return c;
   const i = y * s.w + x;
   pay(s, costOf(s, id));
-  if (s.terrain[i] === T.FOREST) { s.terrain[i] = T.GRASS; s.res.wood += 15; s.mapVer++; }
+  if (s.terrain[i] === T.FOREST) { s.terrain[i] = T.GRASS; s.res.wood += Math.min(5, Math.floor((costOf(s, id).wood || 0) * 0.2)); s.mapVer++; }   /* 森を切って得る木はわずか（道を敷いて木を稼ぐことはできない） */
   if (s.feat[i] === FEAT.FERTILE) { if (id !== 'farm' && id !== 'gatherer') s.feat[i] = 0; s.mapVer++; }
   // すぐには建たない：職人が集落の中心から歩いて来て、時間をかけて建てる（道・橋・柵はその場で）
   if (s.instant || B[id].road || B[id].bridge) { s.b[i] = { id }; if (B[id].cat === 'wonder') log(s, B[id].icon, B[id].name, 'good'); }
@@ -893,7 +917,8 @@ export function upgradeInfo(s, x, y) {
   if (!to || !unlocked(s, to)) return null;
   const cost = costOf(s, to);
   const work = workNeed(s, to, b.id);
-  return { to, cost, work, noWork: work > s.st.free, ok: canAfford(s, cost) && work <= s.st.free };
+  const full = capsOf(s, to).find((c) => c.n >= c.cap && !capsOf(s, b.id).some((q) => q.name === c.name)) || null;   /* 同じ枠の中の改築は数が増えない */
+  return { to, cost, work, full, noWork: work > s.st.free, ok: !full && canAfford(s, cost) && work <= s.st.free };
 }
 export function upgrade(s, x, y) {
   const u = upgradeInfo(s, x, y);
@@ -944,7 +969,7 @@ export function research(s, id, burn) {
 /** 研究に使う資源（知識とは別に払う） */
 export function techRes(s, id) {
   const t = TECHS[id], c = techCost(s, id), out = {};
-  for (const k in TECH_RES[t.era]) out[k] = Math.max(1, Math.round((c * TECH_RES[t.era][k]) / 5) * 5);
+  for (const k in TECH_RES[t.era]) out[k] = Math.max(1, Math.round(c * TECH_RES[t.era][k]));
   return out;
 }
 export const techPts = (id) => TECHS[id].pts;
@@ -1259,20 +1284,20 @@ export function tick(s) {
   buildStep(s);
   const st = recalc(s), fx = s.fx;
   const before = { ...s.res };
-  const hm = 0.7 + 0.4 * (st.happy / 100);
+  const hm = 0.85 + 0.3 * (st.happy / 100);   /* 幸福は産出を ±15% 動かす */
   // 収穫祭：秋の入りに食料が上限の7割以上あれば、秋のあいだ幸福+10。足りなければ冬の心配で-5
   if (s.tick > 0 && s.tick % SEASON_TICKS === 0 && season(s) === 2) {
     const rich = s.res.food >= st.store * 0.7;
-    s.mods.push({ k: 'happy', add: rich ? 10 : -5, until: s.tick + SEASON_TICKS });
+    s.mods.push({ k: 'happy', add: rich ? 5 : -5, until: s.tick + SEASON_TICKS });
     s.feast = rich ? s.tick : 0;
-    log(s, rich ? '🌾' : '🍂', rich ? '収穫祭 😊+10' : '蓄えが少ない 😟-5', rich ? 'good' : 'bad');
+    log(s, rich ? '🌾' : '🍂', rich ? '収穫祭 😊+5' : '蓄えが少ない 😟-5', rich ? 'good' : 'bad');
   }
   // 隊商：45秒ごと、道でつながった商いの建物（金を生む建物）に金を落としていく。道が混んでいると減る
   if (s.tick > 0 && s.tick % 45 === 0) {
     const at = [];
     for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && b.rd && B[b.id].prod?.gold && !B[b.id].cons?.gold) at.push(i); }
     if (at.length) {
-      const g = Math.round(at.length * 6 * Math.pow(s.era + 1, 1.6) * st.flow);
+      const g = Math.round(Math.min(24, at.length * 4) * st.flow);   /* 隊商：商いの建物 1 軒につき金 4、最大 24 */
       s.res.gold += g; s.caravan = { n: s.tick, at: at.slice(0, 12), gold: g };
       log(s, '🐫', `隊商 💰+${g}`, 'good');
     }
@@ -1286,7 +1311,7 @@ export function tick(s) {
     const m = b.e0 * b.m * multOf(fx, def) * fx.all * hm;
     for (const r in def.prod) s.res[r] += def.prod[r] * m * (fx.res[r] || 1) * modOf(s, r);
   }
-  if (fx.tax) s.res.gold += s.pop * 0.004 * Math.max(1, s.era) * (fx.res.gold || 1);
+  if (fx.tax) s.res.gold += s.pop * 0.004 * (fx.res.gold || 1);
   const ratio = {};
   for (const r in demand) ratio[r] = demand[r] > 0 ? Math.min(1, Math.max(0, s.res[r]) / demand[r]) : 1;
   for (const b of cons) {

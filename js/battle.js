@@ -1,5 +1,5 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
-import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, RAID, WAVES, WAVE_KEY, BOSS, FORT, TMP, GATE, CENTER_GUN, FOE_AIM, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP } from './data.js';
+import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, RAID, WAVES, WAVE_KEY, BOSS, FORT, GATE, BOUNTY, MEND, CENTER_GUN, FOE_AIM, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP } from './data.js';
 import { recalc, log, terrR, inTerr, canAfford, season, windOf } from './sim.js';
 
 const rnd = Math.random;
@@ -12,7 +12,7 @@ const heroDmg = (era) => UNITS.hero.dmg * Math.pow(era + 1, 1.9);
 /** 塔の射程。山ぎわは高台として +0.8（最大2つ）、まわりの森は見通しをさえぎり -0.3（最大4つ） */
 export const WALL_REACH = 0.5;
 /** 守りの値（🛡️）は塔の威力になる：最大 +60% に向かって、上がるほど伸びがゆるむ */
-export const defBoost = (s) => 1 + 0.6 * (1 - Math.exp(-Math.max(0, s.st.defense || 0) / 60));   /* 上がるほど伸びがゆるむ（守り 20 で +17%、60 で +38%、150 で +55%） */
+export const defBoost = (s) => 1 + Math.min(0.1, Math.max(0, s.st.defense || 0) / 400);   /* 守りの値 40 で +10%（そこが上限） */
 export const BRIDGE_REACH = 0.8;
 export function towerRange(s, def, x, y) {
   let mt = 0, fo = 0, wl = 0;
@@ -32,21 +32,22 @@ export function towerRange(s, def, x, y) {
 /** 主人公は、その時代の部族の戦士たち（TRIBE人）と1つの部隊として動く。強さは時代の兵に合わせて上がる */
 export const TRIBE = 3;
 /** 部隊の強さ：その時代の兵の何体ぶんか（見た目の護衛は TRIBE 人のまま） */
-export const BAND = 2;
+export const BAND = 1;
 export const tribeOf = (s) => UNITS[UNIT_OF_ERA[s.era]];
-const bandDef = (s) => { const t = tribeOf(s); return { ...UNITS.hero, dmg: t.dmg * BAND, r: t.r, cd: t.cd, shot: t.shot, sp: Math.max(UNITS.hero.sp, t.sp) }; };
+const bandDef = () => UNITS.hero;   /* 護衛の強さは時代で変わらない（見た目だけが新しくなる） */
 /** 古い時代の兵は、時代が進むごとに鍛え直されて強くなる（新しい時代の兵には及ばない） */
-export const VET = 1.6;
+export const VET = 1;   /* 兵の強さは表のまま。時代が進んでも勝手には強くならない */
 let UNIT_ERA = null;
 export function vet(s, type) {
   if (type === 'hero') return 1;
   if (!UNIT_ERA) { UNIT_ERA = {}; for (const k in B) { const d = B[k]; if (d.gar && !(UNIT_ERA[d.gar] <= d.era)) UNIT_ERA[d.gar] = d.era; } }
   return Math.pow(VET, Math.max(0, s.era - (UNIT_ERA[type] ?? s.era)));
 }
-export const unitMaxHp = (s, u) => (u.type === 'hero' ? heroHp(s.era) + tribeOf(s).hp * BAND : Math.round(UNITS[u.type].hp * vet(s, u.type)));
+export const unitMaxHp = (s, u) => (u.type === 'hero' ? UNITS.hero.hp : UNITS[u.type].hp);
 /** 兵の攻撃力（古い時代の兵の鍛え直しを含む） */
 export const unitDmg = (s, type) => UNITS[type].dmg * vet(s, type);
-export const bldMaxHp = (def) => def.hp || 60 * (def.era + 1) * (def.era + 1);
+let centerHp = 900;   /* 集落の耐久は難しさで変わる（init と step で合わせる） */
+export const bldMaxHp = (def) => (def.fixed && !def.part ? centerHp : def.hp || 150);
 const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.MOUNTAIN && (s.terrain[y * s.w + x] !== T.WATER || !!(s.b[y * s.w + x] && B[s.b[y * s.w + x].id].bridge));
 const onRoad = (s, x, y) => { const b = s.b[Math.floor(y) * s.w + Math.floor(x)]; return b && B[b.id].road; };
 /** 上を歩けて、敵が壊しにこない敷きもの（道・水路） */
@@ -253,16 +254,16 @@ function field(s, to = -1) {
 const wealth = (s) => { let a = 0, n = 0; for (const r of RES_KEYS) if (r !== 'know') { a += Math.min(1, s.res[r] / Math.max(1, s.st.store)); n++; } return a / n; };
 /** 波の基準時代：4波ごとに1つ上がる（時代を進めなくても敵は強くなる） */
 export const waveEra = (n) => Math.min(7, Math.floor(n / 4));
-export const fortMaxHp = (b) => Math.round(FORT.hp[b] * TMP.hp[b]);
+export const fortMaxHp = (b) => FORT.hp[b];
 export const campMaxHp = fortMaxHp;
 export const campLv = () => 0;
 /** 拠点の自動射撃の強さ（集落は時代で変わる）。威力は仮の倍率こみ */
-export function gunOf(s, id) { const g = id === 'center' ? { r: CENTER_GUN.r, cd: CENTER_GUN.cd, dmg: CENTER_GUN.dmg[s.era], shot: CENTER_GUN.shot[s.era] } : B[id].gun; return { ...g, dmg: g.dmg * TMP.hp[s.era] }; }
+export function gunOf(s, id) { const g = id === 'center' ? { r: CENTER_GUN.r, cd: CENTER_GUN.cd, dmg: CENTER_GUN.dmg[s.era], shot: CENTER_GUN.shot[s.era] } : B[id].gun; return { ...g }; }
 /** 敵を1体出す。強さは基準時代 b で決まり、いまの時代が b より先なら体力が少し増える（1時代につき+10%、最大+20%） */
 function mkFoe(s, id, x, y, b, o = {}) {
-  const d = FOES[id], K = 1 + 0.1 * b, ahead = 1 + 0.1 * Math.max(0, Math.min(2, s.era - b)), diff = [0.85, 1, 1.15][s.diff] ?? 1;
-  const hp = (o.hp ?? d.hp) * K * TMP.hp[b] * ahead * diff * (o.k || 1);
-  const f = { uid: s.uid++, type: id, camp: -1, x, y, hp, max: hp, ad: (o.dmg ?? d.dmg) * K * TMP.dmg[b], ab: (o.bd ?? d.bd) * K * TMP.bd[b], cd: rnd() + (o.wait || 0), lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 };
+  const d = FOES[id], K = 1 + 0.1 * b, ahead = 1 + 0.1 * Math.max(0, Math.min(2, s.era - b)), diff = DIFFS[s.diff]?.foeHp ?? 1;
+  const hp = (o.hp ?? d.hp) * K * ahead * diff * (o.k || 1);
+  const f = { uid: s.uid++, type: id, camp: -1, x, y, hp, max: hp, ad: (o.dmg ?? d.dmg) * K, ab: (o.bd ?? d.bd) * K, wb: b, cd: rnd() + (o.wait || 0), lx: (rnd() - 0.5) * 0.5, ly: (rnd() - 0.5) * 0.5, loot: 0 };
   if (o.boss) f.boss = true; if (o.gate) f.gate = o.gate; if (o.ship) f.ship = true;
   s.foes.push(f);
   return f;
@@ -287,7 +288,7 @@ function waves(s, dt) {
     c.gcd = Math.max(0, (c.gcd || 0) - dt);
     const u = nearest(s.units, c.x + 0.5, c.y + 0.5, FORT.r);
     c.alert = !!u;
-    if (u && c.gcd <= 0) { c.gcd = FORT.cd; hurtUnit(s, u, FORT.dmg[c.era] * TMP.dmg[c.era]); events.push({ t: 'shot', kind: c.era >= 4 ? 'bullet' : 'arrow', x: c.x + 0.5, y: c.y + 0.5, tx: u.x, ty: u.y, h: 0.5, foe: true }); }
+    if (u && c.gcd <= 0) { c.gcd = FORT.cd; hurtUnit(s, u, FORT.dmg[c.era]); events.push({ t: 'shot', kind: c.era >= 4 ? 'bullet' : 'arrow', x: c.x + 0.5, y: c.y + 0.5, tx: u.x, ty: u.y, h: 0.5, foe: true }); }
   }
   /* 列に並んだ敵を、順に出す */
   for (const q of r.q) q.w -= dt;
@@ -296,6 +297,15 @@ function waves(s, dt) {
     if (!g) continue;
     const bs = q.boss ? BOSS[Math.min(q.n, WAVES.length)] : null;
     mkFoe(s, q.id, g.x + 0.5 + (rnd() - 0.5) * 0.9, g.y + 0.5 + (rnd() - 0.5) * 0.9, q.b, bs ? { hp: bs.hp, dmg: bs.dmg, bd: bs.bd, boss: true, gate: q.g } : { gate: q.g });
+  }
+  /* 波を退けた：出おわって、敵が残っていない。報酬（資材）と修復は 1 波につき 1 回 */
+  if (r.w > 0 && (r.done || 0) < r.w && !r.q.length && !s.foes.some((f) => !f.dead && !f.ship)) {
+    r.done = r.w; r.paid = 0;
+    const wb = waveEra(r.w), st = BOUNTY.clear(wb); s.res.stone += st;
+    let mended = 0;
+    for (const bb of s.b) if (bb && bb.hp != null) { const def = B[bb.id], mx = bldMaxHp(def); bb.hp += def.fixed ? MEND.center : mx * MEND.other; mended++; if (bb.hp >= mx) delete bb.hp; }
+    events.push({ t: 'waveEnd', wave: r.w, stone: st, mended });
+    log(s, '🛡️', `第${r.w}波を退けた 🪨+${st}${mended ? ' 🔧' : ''}`, 'good');
   }
   if (s.tick < r.at) return;
   /* 出撃：予定した砦すべてから、同時に */
@@ -314,7 +324,7 @@ function hurtCamp(s, c, dmg) {
   c.hp -= dmg; c.hit = s.tick;
   if (c.hp > 0) return;
   c.hp = 0; c.ruin = true;
-  const gold = Math.round(CAMP.gold * Math.pow(c.era + 1, 2.2));
+  const gold = 15 + 10 * c.era;   /* 砦を壊した報酬は小さい。ねらいは、その方角の波を弱めること */
   s.res.gold += gold;
   s.raid.n++; s.raidsWon = (s.raidsWon || 0) + 1;
   /* その方角の次の2波は、出てくる敵が半分になる。予告の前なら、次の波から */
@@ -425,7 +435,10 @@ function hurtFoe(s, f, dmg, shot) {
   if (f.dead) return;
   if (!f.boss && FOES[f.type].kind === 'heavy' && (shot === 'arrow' || shot === 'bullet')) dmg *= FOE_AIM.heavy.armor;   /* 重装：矢と銃弾が効きにくい */
   f.hp -= dmg;
-  if (f.hp <= 0) { f.dead = true; s.raid.killed = (s.raid.killed || 0) + 1; events.push({ t: 'die', x: f.x, y: f.y, foe: true }); }
+  if (f.hp <= 0) {
+    f.dead = true; s.raid.killed = (s.raid.killed || 0) + 1; events.push({ t: 'die', x: f.x, y: f.y, foe: true });
+    if (!f.ship) { const r = s.raid, wb = f.wb ?? 0, g = Math.min(f.boss ? BOUNTY.boss : FOES[f.type].kind === 'siege' ? BOUNTY.siege : BOUNTY.kill, Math.max(0, BOUNTY.cap(wb) - (r.paid || 0))); if (g > 0) { r.paid = (r.paid || 0) + g; s.res.gold += g; s.bounty = (s.bounty || 0) + g; } }
+  }
 }
 /**
  * 火事。建物がくっついて建っていると燃え移る。道・壁・水は火を止める。
@@ -518,7 +531,7 @@ export function hurtBld(s, i, dmg, burn) {
   b.hp = (b.hp ?? bldMaxHp(def)) - dmg;
   b.hit = s.tick;
   if (b.hp > 0) return;
-  if (def.fixed) { if (!b.breach) { b.breach = 1; events.push({ t: 'breach', x: s.cx, y: s.cy }); log(s, '🏕️', '集落の守りが破られた。資源と人が奪われる', 'bad'); } b.hp = 0; return; }   /* 集落は壊れない：守りが破られ、略奪が始まる */
+  if (def.fixed) { b.hp = 0; if (!s.over) { s.over = 'lose'; s.lostBy = 'center'; events.push({ t: 'breach', x: s.cx, y: s.cy }); log(s, '🏕️', '集落が落ちた', 'bad'); } return; }   /* 集落の耐久が 0 になったら、そこで終わり */
   s.b[i] = null;
   if (!burn && def.housing && s.pop > 3) s.pop = Math.max(3, s.pop - Math.ceil(def.housing * 0.5));   /* 家を壊されると、住んでいた人の半分を失う */
   events.push({ t: 'raze', x: i % s.w, y: (i / s.w) | 0, id: b.id, burn: !!burn });
@@ -621,6 +634,7 @@ function shipRaid(s) {
 }
 export function step(s, dt) {
   if (!s.units) init(s);
+  centerHp = DIFFS[s.diff]?.centerHp ?? 900;
   s.garT = (s.garT || 0) + dt; if (s.garT >= 1) { s.garT -= 1; garrisons(s); }
   const r = s.raid, hero = s.units.find((u) => u.type === 'hero');
   waves(s, dt);
@@ -629,8 +643,8 @@ export function step(s, dt) {
   if (live !== !!r.live) { r.live = live; events.push({ t: live ? 'start' : 'end', win: true }); }
 
   pickCaches(s);
-  const weak = s.unpaid ? 0.5 : 1;
-  const lead = (x, y) => (hero && !hero.down && Math.hypot(hero.x - x, hero.y - y) <= 2.5 ? 1.5 : 1);
+  const weak = s.unpaid ? 0.8 : 1;   /* 維持費が払えないと、守りの威力が 2 割落ちる */
+  const lead = (x, y) => (hero && !hero.down && Math.hypot(hero.x - x, hero.y - y) <= 2.5 ? 1.1 : 1);   /* 主人公のそばの塔と兵は +10% */
   const calm = !s.foes.length;
 
   // 主人公と兵
@@ -811,7 +825,7 @@ export function step(s, dt) {
     }
   } else if (s.tick % 5 === 0) {
     // 平時は建物が少しずつ直る
-    for (const b of s.b) if (b && b.hp != null) { const m = bldMaxHp(B[b.id]); b.hp += m * 0.01 * dt * 5; if (b.hp >= m) { delete b.hp; delete b.breach; } }
+    /* 建物は勝手には直らない：波を退けたときにだけ直る（waves） */
   }
   fires(s, dt);
   if (s.foes.some((f) => f.dead)) s.foes = s.foes.filter((f) => !f.dead);

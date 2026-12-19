@@ -1,6 +1,6 @@
 // UIとゲームループ
 import * as S from './sim.js';
-import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, TMP, MATCHUP, MATCH_COLS } from './data.js';
+import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS } from './data.js';
 import * as Bt from './battle.js';
 import * as Fog from './fog.js';
 import * as Dz from './disaster.js';
@@ -102,6 +102,7 @@ function defChips(def) {
   const out = [];
   if (def.housing) out.push(`🏠+${def.housing}|${def.housing} 人が住める（人口の上限が増える）`);
   if (def.housing && !def.fixed) out.push(`🏘️${S.homeCount(s)}/${S.homeCap(s)}|建っている家の数 / この時代の上限。時代が進むと上限が増える。人口を増やすには ⬆ 改築で質を上げる`);
+  if (s.st?.counts) for (const cp of S.capsOf(s, def.id)) out.push(`🔢${cp.n}/${cp.cap}|${cp.name}：建っている数 / この時代の上限（建設中を含む）。時代が進むと上限が増える`);
   if (def.workers) out.push(`👷${def.workers}|働き手が ${def.workers} 人要る。足りないと効率が落ちる`);
   for (const r in def.prod || {}) out.push(`${RES[r].icon}+${def.prod[r]}|${RES[r].name}を生む（もとの量。置き場所の効率が掛かる）`);
   for (const r in def.cons || {}) out.push(`${RES[r].icon}-${def.cons[r]}|働くのに${RES[r].name}を使う。切れると止まる`);
@@ -230,7 +231,7 @@ function renderArmy() {
   const one = list.length === 1 ? list[0] : null, hpNow = list.reduce((x, u) => x + Math.max(0, u.hp), 0), hpMax = list.reduce((x, u) => x + Bt.unitMaxHp(s, u), 0);
   const chips = [];
   if (one) {
-    const hero1 = one.type === 'hero', df = hero1 ? Bt.tribeOf(s) : UNITS[one.type], dmg = hero1 ? df.dmg * Bt.BAND : Bt.unitDmg(s, one.type);
+    const hero1 = one.type === 'hero', df = UNITS[one.type], dmg = df.dmg;
     chips.push(`❤️${fmt(Math.max(0, one.hp))}/${fmt(hpMax)}`, `⚔️${fmt(dmg)}`, df.r > 1 ? `🎯${df.r.toFixed(1)}` : '🗡️近接', `👟${(hero1 ? Math.max(UNITS.hero.sp, df.sp) : df.sp).toFixed(1)}`);
     if (!hero1 && Bt.roleOf(one.type)) { const ro = Bt.roleOf(one.type), R = ROLE[ro]; chips.push(`<span data-tip="role:${ro}">${R.icon} ${R.name}${Bt.covered(s, one) ? ' 🧱' : Bt.highGround(s, one) ? ' ⛰️' : ''}</span>`); }
     if (!hero1 && Bt.vet(s, one.type) > 1) chips.push(`🎖️×${Bt.vet(s, one.type).toFixed(1)}`);
@@ -1002,7 +1003,7 @@ function onTile(x, y) {
   renderInfo();
 }
 
-const whyText = (c, id) => ({ homecap: `🏠 ${S.homeCount(s)}/${S.homeCap(s)} 家はこの時代の上限。⬆ 改築で住める人数を増やす`, terr: '🚩 領土の外', tile: '🚫 ここには建てられない', gate: '🏴 敵の砦のまわりには建てられない', unique: '✔ もう建っている（数の上限）', lock: '🔒 まだ研究していない', need: `📍${TERRAIN_ICON[B[id].need]} この地形のとなりにしか置けない`, work: '👷✖ 働き手が足りない', cost: Object.keys(S.costOf(s, id)).filter((k) => s.res[k] < S.costOf(s, id)[k]).map((k) => `${RES[k].icon}✖`).join(' ') + ' 資源が足りない' }[c.why]);
+const whyText = (c, id) => ({ cap: c.cap ? `🔢 ${c.cap.name} ${c.cap.n}/${c.cap.cap} この時代の上限。時代が進むと増える` : '', homecap: `🏠 ${S.homeCount(s)}/${S.homeCap(s)} 家はこの時代の上限。⬆ 改築で住める人数を増やす`, terr: '🚩 領土の外', tile: '🚫 ここには建てられない', gate: '🏴 敵の砦のまわりには建てられない', unique: '✔ もう建っている（数の上限）', lock: '🔒 まだ研究していない', need: `📍${TERRAIN_ICON[B[id].need]} この地形のとなりにしか置けない`, work: '👷✖ 働き手が足りない', cost: Object.keys(S.costOf(s, id)).filter((k) => s.res[k] < S.costOf(s, id)[k]).map((k) => `${RES[k].icon}✖`).join(' ') + ' 資源が足りない' }[c.why]);
 let tipTimer = 0;
 function flashTip(txt, x, y) {
   const tip = $('#tip'), p = view.project(x, y, 0.5);
