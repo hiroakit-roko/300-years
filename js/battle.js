@@ -193,7 +193,7 @@ export function order(s, uids, x, y) {
     u.path = findPath(s, u.x, u.y, passable(s, Math.floor(tx), Math.floor(ty)) ? tx : x, passable(s, Math.floor(tx), Math.floor(ty)) ? ty : y);
     u.hold = false; u.post = null; u.pat = null; u.idle = 0; u.tgt = null; u.explore = false; u.drill = 0;
   });
-  return list.length;
+  return list.filter((u) => u.path && u.path.length).length;   /* 1体も動けないなら 0（行けない場所） */
 }
 /** 自動探索の入り切り：いちばん近い未踏の場所へ歩き続ける。体力が半分を切るか、行ける未踏がなくなると集落へ戻ってやめる */
 export function explore(s, uids, on) {

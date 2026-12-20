@@ -260,11 +260,12 @@ function selectUnits(uids, add) {
 }
 /** 選んだ中に主人公がいるか（声の出し分け） */
 const heroSel = () => !!s && s.units.some((u) => u.type === 'hero' && selU.includes(u.uid));
-function moveUnits(pt) {
-  const en = view.war.pickEnemy(s, pt.x, pt.y);
+/** 押した位置の敵・砦：まず見た目の体で当て、外れたら地面の点で見る */
+const enemyAt = (e, pt) => view.war.pickEnemyAt(s, e.clientX, e.clientY, view) || (pt ? view.war.pickEnemy(s, pt.x, pt.y) : null);
+function moveUnits(pt, en = view.war.pickEnemy(s, pt.x, pt.y)) {
   if (en && en.camp && !Bt.fortOpen(s, en.camp)) { S.log(s, '🔒', en.camp.ruin ? 'この砦は壊れている' : 'ほかの砦を抑えているあいだは、同時に壊せない', 'bad'); sfx.deny?.(); return; }
   if (en) { if (Bt.attack(s, selU, en)) { if (!sfx.play('order_attack', { vol: 0.5, gap: 0.5, rev: 0.15 })) sfx.move(); voice.say(heroSel() ? 'hero_attack' : 'army_attack'); } return; }
-  if (!Bt.order(s, selU, pt.x, pt.y)) return;
+  if (!Bt.order(s, selU, pt.x, pt.y)) { S.log(s, '🚫', 'そこへは行けない（山や水にさえぎられている）', 'bad'); sfx.bad(); return; }
   view.war.flag(pt.x, pt.y, view.ox, view.oz);
   sfx.move(); voice.say(heroSel() ? 'hero_move' : 'army_move', 0.7);
 }
@@ -1163,7 +1164,7 @@ function onHover(x, y, px, py) {
   cv.addEventListener('pointerleave', () => s && onHover(null));
   cv.addEventListener('pointerup', (e) => {
     if (!s || !down || s.over) return;
-    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), b = down.b;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), b = down.b, quick = performance.now() - down.t < 400;
     if (!box.hidden) {
       box.hidden = true;
       const x0 = Math.min(down.x, e.clientX), x1 = Math.max(down.x, e.clientX), y0 = Math.min(down.y, e.clientY), y1 = Math.max(down.y, e.clientY);
@@ -1173,20 +1174,22 @@ function onHover(x, y, px, py) {
       return;
     }
     down = null;
-    if (moved > 7) return;
+    /* 右クリックの命令は、押す間に手が少し動いても通す（すばやく押すと 8px くらいはすぐ動く） */
+    if (moved > (b === 2 && selU.length && !tool ? (quick ? 60 : 24) : 7)) return;
     const pt = view.pickPoint(e.clientX, e.clientY);
     if (b === 2) {
-      if (!tool && selU.length && pt) return moveUnits(pt);
+      if (!tool && selU.length && pt) return moveUnits(pt, enemyAt(e, pt));
       if (tool) setTool(tool); sel = null; if (selU.length || selE) { selU = []; selE = null; renderArmy(); } renderInfo(); return;
     }
     if (b !== 0) return;
     if (!tool && pt) {
-      const u = view.war.pickUnit(s, pt.x, pt.y);
+      const u = view.war.pickUnitAt(s, e.clientX, e.clientY, view) || view.war.pickUnit(s, pt.x, pt.y);
       if (u) return selectUnits(selU.length === 1 && selU[0] === u.uid ? [] : [u.uid], e.shiftKey);
       const ti = Math.floor(pt.y) * s.w + Math.floor(pt.x);
-      if (selU.length && (view.war.pickEnemy(s, pt.x, pt.y) || (!s.b[ti] && s.feat[ti] !== FEAT.RUINS))) return moveUnits(pt);
+      const hitE = enemyAt(e, pt);
+      if (selU.length && (hitE || (!s.b[ti] && s.feat[ti] !== FEAT.RUINS))) return moveUnits(pt, hitE);
       if (selU.length) { selU = []; renderArmy(); }
-      const en = view.war.pickEnemy(s, pt.x, pt.y);
+      const en = hitE;
       if (en) { selE = en.camp ? { camp: en.camp.uid } : en; sel = null; sfx.click(); renderInfo(); renderArmy(); return; }
       if (selE) { selE = null; renderArmy(); }
     }

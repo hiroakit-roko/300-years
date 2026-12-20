@@ -196,6 +196,29 @@ export class WarView {
     for (const c of s.camps || []) if (!c.dead && (c.fort || fogSeen(s, c.x + 0.5, c.y + 0.5)) && Math.hypot(c.x + 0.5 - x, c.y + 0.5 - y) < 1) return { camp: c };
     return null;
   }
+  /** 画面で押した位置との近さ（1 未満なら当たり）。模型の体の高さに沿って何点か取り、いちばん近い点で測る。
+   *  地面の点だけで見ると、背の高い砦や敵の上半分を押したときに外れる */
+  #near(view, cx, cy, x, y, hs, rw) {
+    const a = view.project(x - 0.5, y - 0.5, 0), b = view.project(x + 0.5, y - 0.5, 0), c = view.project(x - 0.5, y + 0.5, 0);
+    if (a.z >= 1) return 9;
+    const k = Math.max(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - a.x, c.y - a.y));   /* 1マスが画面で何ピクセルか */
+    let m = 1e9; for (const h of hs) { const q = view.project(x - 0.5, y - 0.5, h); m = Math.min(m, Math.hypot(q.x - cx, q.y - cy)); }
+    return m / Math.max(rw * k, 16);
+  }
+  /** 画面で押した位置にいる敵・砦（見た目の体で当てる）。敵が先 */
+  pickEnemyAt(s, cx, cy, view) {
+    let best = null, bd = 1;
+    for (const f of s.foes || []) { if (f.dead || !fogVis(s, f.x, f.y)) continue; const z = BIG[f.type] || 1, d = this.#near(view, cx, cy, f.x, f.y, [0.1 * z, 0.35 * z, 0.6 * z], 0.45 * z); if (d < bd) { bd = d; best = { foe: f.uid }; } }
+    if (best) return best;
+    for (const c of s.camps || []) { if (c.dead || !(c.fort || fogSeen(s, c.x + 0.5, c.y + 0.5))) continue; const d = this.#near(view, cx, cy, c.x + 0.5, c.y + 0.5, [0, 0.3, 0.6, 0.9, 1.2], 0.9); if (d < bd) { bd = d; best = { camp: c }; } }
+    return best;
+  }
+  /** 画面で押した位置にいる味方（見た目の体で当てる） */
+  pickUnitAt(s, cx, cy, view) {
+    let best = null, bd = 1;
+    for (const u of s.units || []) { if (u.down) continue; const d = this.#near(view, cx, cy, u.x, u.y, [0.1, 0.35, 0.6], 0.42); if (d < bd) { bd = d; best = u; } }
+    return best;
+  }
   /** 移動先の旗を少しの間立てる */
   flag(x, y, ox, oz) {
     if (!this.banner) { this.banner = createWar('banner'); this.banner.scale.setScalar(1.3); this.g.add(this.banner); }
