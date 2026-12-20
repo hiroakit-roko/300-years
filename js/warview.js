@@ -39,9 +39,10 @@ let white = null;
 const tex = () => (white ||= new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)) && ((white.needsUpdate = true), white);
 
 class Bar {
+  static rx = 1; static ry = 0; static rz = 0;   /* 画面の右向き（カメラから毎フレーム入れる） */
   constructor(parent, color) {
     this.bg = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(), color: '#10141c', depthTest: false, transparent: true, opacity: 0.8 }));
-    this.fg = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(), color, depthTest: false }));
+    this.fg = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(), color, depthTest: false })); this.color = color;
     for (const sp of [this.bg, this.fg]) { sp.renderOrder = 6; parent.add(sp); }
     this.bg.renderOrder = 5;
     this.bg.visible = this.fg.visible = false;
@@ -50,8 +51,11 @@ class Bar {
     show = !!show;
     this.bg.visible = this.fg.visible = show;
     if (!show) return;
-    this.bg.scale.set(w + 0.02, 0.055, 1); this.fg.scale.set(Math.max(0.001, w * Math.max(0, Math.min(1, k))), 0.035, 1);
-    this.bg.position.set(x, y, z); this.fg.position.set(x, y, z);
+    k = Math.max(0, Math.min(1, k));
+    this.bg.scale.set(w + 0.02, 0.055, 1); this.fg.scale.set(Math.max(0.001, w * k), 0.035, 1);
+    this.fg.center.set(0, 0.5);   /* 左端が基準 */
+    this.fg.material.color.set(k > 0.5 ? this.color : k > 0.25 ? '#ffb14a' : '#ff5a5a');   /* 減ると黄、さらに減ると赤 */
+    this.bg.position.set(x, y, z); this.fg.position.set(x - Bar.rx * w / 2, y - Bar.ry * w / 2, z - Bar.rz * w / 2);
   }
   dispose(parent) { parent.remove(this.bg, this.fg); }
 }
@@ -78,6 +82,7 @@ export class WarView {
     for (const e of this.ents.values()) { this.g.remove(e.obj, e.base); e.bar.dispose(this.g); }
     for (const r of this.pinRings || []) r.visible = false;
     this.ents.clear();
+    for (const c of this.corpses || []) this.g.remove(c.obj); this.corpses = [];
     for (const sh of this.shots) this.g.remove(sh.obj);
     this.shots.length = 0;
     for (const p of this.props) this.g.remove(p.obj);
@@ -109,6 +114,21 @@ export class WarView {
     this.g.add(obj);
     const base = new THREE.Mesh(BASE_GEO, BASE_MAT[foe ? 'foe' : o.type === 'hero' ? 'hero' : 'unit']); base.renderOrder = 2; this.g.add(base);
     return { obj, base, type: o.type, foe, sc, bar: new Bar(this.g, foe ? '#ff5a5a' : o.type === 'hero' ? '#ffd166' : '#6fd08c'), rot: o.a || 0 };
+  }
+  #corpses(dt) {
+    const list = this.corpses; if (!list || !list.length) return;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const c = list[i], o = c.obj; c.t += dt;
+      const a = Math.min(1, c.t / 0.42), fall = a * a;                       /* 倒れはじめはゆっくり、最後は速く */
+      const bounce = c.t > 0.42 && c.t < 0.7 ? Math.sin(((c.t - 0.42) / 0.28) * Math.PI) * 0.09 : 0;   /* 地面で一度はずむ */
+      o.rotation.x = -(Math.PI / 2) * (fall - bounce);
+      o.rotation.z = c.side * 0.35 * fall;
+      if (c.fly) o.rotation.y += dt * 9 * (1 - a);                           /* 飛ぶ敵は、回りながら落ちる */
+      const sink = Math.max(0, (c.t - 1.7) / 0.9);
+      o.position.y = (c.fly ? -0.32 * fall : 0.04 * fall) - sink * 0.3;
+      o.scale.setScalar(c.sc * (1 - 0.35 * sink));
+      if (sink >= 1) { this.g.remove(o); list.splice(i, 1); }
+    }
   }
   #syncList(list, foe, s, ox, oz, dt, sel, seen) {
     for (const o of list) {
@@ -158,8 +178,9 @@ export class WarView {
         this.heroObj = obj;
         (moving ? u.walk : show).userData.animate(this.t, true);
         u.mark.position.y = 0.3 + Math.sin(this.t * 3) * 0.02; u.mark.rotation.y = this.t * 2;
-        obj.rotation.x = o.down ? -Math.PI / 2 : 0;
-        obj.position.y = o.down ? 0.04 : 0;
+        e.lay = (e.lay || 0) + ((o.down ? 1 : 0) - (e.lay || 0)) * Math.min(1, dt * (o.down ? 6 : 3));
+        obj.rotation.x = -(Math.PI / 2) * e.lay * e.lay;
+        obj.position.y = 0.04 * e.lay;
       } else obj.userData.animate?.(this.t + (o.uid % 7) * 0.13, act);
       // 撃退の直後、兵は跳ねて喜ぶ
       if (this.t < (this.cheerUntil || 0) && !o.down && !foe) obj.position.y = Math.abs(Math.sin(this.t * 9 + o.uid)) * 0.14;
@@ -271,6 +292,8 @@ export class WarView {
     if (!s || !s.units) return;
     this.t += dt;
     { const v = this.view, d = v.camera.position.distanceTo(v.controls.target); this.zf = Math.max(1, Math.min(1.7, d / 11)); }
+    { const m = this.view.camera.matrixWorld.elements; Bar.rx = m[0]; Bar.ry = m[1]; Bar.rz = m[2]; }
+    this.#corpses(dt);
     this.era = s.era || 0;
     this.hero = s.units.find((u) => u.type === 'hero' && !u.down) || null;
     this.#puffStep(dt);
@@ -292,7 +315,11 @@ export class WarView {
     const seen = new Set();
     this.#syncList(s.units, false, s, ox, oz, dt, sel, seen);
     this.#syncList(s.foes, true, s, ox, oz, dt, null, seen);
-    for (const [uid, e] of this.ents) if (!seen.has(uid)) { this.g.remove(e.obj, e.base); e.bar.dispose(this.g); this.ents.delete(uid); }
+    for (const [uid, e] of this.ents) if (!seen.has(uid)) {
+      this.g.remove(e.base); e.bar.dispose(this.g); this.ents.delete(uid);
+      if (e.obj.visible && this.t > 1) { (this.corpses ||= []).push({ obj: e.obj, t: 0, sc: e.obj.scale.x, side: uid % 2 ? 1 : -1, fly: e.foe && !!FOES[e.type]?.fly }); if (this.corpses.length > 40) this.g.remove(this.corpses.shift().obj); }
+      else this.g.remove(e.obj);
+    }
     // 選択の輪
     const n = sel ? sel.length : 0;
     while (this.rings.length < n) { const r = new THREE.Mesh(this.ringGeo, this.ringMat); r.renderOrder = 4; this.g.add(r); this.rings.push(r); }

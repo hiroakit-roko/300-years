@@ -571,7 +571,7 @@ function warEvents() {
     if (e.t === 'ember') { tell('ember'); view.direct({ x: e.tx + 0.5, z: e.ty + 0.5 }, 6, 6, 2); view.burst(e.x, e.y, 6, '#ff9a3a'); setTimeout(() => view.burst((e.x + e.tx) / 2, (e.y + e.ty) / 2, 5, '#ffc266'), 170); setTimeout(() => view.burst(e.tx, e.ty, 10, '#ffb14a'), 350); sfx.play('crackle', { vol: 0.5, gap: 1.5 }); continue; }
     view.war.event(e, s, view.ox, view.oz);
     if (e.t === 'shot') { const now = performance.now(); if (now - shotAt > 70) { shotAt = now; sfx.shot(e.kind, e.bld); } }
-    else if (e.t === 'die') sfx.fall(e.foe);
+    else if (e.t === 'die') { sfx.fall(e.foe); if (!e.foe) voice.cry('army_die'); else if (FOE_HUMAN.has(e.type)) voice.cry('foe_die', 0.5); }
     else if (e.t === 'blast') view.burst(Math.floor(e.x), Math.floor(e.y), 10, '#ffb060');
     else if (e.t === 'raze') { razed = true; if (!B[e.id]?.road && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
@@ -587,7 +587,7 @@ function warEvents() {
     else if (e.t === 'campDown') { sfx.campDown(); view.shake(0.7); view.fireworks(4); view.stage.celebrate(20); tell('raid'); for (const w of [0, 200, 420]) setTimeout(() => view.burst(e.x, e.y, 16, '#ffb14a'), w); }
     else if (e.t === 'start') { sfx.warn(); music.battle?.(true); }
     else if (e.t === 'end') music.battle?.(false);
-    else if (e.t === 'down') { sfx.bad(); tell('down'); }
+    else if (e.t === 'down') { sfx.bad(); tell('down'); voice.say('hero_down'); }
     else if (e.t === 'up') { sfx.revive(); for (const w of [0, 250]) setTimeout(() => view.burst(e.x - 0.5, e.y - 0.5, 10, '#9dffb0'), w); }
     // 眺めるモード：予告は旗へ、開戦したら先頭の敵を追う
     if (e.t === 'camp') tell('tribe');
@@ -1361,6 +1361,7 @@ $('#perks').addEventListener('pointerover', (e) => {
 $('#perks').addEventListener('pointerleave', () => { $('#tip').hidden = true; });
 
 const keyOf = (e) => { const c = e.code || ''; return c.startsWith('Key') ? c.slice(3).toLowerCase() : c.startsWith('Digit') ? c.slice(5) : c === 'Space' ? ' ' : c === 'Escape' ? 'escape' : c === 'Enter' || c === 'NumpadEnter' ? 'enter' : c.startsWith('Arrow') ? c.toLowerCase() : (e.key || '').toLowerCase(); };
+const FOE_HUMAN = new Set(['raider', 'raider_spear', 'horseman', 'brigand', 'rebel']);   /* 声を上げて倒れる敵（獣や機械は声なし） */
 let prevSpeed = 1;   /* 一時停止の前の速さ（Space で戻す） */
 const closeTech = () => { $('#tech').hidden = true; burnArm = null; armedTech = null; };
 addEventListener('keydown', (e) => {

@@ -457,7 +457,7 @@ function hurtFoe(s, f, dmg, shot) {
   if (!f.boss && FOES[f.type].kind === 'heavy' && (shot === 'arrow' || shot === 'bullet')) dmg *= FOE_AIM.heavy.armor;   /* 重装：矢と銃弾が効きにくい */
   f.hp -= dmg;
   if (f.hp <= 0) {
-    f.dead = true; s.raid.killed = (s.raid.killed || 0) + 1; events.push({ t: 'die', x: f.x, y: f.y, foe: true });
+    f.dead = true; s.raid.killed = (s.raid.killed || 0) + 1; events.push({ t: 'die', x: f.x, y: f.y, foe: true, type: f.type });
     { const r = s.raid, wb = f.wb ?? 0, g = Math.min(f.boss ? BOUNTY.boss : FOES[f.type].kind === 'siege' ? BOUNTY.siege : BOUNTY.kill, Math.max(0, BOUNTY.cap(wb) - (r.paid || 0))); if (g > 0) { r.paid = (r.paid || 0) + g; s.res.gold += g; s.bounty = (s.bounty || 0) + g; } }
   }
 }

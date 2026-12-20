@@ -14,6 +14,9 @@ export const LINES = {
   army_move: ['了解。', '進め。', '向かいます。'],
   army_attack: ['かかれ！', '突撃！', '迎え撃て！'],
   army_raid: ['敵襲だ！', '敵が来たぞ！', '敵襲！ 持ち場につけ！'],          /* 波が出たとき */
+  army_die: ['ぐあっ！', 'うわああああっ！', 'ここまで、か……', 'ぐ、ぐううっ……！'],          /* 兵が倒れたとき */
+  foe_die: ['ぐおおっ！', 'ぎゃあああっ！', 'ぐ、ぐああっ……！', 'ぐはっ！'],                  /* 人の敵が倒れたとき */
+  hero_down: ['ぐっ……まだ、倒れるわけには……', 'すまない……美咲……陽菜……', 'くそっ……こんな、ところで……'],   /* 航が倒れたとき */
   army_alarm: ['攻撃されているぞ！', '建物がやられている！', '敵が取りついた！'],   /* 敵が建物を叩きはじめたとき */
 };
 class Voice {
@@ -43,6 +46,16 @@ class Voice {
     a.addEventListener('ended', back); a.addEventListener('error', back);
     a.play().catch(back);
     this.prev[group] = i; this.last = now; (this.at ||= {})[group] = now; return true;
+  }
+  /** 叫び：やられたときの短い声。ほかの声を止めずに重ねる。続けて鳴らしすぎない。1 回ごとに高さを少し変える */
+  cry(group, vol = 0.7) {
+    const now = performance.now(), list = LINES[group];
+    if (!this.on || !list || now - ((this.cryAt ||= {})[group] || -1e9) < 700) return false;
+    const i = Math.floor(Math.random() * list.length), name = `${group}_${i}`;
+    if (!this.files.has(name)) return false;
+    const a = new Audio(BASE + name + '.m4a'); a.volume = this.narr ? vol * 0.5 : vol; a.preservesPitch = false; a.playbackRate = 0.9 + Math.random() * 0.22;
+    a.play().catch(() => {});
+    this.cryAt[group] = now; return true;
   }
   /** 物語の一文（主人公の独白）。名前で指定して鳴らす。朗読の最中は、こちらを小さくして重ねる */
   tell(name) {
