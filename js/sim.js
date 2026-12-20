@@ -952,10 +952,12 @@ export function upgradeAll(s, id) {
 }
 
 // ---------- 研究 ----------
-/** 'done' | 'ok' | 'req'（前提不足）。時代では縛らない */
+/** 'done' | 'run'（研究中）| 'wait'（予約ずみ）| 'ok' | 'req'（前提不足）。時代では縛らない */
 export function techState(s, id) {
   const t = TECHS[id];
   if (s.techs[id]) return 'done';
+  if (s.lab && s.lab.id === id) return 'run';
+  if (s.labQ && s.labQ.some((q) => q.id === id)) return 'wait';
   if (t.req && !t.req.every((r) => s.techs[r])) return 'req';
   return 'ok';
 }
@@ -966,6 +968,58 @@ export function burnYears(s, id) {
 }
 /** 寿命で払って研究できるか */
 export const canBurn = (s, id) => techState(s, id) === 'ok' && burnYears(s, id) > 0 && canAfford(s, techRes(s, id)) && yearsLeft(s) > burnYears(s, id) + 1;
+/** 研究にかかる時間（ティック＝等速で 1 秒）。どの技術も、すぐには終わらない */
+export const techTime = (s, id) => 5 + 2 * TECHS[id].era;
+/** 研究を終える：効果が出て、ポイントがそろえば時代が進む */
+function finishTech(s, id) {
+  s.techs[id] = 1;
+  log(s, TECHS[id].icon, `「${TECHS[id].name}」を研究した 🔬時代ポイント+${TECHS[id].pts}`, 'tech');
+  recalc(s);
+  while (advance(s)) { /* ポイントがそろえば、時代は自動で進む */ }
+}
+/** 予約できるか：前提が、研究済みか・研究中か・先に予約ずみ */
+export const canQueue = (s, id) => !s.techs[id] && !['run', 'wait'].includes(techState(s, id)) && (TECHS[id].req || []).every((r) => s.techs[r] || ['run', 'wait'].includes(techState(s, r)));
+/**
+ * 研究を始める。費用は始めるときに払い、techTime のあとに終わる。
+ * 研究中に queue を付けて呼ぶと、費用を先に払って予約する（順に始まる）。
+ * 返り値：'run'（始めた）| 'wait'（予約した）| 'busy'（研究中で、予約ではない）| false
+ */
+export function study(s, id, burn, queue) {
+  const busy = !!s.lab;
+  if (busy && !queue) return techState(s, id) === 'ok' ? 'busy' : false;
+  if (busy ? !canQueue(s, id) : techState(s, id) !== 'ok') return false;
+  const c = techCost(s, id), rc = techRes(s, id);
+  if (burn && !busy) {
+    if (!canBurn(s, id)) return false;
+    const y = burnYears(s, id);
+    s.burn = (s.burn || 0) + y; s.burnN = (s.burnN || 0) + 1; s.res.know = c;
+    log(s, '⏳', `寿命を${y}年払って研究を始めた`, 'bad');
+  }
+  if (s.res.know < c || !canAfford(s, rc)) return false;
+  s.res.know -= c; pay(s, rc);
+  if (!busy) { s.lab = { id, t: 0, dur: techTime(s, id) }; return 'run'; }
+  (s.labQ ||= []).push({ id, know: c, rc });
+  return 'wait';
+}
+/** 予約を取り消す（払った費用は戻る）。これを前提にしている後ろの予約も一緒に取り消す */
+export function unqueue(s, id) {
+  const q = s.labQ || [], i = q.findIndex((e) => e.id === id);
+  if (i < 0) return false;
+  const [e] = q.splice(i, 1);
+  s.res.know += e.know; for (const k in e.rc) s.res[k] += e.rc[k];
+  for (const d of q.filter((x) => (TECHS[x.id].req || []).includes(id))) unqueue(s, d.id);
+  return true;
+}
+/** 1 ティックぶん研究を進める。終わったら s.labDone に積み、予約があれば次を始める */
+function labStep(s) {
+  if (!s.lab) return;
+  if (++s.lab.t < s.lab.dur) return;
+  const id = s.lab.id; s.lab = null;
+  finishTech(s, id); (s.labDone ||= []).push(id);
+  const n = (s.labQ || []).shift();
+  if (n) s.lab = { id: n.id, t: 0, dur: techTime(s, n.id) };
+}
+/** その場で研究を終える（試験と自動プレイ用。画面からは study を使う） */
 export function research(s, id, burn) {
   if (techState(s, id) !== 'ok') return false;
   const c = techCost(s, id), rc = techRes(s, id);
@@ -977,10 +1031,7 @@ export function research(s, id, burn) {
   }
   if (s.res.know < c || !canAfford(s, rc)) return false;
   s.res.know -= c; pay(s, rc);
-  s.techs[id] = 1;
-  log(s, TECHS[id].icon, `「${TECHS[id].name}」を研究した 🔬時代ポイント+${TECHS[id].pts}`, 'tech');
-  recalc(s);
-  while (advance(s)) { /* ポイントがそろえば、時代は自動で進む */ }
+  finishTech(s, id);
   return true;
 }
 /** 研究に使う資源（知識とは別に払う） */
@@ -1297,6 +1348,8 @@ function tickQuest(s) {
 
 // ---------- 1ティック ----------
 export function tick(s) {
+  if (s.over || s.pend.length) return;
+  labStep(s);
   if (s.over || s.pend.length) return;
   buildStep(s);
   const st = recalc(s), fx = s.fx;

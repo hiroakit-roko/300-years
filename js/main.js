@@ -626,7 +626,23 @@ function shipWhy() {
   const w = s.ship.halt ? ['⚔️ 🐢', '宇宙センターのそばに敵がいる。組み立てが 3 分の 1 の速さになっている'] : !sc ? null : sc.nowire || s.st.pr < 1 ? ['⚡ ⏸', '宇宙センターに電気が届いていない（発電所が壊された・足りない）。組み立てが止まっている'] : (sc.eff ?? 1) < 0.9 ? ['👷 ⏸', '宇宙センターの働き手が足りない。組み立てが遅れている'] : null;
   return w ? `<div class="halt" data-tip="x:${w[1]}">${w[0]}</div>` : '';
 }
+/* 技術の札の上に、短い知らせを出す */
+function flashHint(el, txt) {
+  const h = $('#hint'), r = el.getBoundingClientRect();
+  h.innerHTML = `<p>${txt}</p>`; h.hidden = false;
+  h.style.left = Math.max(8, Math.min(innerWidth - 268, r.left)) + 'px'; h.style.top = Math.min(innerHeight - 80, r.bottom + 6) + 'px';
+  clearTimeout(flashHint.t); flashHint.t = setTimeout(() => { h.hidden = true; }, 2200);
+}
+/* 研究が終わった：音、発明の窓、時代が進んでいればお祝い */
+let labEra = -1;
+function labDone() {
+  if (!s.labDone || !s.labDone.length) { labEra = s.era; return; }
+  const ids = s.labDone.splice(0), up = labEra >= 0 && s.era > labEra; labEra = s.era;
+  sfx.tech(); view.sync(s); renderAll(); toasts(); save();
+  showLore(ids[ids.length - 1], up ? () => { $('#tech').hidden = true; celebrateEra(); } : null);
+}
 function renderSide() {
+  { const b = $('#btnTech'); if (b) { b.classList.toggle('busy', !!s.lab); b.style.setProperty('--lab', s.lab ? Math.round((s.lab.t / s.lab.dur) * 100) + '%' : '0%'); } }
   const n = Object.keys(TECHS).filter((id) => S.techState(s, id) === 'ok' && s.res.know >= S.techCost(s, id) && S.canAfford(s, S.techRes(s, id))).length;
   $('#techBadge').hidden = !n;
   $('#techBadge').textContent = n;
@@ -737,14 +753,15 @@ function toasts() {
 }
 
 // ---------- 技術ツリー ----------
-const NW = 184, NH = 100, CG = 50, RG = 12, PADX = 20, PADY = 50;
+const NW = 204, NH = 110, CG = 50, RG = 12, PADX = 20, PADY = 50;
 const nodePos = (t) => ({ x: PADX + t.col * (NW + CG), y: PADY + t.row * (NH + RG) });   /* 列は前提の深さ。時代とは対応しない */
 function renderTree() {
   /* 見出し：研究に使うものだけ（知識、いま研究できる技術が求める資源、寿命）。いちばん安い技術にも足りないものは赤 */
   { const need = {}; let kMin = Infinity;
     for (const id in TECHS) { if (S.techState(s, id) !== 'ok') continue; kMin = Math.min(kMin, S.techCost(s, id)); const rc = S.techRes(s, id); for (const k in rc) need[k] = Math.min(need[k] ?? Infinity, rc[k]); }
     const chip = (k, min) => { const r = s.rate[k], cap = k === 'know' ? 0 : s.st.store; return `<span class="chip${s.res[k] < min ? ' zero' : ''}${cap && s.res[k] >= cap - 0.5 ? ' full' : ''}" data-tip="res:${k}">${RES[k].icon}<b>${fmt(s.res[k])}</b>${cap ? `<small>/${fmt(cap)}</small>` : ''}${Math.abs(r) >= 0.05 ? `<i class="${r > 0 ? 'up' : 'down'}">${r > 0 ? '+' : ''}${fmtRate(r)}</i>` : ''}</span>`; };
-    setHTML($('#techRes'), '<small class="lb">手持ち</small>' + chip('know', kMin === Infinity ? 0 : kMin) + Object.keys(need).map((k) => chip(k, need[k])).join('') + `<span class="chip" data-tip="x:残りの寿命。知識が足りない技術は、⏳ の年数だけ寿命を払って研究できる。">⏳<b>${S.yearsLeft(s)}</b><small>年</small></span>`); }
+    const lab = s.lab ? `<span class="chip lab" style="--lab:${Math.round((s.lab.t / s.lab.dur) * 100)}%" data-tip="x:研究中の技術と、終わるまでの時間。研究中でも、費用が足りていれば Shift+クリックで次を予約できる。">${TECHS[s.lab.id].icon}<b>研究中</b><small>あと${s.lab.dur - s.lab.t}秒</small>${(s.labQ || []).length ? `<i>予約 ${s.labQ.map((q) => TECHS[q.id].icon).join('')}</i>` : ''}</span>` : '';
+    setHTML($('#techRes'), lab + '<small class="lb">手持ち</small>' + chip('know', kMin === Infinity ? 0 : kMin) + Object.keys(need).map((k) => chip(k, need[k])).join('') + `<span class="chip" data-tip="x:残りの寿命。知識が足りない技術は、⏳ の年数だけ寿命を払って研究できる。">⏳<b>${S.yearsLeft(s)}</b><small>年</small></span>`); }
   const W = PADX * 2 + 8 * (NW + CG) - CG, H = PADY + 8 * (NH + RG) + 10;
   let svg = '', nodes = '', heads = '';
   /* 上の帯：時代ポイントの進み。どの技術でも点が入り、合計が次の数に届くと時代が進む */
@@ -759,7 +776,7 @@ function renderTree() {
     const unl = Object.values(B).filter((d) => d.tech === t.id).map((d) => `<span class="u${d.cat === 'wonder' ? ' w' : ''}" title="${d.name}">${d.icon}</span>`).join('');
     const rc = S.techRes(s, t.id), can = st === 'ok' && s.res.know >= cost && S.canAfford(s, rc);
     const burn = st === 'done' ? '' : burnArm === t.id && S.canBurn(s, t.id) ? `<em class="burn go">⏳-${S.burnYears(s, t.id)}年 ?</em>` : S.canBurn(s, t.id) ? `<em class="burn">⏳${S.burnYears(s, t.id)}年でも可</em>` : '';
-    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="hd"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span>${st === 'done' ? '<span class="ck">✔</span>' : ''}</span>${st === 'done' ? '' : `<span class="row cost"><small>コスト</small><span class="c${s.res.know < cost ? ' lack' : ''}">💡${fmt(cost)}</span>${costHTML(rc)}${burn}</span>`}<span class="row fx"><small>効果</small><span class="k pt" data-tip="x:時代ポイント。合計が次の時代の数に届くと、時代が進む。">🔬+${S.techPts(t.id)}</span>${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
+    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="hd"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span>${st === 'done' ? '<span class="ck">✔</span>' : ''}</span>${st === 'done' ? '' : `${st === 'run' ? `<span class="row cost prog" style="--lab:${Math.round((s.lab.t / s.lab.dur) * 100)}%"><small>研究中</small><span class="c">⏱あと${s.lab.dur - s.lab.t}秒</span></span>` : st === 'wait' ? `<span class="row cost"><small>予約 ${s.labQ.findIndex((q) => q.id === t.id) + 1}</small><span class="c">⏱${S.techTime(s, t.id)}秒</span><em class="burn">押すと取り消し</em></span>` : `<span class="row cost"><small>コスト</small><span class="c${s.res.know < cost ? ' lack' : ''}">💡${fmt(cost)}</span>${costHTML(rc)}<span class="c tm">⏱${S.techTime(s, t.id)}秒</span>${burn}</span>`}`}<span class="row fx"><small>効果</small><span class="k pt" data-tip="x:時代ポイント。合計が次の時代の数に届くと、時代が進む。">🔬+${S.techPts(t.id)}</span>${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
   }
   setHTML($('#tree'), `<div class="tw" style="width:${W}px;height:${H}px">${heads}<svg width="${W}" height="${H}">${svg}</svg>${nodes}</div>`);
 }
@@ -905,7 +922,7 @@ const TUT = [
   { text: '🏠 から「テント」を選び、光っているマスをクリックして建てよう。職人が集落から歩いて来て建てるので、遠いほど時間がかかる。住居の数が人口の上限になる。', go: buildStep('house', 'tent'), count: 'tent' },
   { text: '次は食料。🍖 から「採集場」を建てよう。食料が尽きると人が減っていく。金色のマスは産出ボーナス付き。', go: buildStep('food', 'gatherer'), count: 'gatherer' },
   { text: '時間の進む速さはここで変えられる。▶▶ を押してみよう（Space キーで一時停止）。', go: () => '#speed [data-sp="3"]', done: () => speed >= 3 },
-  { text: '💡知識が貯まったら 🔬 を開いて技術を研究しよう。まずは「石器」。新しい建物が解放される。', go: () => ($('#tech').hidden ? '#btnTech' : '#tree [data-tech="tools"]'), done: () => !!s.techs.tools },
+  { text: '💡知識が貯まったら 🔬 を開いて技術を研究しよう。まずは「石器」。研究には少し時間がかかる（開いているあいだは時間が止まるので、✕ で閉じて待つ）。終わると新しい建物が解放される。', go: () => ($('#tech').hidden ? '#btnTech' : S.techState(s, 'tools') === 'run' ? '#tech [data-close]' : '#tree [data-tech="tools"]'), done: () => !!s.techs.tools },
   { text: '解放された「伐採所」を建てよう。森の隣にしか置けない。木材はほとんどの建設に使う。', go: () => (!$('#tech').hidden ? '#tech [data-close]' : buildStep('material', 'woodcutter')()), count: 'woodcutter' },
   { text: '左上の札は迫っている災厄。札の時間が 0:00 になると集落じゅうが吹雪に覆われ、建物がほとんど働かなくなる。食料を蓄え、🔥 焚き火を建物のそばに置いて備えよう。', go: () => '#crisis' },
   { text: 'ここが次の時代までの進み具合。技術を研究すると、その技術の時代ポイント（🔬 2〜4点）がたまり、そろうと自動で次の時代へ進む。どの技術から取るかで、進む速さと守りの固さが変わる。進むたびに国家の体制を選ぶ。', go: () => '#btnEra' },
@@ -1272,14 +1289,23 @@ document.addEventListener('click', (e) => {
   if (d.tech) {
     if (touchTap && armedTech !== d.tech) { armedTech = d.tech; sfx.click(); for (const n of document.querySelectorAll('#tree .tn.armed')) n.classList.toggle('armed', false); t.classList.add('armed'); return showHint(t); }
     armedTech = null; $('#hint').hidden = true;
-    const era0 = s.era;
+    const st0 = S.techState(s, d.tech);
+    if (st0 === 'wait') { S.unqueue(s, d.tech); sfx.click(); renderAll(); return; }
+    if (st0 === 'run' || st0 === 'done') return;
+    if (s.lab) {   /* 研究中：予約する */
+      burnArm = null;
+      if (!e.shiftKey && !touchTap) { sfx.click(); return flashHint(t, `${TECHS[s.lab.id].icon} を研究中。Shift を押しながらクリックで予約`); }
+      const r = S.study(s, d.tech, false, true);
+      if (r) { sfx.click(); renderAll(); save(); } else { sfx.bad(); flashHint(t, S.canQueue(s, d.tech) ? '予約には、いま費用が足りていること' : '先に要る技術を、研究するか予約する'); }
+      return;
+    }
     /* 知識が足りないとき：もう一度押すと、寿命で払って研究する */
     let burned = 0;
     if (S.canBurn(s, d.tech) && burnArm !== d.tech) { burnArm = d.tech; armedTech = d.tech; sfx.click(); return renderTree(); }
     if (S.canBurn(s, d.tech) && burnArm === d.tech) burned = S.burnYears(s, d.tech);
     burnArm = null;
     if (burned) { tell('burn'); sfx.play('dusk_clock', { vol: 0.9, rev: 0.5 }) || sfx.bad(); sfx.play('plague_bell', { vol: 0.35, rate: 0.7, rev: 0.6 }); flashLife(burned); sandLeft = 70 + Math.min(60, burned * 6); }
-    if (S.research(s, d.tech, !!burned)) { sfx.tech(); const up = s.era > era0; view.sync(s); renderAll(); toasts(); save(); showLore(d.tech, up ? () => { $('#tech').hidden = true; celebrateEra(); } : null); }
+    if (S.study(s, d.tech, !!burned)) { sfx.click(); renderAll(); toasts(); save(); }
     else sfx.bad();
     return;
   }
@@ -1415,7 +1441,10 @@ const bldLine = (d) => {
 function techHint(id) {
   const t = TECHS[id], st = S.techState(s, id), cost = S.techCost(s, id);
   const unl = Object.values(B).filter((d) => d.tech === id), fx = fxWords(t.fx);
-  let h = `<b>${t.icon} ${t.name}</b><p>費用：💡${fmt(cost)} ${costHTML(S.techRes(s, id))}　時代のポイント 🔬+${S.techPts(id)}</p>`;
+  let h = `<b>${t.icon} ${t.name}</b><p>費用：💡${fmt(cost)} ${costHTML(S.techRes(s, id))}　研究の時間 ⏱${S.techTime(s, id)}秒　時代のポイント 🔬+${S.techPts(id)}</p>`;
+  if (st === 'run') h += '<p>研究中。終わると効果が出る。</p>';
+  if (st === 'wait') h += '<p>予約ずみ（費用は払ってある）。押すと取り消して、費用が戻る。</p>';
+  if (s.lab && (st === 'ok' || st === 'req') && S.canQueue(s, id)) h += '<p>Shift を押しながらクリックで予約（費用を先に払う）。</p>';
   if (unl.length) h += `<p>建てられるようになる</p><p>${unl.map(bldLine).join('<br>')}</p>`;
   if (fx.length) h += `<p>効果：${fx.join('、')}</p>`;
   if (!unl.length && !fx.length) h += '<p>次の技術へ進むための土台。</p>';
@@ -1518,6 +1547,7 @@ function frame(now) {
       builtEvents();
       foundEvents();
       warEvents();
+      labDone();
       if (!n && (s.foes.length || selU.length)) { renderRaid(); if (performance.now() % 300 < 20) renderArmy(); } else if (!n && selE && performance.now() % 300 < 20) renderArmy();
       if (n || s.over) {   /* 勝ち負けは、ティックの合間（戦いの処理）で決まることもある */
         view.sync(s);

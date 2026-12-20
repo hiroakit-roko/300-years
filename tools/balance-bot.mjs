@@ -56,7 +56,7 @@ function act(s, stat) {
   while (s.pend.length) S.choose(s, 0);
   // 研究
   let reserve = null;
-  for (const id of ORDER) { if (s.techs[id]) continue; if (S.techState(s, id) !== 'ok') continue; if (S.research(s, id)) { stat.tech.push([id, Math.round(s.tick / 60 * 10) / 10]); break; } if (s.res.know >= S.techCost(s, id) * 0.6) { reserve = S.techRes(s, id); s._hold = s.res.know >= S.techCost(s, id); } break; }
+  for (const id of ORDER) { if (s.techs[id]) continue; if (S.techState(s, id) !== 'ok') continue; if (S.study(s, id) === "run") { stat.tech.push([id, Math.round(s.tick / 60 * 10) / 10]); break; } if (s.res.know >= S.techCost(s, id) * 0.6) { reserve = S.techRes(s, id); s._hold = s.res.know >= S.techCost(s, id); } break; }
   s._reserve = reserve; if (!reserve) s._hold = false;
   if (s._hold && s.foes.length === 0) return;   /* 知識がたまっていたら、副資源がたまるまで建てない */
   if (s.tick % 3) return;

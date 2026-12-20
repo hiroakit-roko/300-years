@@ -651,3 +651,14 @@ body.cine #alerts { opacity: 0; pointer-events: none; }
 .tn .row.fx .w { filter: drop-shadow(0 0 3px var(--gold)); }
 .tn.can .row.cost { box-shadow: 0 0 0 1px #4da3ff88 inset; }
 .tn .row > small { text-align: left; }
+
+/* 研究中・予約 */
+.tn.run { border-color: #ffd166; box-shadow: 0 0 12px #ffd16688; }
+.tn.wait { border-color: #ffd166; border-style: dashed; }
+.tn .row.cost.prog { background: linear-gradient(90deg, #7a5a12 var(--lab), #151b26 var(--lab)); color: #ffe6a8; }
+.tn .row.cost .tm { color: var(--dim); font-weight: 500; }
+#techRes .chip.lab { border-color: #ffd166; background: linear-gradient(90deg, #7a5a12 var(--lab), var(--bg) var(--lab)); }
+#techRes .chip.lab i { color: #ffe6a8; margin-left: 4px; }
+#btnTech.busy { background-image: linear-gradient(0deg, #ffd16655 var(--lab), transparent var(--lab)); border-color: #ffd166; }
+.tn .row.cost .tm { margin-left: auto; }
+.tn .row.fx { overflow: hidden; max-height: 40px; }
