@@ -107,7 +107,23 @@ function genMap(seed) {
     for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) { open(gx + xx, gy + yy); const i = (gy + yy) * w + gx + xx; if (terrain[i] === T.FOREST) terrain[i] = T.GRASS; }
     gates.push({ k, x: gx, y: gy });
   }
-  const atGate = (x, y) => gates.some((g) => Math.abs(g.x - x) <= 1 && Math.abs(g.y - y) <= 1);
+  /* 砦の場所は無作為：方角ごとに、集落から遠くて歩いて届く場所をいくつか候補にし、その1つに建てる。
+     壊されたあとの建て直しも、この候補から選ぶ（js/battle.js）。候補が無い方角だけ、上で決めた軸の上の場所を使う */
+  { const reach = new Uint8Array(n), q = [cy * w + cx]; reach[q[0]] = 1;
+    for (let k = 0; k < q.length; k++) { const x = q[k] % w, y = (q[k] / w) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * w + nx; if (nx < 0 || ny < 0 || nx >= w || ny >= h || reach[j] || terrain[j] === T.WATER || terrain[j] === T.MOUNTAIN) continue; reach[j] = 1; q.push(j); } }
+    const sect = (x, y) => (Math.abs(x - cx) > Math.abs(y - cy) ? (x > cx ? 'E' : 'W') : (y > cy ? 'S' : 'N'));
+    const fits = (x, y) => { if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) return false; for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) if (!reach[(y + yy) * w + x + xx]) return false; return true; };
+    for (const g of gates) {
+      let list = [];
+      for (const minD of [14, 12, 10]) { list = []; for (let i = 0; i < n; i++) { const x = i % w, y = (i / w) | 0; if (sect(x, y) === g.k && Math.hypot(x - cx, y - cy) >= minD && fits(x, y)) list.push([x, y]); } if (list.length >= 6) break; }
+      for (let k = list.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [list[k], list[j]] = [list[j], list[k]]; }
+      const sites = []; for (const p of list) { if (sites.length >= 4) break; if (sites.every((o) => Math.hypot(o[0] - p[0], o[1] - p[1]) >= 5)) sites.push(p); }
+      if (!sites.length) continue;
+      for (const [x, y] of sites) for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) { const i = (y + yy) * w + x + xx; if (terrain[i] === T.FOREST) terrain[i] = T.GRASS; }
+      g.x = sites[0][0]; g.y = sites[0][1]; g.alts = sites;
+    }
+  }
+  const atGate = (x, y) => gates.some((g) => [[g.x, g.y], ...(g.alts || [])].some(([ax, ay]) => Math.abs(ax - x) <= 1 && Math.abs(ay - y) <= 1));
   // 特殊タイル
   for (let i = 0; i < n; i++) {
     const x = i % w, y = (i / w) | 0, d = Math.hypot(x - cx, y - cy);

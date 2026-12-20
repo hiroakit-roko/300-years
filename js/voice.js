@@ -13,6 +13,8 @@ export const LINES = {
   army_select: ['いつでも。', 'ご命令を。'],
   army_move: ['了解。', '進め。', '向かいます。'],
   army_attack: ['かかれ！', '突撃！', '迎え撃て！'],
+  army_raid: ['敵襲だ！', '敵が来たぞ！', '敵襲！ 持ち場につけ！'],          /* 波が出たとき */
+  army_alarm: ['攻撃されているぞ！', '建物がやられている！', '敵が取りついた！'],   /* 敵が建物を叩きはじめたとき */
 };
 class Voice {
   on = true; files = new Set(); last = 0; prev = {};

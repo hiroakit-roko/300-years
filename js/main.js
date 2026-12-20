@@ -192,6 +192,7 @@ let selE = null;   /* 選んだ敵 { foe: uid } か敵の拠点 { camp: uid } */
 const colIcons = (list) => { const n = {}; for (const e of list) { const k = e.boss ? '👑' : FOES[e.id].icon; n[k] = (n[k] || 0) + 1; } return Object.entries(n).map(([ic, c]) => ic + (c > 1 ? c : '')).join(''); };
 /** 波の列を言葉つきで：「🐺狼×2」。種類が多い波は絵だけにする（説明はカーソルを合わせると出る） */
 const colWords = (list) => { const n = {}; for (const e of list) { const k = e.boss ? '👑隊長' : FOES[e.id].icon + FOES[e.id].name; n[k] = (n[k] || 0) + 1; } return Object.entries(n).map(([w, c]) => w + (c > 1 ? '×' + c : '')).join(' '); };
+const mmss = (t) => { t = Math.max(0, Math.ceil(t)); return t >= 6000 ? '—' : `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`; };
 function renderRaid() {
   const r = Bt.raidInfo(s), el = $('#raid');
   el.hidden = !r;
@@ -200,11 +201,10 @@ function renderRaid() {
   el.dataset.tip = 'raid';
   /* どの方角から来るかは出さない（予告で分かると、先にその砦を壊しに行くのが強すぎる）。出すのは、いつ・何が・何体 */
   const all = Object.values(r.cols).flat(), kinds = new Set(all.map((e) => (e.boss ? 'B' : e.id)));
-  const cols = `<span class="wg">${(kinds.size <= 4 ? colWords : colIcons)(all)}</span><span class="left">${Object.keys(r.cols).length}方向から</span>${r.fin ? '<span class="wg">半分は🛰️宇宙センターへ</span>' : ''}`;
-  /* 戦いの最中は「いま何体残っているか」を先に、静かなときは「次はいつ・どこから・何が」を出す */
+  /* 隅の小さな札：いつ・何が来るかだけ。くわしい説明はカーソルを合わせると出る */
   setHTML(el, s.foes.length
-    ? `<span class="ic">⚔️</span><span class="lbl">敵襲中</span><b>第${r.n - 1}波</b><span class="now">敵 残り${s.foes.length}体</span><span class="left">次の第${r.n}波まで ${r.left}秒</span>`
-    : `<span class="ic">⚔️</span><span class="lbl">${r.warn ? 'まもなく敵襲' : '次の敵襲'}</span><b>第${r.n}波</b><span class="left">あと${r.left}秒</span>${cols}`);
+    ? `<span class="ic">⚔️</span><b>敵 ${s.foes.length}体</b><span class="left">次 ${mmss(r.left)}</span>`
+    : `<span class="ic">⚔️</span><b>第${r.n}波</b><span class="left">${mmss(r.left)}</span><span class="wg">${colIcons(all)}</span>`);
 }
 let burnArm = null;   /* 寿命で払う確認中の技術 */
 /** 残りの年が減ったことを、上の帯で見せる */
@@ -571,7 +571,8 @@ function warEvents() {
     else if (e.t === 'blast') view.burst(Math.floor(e.x), Math.floor(e.y), 10, '#ffb060');
     else if (e.t === 'raze') { razed = true; if (!B[e.id]?.road && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
-    else if (e.t === 'wave') { sfx.horn(); if (e.boss) sfx.play('drums', { vol: 0.7, rev: 0.4 }); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); }
+    else if (e.t === 'alarm') { view.popIcon(e.i, '🚨'); sfx.bad(); voice.say('army_alarm'); }
+    else if (e.t === 'wave') { sfx.horn(); setTimeout(() => voice.say('army_raid'), 900); if (e.boss) sfx.play('drums', { vol: 0.7, rev: 0.4 }); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); }
     else if (e.t === 'fortUp') { sfx.campSpawn(); view.burst(e.x, e.y, 14, '#ff6a5a'); }
     else if (e.t === 'gates') { tell('horde'); sfx.warn(); sfx.play('firebell', { vol: 0.7, rev: 0.4 }); setTimeout(() => sfx.play('drums', { vol: 0.55, rate: 0.9, rev: 0.4 }), 500); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 5, 2); }
     else if (e.t === 'horde') { if (e.ship) tell('shipraid'); sfx.horn(); sfx.play('drums', { vol: 0.85, rev: 0.45 }); setTimeout(() => sfx.play('drums', { vol: 0.7, rate: 1.08, rev: 0.45 }), 1900); setTimeout(() => sfx.horn(), 700); view.shake?.(0.5); for (const g of e.gates) view.burst(g.x, g.y, 30, '#ff3b3b'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 6, 3); }
@@ -604,13 +605,11 @@ function renderCrisis() {
   el.hidden = !c;
   if (!c) return;
   const p = Math.round((1 - c.left / c.total) * 100);
-  if (c.horde) {   /* 大侵攻：来る向き → 始まったら残りの敵の数 */
-    setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b>${c.def.name}</b><span class="ng">${c.live ? `👹 ${c.val}/${c.need}` : c.dirs || '❔'}</span></div><div class="bar"><i style="width:${c.live ? Math.round((c.val / Math.max(1, c.need)) * 100) : p}%"></i></div></div><span class="left">⏳${Math.ceil(c.left)}</span>` + crisisHow(c.def));
-    el.classList.toggle('soon', c.live || c.left < 40); el.dataset.gate = c.gates[0] ? `${c.gates[0].x},${c.gates[0].y}` : '';
-    return;
-  }
-  setHTML(el, `<span class="ic">${c.def.icon}</span><div class="cb"><div class="cn"><b><small>${c.live ? 'いま起きている災厄' : '災厄の予告'}</small>${c.def.name}</b><span class="${c.ok ? 'ok' : 'ng'}">${c.hint ? '' : `${c.icon} ${fmt(c.val)}${c.live && !c.less ? '' : ` ${c.less ? '≤' : '/'} ${fmt(c.need)}`}`}</span></div><div class="bar"><i style="width:${p}%"></i></div></div><span class="left">${c.live ? `あと${c.left}秒で終わる` : `あと${c.left}秒で来る`}</span>` + crisisHow(c.def));
-  el.classList.toggle('soon', c.left < 40 && !c.ok); el.classList.toggle('near', !!c.live || c.left < 60);
+  /* 隅の小さな札：何が・いつ。乗り切る条件と備えは、カーソルを合わせると出る */
+  const stat = c.horde ? (c.live ? `<span class="ng">👹 ${c.val}/${c.need}</span>` : '') : c.hint ? '' : `<span class="${c.ok ? 'ok' : 'ng'}">${c.icon} ${fmt(c.val)}${c.live && !c.less ? '' : ` ${c.less ? '≤' : '/'} ${fmt(c.need)}`}</span>`;
+  setHTML(el, `<span class="ic">${c.def.icon}</span><b>${c.def.name}</b><span class="left">${c.live ? '終わりまで ' : ''}${mmss(c.left)}</span>${stat}<div class="bar"><i style="width:${p}%"></i></div>`);
+  el.classList.toggle('live', !!c.live); el.classList.toggle('soon', c.horde ? c.live || c.left < 40 : c.left < 40 && !c.ok);
+  el.dataset.gate = c.horde && c.gates[0] ? `${c.gates[0].x},${c.gates[0].y}` : '';
 }
 /** 災厄の帯の下段：どうなれば勝ちか（🏁）と、備えになるもの */
 const crisisHow = (def) => (def.win ? `<div class="how"><span class="win">🏁 乗り切る条件：${def.win}</span>${(def.prep || []).length ? '<span class="pre">備え</span>' : ''}${(def.prep || []).map((t) => `<span>${t}</span>`).join('')}</div>` : '');
@@ -1092,8 +1091,7 @@ function routeHint() {
   const d = B[tool];
   view.showRoute(s && d && (d.road || d.cat === 'house' || festive(d)) ? view.ambient.route(s).map((i) => [i % s.w, (i / s.w) | 0]) : null);
   view.showSlabRange(s && d && d.cat === 'house' ? s.mementos || [] : null, SLAB_R);
-  // 守りの建物を選んでいる間と、兵を選んでいる間は、敵の通り道を見せる（壁や塔を置くと道すじが変わる）
-  view.showFoeRoute(s && !s.over && ((d && (d.tw || d.wall)) || selU.length) ? Bt.foeRoutes(s) : null);
+  view.showFoeRoute(null);   /* 敵の通り道は見せない */
 }
 function onHover(x, y, px, py) {
   lastHov = x == null ? null : [x, y];
@@ -1229,7 +1227,8 @@ document.addEventListener('click', (e) => {
   }
   if (d.diff) { meta.diff = +d.diff; writeJSON(META, meta); sfx.click(); return renderTitle(); }
   if (d.tut) { meta.tut = d.tut === '1'; writeJSON(META, meta); sfx.click(); return renderTitle(); }
-  if (t.id === 'btnStart') { sfx.era(); const ns = S.newGame({ leader: meta.leader, diff: meta.diff }); if (meta.tut) ns.tut = { i: 0 }; ns.intro = 0; return startGame(ns); }
+  if (t.id === 'btnStart') { sfx.era(); /* タイトルでは何も選ばせない：指導者は最初の1人、難しさは普通。チュートリアルは初回だけ（スキップできる） */
+    const ns = S.newGame({ leader: 'chief', diff: 1 }); if (meta.tut) ns.tut = { i: 0 }; meta.tut = false; writeJSON(META, meta); ns.intro = 0; return startGame(ns); }
   if (d.story) { sfx.click(); if (d.story === 'skip' || s.intro + 1 >= STORY.intro.length) delete s.intro; else s.intro++; showIntro(); renderAll(); return save(); }
   if (d.coach) { sfx.click(); if (d.coach === 'skip') s.tut = null; else tutNext(); renderCoach(); return save(); }
   if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.click(); startGame(sv); } return; }
@@ -1389,7 +1388,7 @@ function techHint(id) {
 }
 function hintText(key) {
   if (key.startsWith('x:')) return `<p>${key.slice(2)}</p>`;
-  if (key === 'crisis') { const c = S.crisisInfo(s); return c ? `<b>${c.def.icon} ${c.def.name}</b><p>${c.def.desc}</p><p>⏳ は始まるまで（始まったあとは終わるまで）の秒数。</p>` : ''; }
+  if (key === 'crisis') { const c = S.crisisInfo(s); return c ? `<b>${c.def.icon} ${c.def.name}</b><p>${c.live ? `いま起きている。あと ${Math.ceil(c.left)} 秒で終わる。` : `あと ${Math.ceil(c.left)} 秒で来る。`}</p><p>${c.def.desc}</p>${c.def.win ? `<p><b>🏁 乗り切る条件</b>：${c.def.win}</p>` : ''}${(c.def.prep || []).length ? `<p><b>備え</b>：${c.def.prep.join('／')}</p>` : ''}` : ''; }
   if (key.startsWith('tech:')) return techHint(key.slice(5)) + (S.canBurn(s, key.slice(5)) ? `<p class="ng">⏳ 知識が足りない。2回押すと、寿命 ${S.burnYears(s, key.slice(5))} 年で払って研究する。</p>` : '');
   if (key.startsWith('cat:')) { const c = key.slice(4), m = s.work?.[c] ?? 1, list = Object.values(B).filter((d) => d.cat === c && !d.site && S.unlocked(s, d.id)).map((d) => d.icon).slice(0, 12).join(' '); return `<b>${CATS[c].icon} ${CATS[c].name}</b><p>${CATS[c].tip}</p>${list ? `<p>${list}</p>` : ''}${m !== 1 ? `<p class="ng">${m ? '⏩ 残業中（働き手2倍・産出1.5倍）' : '⏸ 止めている'}</p>` : ''}`; }
   if (key === 'workmode') return '<b>👷 働き方</b><p>この分野の建物の働き方。⏸ 止める（働き手を使わない）／▶ ふつう／⏩ 残業（働き手2倍で産出1.5倍）。働き手が足りないときは、止める分野を選ぶ。</p>';
@@ -1498,6 +1497,12 @@ function frame(now) {
     const px = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
     const pz = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
     if (px || pz) view.pan(px * dt * 60, pz * dt * 60);
+    /* 技術ツリーを開いているあいだは、地図と同じく、マウスを端へ寄せるとツリーがその向きへ流れる */
+    else if (edge && !$('#tech').hidden && $('#lore').hidden && document.hasFocus()) {
+      const t = $('#tree'), q = t.getBoundingClientRect(), E = edge.out ? 4 : 80, k = (d) => (d < E ? (edge.out ? 1 : Math.min(1, 0.3 + 0.7 * (1 - Math.max(0, d) / E))) : 0);
+      if (edge.out && performance.now() - edge.out > 6000) edge = null;
+      else { t.scrollLeft += (k(q.right - edge.x) - k(edge.x - q.left)) * dt * 1100; t.scrollTop += (k(q.bottom - edge.y) - k(edge.y - q.top)) * dt * 1100; }
+    }
     /* マウスを画面の端へ寄せると、その向きへ動く */
     else if (edge && $('#modal').hidden && $('#tech').hidden && document.hasFocus()) {
       /* 端から60pxで動き始め、端に近いほど速い。ボタンなどの上では、端ぎりぎり（6px）のときだけ動く */
