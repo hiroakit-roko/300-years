@@ -622,3 +622,32 @@ body.cine #alerts { opacity: 0; pointer-events: none; }
 
 /* タイトルは「はじめる」だけ。指導者・難しさ・チュートリアルの選択と戦績は、いまは出さない（将来、文明を選べるようにするときに戻す） */
 #title #meta, #title #leaders, #title #diffs, #title #tuts { display: none !important; }
+
+/* 残りの寿命：減っていく期限だと一目で分かるように「寿命 あとn年」。残りが少ないほど赤く、最後の50年は脈打つ */
+#eraChip .yl { margin-left: 6px; padding: 1px 8px; border-radius: 9px; background: rgba(0,0,0,0.35); font-size: 12px; white-space: nowrap; color: #ffe9b8; }
+#eraChip .yl b { font-size: 15px; font-weight: 800; margin: 0 1px; font-variant-numeric: tabular-nums; color: #fff; }
+#eraChip .yl.mid { color: #ffd166; } #eraChip .yl.mid b { color: #ffd166; }
+#eraChip .yl.low { color: #ff8a7a; background: rgba(160, 30, 30, 0.45); animation: pulse 1s infinite; } #eraChip .yl.low b { color: #ff6a5a; }
+
+/* 技術ツリーの見出し：研究に使うものの手持ち */
+#techRes { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+#techRes .lb { color: var(--dim); font-size: 12px; margin-right: 2px; }
+#techRes .chip { height: 34px; font-size: 15px; }
+/* 技術の札：名前／コスト／効果 の 3 段 */
+.tn { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; align-items: stretch; }
+.tn .hd { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.tn .hd .ic { font-size: 20px; }
+.tn .hd .nm { flex: 1; }
+.tn .hd .ck { color: var(--ok); font-weight: 800; }
+.tn .row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; font-size: 11.5px; min-width: 0; }
+.tn .row > small { flex: none; width: 34px; font-size: 9.5px; color: var(--dim); letter-spacing: 0.02em; }
+.tn .row.cost { background: #151b26; border-radius: 6px; padding: 2px 5px; margin: 0 -3px; font-variant-numeric: tabular-nums; font-weight: 650; color: #cfe6ff; }
+.tn .row.cost .c.lack { color: var(--ng); }
+.tn .row.cost .burn { font-style: normal; font-weight: 500; font-size: 10px; color: #ff9a8a; margin-left: auto; }
+.tn .row.cost .burn.go { margin-left: auto; font-size: 11px; font-weight: 800; color: #fff; background: #c2412f; border-radius: 6px; padding: 1px 5px; animation: burnPulse 0.7s ease-in-out infinite alternate; }
+.tn .row.fx { padding: 0 2px; font-size: 14px; }
+.tn .row.fx .k { font-size: 10px; padding: 1px 5px; }
+.tn .row.fx .k.pt { color: #9fd0ff; }
+.tn .row.fx .w { filter: drop-shadow(0 0 3px var(--gold)); }
+.tn.can .row.cost { box-shadow: 0 0 0 1px #4da3ff88 inset; }
+.tn .row > small { text-align: left; }

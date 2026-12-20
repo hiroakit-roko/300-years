@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 export const WAR3 = {
-  hero:{name:'主人公'}, warrior:{name:'戦士'}, spearman:{name:'槍兵'}, knight:{name:'騎士'},
+  hero:{name:'航'}, warrior:{name:'戦士'}, spearman:{name:'槍兵'}, knight:{name:'騎士'},
   musketeer:{name:'銃兵'}, rifleman:{name:'小銃兵'}, tank:{name:'戦車'}, mech:{name:'機動兵'},
   archer:{name:'弓兵'}, swordsman:{name:'剣士'}, crossbow:{name:'弩兵'}, cannon:{name:'野戦砲'},
   medic:{name:'衛生兵'}, artillery:{name:'榴弾砲'}, skydrone:{name:'戦闘ドローン'}, missile:{name:'ミサイル発射車'},

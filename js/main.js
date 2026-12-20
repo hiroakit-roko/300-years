@@ -38,12 +38,13 @@ function districtFx() {
     if (rd.size) view.lanterns([...rd.values()], 25, isRd); }
   fresh.slice(0, 8).forEach((i, n) => setTimeout(() => { if (!s || !s.b[i] || !s.b[i].dist) return; const k = S.DISTRICT[s.b[i].dist.k]; view.burst(i % s.w, (i / s.w) | 0, 12, k.color); view.popIcon(i, k.icon); }, n * 130));
 }
-const DIS_TIP = { panic: '集落から道で遠い（10マスより先・道なし）商いの建物が、ほとんど稼げなくなる。市場や貯蔵庫の中継は効かない。', tornado: '領土を横切り、通り道の建物を壊す。森は風よけになり、木をなぎ倒すたびに弱まる。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。主人公がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
+const DIS_TIP = { panic: '集落から道で遠い（10マスより先・道なし）商いの建物が、ほとんど稼げなくなる。市場や貯蔵庫の中継は効かない。', tornado: '領土を横切り、通り道の建物を壊す。森は風よけになり、木をなぎ倒すたびに弱まる。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。航がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
 import { View } from './render.js';
 import { music } from './music.js';
 import { sfx } from './sfx.js';
 import { voice } from './voice.js';
 import { TECH_LORE } from './lore.js';
+import { applyRealism } from './realism.js';
 
 const $ = (q) => document.querySelector(q);
 const SAVE = 'y300.save.v3', META = 'civchron.meta';
@@ -163,7 +164,7 @@ function renderTop() {
   const nb = s.era < ERAS.length - 1 ? meta.eraAt?.[s.era + 1] : null, lead = nb == null ? 0 : nb - Math.floor(S.age(s));
   const pace = nb == null ? '' : `<small class="pace ${lead < 0 ? 'dn' : lead <= 5 ? 'soon' : ''}">${ERAS[s.era + 1].icon}${lead >= 0 ? `⏱${lead}` : `▼${-lead}`}</small>`;
   const ghost = nb == null ? '' : `<b class="ghost" style="left:${Math.max(0, 100 - (nb / LIFE.years) * 100)}%"></b>`;
-  setHTML($('#eraChip'), `<span class="ic">${e.icon}</span><b>${e.name}</b><small data-tip="season">${SEASONS[S.season(s)].icon}</small><small class="${S.yearsLeft(s) <= 50 ? 'low' : ''}">⏳${S.yearsLeft(s)}年</small>${pace}<i class="life"><i style="width:${Math.max(0, 100 - (S.age(s) / LIFE.years) * 100)}%"></i>${ghost}</i>`);
+  setHTML($('#eraChip'), `<span class="ic">${e.icon}</span><b>${e.name}</b><small data-tip="season">${SEASONS[S.season(s)].icon}</small><span class="yl${S.yearsLeft(s) <= 50 ? ' low' : S.yearsLeft(s) <= 120 ? ' mid' : ''}">寿命 あと<b>${S.yearsLeft(s)}</b>年</span>${pace}<i class="life"><i style="width:${Math.max(0, 100 - (S.age(s) / LIFE.years) * 100)}%"></i>${ghost}</i>`);
   let h = '';
   for (const k of RES_KEYS) {
     if (k === 'gold' && s.era < 1 && s.res[k] < 1) continue;
@@ -264,9 +265,11 @@ const heroSel = () => !!s && s.units.some((u) => u.type === 'hero' && selU.inclu
 const enemyAt = (e, pt) => view.war.pickEnemyAt(s, e.clientX, e.clientY, view) || (pt ? view.war.pickEnemy(s, pt.x, pt.y) : null);
 function moveUnits(pt, en = view.war.pickEnemy(s, pt.x, pt.y)) {
   if (en && en.camp && !Bt.fortOpen(s, en.camp)) { S.log(s, '🔒', en.camp.ruin ? 'この砦は壊れている' : 'ほかの砦を抑えているあいだは、同時に壊せない', 'bad'); sfx.deny?.(); return; }
-  if (en) { if (Bt.attack(s, selU, en)) { if (!sfx.play('order_attack', { vol: 0.5, gap: 0.5, rev: 0.15 })) sfx.move(); voice.say(heroSel() ? 'hero_attack' : 'army_attack'); } return; }
+  if (!s.units.some((q) => selU.includes(q.uid) && !q.down)) { S.log(s, '💤', '倒れている。集落で起き上がるまで、命令できない', 'bad'); sfx.bad(); return; }
+  if (en) { if (Bt.attack(s, selU, en)) { if (!sfx.play('order_attack', { vol: 0.5, gap: 0.5, rev: 0.15 })) sfx.move(); voice.say(heroSel() ? 'hero_attack' : 'army_attack'); } else if (en.foe != null) { S.log(s, '🏹', '飛んでいる敵は、射手（弓・弩・銃）と塔しか撃てない', 'bad'); sfx.bad(); } return; }
   if (!Bt.order(s, selU, pt.x, pt.y)) { S.log(s, '🚫', 'そこへは行けない（山や水にさえぎられている）', 'bad'); sfx.bad(); return; }
-  view.war.flag(pt.x, pt.y, view.ox, view.oz);
+  { const lead = s.units.find((q) => selU.includes(q.uid) && q.path && q.path.length), end = lead ? lead.path[lead.path.length - 1] : [pt.x, pt.y], far = Math.hypot(end[0] - pt.x, end[1] - pt.y) > 1.5;
+    view.war.flag(far ? end[0] : pt.x, far ? end[1] : pt.y, view.ox, view.oz); if (far) S.log(s, '🚧', 'そこへは届かない。行けるところまで行く', ''); }
   sfx.move(); voice.say(heroSel() ? 'hero_move' : 'army_move', 0.7);
 }
 /** ミニマップ：地形・領土・建物・道・兵（緑）・敵（赤）・侵攻の旗・いま見ている場所 */
@@ -277,6 +280,7 @@ function drawMini(now) {
   cv.hidden = !s || $('#hud').hidden;
   if (cv.hidden || now < miniAt) return;
   miniAt = now + 250;
+  if (getComputedStyle(cv).display === 'none') return;   /* スマホ幅など、画面に出していないときは描かない */
   // 地図の縦横比に合わせる
   const hh = Math.round((cv.width * s.h) / s.w);
   if (cv.height !== hh) { cv.height = hh; cv.style.height = (104 * s.h) / s.w + 'px'; }
@@ -578,6 +582,7 @@ function warEvents() {
     else if (e.t === 'horde') { if (e.ship) tell('shipraid'); sfx.horn(); sfx.play('drums', { vol: 0.85, rev: 0.45 }); setTimeout(() => sfx.play('drums', { vol: 0.7, rate: 1.08, rev: 0.45 }), 1900); setTimeout(() => sfx.horn(), 700); view.shake?.(0.5); for (const g of e.gates) view.burst(g.x, g.y, 30, '#ff3b3b'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 6, 3); }
     else if (e.t === 'exploreEnd') { S.log(s, '🧭', e.why === 'hurt' ? '傷ついたので探索をやめて戻る' : '歩いて行ける場所はすべて見た', e.why === 'hurt' ? 'bad' : 'good'); renderArmy(); }
     else if (e.t === 'muster') { view.burst(e.x, e.y, 10, '#9fd0ff'); if (e.first) { tell('garrison'); sfx.play('train') || sfx.select(); } else { sfx.play('train', { vol: 0.5 }) || sfx.select(); S.log(s, UNITS[e.type].icon, `${UNITS[e.type].name}が小屋から戻った`, 'good'); } renderArmy(); if (sel) renderInfo(); }
+    else if (e.t === 'ruin') { if (!sfx.play('discover', { vol: 0.6, rev: 0.25 })) sfx.good(); view.burst(e.x, e.y, 16, '#ffe9a8'); view.sync(s); renderAll(); showPending(); }
     else if (e.t === 'cache') { if (!sfx.play('discover', { vol: 0.6, rev: 0.25 })) sfx.good(); view.burst(Math.floor(e.x), Math.floor(e.y), 20, '#ffe08a'); pings.push({ x: e.x, y: e.y, at: performance.now(), c: '#ffe08a' }); tell('cache'); renderTop(); }
     else if (e.t === 'campDown') { sfx.campDown(); view.shake(0.7); view.fireworks(4); view.stage.celebrate(20); tell('raid'); for (const w of [0, 200, 420]) setTimeout(() => view.burst(e.x, e.y, 16, '#ffb14a'), w); }
     else if (e.t === 'start') { sfx.warn(); music.battle?.(true); }
@@ -676,7 +681,7 @@ function renderInfo() {
   el.hidden = !b;
   document.body.classList.toggle('infoOpen', !!b);
   // 選んだ塔の射程を地面に出す（建設中のプレビューが優先）
-  if (!hoverRange) { if (b && B[b.id].gun) view.showRange(s.cx, s.cy, CENTER_GUN.r, true); else if (b && B[b.id].well) view.showRange(sel.x, sel.y, Bt.WELL_R + 0.5, true); else if (b && b.id === 'campfire') view.showRange(sel.x, sel.y, Dz.WARM_R + 0.5, true); else if (b && B[b.id].power > 0) view.showRange(sel.x, sel.y, S.GRID_R, true); else if (b && B[b.id].tw) { const tr = Bt.towerRange(s, B[b.id], sel.x, sel.y); view.showRange(sel.x, sel.y, tr.r, tr.r >= B[b.id].tw.r); } else view.showRange(0, 0, null); }
+  if (!hoverRange) { if (b && B[b.id].gun) view.showRange(sel.x, sel.y, Bt.gunOf(s, b.id).r, true);   /* 集落・城・開拓地：その建物の場所と、その建物の射程 */ else if (b && B[b.id].well) view.showRange(sel.x, sel.y, Bt.WELL_R + 0.5, true); else if (b && b.id === 'campfire') view.showRange(sel.x, sel.y, Dz.WARM_R + 0.5, true); else if (b && B[b.id].power > 0) view.showRange(sel.x, sel.y, S.GRID_R, true); else if (b && B[b.id].tw) { const tr = Bt.towerRange(s, B[b.id], sel.x, sel.y); view.showRange(sel.x, sel.y, tr.r, tr.r >= B[b.id].tw.r); } else view.showRange(0, 0, null); }
   if (!b) { sel = null; return; }
   const d = B[b.id], out = S.outputOf(s, b), up = S.upgradeInfo(s, sel.x, sel.y);
   const chips = [];
@@ -732,10 +737,14 @@ function toasts() {
 }
 
 // ---------- 技術ツリー ----------
-const NW = 172, NH = 94, CG = 50, RG = 12, PADX = 20, PADY = 50;
+const NW = 184, NH = 100, CG = 50, RG = 12, PADX = 20, PADY = 50;
 const nodePos = (t) => ({ x: PADX + t.col * (NW + CG), y: PADY + t.row * (NH + RG) });   /* 列は前提の深さ。時代とは対応しない */
 function renderTree() {
-  $('#techKnow').textContent = fmt(s.res.know);
+  /* 見出し：研究に使うものだけ（知識、いま研究できる技術が求める資源、寿命）。いちばん安い技術にも足りないものは赤 */
+  { const need = {}; let kMin = Infinity;
+    for (const id in TECHS) { if (S.techState(s, id) !== 'ok') continue; kMin = Math.min(kMin, S.techCost(s, id)); const rc = S.techRes(s, id); for (const k in rc) need[k] = Math.min(need[k] ?? Infinity, rc[k]); }
+    const chip = (k, min) => { const r = s.rate[k], cap = k === 'know' ? 0 : s.st.store; return `<span class="chip${s.res[k] < min ? ' zero' : ''}${cap && s.res[k] >= cap - 0.5 ? ' full' : ''}" data-tip="res:${k}">${RES[k].icon}<b>${fmt(s.res[k])}</b>${cap ? `<small>/${fmt(cap)}</small>` : ''}${Math.abs(r) >= 0.05 ? `<i class="${r > 0 ? 'up' : 'down'}">${r > 0 ? '+' : ''}${fmtRate(r)}</i>` : ''}</span>`; };
+    setHTML($('#techRes'), '<small class="lb">手持ち</small>' + chip('know', kMin === Infinity ? 0 : kMin) + Object.keys(need).map((k) => chip(k, need[k])).join('') + `<span class="chip" data-tip="x:残りの寿命。知識が足りない技術は、⏳ の年数だけ寿命を払って研究できる。">⏳<b>${S.yearsLeft(s)}</b><small>年</small></span>`); }
   const W = PADX * 2 + 8 * (NW + CG) - CG, H = PADY + 8 * (NH + RG) + 10;
   let svg = '', nodes = '', heads = '';
   /* 上の帯：時代ポイントの進み。どの技術でも点が入り、合計が次の数に届くと時代が進む */
@@ -749,7 +758,8 @@ function renderTree() {
     }
     const unl = Object.values(B).filter((d) => d.tech === t.id).map((d) => `<span class="u${d.cat === 'wonder' ? ' w' : ''}" title="${d.name}">${d.icon}</span>`).join('');
     const rc = S.techRes(s, t.id), can = st === 'ok' && s.res.know >= cost && S.canAfford(s, rc);
-    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span><span class="tc">${st === 'done' ? '✔' : burnArm === t.id && S.canBurn(s, t.id) ? `<em class="burn go">⏳-${S.burnYears(s, t.id)}年 ?</em>` : `💡${fmt(cost)}${S.canBurn(s, t.id) ? `<em class="burn">⏳${S.burnYears(s, t.id)}</em>` : ''}`}</span>${st === 'done' ? `<span class="rc"><i>🔬+${S.techPts(t.id)}</i></span>` : `<span class="rc">${costHTML(rc)}<i>🔬+${S.techPts(t.id)}</i></span>`}<span class="un">${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
+    const burn = st === 'done' ? '' : burnArm === t.id && S.canBurn(s, t.id) ? `<em class="burn go">⏳-${S.burnYears(s, t.id)}年 ?</em>` : S.canBurn(s, t.id) ? `<em class="burn">⏳${S.burnYears(s, t.id)}年でも可</em>` : '';
+    nodes += `<button class="tn ${st}${can ? ' can' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="hd"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span>${st === 'done' ? '<span class="ck">✔</span>' : ''}</span>${st === 'done' ? '' : `<span class="row cost"><small>コスト</small><span class="c${s.res.know < cost ? ' lack' : ''}">💡${fmt(cost)}</span>${costHTML(rc)}${burn}</span>`}<span class="row fx"><small>効果</small><span class="k pt" data-tip="x:時代ポイント。合計が次の時代の数に届くと、時代が進む。">🔬+${S.techPts(t.id)}</span>${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
   }
   setHTML($('#tree'), `<div class="tw" style="width:${W}px;height:${H}px">${heads}<svg width="${W}" height="${H}">${svg}</svg>${nodes}</div>`);
 }
@@ -878,7 +888,7 @@ function renderTitle() {
   setHTML($('#tuts'), [[1, '🎓 チュートリアルあり'], [0, 'なし']].map(([v, n]) => `<button data-tut="${v}" class="${+meta.tut === v ? 'on' : ''}">${n}</button>`).join(''));
   const sv = readJSON(SAVE), bc = $('#btnContinue');
   bc.hidden = !(sv && sv.v === S.SAVE_V && !sv.over);
-  if (!bc.hidden) bc.querySelector('span').textContent = `${ERAS[sv.era].icon} ⏳${S.yearsLeft(sv)}年`;
+  if (!bc.hidden) bc.querySelector('span').textContent = `${ERAS[sv.era].icon} 寿命 あと${S.yearsLeft(sv)}年`;
 }
 function toTitle() {
   clearSmoke(); clearLights(); wasNight = null; view.auraExtra = []; view.showAura([], null); view.haul.reset(); view.stage.reset();
@@ -897,13 +907,13 @@ const TUT = [
   { text: '時間の進む速さはここで変えられる。▶▶ を押してみよう（Space キーで一時停止）。', go: () => '#speed [data-sp="3"]', done: () => speed >= 3 },
   { text: '💡知識が貯まったら 🔬 を開いて技術を研究しよう。まずは「石器」。新しい建物が解放される。', go: () => ($('#tech').hidden ? '#btnTech' : '#tree [data-tech="tools"]'), done: () => !!s.techs.tools },
   { text: '解放された「伐採所」を建てよう。森の隣にしか置けない。木材はほとんどの建設に使う。', go: () => (!$('#tech').hidden ? '#tech [data-close]' : buildStep('material', 'woodcutter')()), count: 'woodcutter' },
-  { text: '画面上の帯は迫っている災厄。⏳が 0 になると集落じゅうが吹雪に覆われ、建物がほとんど働かなくなる。食料を蓄え、🔥 焚き火を建物のそばに置いて備えよう。', go: () => '#crisis' },
+  { text: '左上の札は迫っている災厄。札の時間が 0:00 になると集落じゅうが吹雪に覆われ、建物がほとんど働かなくなる。食料を蓄え、🔥 焚き火を建物のそばに置いて備えよう。', go: () => '#crisis' },
   { text: 'ここが次の時代までの進み具合。技術を研究すると、その技術の時代ポイント（🔬 2〜4点）がたまり、そろうと自動で次の時代へ進む。どの技術から取るかで、進む速さと守りの固さが変わる。進むたびに国家の体制を選ぶ。', go: () => '#btnEra' },
   { text: '📜 は依頼。達成すると報酬がもらえる。何を建てるか迷ったときの目安にもなる。', go: () => '#quest' },
   { text: '働き手が足りないときは、分野ごとに ⏸停止 / ▶通常 / ⏩残業 を切り替えて人手を回せる。', go: () => (cat !== 'food' ? '#cats [data-cat="food"]' : '#work') },
   { text: '住居は、周り2マスに焚き火・神殿・市場などがあると住める人数が増え、石切り場や工場があると減る。水辺や森の隣も好まれる。建てる前に枠と ▲▼ で確認できる。', go: () => null },
-  { text: 'これが主人公。押して選び、地面をクリック（右クリックでも可）で歩かせよう。' + (matchMedia('(pointer: coarse)').matches ? '⚔️ を押すと兵をまとめて選べる。' : '兵は左ドラッグで囲んでまとめて選べる。') + '主人公はいつも部族の護衛を連れていて、一緒に戦う。見えるのは領土と部隊のまわりだけで、歩かせると黒い場所が晴れていく。', go: () => '#army [data-unit="hero"]', done: () => s.units.some((u) => u.type === 'hero' && u.path && u.path.length) },
-  { text: '東西南北に 🏴 敵の砦があり、1分ごとに2か所以上から同時に敵が出る。上の ⚔️ の帯に、次の波の番号・残り秒・来る敵の種類が出る（どの方角から来るかは、出てくるまで分からない）。🛡️ の見張り台や柵で守り、⚔️ から兵の小屋を建てよう。小屋1つに兵が1体つき、倒れても小屋から戻る。兵を選んで砦を' + (matchMedia('(pointer: coarse)').matches ? 'タップ' : '右クリック') + 'すると攻め、壊すとその方角の次の2波は敵が半分になる。', go: () => (cat !== 'army' ? '#cats [data-cat="army"]' : null) },
+  { text: 'これが主人公の航（わたる）。押して選び、地面をクリック（右クリックでも可）で歩かせよう。' + (matchMedia('(pointer: coarse)').matches ? '⚔️ を押すと兵をまとめて選べる。' : '兵は左ドラッグで囲んでまとめて選べる。') + '航はいつも部族の護衛を連れていて、一緒に戦う。見えるのは領土と部隊のまわりだけで、歩かせると黒い場所が晴れていく。', go: () => '#army [data-unit="hero"]', done: () => s.units.some((u) => u.type === 'hero' && u.path && u.path.length) },
+  { text: '東西南北それぞれの遠くに 🏴 敵の砦があり、1分ごとに2か所以上から同時に敵が出る。左上の ⚔️ の札に、次の波の番号・残り秒・来る敵の種類が出る（どの方角から来るかは、出てくるまで分からない）。🛡️ の見張り台や柵で守り、⚔️ から兵の小屋を建てよう。小屋1つに兵が1体つき、倒れても小屋から戻る。兵を選んで砦を' + (matchMedia('(pointer: coarse)').matches ? 'タップ' : '右クリック') + 'すると攻め、壊すとその方角の次の2波は敵が半分になる。', go: () => (cat !== 'army' ? '#cats [data-cat="army"]' : null) },
   { text: '🛣️ の道で集落とつないだ建物は産出・収容が増える（近いほど大きく、最大+20%）。道ぞいの敷地へは職人も速く着く。資源には上限があり、あふれた分は捨てられるので、使い切るか貯蔵庫を建てよう。数字にカーソルを合わせると説明が出る。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '災害は置き場所で被害が変わる。青い枠のマスは洪水で浸かる（🧱 堤防のとなりは浸からない）。井戸の届かない家は疫病がうつる。森は竜巻を弱める。🚩 開拓地を端に建てると領土が広がる。領土は時代が進んでも広がらない。外には肥えた土地と鉱脈があって実入りが増えるが、敵は開拓地と外の建物を先に襲う。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '建物をクリックすると改築や撤去ができる。塔・兵の小屋・壁には時代ごとの数の上限があるので、どの方角を厚くするかを選ぶ。集落の耐久が 0 になると終わり。300年のうちに 🚀 時空ロケットを組み立てれば帰れる。', go: () => null, last: true },
@@ -936,7 +946,7 @@ function renderCoach() {
 }
 
 function startGame(state) {
-  s = state; sandLeft = 0; clearSmoke(); clearLights(); wasNight = null; view.auraExtra = [];
+  s = state; sandLeft = 0; burnArm = null; clearSmoke(); clearLights(); wasNight = null; view.auraExtra = [];
   S.recalc(s);
   Bt.init(s); Bt.events.length = 0; selU = []; selE = null;
   lastSeq = s.seq; tool = null; sel = null; acc = 0; speed = 1; ending = false;
@@ -964,6 +974,7 @@ function setTool(t) {
   view.setGhost(B[tool] ? tool : null);
   view.setHover(null);
   routeHint();
+  if (hoverRange) { hoverRange = false; view.showRange(0, 0, null); } view.showCrewLine(null);
   $('#tip').hidden = true;
   document.body.dataset.tool = tool || '';
   refreshSites();
@@ -1013,7 +1024,7 @@ function onTile(x, y) {
     return;
   }
   if (tool === 'plant') return after(S.plant(s, x, y), 'plant');
-  if (tool === 'demolish') { const ok = S.demolish(s, x, y); if (ok) { sfx.boom(); view.burst(x, y, 20, '#8a8478'); } view.sync(s); renderAll(); save(); return; }
+  if (tool === 'demolish') { const ok = S.demolish(s, x, y); if (ok) { sfx.boom(); view.burst(x, y, 20, '#8a8478'); } else if (s.b[i]) { sfx.bad(); flashTip(s.ship && s.b[i].id === 'spacecenter' ? '🚀 組み立てを始めた宇宙センターは取り壊せない' : '🚫 取り壊せない', x, y); } view.sync(s); renderAll(); save(); return; }
   if (s.feat[i] === FEAT.RUINS && S.inTerr(s, x, y)) { S.explore(s, x, y); view.burst(x, y, 16, '#ffe9a8'); return after(true, 'quest'); }
   sel = s.b[i] ? (B[s.b[i].id].part ? { x: s.cx, y: s.cy } : { x, y }) : null;   /* 集落の端をクリックしても集落を選ぶ */
   if (sel) sfx.click();
@@ -1021,10 +1032,10 @@ function onTile(x, y) {
 }
 
 const whyText = (c, id) => ({ cap: c.cap ? `🔢 ${c.cap.name} ${c.cap.n}/${c.cap.cap} この時代の上限。時代が進むと増える` : '', homecap: `🏠 ${S.homeCount(s)}/${S.homeCap(s)} 家はこの時代の上限。⬆ 改築で住める人数を増やす`, terr: '🚩 領土の外', tile: '🚫 ここには建てられない', gate: '🏴 敵の砦のまわりには建てられない', unique: '✔ もう建っている（数の上限）', lock: '🔒 まだ研究していない', need: `📍${TERRAIN_ICON[B[id].need]} この地形のとなりにしか置けない`, work: '👷✖ 働き手が足りない', cost: Object.keys(S.costOf(s, id)).filter((k) => s.res[k] < S.costOf(s, id)[k]).map((k) => `${RES[k].icon}✖`).join(' ') + ' 資源が足りない' }[c.why]);
-let tipTimer = 0;
+let tipTimer = 0, tipHold = 0;   /* tipHold: この時刻までは、ホバーの説明で上書きしない */
 function flashTip(txt, x, y) {
   const tip = $('#tip'), p = view.project(x, y, 0.5);
-  tip.className = 'bad shake'; tip.hidden = false; tip.textContent = txt;
+  tip.className = 'bad shake'; tip.hidden = false; tip.textContent = txt; tipHold = performance.now() + 1100;
   tip.style.left = p.x + 14 + 'px'; tip.style.top = p.y - 10 + 'px';
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => { tip.hidden = true; }, 1100);
@@ -1093,6 +1104,7 @@ function routeHint() {
   view.showSlabRange(s && d && d.cat === 'house' ? s.mementos || [] : null, SLAB_R);
   view.showFoeRoute(null);   /* 敵の通り道は見せない */
 }
+let hovEv = null, hovAt = null, hovCam = '';   /* hovEv: まだ処理していないマウスの位置／hovAt: 最後の位置（カメラが動いたら当て直す） */
 function onHover(x, y, px, py) {
   lastHov = x == null ? null : [x, y];
   routeHint();
@@ -1126,8 +1138,8 @@ function onHover(x, y, px, py) {
     // 行列の通り道に面した家
     if (c.ok && (d.cat === 'house' || festive(d)) && onRoute(x, y)) T(festive(d) ? '🏮+2' : '🏮', '祝いの行列の通り道に面している。収穫祭や時代が進んだとき、幸福が上がる');
     const onSlab = (s.mementos || []).some((m) => Math.floor(m.x) === x && Math.floor(m.y) === y);
-    if (c.ok && onSlab) T('🖼️✖', 'ここには主人公の石板がある。建てると石板が失われる');   // ここに建てると石板が失われる
-    else if (c.ok && d.cat === 'house' && nearSlab(x, y)) T('🖼️', '主人公の石板のそば。近くの家が多いほど幸福が上がる');
+    if (c.ok && onSlab) T('🖼️✖', 'ここには航の石板がある。建てると石板が失われる');   // ここに建てると石板が失われる
+    else if (c.ok && d.cat === 'house' && nearSlab(x, y)) T('🖼️', '航の石板のそば。近くの家が多いほど幸福が上がる');
     tip.className = c.ok && !onSlab ? 'ok' : 'bad';
   } else if (tool === 'plant') {
     view.setHover(x, y, S.canPlant(s, x, y) ? 'ok' : 'bad');
@@ -1136,7 +1148,7 @@ function onHover(x, y, px, py) {
     view.setHover(x, y, b && !B[b.id].fixed ? 'bad' : 'sel');
   } else if (s.b[i] || (s.feat[i] === FEAT.RUINS && S.inTerr(s, x, y))) {
     view.setHover(x, y, 'sel');
-    if (!s.b[i]) T('🏺', '遺跡。主人公や兵を歩かせると調べて、資源や遺物が見つかる');
+    if (!s.b[i]) T('🏺', '遺跡。航や兵がここまで歩くと調べて、資源や遺物が見つかる（領土の中なら、押すだけで調べる）');
     tip.className = 'ok';
   } else view.setHover(null);
   txt = txt.trim(); tip.hidden = !txt;
@@ -1146,23 +1158,34 @@ function onHover(x, y, px, py) {
 {
   const cv = $('#view');
   let down = null;
+  const onB = (e) => { const k = view.pick(e.clientX, e.clientY), t = k && s.b[k.y * s.w + k.x]; return !!t && !B[t.id].road; };
+  const BOX_AT = 12;   /* 左ボタンで、これより引いたら範囲選択。これ以下の手ぶれはクリック */
   const box = document.createElement('div'); box.id = 'selbox'; box.hidden = true; document.body.append(box);
-  cv.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, m: e.pointerType === 'mouse' }; if (down.m && e.button === 0) cv.setPointerCapture?.(e.pointerId); });
+  /* 指が2本以上のあいだ（つまんで拡大・回転）は、タップとして扱わない */
+  const fingers = new Set();
+  const lift = (e) => { fingers.delete(e.pointerId); };
+  cv.addEventListener('pointercancel', (e) => { lift(e); down = null; box.hidden = true; });
+  cv.addEventListener('pointerdown', (e) => {
+    fingers.add(e.pointerId);
+    if (fingers.size > 1) { down = null; box.hidden = true; return; }
+    down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, m: e.pointerType === 'mouse' }; if (down.m && e.button === 0) cv.setPointerCapture?.(e.pointerId);
+  });
   cv.addEventListener('pointermove', (e) => {
     /* 左ボタンを押したまま引くと、囲んだ兵をまとめて選ぶ */
-    if (s && down && down.m && down.b === 0 && (e.buttons & 1) && !tool && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 7) {
+    if (s && down && down.m && down.b === 0 && (e.buttons & 1) && !tool && Math.hypot(e.clientX - down.x, e.clientY - down.y) > BOX_AT) {
       box.hidden = false; onHover(null);
       Object.assign(box.style, { left: Math.min(down.x, e.clientX) + 'px', top: Math.min(down.y, e.clientY) + 'px', width: Math.abs(e.clientX - down.x) + 'px', height: Math.abs(e.clientY - down.y) + 'px' });
       return;
     }
     if (!s || e.pointerType !== 'mouse' || e.buttons) return;
-    const p = view.pick(e.clientX, e.clientY);
-    onHover(p?.x, p?.y, e.clientX, e.clientY);
+    hovEv = { x: e.clientX, y: e.clientY }; hovAt = hovEv;
   });
-  cv.addEventListener('pointerleave', () => s && onHover(null));
+  cv.addEventListener('pointerleave', () => { hovEv = null; hovAt = null; if (s) onHover(null); });
   cv.addEventListener('pointerup', (e) => {
-    if (!s || !down || s.over) return;
+    lift(e);
+    if (!s || !down || s.over) { down = null; box.hidden = true; return; }
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), b = down.b, quick = performance.now() - down.t < 400;
+    if (!box.hidden && Math.max(Math.abs(e.clientX - down.x), Math.abs(e.clientY - down.y)) <= BOX_AT) box.hidden = true;   /* 引いて戻した：クリック扱い */
     if (!box.hidden) {
       box.hidden = true;
       const x0 = Math.min(down.x, e.clientX), x1 = Math.max(down.x, e.clientX), y0 = Math.min(down.y, e.clientY), y1 = Math.max(down.y, e.clientY);
@@ -1173,7 +1196,10 @@ function onHover(x, y, px, py) {
     }
     down = null;
     /* 右クリックの命令は、押す間に手が少し動いても通す（すばやく押すと 8px くらいはすぐ動く） */
-    if (moved > (b === 2 && selU.length && !tool ? (quick ? 60 : 24) : 7)) return;
+    /* 建設も同じ：道具を持っているあいだの左クリックは、引いても何も起きないので広く許す */
+    /* 指（タッチ）は、引くと地図が動くので狭いまま。マウスの右ボタンは引くとカメラが回るので、すばやく押したときだけ広げる */
+    const mouse = e.pointerType === 'mouse';
+    if (moved > (!mouse ? 10 : b === 2 && selU.length && !tool ? (quick ? 30 : 10) : b === 0 && tool ? (quick ? 40 : 20) : BOX_AT)) return;
     const pt = view.pickPoint(e.clientX, e.clientY);
     if (b === 2) {
       if (!tool && selU.length && pt) return moveUnits(pt, enemyAt(e, pt));
@@ -1181,18 +1207,18 @@ function onHover(x, y, px, py) {
     }
     if (b !== 0) return;
     if (!tool && pt) {
-      const u = view.war.pickUnitAt(s, e.clientX, e.clientY, view) || view.war.pickUnit(s, pt.x, pt.y);
+      const u = selU.length && enemyAt(e, pt) ? null : view.war.pickUnitAt(s, e.clientX, e.clientY, view) || (onB(e) ? null : view.war.pickUnit(s, pt.x, pt.y));   /* 建物を押したときは、その足もとの兵を拾わない */
       if (u) return selectUnits(selU.length === 1 && selU[0] === u.uid ? [] : [u.uid], e.shiftKey);
-      const ti = Math.floor(pt.y) * s.w + Math.floor(pt.x);
+      const pk = view.pick(e.clientX, e.clientY), ti = pk ? pk.y * s.w + pk.x : Math.floor(pt.y) * s.w + Math.floor(pt.x), tb = s.b[ti];
       const hitE = enemyAt(e, pt);
-      if (selU.length && (hitE || (!s.b[ti] && s.feat[ti] !== FEAT.RUINS))) return moveUnits(pt, hitE);
+      if (selU.length && (hitE || ((!tb || B[tb.id].road) && (s.feat[ti] !== FEAT.RUINS || !S.inTerr(s, ti % s.w, (ti / s.w) | 0))))) return moveUnits(pt, hitE);
       if (selU.length) { selU = []; renderArmy(); }
       const en = hitE;
       if (en) { selE = en.camp ? { camp: en.camp.uid } : en; sel = null; sfx.click(); renderInfo(); renderArmy(); return; }
       if (selE) { selE = null; renderArmy(); }
     }
     const p = view.pick(e.clientX, e.clientY);
-    if (p) { onTile(p.x, p.y); if (e.pointerType === 'mouse') onHover(p.x, p.y, e.clientX, e.clientY); }
+    if (p) { onTile(p.x, p.y); if (e.pointerType === 'mouse') { if (performance.now() >= tipHold) onHover(p.x, p.y, e.clientX, e.clientY); else hovEv = { x: e.clientX, y: e.clientY }; } }
   });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
 }
@@ -1205,8 +1231,8 @@ $('#mini').addEventListener('pointerdown', (e) => {
   /* 右クリック：選んでいる兵をそこへ動かす（敵や拠点の上なら攻撃） */
   if (e.button === 2) { e.stopPropagation(); e.preventDefault(); if (selU.length) moveUnits({ x: ((e.clientX - r.left) / r.width) * s.w, y: ((e.clientY - r.top) / r.height) * s.h }); return; }
   go(e); e.stopPropagation();
-  const mv = (ev) => go(ev), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  const mv = (ev) => { if (ev.pointerType === 'mouse' && !(ev.buttons & 1)) return up(); go(ev); }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('blur', up); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('blur', up);
 });
 /* 上の帯（危機）を押すと、敵の来る入り口を順に映す */
 let gateIx = 0;
@@ -1234,13 +1260,13 @@ document.addEventListener('click', (e) => {
   if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.click(); startGame(sv); } return; }
   if (!s) return;
   if (d.sp) { sfx.click(); return setSpeed(+d.sp); }
-  if (d.cat) { cat = d.cat; sfx.click(); if (sel || selU.length) { sel = null; selU = []; renderArmy(); renderInfo(); } return renderBar(); }
+  if (d.cat) { cat = d.cat; sfx.click(); if (tool) setTool(tool); if (sel || selU.length || selE) { sel = null; selU = []; selE = null; renderArmy(); renderInfo(); } return renderBar(); }
   if (d.work) { S.setWork(s, cat, +d.work); sfx.click(); view.sync(s); renderAll(); return save(); }
   if (d.b) { sfx.click(); return setTool(d.b); }
+  if (t.id === 'quest') { if (d.tool && B[d.tool] && tool !== d.tool) { cat = B[d.tool].cat; sfx.click(); setTool(d.tool); renderBar(); } return; }
   if (d.tool) { sfx.click(); return setTool(d.tool); }
   if (t.id === 'btnTech') { sfx.click(); return openTech(); }
-  if (t.id === 'quest') { if (d.tool && tool !== d.tool) { cat = B[d.tool].cat; sfx.click(); setTool(d.tool); } return; }
-  if ('close' in d) { t.closest('.overlay').hidden = true; return; }
+  if ('close' in d) { if (t.closest('.overlay').id === 'tech') closeTech(); else t.closest('.overlay').hidden = true; return; }
   if (d.lore) { sfx.click(); return closeLore(); }
   if (t.id === 'btnNarr') { sfx.click(); voice.skip(); return; }
   if (d.tech) {
@@ -1272,7 +1298,7 @@ document.addEventListener('click', (e) => {
   if (d.one) return selectUnits([+d.one]);
   if (d.unit) {
     if (d.unit === 'none') return selectUnits([]);
-    if (d.unit === 'home') { for (const u of s.units.filter((q) => selU.includes(q.uid) && q.home != null)) Bt.order(s, [u.uid], (u.home % s.w) + 0.5, ((u.home / s.w) | 0) + 1.05); sfx.move(); return renderArmy(); }
+    if (d.unit === 'home') { for (const u of s.units.filter((q) => selU.includes(q.uid) && q.home != null)) Bt.order(s, [u.uid], ...Bt.musterAt(s, u.home)); sfx.move(); return renderArmy(); }
     if (d.unit === 'explore') { const on = !s.units.filter((u) => selU.includes(u.uid)).every((u) => u.explore); Bt.explore(s, selU, on); sfx.move(); if (on) { tell('explore'); if (heroSel()) voice.say('hero_explore'); } return renderArmy(); }
     const ids = d.unit === 'hero' ? [s.units.find((u) => u.type === 'hero').uid] : Bt.army(s).map((u) => u.uid);
     const all = ids.length && ids.every((i) => selU.includes(i));
@@ -1290,7 +1316,7 @@ document.addEventListener('click', (e) => {
     else if (d.act === 'upall') return after(S.upgradeAll(s, s.b[sel.y * s.w + sel.x].id) > 0, 'upgrade');
     else if (d.act === 'gounit') { const g = Bt.garrisonOf(s, sel.y * s.w + sel.x); if (g && g.unit) selectUnits([g.unit.uid]); }
     else if (d.act === 'rush') { if (S.rushSite(s, sel.x, sel.y)) { sfx.move(); view.sync(s); renderAll(); save(); } }
-    else if (d.act === 'demolish') { S.demolish(s, sel.x, sel.y); sfx.boom(); view.burst(sel.x, sel.y, 20, '#8a8478'); sel = null; view.sync(s); renderAll(); save(); }
+    else if (d.act === 'demolish') { if (S.demolish(s, sel.x, sel.y)) { sfx.boom(); view.burst(sel.x, sel.y, 20, '#8a8478'); sel = null; } else { sfx.bad(); flashTip(s.ship && s.b[sel.y * s.w + sel.x]?.id === 'spacecenter' ? '🚀 組み立てを始めた宇宙センターは取り壊せない' : '🚫 取り壊せない', sel.x, sel.y); } view.sync(s); renderAll(); save(); }
     renderInfo();
   }
 });
@@ -1308,19 +1334,32 @@ $('#perks').addEventListener('pointerover', (e) => {
 });
 $('#perks').addEventListener('pointerleave', () => { $('#tip').hidden = true; });
 
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('cine')) setCine(false); });
+const keyOf = (e) => { const c = e.code || ''; return c.startsWith('Key') ? c.slice(3).toLowerCase() : c.startsWith('Digit') ? c.slice(5) : c === 'Space' ? ' ' : c === 'Escape' ? 'escape' : c === 'Enter' || c === 'NumpadEnter' ? 'enter' : c.startsWith('Arrow') ? c.toLowerCase() : (e.key || '').toLowerCase(); };
+let prevSpeed = 1;   /* 一時停止の前の速さ（Space で戻す） */
+const closeTech = () => { $('#tech').hidden = true; burnArm = null; armedTech = null; };
 addEventListener('keydown', (e) => {
   if (!s) return;
-  const k = e.key.toLowerCase();
-  if (k === ' ') { e.preventDefault(); setSpeed(speed ? 0 : 1); }
+  const k = keyOf(e);
+  /* いちばん手前の窓だけがキーを受ける */
+  if (document.body.classList.contains('cine')) { if (k === 'escape') setCine(false); return; }   /* 眺めるモード：Esc で戻るだけ */
+  /* 発明の窓：Esc・Enter・Space は窓を閉じるだけ（後ろの技術ツリーを閉じたり、見えないところで一時停止にしたりしない） */
+  if (!$('#lore').hidden) { if ((k === 'escape' || k === 'enter' || k === ' ') && !e.repeat) { e.preventDefault(); closeLore(); } return; }
+  if (!$('#modal').hidden) { if (k === ' ') e.preventDefault(); if (k === 'escape' && $('#modalBox').dataset.key === 'menu') $('#modal').hidden = true; return; }   /* 物語・選択の窓：キーでは何も起こさない */
+  if (!$('#tech').hidden) { if (k === ' ') e.preventDefault(); if ((k === 'escape' || k === 't') && !e.repeat) closeTech(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;   /* ブラウザの操作（Ctrl+R など）を、ゲームの操作として受けない */
+  if (k === ' ') { e.preventDefault(); if (e.repeat) return; if (speed) { prevSpeed = speed; setSpeed(0); } else setSpeed(prevSpeed || 1); }   /* 押しっぱなしで止まる・動くを繰り返さない。再開は止める前の速さ */
   else if (k === '1') setSpeed(1);
   else if (k === '2') setSpeed(3);
   else if (k === '3') setSpeed(8);
-  else if (k === 'escape') { if (!$('#tech').hidden) $('#tech').hidden = true; else if (tool) setTool(tool); else { sel = null; renderInfo(); } }
-  else if (k === 't') { if ($('#tech').hidden) openTech(); else $('#tech').hidden = true; }
+  else if (k === 'escape') {   /* 手前から1つずつ：道具 → 兵の選択 → 敵の情報 → 建物の情報 */
+    if (e.repeat) return;
+    if (tool) setTool(tool); else if (selU.length) selectUnits([]); else if (selE) { selE = null; renderArmy(); renderInfo(); } else { sel = null; renderInfo(); }
+  }
+  else if (k === 't') { if (!e.repeat) openTech(); }
+  else if ((k === 'h' || k === 'g') && !s.over && !$('#hud').hidden) { if (!e.repeat) $(`#army [data-unit="${k === 'h' ? 'hero' : 'army'}"]`)?.click(); }
   else keys.add(k);
 });
-addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+addEventListener('keyup', (e) => keys.delete(keyOf(e)));
 addEventListener('blur', () => keys.clear());
 addEventListener('beforeunload', save);
 
@@ -1405,15 +1444,15 @@ function hintText(key) {
     return `<b>${r.icon} ${r.name}</b>${k === 'know' ? '' : `<small>上限 ${fmt(s.st.store)}</small>`}<p>${r.tip}</p>${k !== 'know' && s.res[k] >= s.st.store - 0.5 ? '<p class="ng">上限に達している。使うか、🛣️ の貯蔵庫を建てよう。</p>' : ''}${s.st.keep[k] ? `<p>維持費 -${fmtRate(s.st.keep[k])}/秒</p>` : ''}`;
   }
   if (key.startsWith('role:')) { const R = ROLE[key.slice(5)]; return `<b>${R.icon} ${R.name}</b><p>${R.tip}</p>`; }
-  if (key === 'hero') return `<b>🧑‍🔬 主人公</b><p>${UNITS.hero.tip}</p><p>押すと選択（H キー）。</p>`;
+  if (key === 'hero') return `<b>🧑‍🔬 航（わたる）</b><p>${UNITS.hero.tip}</p><p>押すと選択（H キー）。</p>`;
   if (key === 'army') return `<b>⚔️ 兵</b><p>${TIPS.army}</p><p>押すと全員を選択（G キー）。</p>`;
 if (key === 'raid') { const r = Bt.raidInfo(s); if (!r) return ''; const word = (list) => { const n = {}; for (const e of list) { const k = e.boss ? '隊長' : FOES[e.id].name; n[k] = (n[k] || 0) + 1; } return Object.entries(n).map(([k, c]) => `${k}${c}`).join('、'); }; const kinds = new Set(); for (const g in r.cols) for (const e of r.cols[g]) kinds.add(e.boss ? 'boss' : FOES[e.id].kind);
     return `<b>⚔️ 第${r.n}波　あと${r.left}秒</b><p>1分ごとに、東西南北の敵の砦のうち2〜4か所から同時に敵が出る。4波ごとに敵は強くなる。</p>` + `<p>次に来る敵：${word(Object.values(r.cols).flat())}。${Object.keys(r.cols).length} つの方角から同時に来る。どの方角かは、出てくるまで分からない。</p>` + [...kinds].map((k) => `<p>${FOE_KIND[k].icon} <b>${FOE_KIND[k].name}</b>：${FOE_KIND[k].tip} 得意な守り：${goodVs(k)}。</p>`).join('') + (r.fin ? '<p><b>🚀 最終防衛</b>：敵の半分は宇宙センターへ、残りは集落へ向かう。センターのそばに敵がいるあいだ、組み立てが 3 分の 1 の速さになる。</p>' : '') + '<p>兵を選んで砦を右クリック（タップ）すると攻める。壊すと、その方角から来る敵は、次の2波のあいだ半分になる。</p>'; }
   if (key === 'road') return '<b>🛣️ 道</b><p>集落から道でつながっている。近いほど効く：道を 6 マス歩くまでは産出・収容 +20%、遠くなるほど減って 20 マスより先は +5%。</p><p>道につながった 🏪 市場・貯蔵庫は中継点になり、そこから数え直す。</p>';
-  if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、主人公や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
-  if (key === 'slab') return '<b>🖼️ 石板のそば</b><p>主人公が描き残した石板。12年で花、40年で屋根がつく。近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）。建物を上に建てると失われる。</p>';
+  if (key === 'fire') return '<b>🔥 火事</b><p>となりの建物の数。火はとなりへ移る。雷が落ちて出ることもある（塔が近くにあれば塔が受ける）。雨の日は早く消える。道・壁・水辺で止まり、航や兵が近くにいれば消える。⛲ 井戸のまわりは燃え移らない。二方以上が空き地か道なら、住民の消火が間に合う。</p>';
+  if (key === 'slab') return '<b>🖼️ 石板のそば</b><p>航が描き残した石板。12年で花、40年で屋根がつく。近くの家2軒につき幸福+1（花で最大+2、屋根で最大+4）。建物を上に建てると失われる。</p>';
   if (key === 'parade') return '<b>🏮 沿道</b><p>祝いの行列が前を通る。収穫祭と時代が進んだとき、沿道の家2軒につき幸福+1、焚き火・神殿・公園・大聖堂は1軒で+2（合わせて最大+15）。行列は集落からいちばん遠い道の端から来る。</p>';
-  if (key === 'led') return '<b>🧑‍🔬 指導</b><p>主人公がそばにいる。産出+10%。</p>';
+  if (key === 'led') return '<b>🧑‍🔬 指導</b><p>航がそばにいる。産出+10%。</p>';
   if (key === 'eraBtn') {
     const a = S.advanceInfo(s);
     if (a) return `<b>${ERAS[a.next].icon} 次の時代：${ERAS[a.next].name}</b><p>🔬 時代ポイント ${a.checks[0].have}/${a.checks[0].need}。技術を研究すると 2〜4 点ずつたまり、そろうと自動で進む。</p><p>時代が進むと、塔・兵の小屋・壁・家などの数の上限が増え、国家の体制を選び直す。敵の波は時代に関係なく、4 波ごとに強くなる。</p>`;
@@ -1445,18 +1484,10 @@ function showHint(el) {
 // 指で触ったかどうか（技術ツリーは、指なら1回目で説明・2回目で研究）
 let touchTap = false, armedTech = null;
 addEventListener('pointerdown', (e) => { touchTap = e.pointerType === 'touch'; if (!e.target.closest?.('[data-tech]')) { armedTech = null; if (touchTap) $('#hint').hidden = true; } }, true);
-addEventListener('keydown', (e) => {
-  if (!s || s.over || $('#hud').hidden || e.target.tagName === 'INPUT') return;
-  const k = e.key.toLowerCase();
-  if (k === 'h') $('#army [data-unit="hero"]')?.click();
-  else if (k === 'g') $('#army [data-unit="army"]')?.click();
-  else if (k === 'escape' && selU.length) selectUnits([]);
-});
-
 // ---------- ループ ----------
-let last = performance.now();
+let last = performance.now(), warm = 0;
 let edge = null;
-addEventListener('pointermove', (e) => { edge = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY, map: e.target === $('#view') && !(e.buttons & 1) } : null; });
+addEventListener('pointermove', (e) => { edge = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY, map: e.target === $('#view') && !(e.buttons & 1), held: e.buttons !== 0 } : null; });
 /* カーソルが窓の外へ出ても、出た向きへ動かし続ける（戻ってくるか、6秒たつまで） */
 document.documentElement.addEventListener('pointerleave', (e) => { edge = e.pointerType === 'mouse' ? { x: Math.max(0, Math.min(innerWidth, e.clientX)), y: Math.max(0, Math.min(innerHeight, e.clientY)), map: true, out: performance.now() } : null; });
 addEventListener('blur', () => { edge = null; });
@@ -1464,7 +1495,15 @@ function frame(now) {
   requestAnimationFrame(frame);   // 先に次の予約を入れ、途中で例外が出ても進行が止まらないようにする
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  /* タイトルのあいだは、絵に隠れて見えない3Dを描かない */
+  if (!s && !$('#title').hidden && (warm = warm + 1) > 30) return;   /* 最初の数十フレームだけは描いて、絵の準備（シェーダー）を済ませておく */
   if (s) {
+    /* 選択待ちが残っているのに窓が出ていなければ、出す */
+    if (s.pend.length && $('#modal').hidden && !s.over && $('#lore').hidden && performance.now() >= holdModal) showPending();
+    /* ホバー：1フレームに1回。カメラが動いたら、止まっているカーソルの下も当て直す */
+    { const c = view.camera.position, t = view.controls.target, key = `${c.x.toFixed(2)},${c.y.toFixed(2)},${c.z.toFixed(2)},${t.x.toFixed(2)},${t.z.toFixed(2)}`;
+      if (key !== hovCam) { hovCam = key; if (hovAt && !hovEv) hovEv = hovAt; }
+      if (hovEv && !s.over && performance.now() >= tipHold) { const h = hovEv; hovEv = null; const p = view.pick(h.x, h.y); onHover(p?.x, p?.y, h.x, h.y); } }
     const paused = !$('#modal').hidden || !$('#tech').hidden || !$('#lore').hidden || ending;
     if (!s.over && !paused && speed > 0 && s.intro == null) {
       acc += dt * speed;
@@ -1473,18 +1512,18 @@ function frame(now) {
         S.tick(s); acc -= 1; n++;
         if (s.pend.length || s.over) { acc = 0; break; }
       }
-      Bt.step(s, Math.min(0.25, dt * speed));
-      Dz.step(s, Math.min(0.25, dt * speed));
+      /* 戦いと災害は、選択待ち（時代の進化など）のあいだは進めない。進める量は 0.25 秒ずつに分ける（遅い機械の8倍速でも、経済と同じ速さで進む） */
+      if (!s.pend.length) for (let rem = dt * speed; rem > 1e-6 && !s.over; rem -= 0.25) { const h = Math.min(0.25, rem); Bt.step(s, h); Dz.step(s, h); }
       disEvents(); if (fxTick !== s.tick) { fxTick = s.tick; districtFx(); canalFx(); }
       builtEvents();
       foundEvents();
       warEvents();
       if (!n && (s.foes.length || selU.length)) { renderRaid(); if (performance.now() % 300 < 20) renderArmy(); } else if (!n && selE && performance.now() % 300 < 20) renderArmy();
-      if (n) {
+      if (n || s.over) {   /* 勝ち負けは、ティックの合間（戦いの処理）で決まることもある */
         view.sync(s);
         view.setShip(S.shipFrac(s));
         renderAll(); toasts(); showPending();
-        popIcons(n);
+        if (n) popIcons(n);
         if (tool && s.tick % 3 === 0) refreshSites();
         if (s.tick % 10 < n) save();
         if (s.over === 'lose' || s.over === 'time') showEnd();
@@ -1496,15 +1535,15 @@ function frame(now) {
     }
     const px = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
     const pz = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
-    if (px || pz) view.pan(px * dt * 60, pz * dt * 60);
+    if ((px || pz) && $('#modal').hidden && $('#tech').hidden && $('#lore').hidden) view.pan(px * dt * 60, pz * dt * 60);
     /* 技術ツリーを開いているあいだは、地図と同じく、マウスを端へ寄せるとツリーがその向きへ流れる */
     else if (edge && !$('#tech').hidden && $('#lore').hidden && document.hasFocus()) {
-      const t = $('#tree'), q = t.getBoundingClientRect(), E = edge.out ? 4 : 80, k = (d) => (d < E ? (edge.out ? 1 : Math.min(1, 0.3 + 0.7 * (1 - Math.max(0, d) / E))) : 0);
+      const t = $('#tree'), q = t.getBoundingClientRect(), E = edge.out ? 4 : 56, k = (d) => (d < E ? (edge.out ? 1 : Math.min(1, 0.3 + 0.7 * (1 - Math.max(0, d) / E))) : 0);
       if (edge.out && performance.now() - edge.out > 6000) edge = null;
       else { t.scrollLeft += (k(q.right - edge.x) - k(edge.x - q.left)) * dt * 1100; t.scrollTop += (k(q.bottom - edge.y) - k(edge.y - q.top)) * dt * 1100; }
     }
     /* マウスを画面の端へ寄せると、その向きへ動く */
-    else if (edge && $('#modal').hidden && $('#tech').hidden && document.hasFocus()) {
+    else if (edge && !edge.held && $('#modal').hidden && $('#tech').hidden && document.hasFocus()) {
       /* 端から60pxで動き始め、端に近いほど速い。ボタンなどの上では、端ぎりぎり（6px）のときだけ動く */
       if (edge.out && performance.now() - edge.out > 6000) edge = null;
       else {
@@ -1585,6 +1624,7 @@ function frame(now) {
 
 // タイトル背景用のデモ地形
 view.setState(S.newGame({ seed: 20261216 }));
+if (!location.search.includes('plain')) applyRealism(view);   /* 見た目の仕上げ（Astra 作 js/realism.js）。?plain を付けると掛けない（見比べ用） */
 $('#btnSound').textContent = meta.sound ? '🔊' : '🔇';
 music.setOn(meta.sound); sfx.setOn(meta.sound); voice.setOn(meta.sound); voice.init();
 addEventListener('pointerdown', () => music.unlock(), { once: true });

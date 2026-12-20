@@ -1,6 +1,6 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
 import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, RAID, WAVES, WAVE_KEY, BOSS, FORT, GATE, BOUNTY, MEND, CENTER_GUN, FOE_AIM, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP } from './data.js';
-import { recalc, log, terrR, inTerr, canAfford, season, windOf } from './sim.js';
+import { recalc, log, terrR, inTerr, canAfford, season, windOf, explore as exploreRuin } from './sim.js';
 
 const rnd = Math.random;
 const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -53,6 +53,12 @@ const onRoad = (s, x, y) => { const b = s.b[Math.floor(y) * s.w + Math.floor(x)]
 /** 上を歩けて、敵が壊しにこない敷きもの（道・水路） */
 const walkOn = (d) => !!(d.road || d.canal);
 
+/** 小屋 i の兵が立つ場所：まず南どなり、だめなら、まわりの歩けるマス（近い順） */
+export function musterAt(s, i) {
+  const x = i % s.w, y = (i / s.w) | 0;
+  for (const [dx, dy, ox, oy] of [[0, 1, 0.5, 1.05], [1, 0, 1.05, 0.5], [-1, 0, -0.05, 0.5], [0, -1, 0.5, -0.05], [1, 1, 1.05, 1.05], [-1, 1, -0.05, 1.05], [1, -1, 1.05, -0.05], [-1, -1, -0.05, -0.05]]) if (passable(s, x + dx, y + dy)) return [x + ox, y + oy];
+  return [x + 0.5, y + 0.5];
+}
 /** 新規開始・古いセーブの読み込み時に、戦いの状態を用意する */
 export function init(s) {
   s.uid ||= 1;
@@ -85,6 +91,7 @@ function spawnCaches(s) {
   }
 }
 function pickCaches(s) {
+  for (const u of s.units) { if (u.down) continue; const x = Math.floor(u.x), y = Math.floor(u.y); if (s.feat[y * s.w + x] === 3 /* FEAT.RUINS */ && exploreRuin(s, x, y, true)) events.push({ t: 'ruin', x, y }); }
   if (!s.caches || !s.caches.length) return;
   for (const u of s.units) {
     if (u.down) continue;
@@ -110,7 +117,7 @@ function garrisons(s) {
     if (u) { at.delete(i); if (u.type !== d.gar) { u.type = d.gar; u.hp = unitMaxHp(s, u); } continue; }
     if (b.rt > 0) { b.rt -= 1; if (b.rt > 0) continue; }
     const x = i % s.w, y = (i / s.w) | 0, first = b.rt === undefined;
-    s.units.push({ uid: s.uid++, type: d.gar, x: x + 0.5, y: y + 1.05, hp: unitMaxHp(s, { type: d.gar }), home: i });
+    { const [mx, my] = musterAt(s, i); s.units.push({ uid: s.uid++, type: d.gar, x: mx, y: my, hp: unitMaxHp(s, { type: d.gar }), home: i }); }
     b.rt = 0; changed = true; events.push({ t: 'muster', x, y, type: d.gar, first });
   }
   for (const u of at.values()) { u.dead = true; changed = true; }   /* 小屋が壊れた・撤去された */
@@ -198,7 +205,7 @@ export function order(s, uids, x, y) {
 /** 自動探索の入り切り：いちばん近い未踏の場所へ歩き続ける。体力が半分を切るか、行ける未踏がなくなると集落へ戻ってやめる */
 export function explore(s, uids, on) {
   const list = s.units.filter((u) => uids.includes(u.uid) && !u.down);
-  for (const u of list) { u.explore = on; u.tgt = null; u.post = null; u.pat = null; if (!on) u.path = null; }
+  for (const u of list) { u.explore = on; u.tgt = null; u.post = null; u.pat = null; u.path = null; }
   return list.length;
 }
 /** いちばん近い、歩いて行ける未踏のマス（なければ null） */
@@ -216,7 +223,8 @@ function nearestUnseen(s, x0, y0) {
 /** 攻撃の指示：敵（foe の uid）か敵の拠点（camp）を狙わせる。倒すまで追う */
 export function attack(s, uids, target) {
   if (target.camp && !fortOpen(s, target.camp)) return 0;
-  const list = s.units.filter((u) => uids.includes(u.uid) && !u.down);
+  let list = s.units.filter((u) => uids.includes(u.uid) && !u.down);
+  if (target.foe != null) { const f = s.foes.find((q) => q.uid === target.foe); if (f && FOES[f.type].fly) list = list.filter((u) => roleOf(u.type === 'hero' ? UNIT_OF_ERA[s.era] : u.type) === 'ranged'); }
   for (const u of list) { u.tgt = target.foe != null ? { f: target.foe } : { cx: target.camp.x, cy: target.camp.y }; u.path = null; u.rp = 0; u.post = null; u.pat = null; u.idle = 0; }
   return list.length;
 }
@@ -441,7 +449,7 @@ export function hurtUnit(s, u, dmg) {
   else if (covered(s, u)) dmg *= ROLE.ranged.cover;
   u.hp -= dmg;
   if (u.hp > 0) return;
-  if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '主人公が倒れた。しばらくすると集落で起き上がる', 'bad'); }
+  if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '航が倒れた。しばらくすると集落で起き上がる', 'bad'); }
   else { u.dead = true; events.push({ t: 'die', x: u.x, y: u.y, foe: false }); const hb = u.home != null && s.b[u.home]; if (hb && B[hb.id].gar) hb.rt = Math.round(GAR_RESPAWN * (restNear(s, u.home % s.w, (u.home / s.w) | 0) ? 0.5 : 1)); }
 }
 function hurtFoe(s, f, dmg, shot) {

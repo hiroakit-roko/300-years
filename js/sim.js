@@ -1062,9 +1062,10 @@ function rollPerks(s, n = 3) {
 }
 
 // ---------- 遺跡 ----------
-export function explore(s, x, y) {
+/** 遺跡を調べる。領土の中は押すだけ。外は、主人公や兵が歩いて着いたとき（walked） */
+export function explore(s, x, y, walked) {
   const i = y * s.w + x;
-  if (s.feat[i] !== FEAT.RUINS || !inTerr(s, x, y)) return false;
+  if (s.feat[i] !== FEAT.RUINS || !(walked || inTerr(s, x, y))) return false;
   s.feat[i] = 0; s.mapVer++; s.ruins++;
   const k = (s.era + 1) * (s.era + 1), r = rnd();
   if (r < 0.2) { s.pend.push({ type: 'perk', opts: rollPerks(s) }); log(s, '🏺', '遺跡で遺物を見つけた', 'good'); }
@@ -1257,7 +1258,7 @@ function newQuest(s) {
   if (s.era >= 1 && s.era <= 3) kinds.push('defense');
   const type = pick(kinds), q = { type };
   if (type === 'build') {
-    const ids = Object.keys(B).filter((id) => unlocked(s, id) && !B[id].unique && !B[id].max && B[id].cat !== 'house' && B[id].era >= s.era - 1 && hasSite(s, id));
+    const ids = Object.keys(B).filter((id) => unlocked(s, id) && !B[id].unique && !B[id].max && !B[id].site && B[id].cat !== 'house' && B[id].era >= s.era - 1 && hasSite(s, id));
     if (!ids.length) return null;
     q.id = pick(ids);
     q.need = (st.counts[q.id] || 0) + 1 + (rnd() < 0.4 ? 1 : 0);

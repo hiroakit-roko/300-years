@@ -174,7 +174,7 @@ export class WarView {
   /** 画面上の地点（タイル座標）に近い味方を返す */
   pickUnit(s, x, y, r = 0.6) {
     let best = null, bd = r;
-    for (const u of s.units || []) { const d = Math.hypot(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; } }
+    for (const u of s.units || []) { if (u.down) continue; const d = Math.hypot(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; } }
     return best;
   }
   /** 足もとの土ぼこり：地面に広がって消える淡い円（使い回す） */

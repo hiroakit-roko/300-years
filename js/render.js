@@ -869,7 +869,8 @@ export class View {
       for (let k = 0; k < 2; k++) { const ph = (this.time * 0.55 - b.wet * 0.5 + k * 0.5 + (i % 7) * 0.09) % 1, u = (ph + 1) % 1 - 0.5, side = (k ? 0.045 : -0.05) * (i % 2 ? 1 : -1), a = Math.sin(Math.PI * (u + 0.5));
         p.set(x + m.fdx * u * 0.9 - m.fdz * side, m.fy, z + m.fdz * u * 0.9 + m.fdx * side); sc.set(0.5 + a * 0.7, 1, a); m4.compose(p, q, sc); f.setMatrixAt(n++, m4); }
     }
-    f.count = n; f.instanceMatrix.needsUpdate = true;
+    if (n || f.count) f.instanceMatrix.needsUpdate = true;   /* 流れる水路が無いあいだは、何も送らない */
+    f.count = n;
   }
   #cinema(dt) {
     const c = this.cine, s = this.s;
@@ -1038,7 +1039,7 @@ export class View {
     const r = this.canvas.getBoundingClientRect();
     this.ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.camera);
     // 建物（背が高い）を先に判定
-    const hb = this.ray.intersectObjects(this.bgroup.children, true)[0];
+    const hb = this.ray.intersectObjects(this.bgroup.children, true).find((h) => !h.object.isSprite);   /* 頭の上の印（絵）は、押したことにしない */
     const ht = this.terrain ? this.ray.intersectObject(this.terrain)[0] : null;
     let p = null;
     if (hb && (!ht || hb.distance < ht.distance)) {
@@ -1095,8 +1096,17 @@ export class View {
   }
 
   // ---------- 毎フレーム ----------
+  /** 描画が追いつかないとき（2秒の平均で 40fps を割る）、解像度を 0.25 ずつ下げる。下限は 1。上げ直しはしない */
+  #pace(dt) {
+    if (document.hidden || dt >= 0.1 || this.time < 6) { this.paceT = 0; this.paceN = 0; return; }
+    this.paceT = (this.paceT || 0) + dt; this.paceN = (this.paceN || 0) + 1;
+    if (this.paceT < 2) return;
+    const ms = (this.paceT / this.paceN) * 1000; this.paceT = 0; this.paceN = 0;
+    const pr = this.renderer.getPixelRatio();
+    if (ms > 25 && pr > 1) { this.renderer.setPixelRatio(Math.max(1, pr - 0.25)); this.resize(); }
+  }
   update(dt, speed) {
-    this.time += dt;
+    this.time += dt; this.#pace(dt);
     const t = this.time, s = this.s;
     if (this.cine && s) this.#cinema(dt);
     if (s) this.#flow(); this.#motes(dt);
@@ -1111,7 +1121,7 @@ export class View {
     }
     this.controls.update();
     const tg = this.controls.target;
-    if (s) { tg.x = Math.max(this.ox, Math.min(-this.ox, tg.x)); tg.z = Math.max(this.oz, Math.min(-this.oz, tg.z)); tg.y = 0; }
+    if (s) { const nx = Math.max(this.ox, Math.min(-this.ox, tg.x)), nz = Math.max(this.oz, Math.min(-this.oz, tg.z)); this.camera.position.x += nx - tg.x; this.camera.position.z += nz - tg.z; tg.x = nx; tg.z = nz; tg.y = 0; }
 
     // 昼夜
     this.day = (this.day + (dt * Math.max(speed, 0.25)) / 300) % 1;
@@ -1183,12 +1193,25 @@ export class View {
     // 水面
     if (this.water) {
       const p = this.water.geometry.attributes.position, base = this.water.userData.base;
-      for (let i = 0; i < p.count; i++) {
-        const x = base[i * 3], z = base[i * 3 + 2];
-        p.array[i * 3 + 1] = Math.sin(x * 1.3 + t * 1.1) * 0.025 + Math.sin(z * 1.7 + t * 0.8) * 0.02 + Math.sin((x + z) * 0.6 + t * 0.5) * 0.02;
-      }
+      /* 波の高さ：sin(x*1.3+…)・sin(z*1.7+…)・sin((x+z)*0.6+…) の和。x は列ごと、z は行ごとに同じなので、列と行の表を作って使い回す（結果は同じ） */
+      { const C = 97, R = p.count / C, w = this.water.userData;
+        if (!w.cx) { w.cx = new Float32Array(C); w.rz = new Float32Array(R); w.sB = new Float32Array(R); w.cB = new Float32Array(R); w.a1 = new Float32Array(C); w.sA = new Float32Array(C); w.cA = new Float32Array(C); w.b1 = new Float32Array(R);
+          for (let c = 0; c < C; c++) w.cx[c] = base[c * 3]; for (let k = 0; k < R; k++) { w.rz[k] = base[k * C * 3 + 2]; w.sB[k] = Math.sin(w.rz[k] * 0.6); w.cB[k] = Math.cos(w.rz[k] * 0.6); } }
+        for (let c = 0; c < C; c++) { const x = w.cx[c]; w.a1[c] = Math.sin(x * 1.3 + t * 1.1) * 0.025; w.sA[c] = Math.sin(x * 0.6 + t * 0.5); w.cA[c] = Math.cos(x * 0.6 + t * 0.5); }
+        for (let k = 0; k < R; k++) w.b1[k] = Math.sin(w.rz[k] * 1.7 + t * 0.8) * 0.02;
+        const A = p.array; let i = 1;
+        for (let k = 0; k < R; k++) { const b1 = w.b1[k], sB = w.sB[k], cB = w.cB[k]; for (let c = 0; c < C; c++, i += 3) A[i] = w.a1[c] + b1 + (w.sA[c] * cB + w.cA[c] * sB) * 0.02; } }
       p.needsUpdate = true;
-      this.water.geometry.computeVertexNormals();
+      { const g = this.water.geometry, P = p.array, N = g.attributes.normal.array, I = g.index.array;
+        N.fill(0);
+        for (let k = 0; k < I.length; k += 3) {
+          const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3;
+          const e1x = P[c] - P[b], e1y = P[c + 1] - P[b + 1], e1z = P[c + 2] - P[b + 2], e2x = P[a] - P[b], e2y = P[a + 1] - P[b + 1], e2z = P[a + 2] - P[b + 2];
+          const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+          N[a] += nx; N[a + 1] += ny; N[a + 2] += nz; N[b] += nx; N[b + 1] += ny; N[b + 2] += nz; N[c] += nx; N[c + 1] += ny; N[c + 2] += nz;
+        }
+        for (let k = 0; k < N.length; k += 3) { const l = Math.hypot(N[k], N[k + 1], N[k + 2]) || 1; N[k] /= l; N[k + 1] /= l; N[k + 2] /= l; }
+        g.attributes.normal.needsUpdate = true; }
     }
     for (const c of this.clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 50) c.position.x = -50; }
 
