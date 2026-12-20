@@ -46,10 +46,10 @@ export const LIFE = { years: 300, ticksPerYear: 7, burn: 15 };   /* burn：知�
 // 物語（短く、事実だけ）
 export const STORY = {
   intro: [
-    { img: 'img/story-0.jpg', text: '2031年。私は物理学者の朝比奈 航（わたる）。研究所の事故に巻き込まれ、気がつくと一万年前の草原にいた。' },
-    { img: 'img/era-0.jpg', text: '体は、ゆっくりとしか歳をとらなくなっていた。もつのは300年だけ。' },
-    { img: 'img/story-1.jpg', text: '妻の美咲と、娘の陽菜。二人のいる時代へ帰るには、時を越える船が要る。' },
-    { img: 'img/title.jpg', text: 'この人々を導き、300年で宇宙時代まで文明を進める。' },
+    { img: 'img/story-0.jpg', text: '……ここは、どこだ。2031年、研究所の事故――。私は物理学者の朝比奈 航（わたる）。気がつくと、一万年前の草原に立っていた。' },
+    { img: 'img/era-0.jpg', text: '計算したところ、いまの老化の速さなら、あと300年は生きられる。……300年、か。' },
+    { img: 'img/story-1.jpg', text: '美咲……。陽菜……。二人のいる時代へ帰るには、時を越える船が要る。' },
+    { img: 'img/title.jpg', text: '私の知識を使って、文明を加速することができれば、あるいは……。待っていてくれ。必ず、帰る。' },
   ],
   // 時代が進むたびに出る一言
   era: [
@@ -310,7 +310,7 @@ export const CATS = {
 const T = TERRAIN;
 // adj: 隣接ボーナス {t:地形}|{b:建物}|{cat:カテゴリ} per=1つあたり max=上限 / need: 隣接必須の地形
 export const BUILDINGS = {
-  center: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, hp: 900, gun: true, tip: '近づいた地上の敵を、自分で撃つ（射程 3 マス。飛ぶ敵は撃てない）。時代が進むと、矢から弩、銃、光線へと強くなる。耐久が 0 になると、そこで終わり。波を退けるたびに少し直る。', cost: {}, housing: 14, happy: 5, defense: 2, prod: { food: 0.8, wood: 0.2, know: 0.4 } },
+  center: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, hp: 900, gun: true, tip: '近づいた地上の敵を、自分で撃つ（射程 3 マス。飛ぶ敵は撃てない）。時代が進むと、矢から弩、銃、光線へと強くなる。耐久が 0 になると、そこで終わり。波を退けるたびに少し直る。', cost: {}, housing: 5, happy: 5, defense: 2, prod: { food: 0.8, wood: 0.2, know: 0.4 } },
   plaza: { name: '集落', icon: '🏕️', cat: 'house', era: 0, fixed: true, part: true, cost: {}, hp: 99999 },   /* 集落の残り3マス（集落は 2×2） */
 
   tent: { name: 'テント', icon: '⛺', cat: 'house', era: 0, cost: { wood: 10 }, housing: 4, up: 'hut', hp: 80 },

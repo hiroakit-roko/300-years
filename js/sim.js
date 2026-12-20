@@ -204,11 +204,11 @@ export function newGame(opt = {}) {
     v: SAVE_V, seed, diff: opt.diff ?? 1, leader,
     w: m.w, h: m.h, terrain: m.terrain, feat: m.feat, hgt: m.hgt, cx: m.cx, cy: m.cy, gates: m.gates,
     b: new Array(m.w * m.h).fill(null), mapVer: 0,
-    res: { food: 100, wood: 150, stone: 25, gold: 0, know: 27 },
+    res: { food: 30, wood: 40, stone: 10, gold: 0, know: 20 },
     rate: { food: 0, wood: 0, stone: 0, gold: 0, know: 0 },
-    pop: 12, growth: 0, era: 0, techs: {}, perks: [], year: ERAS[0].year, tick: 0,
+    pop: 4, growth: 0, era: 0, techs: {}, perks: [], year: ERAS[0].year, tick: 0,
     mods: [], nextEvent: 70, crises: [{ i: 0, at: CRISES[0].delay }], crisesWon: 0, crisesLost: 0,
-    pend: [], log: [], seq: 0, over: null, peak: 8, ruins: 0, quest: null, questAt: 25, questsDone: 0,
+    pend: [], log: [], seq: 0, over: null, peak: 4, ruins: 0, quest: null, questAt: 25, questsDone: 0,
   };
   for (const k in LEADERS[leader].start) s.res[k] += LEADERS[leader].start[k];
   s.b[s.cy * s.w + s.cx] = { id: 'center' };
@@ -1417,7 +1417,7 @@ export function tick(s) {
   if (!s.starving) {
     if (st.happy < 25) { if (rnd() < 0.3) s.pop -= Math.max(1, Math.ceil(s.pop * 0.01)); }
     else if (s.pop < st.housing) {
-      s.growth += clamp(s.pop * 0.006, 0.05, 1.5) * (st.happy / 70) * fx.growth;
+      s.growth += clamp(s.pop * 0.006, 0.1, 1.5) * (st.happy / 70) * fx.growth;
       if (s.growth >= 1) { const n = Math.min(Math.floor(s.growth), st.housing - s.pop); s.pop += n; s.growth -= Math.floor(s.growth); }
     } else if (s.pop > st.housing) {
       s.growth -= 0.08;
@@ -1434,7 +1434,7 @@ export function tick(s) {
   tickShip(s);
   s.year += ERAS[s.era].rate;
   s.tick++;
-  if (s.pop <= 2) { s.pop = Math.max(0, s.pop); s.over = 'lose'; log(s, '💀', '人がいなくなった', 'bad'); }
+  if (s.pop <= 1) { s.pop = Math.max(0, s.pop); s.over = 'lose'; log(s, '💀', '人がいなくなった', 'bad'); }
   else if (!s.over && age(s) >= LIFE.years) { s.over = 'time'; log(s, '⏳', '300年が尽きた', 'bad'); }
   const yr = Math.floor(age(s));
   if (yr !== s.yr) { s.yr = yr; if (STORY.years[yr]) log(s, '💭', STORY.years[yr], 'story'); }
