@@ -155,7 +155,7 @@ export function refine(id, get) {
   if (['tank', 'armored', 'missile'].includes(id)) (vehicle(id, get), armor(id, get)); else if (id === 'cannon' || id === 'artillery') gunCart(id, get); else if (id === 'ram') ramCart(get); else if (id === 'drone' || id === 'skydrone') drone(id, get); else if (id === 'mech' || id === 'warmech') (mech(id, get), plating(id, get));
   else if (id === 'camp') camp(get('base')); else if (id === 'turret' || id === 'lasertower') techTower(get('base'), get('seat'), get('weapon'), id); else if (id === 'stonetower' || id === 'cannontower') siege(get('seat'), get('weapon'), id); else if (['warrior', 'spearman', 'knight', 'musketeer', 'rifleman', 'archer', 'swordsman', 'crossbow', 'medic', 'raider', 'raider_spear', 'brigand', 'rebel'].includes(id)) soldier(id, get);
 }
-export const cannonBall = (p, c) => hard(p, () => { orb(p, shade(c, 1.2), 0, 25, 0, 25, 25, 25, 20, 14); hoop(p, shade(c, 1.6), 0, 25, 0, 25, 0.8, 1, 24); });
+export const cannonBall = (p, c) => hard(p, () => { orb(p, shade(c, 1.2), 0, 25, 0, 25, 25, 25, 48, 30); hoop(p, shade(c, 1.6), 0, 25, 0, 25, 0.5, 1, 48); for (let i = 0; i < 26; i++) { const v = 1 - 2 * (i + 0.5) / 26, a = i * 2.4, k = Math.sqrt(1 - v * v) * 24.15; orb(p, shade(c, 0.6), k * sin(a), 25 + 24.15 * v, k * cos(a), 1 + (i % 3) * 0.35, 0.8 + (i % 4) * 0.2, 1 + (i % 3) * 0.35, 8, 5); } });
 /** 盤面で1マス大に映る車両と機械兵の、上と後ろから見える細部 */
 function armor(id, g) {
   const tank = id === 'tank', tr = id !== 'armored', P = tr ? blue : coal, D = shade(P, 0.62), L = shade(P, 1.25), t = g('top'), p = g('hull'), T = tr ? white : red;

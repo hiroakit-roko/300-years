@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings } from './detail.js';
 import { bevelBox } from './fine.js';
 import { groom } from './fauna.js';
-import { robot } from './arms.js';
+import { robot, plate } from './arms.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figWrap, shifted } from './figure.js';
 import { garb, hat as fineHat, gear } from './garb.js';
 import { orb } from './season.js';
@@ -490,6 +490,7 @@ function person(part,id,v) {
     if(bend) equipment(lower,id,left,c,bend);
   }
   if(HI && bot) robot(name=>part.get(name),c);
+  if(HI && knight) plate(name=>part.get(name),c);
   return (r,data)=>{
     if(child) {
       r.head.scale.setScalar(1.26);
