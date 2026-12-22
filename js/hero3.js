@@ -4,6 +4,9 @@ import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { figCoat, figShoe, figCuff, shifted } from './figure.js';
 import { bevelBox } from './fine.js';
 import { headTriangles } from './cast.js';
+import { kindAttr } from './refine.js';
+import { carved } from './relics.js';
+import { coat as wearCoat, sling, mantle, cape, scarf, sleeve as wearSleeve, restHand, fist, waveHand, sandal, crook, watch, girdle, glow, satchel, brace, spine, bentLeg, stump, bow, as } from './herowear.js';
 
 export const HERO_STAGES = 8;
 
@@ -146,6 +149,7 @@ class Part {
       g.addGroup(this.trimStart,p.count-this.trimStart,1);
     }
     crease(g,50);
+    kindAttr(this,g);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     const {min,max}=g.boundingBox, norm=g.attributes.normal;
@@ -230,7 +234,8 @@ function pulse(t, start,end, ramp) {
 
 // 顔・髪・眼鏡・ひげは、物語の場面と同じ造形（js/cast.js）を軽くしたもの。
 function spectacles(p,era) {
-  const {pos,col}=headTriangles(era), k=33.5;
+  const {pos,col,ends}=headTriangles(era,HI ? .55:.3), k=33.5;
+  if(HI) p.kinds=[[0,ends[0],15],[ends[0],ends[1],16],[ends[1],ends[3],17]];
   for(let i=0;i<pos.length;i+=3) {
     p.positions.push(pos[i]*k,pos[i+1]*k-1.5,pos[i+2]*k+2);
     p.colors.push(col[i],col[i+1],col[i+2]);
@@ -241,15 +246,27 @@ function fieldKit(p,era,bent) {
   const {accent}=stages[era];
   if(era===0) {
     // Cross-body strap and flap with a brass latch.
+    if(HI) sling(p,p.wear,oak);
+    else {
     p.beam(oak,[-16,50,12],[-5,36,19],3,3,4,false);
     p.beam(oak,[-5,36,19],[17,5,18],3,3,4,false);
     p.beam(oak,[17,5,18],[24,8,1],3,3,4,false);
     p.beam(oak,[24,8,1],[18,12,-18],3,3,4,false);
     p.beam(oak,[-16,50,12],[-16,49,-14],3,3,4,false);
     p.beam(oak,[-16,49,-14],[13,22,-24],3,3,4,false);
+    }
+    if(HI) { satchel(p,8,16,-24); return; }
     p.profile([oak,wood,leather],8,-22,6,[[0,19,12],[17,22,13],[27,22,14],[32,19,11]]);
     p.box(oak,8,18,-34,6,19,4);
     p.box(gold,8,14,-37,8,6,2);
+  } else if(era===1 && HI) {
+    mantle(p,0x7c4c2a,true);
+    p.patch(wood,-14,-4,20,10,9);
+    for(let i=-1;i<=1;i++) p.patch(bone,-14+3*i,0,20.6,1.1,3);
+  } else if(era===2 && HI) {
+    cape(p,accent,bent?-8:-35);
+    mantle(p,accent,false);
+    p.patch(oak,13,-8,21,8,8);
   } else if(era===1) {
     p.profile(HI ? [oak,0xa66b39,0xb67943]:[oak,0xb67943],0,0,7,HI ? [[35,38,22],[44,40.5,24.5],[52.5,33,20.5],[57.5,14,13]]:[[36,31,20],[47,35,23],[55,15,14]],false);
     if(HI) for(let j=0;j<3;j++) for(let i=0;i<38;i++) {   // 毛皮の毛束。肩から裾へ三段
@@ -273,13 +290,17 @@ function fieldKit(p,era,bent) {
     if(HI) for(let i=0;i<26;i++) { const a=tau*i/26, w=1+.03*sin(i*2.6); p.beam(i%2 ? 0x1d5c60:0x3fa39a,[39.6*w*sin(a),42,24.6*w*cos(a)],[33.4*sin(a),52,20.8*cos(a)],1.1,.5,4,false); }   // ひだ
     p.diamond(gold,-9,42,HI ? 26:20,10,14);
     p.patch(oak,12,-3,21,10,10);
+  } else if(era===3 && HI) {
+    girdle(p,p.wear,accent,bent?-7:-34);
+  } else if(era===4 && HI) {
+    watch(p,p.wear);
   } else if(era===3) {
     p.profile(accent,0,0,6,[[9,24,18],[16,23,17]],false);
     p.patch(gold,0,12,16,8,5);
     p.beam(accent,[-12,14,14],[-16,bent?-7:-34,bent?22:34],5,3,4,false);
   } else if(era===4) {
-    p.face(wine,[-13,16,17],[13,16,17],[12,48,17],[-12,48,17]);
-    p.face(ink,[-10,49,18],[0,34,19],[10,49,18]);
+    if(!HI) p.face(wine,[-13,16,17],[13,16,17],[12,48,17],[-12,48,17]);
+    if(!HI) p.face(ink,[-10,49,18],[0,34,19],[10,49,18]);
     for(let y=20;y<36;y+=6) p.diamond(gold,0,y,19,2.5,2.5);
     // Loop the watch chain from the buttonhole to the waistcoat pocket.
     const point=t=>[-3*t,26-9*sin(t*PI/5),20];
@@ -289,9 +310,12 @@ function fieldKit(p,era,bent) {
     p.barrel(gold,-15,25,7,[[18,4],[21,4]],'end');
     p.diamond(bone,-15,25,21.3,5,6);
   } else if(era===5) {
-    p.patch(teal,-12,31,17,10,7);
-    p.patch(white,-12,31,17.3,7,2);
-    p.patch(ink,14,36,16.5,2,10);
+    const x=HI ? -15:-12, y=HI ? 29:31;
+    p.patch(teal,x,y,17,HI ? 8:10,HI ? 6:7);
+    p.patch(white,x,y,HI ? 18:17.3,HI ? 5.6:7,2);
+    if(!HI) p.patch(ink,14,36,16.5,2,10);
+  } else if(era===6 && HI) {
+    scarf(p,accent);
   } else if(era===6) {
     p.profile([wine,accent],0,0,7,[[42,23,20],[50,25,19],[57,16,15]],'end');
     p.profile([accent,bone,accent],-17,-18,4,
@@ -299,6 +323,13 @@ function fieldKit(p,era,bent) {
     p.beam(accent,[-11,48,16],[-21,13,14],8,6,4);
   } else {
     // Powered spine, two shoulder yokes and a luminous circuit down the back.
+    if(HI) {
+      brace(p,p.wear);
+      p.trimStart=p.positions.length/3;
+      spine(p,ice);
+      glow(p,p.wear,ice);
+      return;
+    }
     p.profile(iron,0,-16,5,[[3,10,6],[39,13,8],[51,8,6]]);
     for(const s of sides) {
       p.beam(steel,[0,37,-19],[s*24,48,-6],5,6,4,false);
@@ -320,6 +351,17 @@ function labCoat(p,era,bent) {
     return [w*sin(a),y,z+d*cos(a)];
   });
   const depth=bent?25:robe?33:30;
+  if(HI) {
+    const S=p.wear=wearCoat(p,{c:coat,accent,hem,W:robe?33:30,D:depth+(bent?0:3),Z:-hem*lean+2,torn:era<3,vest:era===4?wine:0,seed:era});
+    as(p,15,()=>p.profile(skin,0,1,5,[[51,8],[61,8]],false));
+    // Later patches follow the cloth instead of standing off as flat cards.
+    p.patch=(c,x,y,z,w,h)=>{
+      const o=.9+Math.max(0,z-16)*.22, at=(i,j)=>S.on(x+(i/5-.5)*w,y+(j/5-.5)*h,o);
+      for(let i=0;i<5;i++) for(let j=0;j<5;j++) p.face(c,at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1));
+    };
+    fieldKit(p,era,bent);
+    return;
+  }
   const edge=skirt(hem,robe?34:31,depth,-hem*lean+2);
   const waist=skirt(1,26,20,0);
   for(let i=0;i<8;i++) {
@@ -366,7 +408,10 @@ function legs(part,era,standing) {
     const hip=standing?78:0;
     thigh.profile(pants,standing?s*10:0,0,5,
       [[hip-40,7,8,kneeZ,s],[hip-14,10,10,kneeZ*.3],[hip+4,9,10]],'start');
-    if(sandals) {
+    if(sandals && HI) {
+      shin.profile([skin,pants,pants],x,z,5,[[y-29,6,6.6,-1],[y-22,7.4,8,-.6],[y-10,8,8.4],[y+3,8,9]]);
+      shifted(shin,x,y-32,z,q=>sandal(q,skin,leather));
+    } else if(sandals) {
       shin.profile([leather,skin,oak,skin,pants],x,z,5,
         [[y-42,10,16,4],[y-39,10,16,4],[y-34,9,12,2],[y-31,9,12,2],[y-23,7,8],[y+3,8,9]]);
     } else {
@@ -394,7 +439,8 @@ function support(p,era) {
     p.profile([honey,teal,honey],3,4,5,[[128,5],[131,6],[138,6],[141,5]]);
   } else {
     p.profile([ink,era===4?oak:iron,gold],0,0,5,[[0,4],[7,3],[76,4],[81,5]]);
-    p.barrel(era===4?wood:leather,0,81,6,[[-11,4],[8,5],[13,3,-4]]);
+    if(HI) crook(p,era===4?wood:leather);
+    else p.barrel(era===4?wood:leather,0,81,6,[[-11,4],[8,5],[13,3,-4]]);
   }
 }
 
@@ -409,15 +455,22 @@ function walker(part,id,era) {
     const sleeve=part(s<0?'armL':'armR',s*25,46,0,'body');
     if(s>0 && aided) {
       // Aim a pre-bent sleeve at the grip. The fist travels with the stick.
-      sleeve.profile([silver,coat,coat,coat],0,0,5,
+      if(HI) wearSleeve(sleeve,coat,[[-52,7.4,-2,1.4],[-31,8.4,-10,6],[-10,9.9,-5,3],[-1,8.8]]);
+      else sleeve.profile([silver,coat,coat,coat],0,0,5,
         [[-56,7],[-50,9,9,-3,2],[-31,8,8,-12,7],[-10,10,10,-5,3],[6,8]],'end');
       const stick=part('stick');
       support(stick,era);
       const h=gripHeight;
-      stick.profile(skin,0,0,5,[[h-7,6],[h,9],[h+7,6]]);
-      stick.beam(skin,[-4,h,4],[-6,h+6,5],3,2);
+      if(HI) shifted(stick,0,h,0,q=>fist(q,skin,1,1.05));
+      else {
+        stick.profile(skin,0,0,5,[[h-7,6],[h,9],[h+7,6]]);
+        stick.beam(skin,[-4,h,4],[-6,h+6,5],3,2);
+      }
     } else {
-      sleeve.profile([skin,skin,silver,coat,coat,coat],0,0,5,
+      if(HI) {
+        wearSleeve(sleeve,coat,[[-50,7,8],[-42,8,4.6],[-31,8.6,1.2],[-10,9.8],[-1,8.8,0,-s*1.8]]);
+        restHand(sleeve,skin,-s,-52,8.6);
+      } else sleeve.profile([skin,skin,silver,coat,coat,coat],0,0,5,
         [[-66,4,5,12],[-60,7,9,10],[-54,6,6,8],[-47,10,10,5],[-31,8],[-9,10],[6,8,8,0,-s*3]]);
     }
   }
@@ -500,6 +553,7 @@ function portrait(p,era) {
 }
 
 function tablet(p) {
+  if(HI) { p.hard=true; as(p,14,()=>carved({hard:true,face:(c,q)=>{ for(let i=2;i<q.length;i++) p.face(c,q[0],q[i-1],q[i]); }},ink,0xb5a593)); p.hard=false; return; }
   const outline = [[-42,48],[-40,83],[-31,89],[33,88],[42,82],[41,43],[25,36],[-31,38]];
   const ring = (y,k) => outline.map(([x,z]) => [x*k,y,64+(z-64)*k]);
   p.loft(0xb5a593,[ring(0,.94),ring(13,1),ring(18,.9)],'end');
@@ -530,6 +584,7 @@ function tablet(p) {
 
 // Flared loops and notched ends, with the knot anchored in his hand.
 function ribbon(p) {
+  if(HI) { bow(p); return; }
   for (const s of sides) {
     const loop = (x,y,z) => [s*x,y,z];
     const a = loop(1,2,1), b = loop(16,10,2), c = loop(19,-3,1);
@@ -557,13 +612,19 @@ function bentLegs(p,photo,hip,z,era) {
     const raised=photo||s<0;
     const knee=photo?[s*24,49,29]:raised?[-21,43,23]:[18,10,1];
     const ankle=photo?[s*19,10,51]:raised?[-23,10,24]:[18,10,-32];
+    if(HI) {
+      const kneel=!photo && !raised;
+      bentLeg(p,era<3?navy:iron,[s*11,hip-2,z],knee,kneel?[18,17,-31]:ankle,kneel,era===1?skin:0);
+      continue;
+    }
     p.beam(navy,[s*11,hip,z],knee,12,10,5,false);
     p.beam(iron,knee,ankle,10,8,5,false);
     if(era===1) {
       p.profile([leather,skin,oak],ankle[0],ankle[2],5,[[0,10,16,4],[3,10,16,4],[9,9,12,2],[13,9,12,2]]);
     } else p.barrel(leather,ankle[0],11,6,[[ankle[2]-8,7,10],[ankle[2]+3,9,11],[ankle[2]+16,8,7,-3]]);
   }
-  if(photo) {
+  if(photo && HI) stump(p,-3,37);
+  else if(photo) {
     // A low stump supports his weight, leaving the soles on the ground.
     p.profile([oak,wood,honey],0,-3,6,[[0,27,23],[6,24,21],[37,21,19],[40,22,20]]);
   }
@@ -621,6 +682,7 @@ function writingTool(p,era) {
 }
 
 function palm(p,s,open) {
+  if(HI) { if(open) waveHand(p,skin,s); else fist(p,skin,s,.95); return; }
   p.profile(skin,0,0,5,[[-7,5],[-1,7,6],[open?14:6,open?6:5,4]]);
   p.beam(skin,[-s*3,2,3],[-s*7,6,5],3,2,3);
   if(open) for(let i=-1;i<=1;i++) p.beam(skin,[3*i,10,0],[4*i,20-Math.abs(i)*2,0],2.1,1.6);
@@ -657,9 +719,11 @@ function researcher(part,id,era) {
   for(const s of sides) {
     const side=s<0?'L':'R', name=s<0?'off':'grip';
     const upper=part('arm'+side,24*s,46,0,'body');
-    upper.profile(coat,0,0,5,[[-36,7],[-10,11],[6,7]],'end');
+    if(HI) wearSleeve(upper,coat,[[-33,8.5],[-22,9.2],[-10,9.8],[-1,8.8]],0);
+    else upper.profile(coat,0,0,5,[[-36,7],[-10,11],[6,7]],'end');
     const lower=part('wrist'+side,0,0,0,'body');
-    lower.profile([silver,coat,coat],0,0,5,[[-29,7],[-23,8],[-11,9],[3,7]],'end');
+    if(HI) wearSleeve(lower,coat,[[-27,7.2],[-12,8.4],[1,8.2]]);
+    else lower.profile([silver,coat,coat],0,0,5,[[-29,7],[-23,8],[-11,9],[3,7]],'end');
     if(photo) continue;
     const hand=part(name,0,0,0,'body');
     palm(hand,s,id==='hero_wave'&&s>0);
@@ -671,7 +735,7 @@ function researcher(part,id,era) {
       writingTool(hand,era);
       hand.place(first,-7,-11,2);
     } else if(sketch && s>0) {
-      hand.beam(ink,[-5,-21,17],[3,11,-9],2,3);
+      hand.beam(ink,[-5,-21,17],[3,11,-9],1.4,3,HI ? 9:4);
     } else if(id==='hero_wave' && s<0) {
       ribbon(hand);
       hand.place(first,0,-5,5);
@@ -719,7 +783,7 @@ function researcher(part,id,era) {
         r.body.rotation.x=lean+.014*breath;
         r.head.rotation.set(-.16+.035*sin(.81*t)-lean,.29*sin(.58*t),-.05*wave);
         off.set(-34,-6,31);
-        grip.set(12+24*wave+10*sway,77+2*wave,23);
+        grip.set(16+20*wave+10*sway,86-7*wave,24);
         r.grip.rotation.z=1.47*(1-wave)-.4*sway;
         const breeze=sin(t*2.2)+.4*sin(t*3.7);
         r.off.rotation.set(-.27+.17*breeze,-.35+.17*sin(t*1.9),.14+.19*breeze);

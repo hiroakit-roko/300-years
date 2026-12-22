@@ -349,8 +349,8 @@ export function createPerson(who, opt = {}) {
 }
 
 /** 盤面の小さな主人公のための、軽い頭。{pos:[x,y,z...], col:[r,g,b...]} を三角形で返す（あごの下 0〜頭頂 1） */
-export function headTriangles(era) {
-  const L = LOOKS.wataru, A = AGES[era], out = { pos: [], col: [] }, q = 0.3, put = (S) => { for (const i of S.i) { out.pos.push(S.p[i * 3], S.p[i * 3 + 1] + 0.46, S.p[i * 3 + 2]); out.col.push(S.c[i * 3], S.c[i * 3 + 1], S.c[i * 3 + 2]); } };
+export function headTriangles(era, q = 0.3) {
+  const L = LOOKS.wataru, A = AGES[era], out = { pos: [], col: [], ends: [] }, put = (S) => { for (const i of S.i) { out.pos.push(S.p[i * 3], S.p[i * 3 + 1] + 0.46, S.p[i * 3 + 2]); out.col.push(S.c[i * 3], S.c[i * 3 + 1], S.c[i * 3 + 2]); } out.ends.push(out.pos.length / 3); };
   const S = skinShape(L, q, A.age), surf = surface(L, A.age); earShape(S, L, A.age); put(S);
   const h = new Shape(); wataruHair(h, L, era, q); put(h); put(glassesShape(L, surf, q));
   const f = new Shape(), R = L.eyeR, z = surf(L.eyeX, L.eyeY) + 0.036; for (const s of [-1, 1]) { const x = s * L.eyeX; f.ball(x, L.eyeY, z - 0.034, R * 1.05, R * 0.95, R * 0.62, '#fbf7f2', 10, 6); f.ball(x, L.eyeY, z, R * 0.52, R * 0.58, R * 0.34, '#2b1c14', 8, 5); f.ball(x + 0.022, L.eyeY + 0.03, z + 0.024, 0.014, 0.014, 0.012, '#ffffff', 5, 4); const Y = L.eyeY + 0.135, pt = (a, d) => V(s * (L.eyeX + a), Y + d, surf(s * (L.eyeX + a), Y + d) + 0.014); f.tube([pt(-0.09, 0), pt(0, 0.018), pt(0.11, -0.022)], 0.022, 0.014, new THREE.Color(A.hair).multiplyScalar(0.8), 5, V(0, 0, 1), 4); }

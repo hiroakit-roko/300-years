@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, shade, rope } from './fine.js';
 import { figHead, figHair, figHand, figShoe } from './figure.js';
+import { kindAttr } from './refine.js';
+import { bentLeg } from './herowear.js';
 import { createActor2 } from './life2.js';
 import { hide, cowSpots, wingBase, birdHead } from './kit.js';
 import { dress, tyre, cartWheel, strakes, dense, glide, foil } from './livery.js';
@@ -110,6 +112,7 @@ class Part {
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
     crease(g,50);
+    kindAttr(this,g);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     const {min,max}=g.boundingBox, norm=g.attributes.normal;
@@ -640,7 +643,12 @@ function paddler(part,b,c,v) {
   b.box(honey,0,24,-30,68,7,32);
   b.profile([navy,c,c,c],0,-31,7,[[25,16,14],[38,17,14],[54,16,13,1],[72,23,14,6],[80,10,9,9]]);
   for(const s of sides) {
-    if(HI) { const h0=b.hard; b.hard=true; rope(b,navy,[[s*8,32,-34],[s*11,34,-18],[s*13.4,35,-2],[s*14,33,8],[s*13.8,27.5,14],[s*13.6,23.4,17.1],[s*13.6,22.6,17.7],[s*13.6,22.4,17.9]],t=>t>.98?6.4:t>.8?8.7:11-3.2*t,20); rope(b,leather,[[s*13.8,28,13.6],[s*13.6,20,19.6],[s*13,10,27]],t=>7.4-1.2*t,16); b.hard=h0; }
+    if(HI) {   // 腰・ひざ・足首をつないだ脚と、底まで詰まった靴
+      const h=new Part(), k=.82, at=(x,y,z)=>[x/k,(y-14)/k,(z-28)/k], n0=b.positions.length/3;
+      bentLeg(h,navy,at(s*8,34,-33),at(s*14.5,37,4),at(s*13.5,16.5,24),false,0);
+      for(let i=0;i<h.positions.length;i+=3) { h.positions[i]*=k; h.positions[i+1]=h.positions[i+1]*k+14; h.positions[i+2]=h.positions[i+2]*k+28; }
+      b.positions.push(...h.positions); b.colors.push(...h.colors); (b.kinds||=[]).push(...h.kinds.map(([i,j,t])=>[i+n0,j+n0,t]));
+    }
     else {
     b.beam(navy,[s*10,32,-28],[s*14,33,9],11,9,5);
     b.beam(leather,[s*14,33,9],[s*13,10,27],8,6,5);
@@ -648,12 +656,7 @@ function paddler(part,b,c,v) {
   }
   const skin=skins[v];
   if(HI) {
-    for(const s of sides) {   // 靴
-      const h=new Part();
-      h.profile(leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); h.hard=true; figShoe(h,leather);
-      for(let i=0;i<h.positions.length;i+=3) { h.positions[i]=h.positions[i]*.82+s*13; h.positions[i+1]=h.positions[i+1]*.82+14; h.positions[i+2]=h.positions[i+2]*.82+28; }
-      b.positions.push(...h.positions); b.colors.push(...h.colors);
-    }   // 町の人と同じ作りの顔・髪・えり・帯
+    // 町の人と同じ作りの顔・髪・えり・帯
     const h=new Part(); h.hard=true;
     figHead(h,skin,oak); figHair(h,leather,{hat:true,seed:v});
     for(let i=0;i<h.positions.length;i+=3) { h.positions[i+1]+=75; h.positions[i+2]-=20; }
@@ -663,7 +666,12 @@ function paddler(part,b,c,v) {
     rope(b,shade(c,.8),Array.from({length:25},(_,i)=>{ const a=i/24*tau; return [9.6*sin(a),78,-22.5+9.4*cos(a)]; }),2,8);
     b.hard=h0;
   } else b.profile([skin,skin,skin,leather],0,-20,7,[[75,7],[83,8,9,3],[89,12,12,4],[102,13,13,3],[112,7,8]]);
-  b.profile([oak,honey,oak],0,-18,9,[[99,19,20],[102,19,20],[110,15],[116,8]]);
+  if(HI) {   // 編んだ麦わら帽。髪の上まで深くかぶる
+    const h0=b.hard, S=[[92.5,19.6,20.4],[93.4,21,21.8],[94.6,20.6,21.4],[96,16.6,17.4],[101,15.6,16.4],[106,13.6,14.4],[109.4,9.4,10],[110.6,4,4.2]]; b.hard=true;
+    b.profile(k=>shade(honey,.92+.1*(k%2)),0,-18.5,30,S,'end');
+    for(const [y,w,d] of [[95.2,20.7,21.5],[98,16.6,17.4],[100,16.2,17],[103.4,15.3,16],[106.6,13.6,14.2],[109,10.2,10.8]]) rope(b,y===98||y===100?0x892338:shade(honey,.8),Array.from({length:37},(_,i)=>{ const a=i/36*tau; return [w*sin(a),y,-18.5+d*cos(a)]; }),y===98||y===100?1.2:.5,6);
+    b.hard=h0;
+  } else b.profile([oak,honey,oak],0,-18,9,[[99,19,20],[102,19,20],[110,15],[116,8]]);
   if(!HI) { for(const s of sides) b.patch(ink,s*5,94,-4,3,3); b.beam(skin,[0,94,-6],[0,91,-1],3,0,4); }
   // Pivot at shoulder height. Both hands and the shaft travel together.
   const a=part('paddle',0,69,-24);

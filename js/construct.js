@@ -455,7 +455,7 @@ function primitive(part) {
     const edge = ring(0,y,-80,r,20), lip = ring(0,y+22,-80,r+2,20);
     const ridge = ring(0,y+119,-80,r-94,20);
     edge.forEach((v,i) => { v[1] += 7*sin(i*4); });
-    if (HI) { roof.loft(0x8a5626,[ring(0,y+6,-80,r-6,20),ring(0,y+113,-80,r-100,20)]); thatch(roof,0,-80,y+4,r,y+124,r-92,j); continue; }
+    if (HI) { roof.loft(0x8a5626,[ring(0,y+6,-80,r-6,20),ring(0,y+113,-80,(j<2?r-129:r-95)-3,20)]); thatch(roof,0,-80,y+4,r,y+124,j<2?r-129:r-95,j); continue; }
     for (let i=0; i<20; i++) {
       const k=(i+1)%20;
       roof.face(0x9d5c27,[edge[i],edge[k],lip[k],lip[i]]);

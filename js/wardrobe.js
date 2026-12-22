@@ -226,7 +226,7 @@ export function* humanSteps(who, o = {}) {
     fo.quaternion.setFromUnitVectors(dn, fv.applyQuaternion(q2.copy(up.quaternion).invert()).normalize()); if (H) ha.quaternion.copy(q2.copy(up.quaternion).multiply(fo.quaternion).invert()).multiply(cq).multiply(H); else if (ori) ha.rotation.set(...ori); };
   /** 手首は約50度から渋くなり、70度で止まる。棒を握った手は棒のまわりに回して前腕へそろえ、置いた手は手のひらの位置を保って向きを戻す */
   const W0 = 0.87, W1 = 1.22, soft = (b) => b <= W0 ? b : W0 + (W1 - W0) * (1 - Math.exp(-(b - W0) / (W1 - W0))), qw = new THREE.Quaternion(), reach = (side, target, pole, ori) => {
-    solve(side, target, pole, ori); if (!ori || Array.isArray(ori)) return;
+    solve(side, target, pole, ori); if (!ori || Array.isArray(ori) || ori.raw) return;   /* raw：向きは呼ぶ側で整えてある */
     for (let i = 0; i < 4; i++) { const f = ori.f.clone(); if (ori.a) f.addScaledVector(ori.a, -f.dot(ori.a) / ori.a.lengthSq()); f.normalize(); const D = fd.clone(), D0 = fd.clone(); let ax, b, g;
       if (ori.a) { ax = ori.a.clone().normalize(); D.addScaledVector(ax, -D.dot(ax)); if (D.lengthSq() < 0.02) return; D.normalize(); b = f.angleTo(D); g = b <= 0.5 ? b : 0.5 + 0.3 * (1 - Math.exp(-(b - 0.5) / 0.3)); const s = Math.sign(ax.dot(f.clone().cross(D))) || 1; ax.multiplyScalar(s); }
       else { b = f.angleTo(D); g = soft(b); ax = f.clone().cross(D); if (ax.lengthSq() < 1e-6) return; ax.normalize(); }
