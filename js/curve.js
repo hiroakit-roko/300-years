@@ -31,7 +31,7 @@ export function curve(g, deg = 48, tol = 0.75, passes = 3) {
   }
   if (changed) names.forEach((k, q) => g.setAttribute(k, new src[k].constructor(A[q], size[q], src[k].normalized))); return g;
 }
-function mix(a, i, j, b, o) { const x = a[i * 3] + a[j * 3], y = a[i * 3 + 1] + a[j * 3 + 1], z = a[i * 3 + 2] + a[j * 3 + 2], l = hypot(x, y, z) || 1; b[o * 3] = x / l; b[o * 3 + 1] = y / l; b[o * 3 + 2] = z / l; }
+function mix(a, i, j, b, o) { const x = a[i * 3] + a[j * 3], y = a[i * 3 + 1] + a[j * 3 + 1], z = a[i * 3 + 2] + a[j * 3 + 2], l = (hypot(x, y, z) || 1) * 2 / ((hypot(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]) + hypot(a[j * 3], a[j * 3 + 1], a[j * 3 + 2])) || 2); b[o * 3] = x / l; b[o * 3 + 1] = y / l; b[o * 3 + 2] = z / l; }
 /** 大きな面ほど重く数えた法線。広い板のふちの面取りで、板まで膨らむのを防ぐ */
 function weigh(P, n, id, V, lim) {
   const F = new Float32Array(n), S = new Float32Array(n / 3), W = new Float32Array(n * 3), head = new Int32Array(V).fill(-1), next = new Int32Array(n);

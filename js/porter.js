@@ -149,7 +149,7 @@ function legs(part,pants,boots,trim,long=false,stagger=7) {
     const shin=part(name+'Knee',s,-36,kneeZ,name);
     shin.profile([boots,boots,trim],0,0,5,
       [[-42,10,16,4],[-35,9,13,2],[-29,7,8,-2],[3,8,9]]);
-    if(HI && !long) orb(shin,pants,0,1,0,boots===oak?8.5:7.8,7,boots===oak?9.2:8.7,16,9);
+    if(HI && !long) boots===iron ? (orb(shin,pants,0,2.4,0,7.7,6.6,8.4,20,11),rope(shin,steel,Array.from({length:25},(_,i)=>{ const a=i*tau/24; return [8.3*sin(a),1.6,9.1*cos(a)]; }),1.9,8)) : orb(shin,pants,0,1,0,boots===oak?8.5:7.8,7,boots===oak?9.2:8.7,16,9);
     if(boots===leather) shifted(shin,0,-32,0,q=>figShoe(q,boots)); else if(boots===oak) shifted(shin,0,-32,0,q=>figWrap(q,boots)); else if(HI) { for(const y of [-37,-27,-13]) rope(shin,y<-30?cyan:steel,Array.from({length:21},(_,i)=>{ const a=i*tau/20, r=y<-30?9.5:y<-20?7.5:7.8; return [r*sin(a),y,(y<-30?13.6:8.1)*cos(a)+(y<-30?2.4:y<-20?-1.6:-.8)]; }),.95,6); }
   }
 }
@@ -454,7 +454,13 @@ function chassis(p,barrow,era) {
   for(const s of sides) {
     p.beam(early?wood:iron,[s*25,39,-67],[s*25,-6,-31],5,5,4,'start');
     if(hover) {
-      p.profile([navy,cyan,navy],s*35,0,4,[[-26,10,40],[-11,20,55],[-5,20,55],[-2,13,47]]);
+      if(HI) {   // 角の丸い浮き船体。帯の光と、上面の冷却口
+        const n=56, at=(y,w,d)=>Array.from({length:n},(_,i)=>{ const a=tau*i/n, u=sin(a), v=cos(a); return [s*35+w*.8*Math.sign(u)*Math.abs(u)**.62,y,d*.8*Math.sign(v)*Math.abs(v)**.62]; });
+        const h=p.hard; p.hard=true;
+        p.loft([ink,shade(navy,.7),shade(navy,.9),navy,cyan,cyan,navy,shade(navy,1.25),shade(navy,1.1)],[at(-27,5,32),at(-26,10,40),at(-22,15,48),at(-15,18.8,53.4),at(-10.6,20,55),at(-8,20.6,55.8),at(-5.4,20,55),at(-3.2,17.6,52.4),at(-1.6,13.6,47.6),at(-1.4,11,45)]);
+        for(let i=0;i<4;i++) p.box(ink,s*46,-3.1,-18+i*5,6,2.4,1.8);
+        p.hard=h;
+      } else p.profile([navy,cyan,navy],s*35,0,4,[[-26,10,40],[-11,20,55],[-5,20,55],[-2,13,47]]);
     } else if(barrow) {
       p.beam(iron,[s*11,-6,20],[s*11,radius-deckY,forkZ],5);
       p.box(steel,s*35,10,0,5,26,82,0,0,-s*.21);
@@ -520,8 +526,8 @@ function freight(p,kind,era) {
       for(const s of sides) {
         const x=s*16,z=s*13,h=s<0?49:59;
         if(HI) {   // 口をしぼった麻袋：ふくらみ、縫い目、ひだ、結び縄
-          const c=s<0?0xc99a55:0xe2cd9e, n=30, at=(y,w,d,f=0)=>Array.from({length:n},(_,i)=>{ const a=tau*i/n, k=1+f*(i%2?.16:-.1)+.02*sin(a*3+y*.2+s); return [x+w*k*sin(a),y+(f>1?1.6*sin(i*2.3):0),z+d*k*cos(a)]; });
-          p.hard=true; p.loft((k,i)=>shade(c,.86+.2*hash(i>>1,k+s)),[at(0,14,18),at(3,19,24),at(12,22.5,28),at(24,22,27),at(h-16,16.5,20),at(h-8,9.5,11,.5),at(h-4,6,6.8,1),at(h,8.6,9.6,1.2),at(h+5,11.5,12.5,1.5),at(h+4.4,9.6,10.6,1.5),at(h-1,4,4.6,.8)],false); p.hard=false;
+          const c=s<0?0xc99a55:0xe2cd9e, n=60, at=(y,w,d,f=0)=>Array.from({length:n},(_,i)=>{ const a=tau*i/n, k=1+f*(.03+.13*cos(a*15))+.02*sin(a*3+y*.2+s); return [x+w*k*sin(a),y+(f>1?1.5*sin(a*7+s):0),z+d*k*cos(a)]; });
+          p.hard=true; p.loft((k,i)=>shade(c,k>10?.42-.1*(k-11):.92+.1*hash(i>>2,k+s)),[at(0,14,18),at(3,19,24),at(12,22.5,28),at(24,22,27),at(h-16,16.5,20),at(h-8,9.5,11,.5),at(h-4,6,6.8,1),at(h,8.6,9.6,1.2),at(h+5,11.5,12.5,1.5),at(h+4.4,9.6,10.6,1.5),at(h-1,4,4.6,.8),at(h-5,2.6,3,.4),at(h-6,.1,.1)],false); p.hard=false;
           for(let k=0;k<3;k++) rope(p,k%2?0x7a5228:0x9a6a38,Array.from({length:21},(_,i)=>{ const a=tau*i/20; return [x+6.9*sin(a),h-6.2+k*1.9+.5*sin(a*2),z+7.7*cos(a)]; }),1.15,5);
           for(const e of sides) rope(p,0x9a6a38,[[x+e*1.5,h-4,z+8],[x+e*5,h-9,z+11.5],[x+e*6.5,h-17,z+15]],.9,5);
           for(let i=0;i<9;i++) rope(p,shade(c,.62),[[x+20.6*s,6+i*3.2,z-2],[x+21.8*s,7.5+i*3.2,z+2.4]],.6,4);
@@ -551,10 +557,13 @@ function freight(p,kind,era) {
   } else {
     p.box(violet,0,22,-19,63,44,38);
     p.box(gold,0,23,-19,7,45,40);
-    if(HI) { for(const e of sides) for(const g of sides) p.box(bronze,e*29.6,g<0?4:40,-1,6,7,4); p.box(white,-17,24,.6,15,10,1); for(let i=0;i<3;i++) p.box(ink,-17,27-i*3,1.2,10,1,.5); p.hard=true;
-      const at=(y,r)=>Array.from({length:36},(_,i)=>{ const a=tau*i/36, q=r-(i%3?0:.7); return [q*sin(a),y,20+q*cos(a)]; });   // 樽：ふくらんだ板と、鉄のたが
-      p.loft((k,i)=>shade([wood,0xb06a3a,0x8c4c2a,0xa35c32][Math.floor(i/3)%4],.94+.1*hash(Math.floor(i/3))),[at(0,17.4),at(8,20),at(16,21.6),at(25,22.2),at(34,21.6),at(42,20),at(49.6,17.6),at(49.6,15.6)],false); p.loft(shade(honey,.8),[at(49.4,15.8),at(46.6,15.6),at(46.6,.1)],false);
-      for(const [y,r] of [[6,19.8],[15,21.7],[35,21.8],[44,19.8]]) p.loft(iron,[at(y-1.7,r+.4),at(y-1.6,r+1.3),at(y+1.6,r+1.3),at(y+1.7,r+.4)],false);
+    if(HI) { for(const e of sides) for(const g of sides) p.box(bronze,e*29.6,g<0?4:40,-1,6,7,4); {   // 旅行箱：ふたの合わせ目、当て板、持ち手、留め金
+        const d=shade(violet,.72); p.box(d,0,34.4,-19,63.8,1.4,38.8); for(const e of sides) { p.box(d,e*31.4,18,-19,1.4,26,27); p.box(shade(violet,1.12),e*31.9,18,-19,1,21,22); p.box(bronze,e*17,34,.3,5,7,1.6); rope(p,leather,[[e*32,23,-26],[e*35.4,20.5,-24],[e*35.8,20,-19],[e*35.4,20.5,-14],[e*32,23,-12]],1.3,7); }
+        for(let i=0;i<9;i++) for(const e of sides) orb(p,gold,e*2.6,3.4+i*4.7,1.4,.7,.7,.5,7,4); rope(p,leather,[[-8,44.6,-19],[-7,49,-19],[0,50.4,-19],[7,49,-19],[8,44.6,-19]],1.6,7); }
+      p.box(white,-17,20,.6,15,10,1); for(let i=0;i<3;i++) p.box(ink,-17,23-i*3,1.2,10,1,.5); p.hard=true;
+      const at=(y,r,g=.4)=>Array.from({length:72},(_,i)=>{ const a=tau*i/72, q=r-(i%6||!g?0:g); return [q*sin(a),y,20+q*cos(a)]; });   // 樽：ふくらんだ板と、鉄のたが
+      p.loft((k,i)=>shade([wood,0xb06a3a,0x8c4c2a,0xa35c32][Math.floor(i/6)%4],.94+.1*hash(Math.floor(i/6))),[at(0,17.4),at(8,20),at(16,21.6),at(25,22.2),at(34,21.6),at(42,20),at(49.6,17.6,.25),at(49.6,15.6,0)],false); p.loft(shade(honey,.8),[at(49.6,15.6,0),at(46.6,15.4,0),at(46.6,.1,0)],false);
+      for(const [y,r] of [[6,19.8],[15,21.7],[35,21.8],[44,19.8]]) p.loft(iron,[at(y-1.7,r+.4,0),at(y-1.6,r+1.3,0),at(y+1.6,r+1.3,0),at(y+1.7,r+.4,0)],false);
       for(let i=-2;i<=2;i++) p.beam(shade(honey,i%2?.7:.9),[i*6.2,46.8,20-Math.sqrt(230-i*i*38)],[i*6.2,46.8,20+Math.sqrt(230-i*i*38)],.35,.35,4,false); p.hard=false; }
     else p.profile([wood,iron,honey,iron,wood],0,20,6,
       [[0,17],[9,21],[14,21],[37,21],[42,21],[49,17]],'end');

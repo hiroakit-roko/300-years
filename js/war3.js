@@ -424,7 +424,8 @@ function headwear(p,id,face,mark) {
 }
 
 function tricorn(p,x,y,z) {
-  p.profile(navy,x,z,7,[[y,17],[y+14,14]],'end');
+  if(HI) { const h=p.hard; p.hard=true; p.profile([gold,navy,navy,navy,navy],x,z,32,[[y,17.2],[y+3,17],[y+8,16.2],[y+12.4,13.4],[y+14.8,8],[y+15.6,.1]],false); p.hard=h; }
+  else p.profile(navy,x,z,7,[[y,17],[y+14,14]],'end');
   const tri=[[0,1],[.89,.25],[1,-.65],[0,-.67],[-1,-.65],[-.89,.25]].reverse();
   const ring=(h,r)=>(HI?closed(tri,6):tri).map(([a,b])=>[x+r*a,y+h+(HI&&r>30?4*(1-Math.hypot(a,b)):0),z+r*b]);
   p.loft([navy,gold,navy],[ring(0,20),ring(8,34),ring(10,34),ring(8,19)]);
@@ -1742,7 +1743,8 @@ function shot(part,id) {
 function flag(part,base,x,z,height,enemy) {
   const w = height*.22, h = height*.3, y = height*.79;
   base.beam(oak,[x,0,z],[x,height-12,z],10,8,6);
-  base.beam(enemy ? iron : gold,[x,height-33,z],[x,height,z],19,0,6);
+  if(HI) { const m=enemy?iron:gold; base.hard=true; base.profile([Fine.shade(m,.8),m,m,Fine.shade(m,.85),m,Fine.shade(m,1.1),m,m,m],x,z,28,[[height-36,6],[height-34,9.6],[height-31,9.6],[height-29,5.4],[height-25,5],[height-20,9],[height-14,10],[height-6,6],[height+8,2],[height+18,.1]],false); base.hard=false; }
+  else base.beam(enemy ? iron : gold,[x,height-33,z],[x,height,z],19,0,6);
   const cloth = part('cloth',x,y,z), tail = part('tail',w,0,0,'cloth');
   const color = enemy ? red : blue;
   if(HI) {
@@ -1821,7 +1823,7 @@ function prop(part,id) {
     data.animate = t => {
       r.cloth.rotation.y = .31*sin(7*t);
       r.tail.rotation.y = .59*sin(7*t-1.35);
-      r.tail.rotation.z = .075*sin(5*t);
+      r.tail.rotation.z = HI ? 0 : .075*sin(5*t);
       if (r.fire) {
         r.fire.scale.y = 1+.14*sin(18*t)+.12*cos(11*t);
         r.fire.rotation.z = .14*sin(13*t);

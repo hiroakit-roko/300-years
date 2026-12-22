@@ -177,8 +177,8 @@ function storehouse(p) {
 
   // Open-mouthed clay jars with a painted shoulder.
   for (const [x,z,h,c] of [[129,210,161,0xb7502e],[277,248,129,0xe17f46],[162,356,99,0xd15c36]]) {
-    const sections = [[0,32],[.47,48],[.62,46],[.82,23],[1,27],[1,16]];
-    p.loft([c,cream,c,c,pine],sections.map(([y,r]) => ring(x,y*h,z,r*h/100,6)),oak,null);
+    const sections = [[0,32],[.47,48],[.62,46],[.82,23],[1,27],[1,HI?20:16],...(HI?[[.94,17],[.84,18],[.7,34],[.4,40]]:[])];
+    p.loft([c,cream,c,c,pine,tone(c,.8),tone(c,.5),0x2a1c1a,0x181416],sections.map(([y,r]) => ring(x,y*h,z,r*h/100,6)),HI?0x181416:oak,null);
   }
 
   // Meat drying on a free-standing rack.

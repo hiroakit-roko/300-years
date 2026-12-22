@@ -120,6 +120,7 @@ class Part {
   }
 
   ball(c,x,y,z,w,h=w,d=w,n=6) {
+    if(HI) return Sea.orb(this,c,x,y,z,w,h,d,Math.round(Math.max(14,Math.min(48,w*.8))),Math.round(Math.max(9,Math.min(28,w*.45))));
     this.profile(c,x,z,n,[[y-h,0],[y-.62*h,.8*w,.8*d],[y,w,d],
       [y+.62*h,.8*w,.8*d],[y+h,0]]);
   }
@@ -543,7 +544,10 @@ function kite(r,v) {
     const knot=r.joint(tail,'ribbon',0,i?-49:-126);
     r.dress(knot,p=>{
       p.beam(bone,[0,0,0],[0,-50,0],3);
-      for(const s of sides) p.sheet(i%2?accent:gold,[0,-34,0],[23*s,-21,0],[23*s,-47,0]);
+      if(HI) {   // ふくらんだ蝶結び
+        const c=i%2?accent:gold; for(const s of sides) { const at=(u,v)=>[s*24*u,-34+v*12*sin(PI*Math.min(1,.12+.78*u))**.8,4.5*sin(PI*u)*(1-v*v)+1.5*v*u*s]; for(let a=0;a<8;a++) for(let b=0;b<5;b++) p.sheet(shade(c,.9+.05*b),at(a/8,b/2.5-1),at((a+1)/8,b/2.5-1),at((a+1)/8,(b+1)/2.5-1),at(a/8,(b+1)/2.5-1)); }
+        Sea.orb(p,shade(c,.8),0,-34,0,3.4,4,3.4,12,8);
+      } else for(const s of sides) p.sheet(i%2?accent:gold,[0,-34,0],[23*s,-21,0],[23*s,-47,0]);
     });
     r.motions.push(t=>knot.rotation.set(.21*sin(5*t-i),0,.47*sin(6*t-i*1.24)));
     tail=knot;
@@ -551,6 +555,12 @@ function kite(r,v) {
   r.prop('spring flowers',p=>{
     for (let i=0; i<7; i++) {
       const x = sin(i*4)*124, z = 92*cos(i*2);
+      if(HI) {   // しなった茎、筋のある葉、五弁の花
+        for(let k=0;k<3;k++) { const a=i*1.3+k*2.1, X=x+9*sin(a), Z=z+9*cos(a), H=17+5*k, tip=[X+4*sin(a),H,Z+4*cos(a)], c=k===1?gold:i%2?pink:white;
+          rope(p,green,[[x,0,z],[x+(X-x)*.6,H*.5,z+(Z-z)*.6],[tip[0],H-1,tip[2]]],t=>1.3-.4*t,6); Sea.blossom(p,c,tip,[.3*sin(a),.9,.3*cos(a)],9.5-k,k===1?0xc8641e:gold); }
+        for(let k=0;k<4;k++) { const a=i+k*tau/4, m=(t,e)=>[x+sin(a)*16*t+e*2.6*sin(PI*t)*cos(a),9*sin(PI*t*.75),z+cos(a)*16*t-e*2.6*sin(PI*t)*sin(a)]; for(let j=0;j<6;j++) for(const e of sides) p.sheet(shade(green,e>0?1.1:.9),m(j/6,0),m((j+1)/6,0),m((j+1)/6,e),m(j/6,e)); }
+        continue;
+      }
       p.beam(green,[x,1,z],[x+4,20,z],3);
       leaf(p,green,x,5,z,12,i);
       for (let j=0; j<5; j++) {
@@ -863,7 +873,10 @@ function leafpile(r,v) {
 // Winter
 function snowman(r,v) {
   r.prop('snowman',p=>{
-    p.ball(ice,0,5,-20,105,5,86,10);
+    if(HI) {   // 踏み固めた雪の土手：ふちは不ぞろいに薄く、かげは青く
+      const h=p.hard, n=72, at=(k,y)=>Array.from({length:n},(_,i)=>{ const a=tau*i/n, w=k*(1+.07*sin(a*3+1)+.045*sin(a*7+k*3)+.02*sin(a*13)); return [105*w*sin(a),y*(1+.25*sin(a*5+k*6)),-20+86*w*cos(a)]; });
+      p.hard=true; p.loft([shade(ice,1.02),0xcfe6f2,0xe4f1f7,snow,snow,snow],[at(1.02,0),at(1,1.6),at(.95,4),at(.86,6.4),at(.72,8),at(.56,11),at(.4,16)],false); p.hard=h;
+    } else p.ball(ice,0,5,-20,105,5,86,10);
     p.ball(snow,0,54,-25,65,54,60,10);
     p.ball(snow,0,139,-25,48,46,46,10);
     if(HI) {   // 首に二重に巻いた毛糸のえり巻き

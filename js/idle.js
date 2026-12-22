@@ -6,6 +6,7 @@ import { bevelBox, rope, shade } from './fine.js';
 import { orb } from './season.js';
 import { boulder } from './relics.js';
 import { hat as fineHat, straw, helmet } from './garb.js';
+import { torso, sash } from './revel.js';
 import { figFace, figHead, figHair, figBeard, figHand, figLimb, figShoe, figCoat, figCuff, figStrip, figWrap, figFringe, shifted } from './figure.js';
 
 export const IDLE_KINDS = ['sit', 'lean', 'squat'];
@@ -167,10 +168,11 @@ function head(p,era,skin,hair) {
   }
 }
 
-function clothes(p,era,skin,pants) {
+function clothes(p,era,skin,pants,kind) {
   const shirt=shirts[era], belt=era===7?iron:leather;
-  p.profile([era<3?shirt:pants,belt,shirt,shirt],6,
-    [[-10,24,19],[9,20,16],[15,20,16],[47,27,17],[54,12,10]]);
+  const low=HI && kind==='squat', hips=era<3?shirt:pants;   // しゃがむ人は、お尻まで丸くつなぐ
+  p.profile([...(low?[hips,hips,hips,hips]:[]),hips,belt,shirt,shirt],6,
+    [...(low?[[-21,3,3],[-19.6,11,9],[-15.6,18,14.4],[-9,21.2,17]]:[[-10,24,19]]).slice(0),...(low?[[0,21,16.8]]:[]),[9,20,16],[15,20,16],[47,27,17],[54,12,10]]);
   p.profile(era===7?iron:skin,4,[[50,10],[61,10,10,4]],false);
   if(!era && HI) {
     figFringe(p,0x8a5632,-9,24,19,8,38); figFringe(p,0x7d5634,41,25.5,18.5,8,34); figFringe(p,honey,50,23.5,16,10,36);
@@ -179,7 +181,12 @@ function clothes(p,era,skin,pants) {
     figStrip(p,bone,[[-17,50],[-4,33],[11,17],[14,1]],10,2.6); figStrip(p,0xb4483b,[[-17,50],[-4,33],[11,17],[14,1]],2.2,3.3); p.hard=true; orb(p,gold,-11,43,20.6,5,5,2.4,16,8); p.hard=false;
   } else if(era>1 && era<7 && HI) {
     const bib=era<4?0x93502d:navy; figStrip(p,bib,[[0,36],[0,0]],[23,29],2.3); figStrip(p,shade(bib,1.25),[[0,14],[0,4]],15,3);
-    for(const s of sides) { figStrip(p,bone,[[s*16,52],[s*13,42],[s*10,33]],4.2,2.9); shifted(p,s*10,34,20.8,q=>orb(q,gold,0,0,0,2,2,1.2,10,6)); const z=-17.5-s*.4; p.face(bib,[s*14-3,47,z],[s*14+3,47,z],[-s*10+3,14,z],[-s*10-3,14,z]); }
+    for(const s of sides) { figStrip(p,bone,[[s*16,52],[s*13,42],[s*10,33]],4.2,2.9); shifted(p,s*10,34,20.8,q=>orb(q,gold,0,0,0,2,2,1.2,10,6)); }
+    {   // 背中で交わる肩ひも。背中の丸みに沿わせ、交点に革の当て
+      const S=torso(p,[p.joints.at(-1).start*3,p.positions.length]);
+      for(const s of sides) sash(p,S,shade(bib,s>0?1:.9),[[s*15,51.5],[s*13,46],[0,29],[-s*9.5,14]],2.6,{back:true,lift:s>0?1.7:1.1,n:18});
+      sash(p,S,shade(bib,.72),[[0,33],[0,25]],4,{back:true,lift:2.3,n:4});
+    }
   } else if(!era) {
     for(let i=-2;i<=2;i++) {
       const x=i*9,z=16-Math.abs(i)*2;
@@ -246,7 +253,7 @@ function tool(p,era) {
   if(HI) {
     p.hard=true; const R=(c,q,r,n=12)=>rope(p,c,q,r,n);
     if(era<2) {   // 石斧：割り込んだ柄に、磨いた石を革ひもで縛る
-      R(wood,[[-48,4,-12],[-55,4.6,20],[-61,5,54]],t=>3.4+.7*t); boulder({ face:(c,q)=>p.face(c,...q), get positions() { return p.positions; } },0x7d8794,-60,8,46,17,8,0xa9b3bd,3);
+      R(wood,[[-48,4,-12],[-55,4.6,20],[-61,5,54]],t=>3.4+.7*t); orb(p,oak,-48,4,-12,3.4,3.4,2.2,12,7); boulder({ face:(c,q)=>p.face(c,...q), get positions() { return p.positions; } },0x7d8794,-60,8,46,17,8,0xa9b3bd,3);
       for(let k=0;k<4;k++) R(k%2?0xb98d56:0xd8b27a,Array.from({length:17},(_,i)=>{ const a=i*PI/8; return [-60+(k-1.5)*3+1.5*sin(a),8+9.4*sin(a),46+(k-1.5)*1.4+16.5*cos(a)*.72]; }),1,5);
     } else if(era<5) {   // つるはし：しなった刃先と、木の柄
       R(honey,[[-46,4,-22],[-55,4,15],[-64,5,51]],t=>3.1+.9*t); R(oak,[[-46,4,-22],[-49.5,4,-8]],3.6); orb(p,honey,-46,4,-22,4,4,4,12,8);
@@ -303,7 +310,7 @@ function build(kind,era) {
   }
 
   p.joint('body','root',0,hip,back);
-  clothes(p,era,skin,pants);
+  clothes(p,era,skin,pants,kind);
   if(era && era<7) figCoat(p,shirts[era],{sit:true,lap:sit,seed:era,open:era>=3,hem:-10.6,w:23.4,d:18.4});
   p.joint('head','body',0,56,lean?3:6);
   head(p,era,skin,hairs[v]);
@@ -322,11 +329,20 @@ function build(kind,era) {
       forearm([s*23,y,z],[-s*19,s<0?26:38,s<0?17:22]);
     }
   } else {
+    // 半そでは、ひじの上でまくった袖口にして、中から腕を出す
+    const upper=()=>{
+      if(!HI) return p.profile(sleeve,5,[[-4,8],[30,11],[35,7]]);
+      if(!era) return p.profile(sleeve,5,[[-4.6,.1],[-4,2.6],[-1.8,5.2],[0,6.6],[5,6.65],[17,7.8],[25,7.9],[32,8.5],[37,6.4],[39.5,3]]);
+      if(era>=4) return p.profile(sleeve,5,[[-7,2.6],[-5,5.4],[0,7],[14,7.8],[28,9],[35,7.4],[39.5,3.2]]);
+      p.hard=true; const T=(c,q)=>p.profile(c,28,q,false);
+      T(skin,[[-7,.1],[-6.4,3],[-4,5.6],[0,6.9],[6,7.1],[14,7]]);
+      T([shade(sleeve,.45),shade(sleeve,.8),shade(sleeve,1.1),shade(sleeve,1.1),shade(sleeve,.7),sleeve,sleeve,sleeve,sleeve,sleeve],[[12,7],[8.6,7.6],[8,8.4],[8.6,9.2],[12.4,9.2],[13,8.5],[20,8.6],[28,9],[34,7.8],[38,5],[39.5,.1]]); p.hard=false;
+    };
     // Fixed elbow pivots. The upper arms follow the breathing shoulders.
     p.joint('armL','root',...(sit?[-23,55,29]:[-37,39,6]));
-    p.profile(sleeve,5,HI?(era?[[-7,2.6],[-5,5.4],[0,7],[14,7.8],[28,9],[35,7.4],[39.5,3.2]]:[[-3.4,2],[-1.6,5],[0,6.6],[5,6.65],[17,7.8],[25,7.9],[32,8.5],[37,6.4],[39.5,3]]):[[-4,8],[30,11],[35,7]]);
+    upper();
     p.joint('armR','root',...(sit?[21,55,29]:[40,36,31]));
-    p.profile(sleeve,5,HI?(era?[[-7,2.6],[-5,5.4],[0,7],[14,7.8],[28,9],[35,7.4],[39.5,3.2]]:[[-3.4,2],[-1.6,5],[0,6.6],[5,6.65],[17,7.8],[25,7.9],[32,8.5],[37,6.4],[39.5,3]]):[[-4,8],[30,11],[35,7]]);
+    upper();
     p.joint('rest');
     if(sit) {
       forearm([-23,55,29],[-8,35,52]);

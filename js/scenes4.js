@@ -699,6 +699,14 @@ function seated(r,name,x,z,yaw,i,height,options) {
 }
 
 function coffee(p,x,y,z) {
+  if(HI) {   // 受け皿、薄い縁のカップ、持ち手、泡の輪、さじ
+    const h=p.hard; p.hard=true; const L=(c,q)=>p.profile(c,x,z,30,q,false);
+    L([0xe9e2d2,white,0xf4ecdc,white],[[y,6],[y+.6,8],[y+2.2,13.4],[y+2.8,13.3],[y+1.6,.1]]);
+    L([0xe9e2d2,white,white,white,white,0xcdbfa8],[[y+1.6,5],[y+3,6.4],[y+8,9.6],[y+14,10.8],[y+14.6,10.4],[y+14,9.9],[y+12.4,9.6]]);
+    L([0x8a5a34,0x5a3119,0x6b3d20],[[y+12.3,9.7],[y+12.6,8.4],[y+12.4,4],[y+12.4,.1]]);
+    rope(p,white,[[x+9.6,y+12,z],[x+14.6,y+12.4,z],[x+15,y+8,z],[x+8.6,y+5.4,z]],1.1,8);
+    rope(p,silver,[[x-6,y+3,z+10.6],[x+3,y+3,z+11.2]],.55,6); orb(p,silver,x+4.6,y+3.1,z+11.3,2.1,.6,1.4,10,6); p.hard=h; return;
+  }
   p.profile([white,white,oak],x,z,6,[[y,7],[y+14,11],[y+14,8],[y+12,8]],'end');
 }
 
@@ -939,9 +947,45 @@ function smithy(r,v) {
   }
 }
 
+// 空気圧縮機：点検扉・よろい窓・配管・はずみ車・圧力計・警告灯のかご
+function compressor(p,paint) {
+  const h0=p.hard; p.hard=true; const bolt=(x,y,z,r=1.8,c=silver)=>orb(p,c,x,y,z,r,r,r,10,6), dk=shade(paint,.72), lt=shade(paint,1.12), L=(c,x,z,q,n=36)=>p.profile(c,x,z,n,q,false);
+  p.box(iron,-97,9,-141,172,10,104); for(const s of sides) for(const e of sides) { p.box(ink,-97+s*74,3,-141+e*42,20,6,16); bolt(-97+s*80,15,-141+e*47,2.6); }
+  p.box(paint,-97,64,-144,148,101,78); p.box(dk,-97,18,-144,151,8,81); p.box(dk,-97,108,-144,151,6,81);
+  p.box(steel,-97,115,-144,156,7,85); p.box(shade(steel,1.12),-97,119,-144,146,2,75);
+  for(let i=0;i<10;i++) for(const e of sides) bolt(-160+i*14,115,-144+e*42.8,1.5); for(let i=0;i<6;i++) for(const e of sides) bolt(-97+e*78.2,115,-176+i*13,1.5);
+  for(const s of sides) {   // 裏の点検扉
+    const X=-97+s*36; p.box(dk,X,63,-183,66,84,2); p.box(lt,X,63,-184.4,60,78,2);
+    for(let i=0;i<8;i++) { p.box(ink,X,68+i*4.4,-185.4,44,2.6,1.4); p.box(shade(paint,.9),X,69.7+i*4.4,-186.4,45,1,2.4,-.5); }
+    for(const y of [34,92]) { p.box(iron,X+s*30,y,-185.6,5,12,2.4); bolt(X+s*30,y+3.4,-187,1.1); bolt(X+s*30,y-3.4,-187,1.1); }
+    rope(p,silver,[[X-s*22,44,-185],[X-s*22,44,-190],[X-s*22,56,-190],[X-s*22,56,-185]],1.6,8); p.box(gold,X+s*4,42,-185.8,18,9,1); p.box(ink,X+s*4,42,-186.4,12,1.4,.6); p.box(ink,X+s*4,39.6,-186.4,12,1.4,.6);
+  }
+  for(const s of sides) {   // 側面の吸い込み口
+    const X=-97+s*74.4; p.box(dk,X,64,-144,2.4,72,58); for(let i=0;i<11;i++) p.box(i%2?shade(paint,.55):lt,X+s*1.2,35+i*5.8,-144,2.6,3.2,50,0,0,s*.45);
+    for(const e of sides) for(const y of [31,97]) bolt(X+s*1.8,y,-144+e*26,1.8);
+  }
+  for(let i=0;i<5;i++) p.box(ink,-151,48+i*12,-104,26,6,3); p.box(lt,-151,72,-105.4,34,68,1);  for(let i=0;i<5;i++) p.box(ink,-151,48+i*12,-104.6,26,6,2.4);
+  {   // はずみ車：縁の溝、六本の腕、ボルト
+    const f=z=>-101+(z+116)*.43, at=(z,r)=>bore(-93,96,f(z),r,56); p.loft([iron,shade(iron,1.2),ink,ink,shade(iron,1.2),steel,iron,iron],[at(-116,28),at(-116,35),at(-109,35),at(-106.5,32.4),at(-104,35),at(-97,35),at(-95,33),at(-95,28),at(-112,27.4)].reverse(),false);
+    for(let i=0;i<6;i++) { const a=i*tau/6+.5; p.beam(steel,[-93+8*cos(a),96+8*sin(a),-96],[-93+30*cos(a),96+30*sin(a),-96],3,2.4,12,false); bolt(-93+27*sin(i*tau/6),96+27*cos(i*tau/6),-93.4,2); }
+    p.barrel([iron,steel,silver,iron],-93,96,30,[[-112,11],[-94,11],[-90,9],[-87,9],[-73,8]]); p.barrel([steel,silver],-93,96,6,[[-87,12],[-76,12],[-73,10.4]]);
+  }
+  L([ink,ink,iron,iron,steel,steel,ink],-151,-142,[[118,15],[122,15],[123,9.4],[166,7.4],[168,14],[172,17],[178,17],[180,14]]); for(const y of [134,150]) L(steel,-151,-142,[[y,9],[y+1,10.2],[y+3,10.2],[y+4,8.6]]);
+  for(let i=0;i<6;i++) { const a=i*tau/6, q=(r,y)=>[-151+r*sin(a),y,-142+r*cos(a)]; rope(p,silver,[q(16.4,179),q(17,194),q(14.6,204),q(8,210),q(1,212)],.9,6); }
+  for(const y of [188,199]) rope(p,silver,Array.from({length:33},(_,i)=>{ const a=i*tau/32, r=y<190?16.8:16; return [-151+r*sin(a),y,-142+r*cos(a)]; }),.8,6);
+  {   // 圧力計
+    p.barrel([shade(iron,.8),iron,gold,shade(gold,1.2),gold,white],-51,142,44,[[-152,14],[-150,21],[-146,23.4],[-138,24],[-135.6,23.4],[-136,20.6],[-137,20.4]],true); L([gold,steel,steel],-51,-144,[[117,9],[121,9],[122,5],[126,5]],24);
+    for(let i=0;i<11;i++) { const a=-2.2+i*.44, q=r=>[-51+r*sin(a),142+r*cos(a),-136.4]; p.beam(i>8?red:ink,q(14.6),q(18.6),.7,.7,6); } p.beam(red,[-51,142,-135.8],[-39,151,-135.8],1.3,.5,8); bolt(-51,142,-135.6,2.4,ink);
+  }
+  rope(p,steel,[[-20,96,-150],[-9,96,-150],[-1,92,-150],[-1,60,-150],[-1,8,-150]],6,16); rope(p,0xc27a3e,[[-22,64,-122],[-9,64,-122],[-1,60,-122],[-1,40,-122],[-1,6,-122]],6,16);
+  for(const [y,z] of [[80,-150],[24,-150],[46,-122],[20,-122]]) L([gold,shade(gold,1.15),gold],-1,z,[[y,6],[y+.6,8.4],[y+6,8.4],[y+6.6,6]],28);
+  rope(p,red,Array.from({length:25},(_,i)=>{ const a=i*tau/24; return [9,46+9*sin(a),-122+9*cos(a)]; }),1.5,7); p.beam(silver,[-1,46,-122],[9,46,-122],1.8,1.8,10); for(const a of [0,PI/2]) p.beam(red,[9,46-9*sin(a),-122-9*cos(a)],[9,46+9*sin(a),-122+9*cos(a)],1,1,6);
+  p.hard=h0;
+}
 function factory(r,v) {
   const paint=[teal,blue,0xb94428][v];
   r.prop('compressor',p=>{
+    if(HI) return compressor(p,paint);
     p.box(iron,-97,7,-141,172,14,104);
     p.box(paint,-97,64,-144,151,104,81);
     p.box(steel,-97,118,-144,156,9,85);
@@ -959,6 +1003,7 @@ function factory(r,v) {
     p.beam(iron,[-1,74,-122],[-1,0,-122],12,12,6);
   });
   const beacon=r.glow('warning lamp',p=>{
+    if(HI) { const h=p.hard; p.hard=true; p.profile([0xd8330c,0xff4617,0xff4617,0xff5a26,0xff6a34],0,0,32,[[2,13],[6,13.6],[17,13],[23,10.4],[27,6],[28.6,.1]],false); orb(p,0xffd9b0,0,13,0,4,7,4,14,9); p.hard=h; return; }
     p.profile(0xff4617,0,0,7,[[0,14],[18,14],[25,7]]);
     p.diamond(white,-4,12,13,6,11);
   });

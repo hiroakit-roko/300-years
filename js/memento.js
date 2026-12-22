@@ -211,7 +211,9 @@ function build(id) {
     parts.push({name,stage,origin,pose,material,buffer});
     return buffer;
   }
-  const base = part(id,0,[0,0,0]);
+  // 自然の岩。積み石の目地が出ないよう、質感を岩に決めておく
+  const rock = HI && id==='slab' ? detail(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.92}),{scale:.001,type:14}) : matte;
+  const base = part(id,0,[0,0,0],undefined,rock);
   if (id==='slab') {
     tablet(base);
     support(base);

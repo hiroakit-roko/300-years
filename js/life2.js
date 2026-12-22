@@ -215,7 +215,8 @@ function legs(part,pants,boots,trim,stagger=7,long=false) {
     const shin=part(name+'Knee',s,-36,kneeZ,name,boots===steel?metal:cloth);
     shin.profile([boots,boots,trim],0,0,5,
       [[-42,10,16,4],[-35,9,13,2],[-29,7,8,-2],[3,8,9]]);
-    if(HI && boots!==steel && !long) orb(shin,pants,0,1,0,boots===oak?8.5:7.8,7,boots===oak?9.2:8.7,14,8);
+    if(HI && boots===iron && !long) { orb(shin,pants,0,2.4,0,7.7,6.6,8.4,20,11); rope(shin,steel,Array.from({length:25},(_,i)=>{ const a=i*tau/24; return [8.3*sin(a),1.6,9.1*cos(a)]; }),1.9,8); }
+    else if(HI && boots!==steel && !long) orb(shin,pants,0,1,0,boots===oak?8.5:7.8,7,boots===oak?9.2:8.7,14,8);
     if(boots===oak) shifted(shin,0,-32,0,q=>figWrap(q,boots));
     else if(boots===iron && HI) for(const y of [-37,-27,-13]) rope(shin,y<-30?cyan:steel,Array.from({length:21},(_,i)=>{ const a=i*tau/20, r=y<-30?9.5:y<-20?7.5:7.8; return [r*sin(a),y,(y<-30?13.6:8.1)*cos(a)+(y<-30?2.4:y<-20?-1.6:-.8)]; }),.95,6);
     else if(boots!==steel) shifted(shin,0,-32,0,q=>figShoe(q,boots));
@@ -463,7 +464,7 @@ function person(part,id,v) {
       garb(p,id,tie,white); face(head,faceColor,0x352838); fineHat(head,id,tie);
     } else { labCoat(p,tie,true,false); spectacles(head,true); }
   } else {
-    const belt=monk?bone:armor?iron:leather;
+    const belt=monk?(HI?0xc9b07a:bone):armor?iron:leather;
     p.profile([shirt,belt,guard?bronze:shirt,guard?bronze:shirt,shirt],0,0,6,
       [[long?-38:-13,long?33:27,long?33:26,long?4:0],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(armor?c:gold,0,12,14.4,9,5);

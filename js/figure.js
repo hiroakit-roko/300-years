@@ -91,7 +91,7 @@ export function figCoat(p, c, { hem = -13, w = 27, d = 26, z = 0, sit = false, l
   /* すそのひだ */
   if (!sit) for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU, q = (y, k) => { const t = (y - hem) / (9 - hem), W = lerp(w, 20, t), D = lerp(d, 16, t); return [sin(a) * W * k, y, z * (1 - t) + cos(a) * D * k]; }; rope(p, shade(c, i % 2 ? 0.9 : 1.06), Array.from({ length: 7 }, (_, j) => q(lerp(7, hem + 0.4, j / 6), 0.965 + 0.012 * j / 6)), (t) => 0.5 + 1.5 * t, 5); }
   if (!sit) { const R = (y) => Array.from({ length: 28 }, (_, i) => { const a = i / 28 * TAU, t = (y - hem) / (9 - hem); return [sin(a) * lerp(w, 20, t) * 0.955, y, z * (1 - t) + cos(a) * lerp(d, 16, t) * 0.955]; }), Q = [hem + 0.6, hem * 0.5 + 1, 4].map(R); for (let k = 0; k < 2; k++) for (let i = 0; i < 28; i++) { const j = (i + 1) % 28; p.face(shade(c, 0.42 - 0.12 * k), Q[k][j], Q[k][i], Q[k + 1][i], Q[k + 1][j]); } }   /* 裏地。すそから中が透けない */
-  { const n = 28, r = Array.from({ length: n + 1 }, (_, i) => { const a = i / n * TAU; return [sin(a) * w * 0.98, hem + 1.1, z + cos(a) * d * 0.98]; }); rope(p, dk, r, 1.05, 5); }
+  if (!sit) { const n = 28, r = Array.from({ length: n + 1 }, (_, i) => { const a = i / n * TAU; return [sin(a) * w * 0.98, hem + 1.1, z + cos(a) * d * 0.98]; }); rope(p, dk, r, 1.05, 5); }
   if (lap) for (const s of sides) { blob(p, shade(c, 0.95), s * 10.5, -1, 7, 11.5, 9.5, 15, 14, 8); for (let i = 0; i < 3; i++) rope(p, dk, [[s * (4 + i * 5), 7.4, 11], [s * (6 + i * 5), 5.5, 17], [s * (7 + i * 4.4), 0, 21.4]], (t) => 0.7 * sin(PI * t) + 0.1, 4); }
   /* ベルトの金具と通し */
   rope(p, 0xf4b842, [f(-5, 9, 0.9), f(5, 9, 0.9), f(5, 15.4, 1.3), f(-5, 15.4, 1.3), f(-5, 9, 0.9)], 0.9, 5); for (const s of sides) for (const x of [9.5, 15.5]) rope(p, shade(trim, 1.5), [f(s * x, 8.4, 0.5), f(s * x, 12, 1.1), f(s * x, 15.8, 0.8)], 0.9, 4);
@@ -101,11 +101,11 @@ export function figCoat(p, c, { hem = -13, w = 27, d = 26, z = 0, sit = false, l
   for (const s of open ? [seed % 3 ? 1 : -1] : []) { const x = s * 11.5, y = 34, a = s * 0.45; bevelBox(p, dk, x, y, bz(x, y, S) + 0.5, 9, 8, 1.3, 0, a); bevelBox(p, lt, x, y + 3.6, bz(x, y + 3.6, S) + 0.9, 9.6, 2.2, 1.7, 0, a); }
   /* 背中：中央の縫い目・肩の切り替え・腰のしわ・ベルト通し */
   { const g = (x, y, o = 0.35) => [x, y, -bz(x, y, S) - o]; rope(p, dk, [g(0, 16.5), g(0, 24), g(0, 33), g(0, 42)], 0.42, 4); rope(p, dk, Array.from({ length: 13 }, (_, i) => { const u = i / 6 - 1; return g(u * 20.5, 42.5 + 2.6 * u * u); }), 0.5, 4); rope(p, lt, Array.from({ length: 13 }, (_, i) => { const u = i / 6 - 1; return g(u * 20.5, 43.7 + 2.6 * u * u, 0.15); }), 0.45, 4);
-    for (const s of sides) { rope(p, shade(trim, 1.5), [g(s * 7, 8.6, 0.3), g(s * 7, 12, 0.9), g(s * 7, 15.6, 0.5)], 0.9, 4); for (const [x0, y0, x1, y1, r] of [[4, 17, 6.5, 28, 0.8], [10, 17, 15, 25, 0.9], [18, 26, 8, 30, 0.6], [19, 33, 11, 37, 0.6]]) rope(p, shade(c, 0.86), [g(s * x0, y0, -0.1), g(s * lerp(x0, x1, 0.45), lerp(y0, y1, 0.55), 0.1), g(s * x1, y1, -0.1)], (t) => r * sin(PI * min(1, 0.12 + 0.88 * t)) + 0.08, 4); } }
+    for (const s of sides) { rope(p, shade(trim, 1.5), [g(s * 7, 8.6, 0.3), g(s * 7, 12, 0.9), g(s * 7, 15.6, 0.5)], 0.9, 4); } }   /* 背のしわは布の質感にまかせる。別の形で足すと、傷や棒に見える */
   /* えり */
   for (const s of sides) { const A = [s * 1.5, 47, bz(1.5, 47, S) + 1.6], B = [s * 10, 44.5, bz(10, 44.5, S) + 1.8], D = [s * 11.4, 55.5, 5], E = [s * 5.5, 55.5, 10.4]; const q = [A, B, D, E]; if (s < 0) q.reverse(); p.face(lt, ...q); p.face(dk, ...q.slice().reverse()); rope(p, dk, [A, B, D], 0.5, 4); } rope(p, lt, Array.from({ length: 12 }, (_, i) => { const a = PI * 0.42 + i / 11 * PI * 1.16; return [sin(a) * 11.6, 55.2, 0.6 + cos(a) * 9.8]; }), 1.5, 5);
   /* 脇から寄るしわ */
-  for (const s of sides) for (let i = 0; i < 3; i++) { const y = 41 - i * 6.5; rope(p, i % 2 ? dk : lt, [f(s * 20.5, y, -0.2), f(s * 16.5, y - 3.4, 0.2), f(s * (12 - i), y - 5, -0.1)], (t) => 0.75 * sin(PI * t) + 0.12, 4); }
+  for (const s of sides) for (let i = 0; i < 3; i++) { const y = 41 - i * 6.5; rope(p, shade(c, i % 2 ? 0.94 : 1.04), [f(s * 20.5, y, -1.6), f(s * 16.5, y - 3.4, -1.2), f(s * (12 - i), y - 5, -1.6)], (t) => 1.9 * (0.55 + 0.45 * sin(PI * t)), 10); }
   p.hard = h0;
 }
 /** 胴に沿う帯（たすき・肩ひも・前掛け）。pts=[[x,y]…]、w=幅。胴の丸みに合わせるので、布にめり込まない */

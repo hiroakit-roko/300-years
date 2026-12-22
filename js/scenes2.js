@@ -1040,7 +1040,11 @@ function stargazer(r,v) {
     p.barrel([ink,gold,white,navy,white,gold,white,navy,ice,blue],0,0,HI?36:10,
       [[-64,8],[-42,9],[-29,16],[-22,22],[-13,23],[59,22],[67,24],[76,24],[94,27],[95,22],[96,15]]);
     p.barrel([iron,navy,ice],10,24,HI?20:7,[[-15,5],[21,6],[28,7],[29,5]]);
-    p.diamond(white,-8,9,97,6,10);
+    if(HI) {   // ふくらんだ対物レンズと、弧の映りこみ
+      orb(p,0x1d4f9c,0,0,93,21.6,21.6,6,40,14);
+      cord(p,0xd4efff,Array.from({length:15},(_,i)=>{ const a=1.9+i*.075; return [15*cos(a),15*sin(a),93+6*Math.sqrt(1-(15/21.6)**2)+.3]; }),t=>1.2*sin(PI*t)+.1,6);
+      for(let i=0;i<24;i++) { const a=i*tau/24; orb(p,gold,26.6*cos(a),26.6*sin(a),88,.9,.9,.9,7,4); }
+    } else p.diamond(white,-8,9,97,6,10);
     for(const z of [-9,17]) p.beam(iron,[10,15,z],[10,25,z],3);
   },17);
   a.act(t=>{

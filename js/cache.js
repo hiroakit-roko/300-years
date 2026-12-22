@@ -157,7 +157,9 @@ function lump(p,c,x,y,z,r,h,cap=c) {
     if (c===gold) return R.coins(p,x,y-h*.3,z,r,h);
     if (c===jade) return R.gem(p,c,x,y+6,z+6,r*1.2);
     const n = c===clay ? 1 : 3;   // ひとつの塊を、大小の割れ石に分ける
+    const from = p.positions.length/3;
     for (let i=0; i<n; i++) { const a = i*2.3+x, k = i ? .5 : .78; R.boulder(p,c,x+(i ? r*.62*sin(a) : 0),y-(i ? h*.35 : 0),z+(i ? r*.62*cos(a) : 0),r*k,h*k*1.05,cap); }
+    (p.kinds ||= []).push([from,p.positions.length/3,14]);   // 石の質感に固定する
     return;
   }
   const edge = ring(x,y,z,r,4,x*.01);
@@ -200,7 +202,8 @@ function food(p,light) {
   }
 
   const jar = [[3,40],[85,66],[118,61],[147,32],[164,40],[164,26]];
-  p.loft([clay,jade,ochre,clay,rope],jar.map(([y,r]) => ring(148,y,-54,r,7)),oak);
+  if (HI) jar.push([158,24],[146,27],[118,50],[70,54]);
+  p.loft([clay,jade,ochre,clay,rope,0x8a4a2c,0x4a2b20,0x241a1a,0x171416],jar.map(([y,r]) => ring(148,y,-54,r,7)),HI ? 0x171416 : oak);
 
   function basket(x,z,r,h,fill) {
     if (HI) return R.weave(p,x,z,r,h,fill);
@@ -395,9 +398,10 @@ function metal(p,light) {
   }
   wheel(p,true);
   const sack = [[0,46],[85,64],[144,23],[158,24],[186,46]];
-  p.loft([0xb0774a,0xc78e52,rope,bark],sack.map(([y,r]) => ring(148,y,-119,r,6)),oak);
   const cup = [[0,40],[98,63],[110,65],[110,49],[68,33]];
+  if (HI) sack.push([178,38],[164,20],[152,14]);
   p.loft([0x997763,ochre,cream,0x705040],cup.map(([y,r]) => ring(-132,y,149,r,6)),iron);
+  p.loft([0xb0774a,0xc78e52,rope,bark,0x7a4c28,0x3a2418,0x1c1614],sack.map(([y,r]) => ring(148,y,-119,r,6)),HI ? 0x1c1614 : oak);
   for (const [x,y,z,r] of [[8,48,82,70],[43,29,134,43],[-54,17,174,24],[96,25,11,38]]) {
     lump(p,0x475573,x,y,z,r,r*.65,steel);
   }
@@ -417,7 +421,7 @@ function treasure(p,light) {
     p.box(iron,s*113,64,-39,35,128,216);
     for (const y of [33,95]) {
       const x = s*113;
-      p.face(honey,[[x-8,y-8,71],[x+8,y-8,71],[x+8,y+8,71],[x-8,y+8,71]]);
+      if (!HI) p.face(honey,[[x-8,y-8,71],[x+8,y-8,71],[x+8,y+8,71],[x-8,y+8,71]]);
     }
   }
   p.box(brass,0,92,72,62,69,14);
@@ -440,8 +444,16 @@ function treasure(p,light) {
   p.face(bark,ends[0].slice().reverse());
   p.face(timber,ends.at(-1));
   p.box(brass,0,318,-50,38,34,30);
+  if (HI) {   // 板の継ぎ目、帯の鋲、側面の引き手
+    for (const y of [30,55,82]) { for (const z of [66.4,-144.4]) p.box(0x3a2016,0,y,z,330,2.2,1.2); for (const s of signs) p.box(0x3a2016,s*169.4,y,-39,1.2,2.2,204); }
+    for (const s of signs) {
+      for (const y of [14,54,74,116]) for (const z of [70,-148]) R.orb(R.via(p),honey,s*113,y,z,5,5,3.4,12,7);
+      cord(R.via(p),iron,[[s*170,92,-66],[s*182,86,-64],[s*188,66,-52],[s*189,60,-39],[s*188,66,-26],[s*182,86,-14],[s*170,92,-12]],4.4,8); for (const z of [-66,-12]) { p.box(iron,s*170,92,z,5,20,16); R.orb(R.via(p),honey,s*173,92,z,3.4,3.4,3.4,10,6); }
+    }
+  }
   for (const s of signs) {
     p.box(brass,113*s,123,-149,48,26,16);
+    if (HI) { cord(R.via(p),brass,[[113*s-26,137,-150],[113*s+26,137,-150]],7,14); for (const e of signs) R.orb(R.via(p),honey,113*s+e*16,122,-158,3.6,3.6,2.4,10,6); continue; }
     const x = 72*s;
     p.face(oak,[[x-35,66,67],[x+19,73,67],[x-10,77,67]]);
     p.face(pine,[[x-25,94,67],[x+29,86,67],[x+7,92,67]]);
