@@ -11,8 +11,8 @@ const rnd = (n) => { const s = sin(n * 127.1 + 311.7) * 43758.5453; return s - M
 
 export const LOOKS = {
   wataru: { w: 0.365, h: 0.5, d: 0.415, jaw: 0.24, square: 0.17, chin: 0.04, nose: 1, cheek: 0.012, eyeR: 0.082, eyeX: 0.15, eyeY: 0.005, skin: '#efbf9b', blush: '#de9478', lip: '#b56a58', hair: '#2e2420', iris: '#7a4a26', brow: 1, lash: 0 },
-  misaki: { w: 0.35, h: 0.49, d: 0.405, jaw: 0.36, square: 0.07, chin: 0.026, nose: 0.62, cheek: 0.018, eyeR: 0.092, eyeX: 0.152, eyeY: -0.01, skin: '#f3c6a5', blush: '#ea9a86', lip: '#cf6f68', hair: '#5a3826', iris: '#7a5230', brow: 0.6, lash: 1 },
-  hina: { w: 0.4, h: 0.475, d: 0.415, jaw: 0.3, square: 0.12, chin: 0.012, nose: 0.38, cheek: 0.036, eyeR: 0.106, eyeX: 0.168, eyeY: -0.055, skin: '#f8cfae', blush: '#f09a8a', lip: '#d87a70', hair: '#4c3025', iris: '#6e4526', brow: 0.5, lash: 1 },
+  misaki: { w: 0.352, h: 0.475, d: 0.405, jaw: 0.3, square: 0.1, chin: 0.016, nose: 0.3, cheek: 0.024, eyeR: 0.105, eyeX: 0.157, eyeY: -0.03, skin: '#f9d3b8', blush: '#f08f84', lip: '#dc6f72', hair: '#5a3826', iris: '#8a5a32', brow: 0.3, lash: 1, big: 1.5 },
+  hina: { w: 0.4, h: 0.455, d: 0.415, jaw: 0.2, square: 0.2, chin: 0.0, nose: 0.14, cheek: 0.045, eyeR: 0.124, eyeX: 0.176, eyeY: -0.075, skin: '#fcd8bd', blush: '#f58a80', lip: '#e07a76', hair: '#4c3025', iris: '#7d4e2a', brow: 0.2, lash: 1, big: 1.58 },
 };
 
 /** 頭の形：単位ベクトル d の向きの、皮膚の点 */
@@ -73,7 +73,7 @@ function skinShape(L, q, age) {
   for (let k = 0; k <= nv; k++) { const f = -PI / 2 + PI * max(0.004, min(0.996, k / nv)), r = []; for (let j = 0; j < nu; j++) { let a = (j / nu) * TAU; a -= 0.42 * sin(a); d.set(sin(a) * cos(f), sin(f), cos(a) * cos(f)); r.push(skull(L, d, o, age).clone()); } rings.push(r); }
   return S.loft(rings, (_, __, p) => {
     const g = (cx, cy, s) => exp(-((abs(p.x) - cx) ** 2 + (p.y - cy) ** 2) / (s * s)) * (p.z > 0 ? 1 : 0);
-    c.copy(base).lerp(bl, 0.45 * g(0.2, -0.12, 0.09) + 0.4 * g(0, -0.12, 0.045) + 0.12 * g(L.eyeX, L.eyeY, 0.12));
+    c.copy(base).lerp(bl, (L.big ? 0.62 : 0.45) * g(L.big ? 0.225 : 0.2, L.big ? -0.155 : -0.12, L.big ? 0.078 : 0.09) + (L.big ? 0.16 : 0.4) * g(0, -0.12, 0.045) + 0.12 * g(L.eyeX, L.eyeY, 0.12));
     const dk = 1 - 0.1 * g(L.eyeX, L.eyeY - 0.06, 0.05) * (0.5 + age * 2) - 0.12 * age * g(0.125, -0.17, 0.03); return c.multiplyScalar(dk);
   });
 }
@@ -90,7 +90,7 @@ function lock(S, L, a, b, lift, w, color, k = 0, n = 6, dip = 0) {
   const A = V(...a), B = V(...b), m1 = A.clone().lerp(B, 0.33), m2 = A.clone().lerp(B, 0.7), out = (p, l) => { const e = V(p.x / L.w, p.y / L.h, p.z / L.d), r = e.length(); if (r < 1) p.multiplyScalar(1 / max(r, 0.5)); return p.addScaledVector(e.normalize(), l); };
   out(m1, lift); out(m2, lift * 0.75); m2.y -= dip;
   const mid = A.clone().add(B).multiplyScalar(0.5).normalize(), c0 = jitter(color, k), c1 = c0.clone().offsetHSL(0, 0.02, 0.055), c = new THREE.Color();
-  S.tube([A, m1, m2, B], (u) => w * (0.55 + 0.45 * sin(min(1, u * 1.6) * PI / 2)) * (1 - Math.pow(u, 3.2) * 0.93), (u) => w * 0.42 * (1 - Math.pow(u, 3) * 0.9), (u, j) => c.copy(c0).lerp(c1, sin(u * PI) * (0.5 + 0.5 * sin(j * TAU))).clone(), n, mid, n > 5 ? 9 : 5);
+  S.tube([A, m1, m2, B], (u) => w * (0.55 + 0.45 * sin(min(1, u * 1.6) * PI / 2)) * (1 - Math.pow(u, 3.2) * 0.93), (u) => w * 0.42 * (1 - Math.pow(u, 3) * 0.9), (u, j) => c.copy(c0).lerp(c1, sin(u * PI) * (0.5 + 0.5 * sin(j * TAU))).clone(), n, mid, n > 6 && L.big ? 16 : n > 5 ? 9 : 5);
 }
 /** 頭皮をおおう髪の土台。line(経度) は生え際の高さ */
 function cap(S, L, line, thick, color, q) {
@@ -146,13 +146,13 @@ function hinaHair(S, L) {
 }
 
 let eyeTex = {};
-function irisTexture(col) {
-  if (eyeTex[col]) return eyeTex[col]; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+function irisTexture(col, big = 1) {
+  const key = col + big; if (eyeTex[key]) return eyeTex[key]; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   const wg = g.createRadialGradient(128, 128, 20, 128, 128, 128); wg.addColorStop(0, '#fffdf8'); wg.addColorStop(0.6, '#f6f0ea'); wg.addColorStop(1, '#d9bfb4'); g.fillStyle = wg; g.fillRect(0, 0, 256, 256);
-  const C = new THREE.Color(col), hx = (k) => '#' + C.clone().offsetHSL(0, 0, k).getHexString(), R = 58, ig = g.createRadialGradient(128, 142, 6, 128, 128, R); ig.addColorStop(0, hx(0.2)); ig.addColorStop(0.65, hx(0.02)); ig.addColorStop(1, hx(-0.17)); g.fillStyle = ig; g.beginPath(); g.arc(128, 128, R, 0, 7); g.fill();
-  g.strokeStyle = hx(0.12); g.globalAlpha = 0.35; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; g.beginPath(); g.moveTo(128 + cos(a) * 26, 128 + sin(a) * 26); g.lineTo(128 + cos(a) * 50, 128 + sin(a) * 50); g.stroke(); } g.globalAlpha = 1;
-  g.fillStyle = '#0c0a0c'; g.beginPath(); g.arc(128, 128, 27, 0, 7); g.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (eyeTex[col] = t);
+  const C = new THREE.Color(col), hx = (k) => '#' + C.clone().offsetHSL(0, 0, k).getHexString(), R = 58 * big, ig = g.createRadialGradient(128, 142, 6, 128, 128, R); ig.addColorStop(0, hx(big > 1 ? 0.26 : 0.2)); ig.addColorStop(0.65, hx(big > 1 ? 0.06 : 0.02)); ig.addColorStop(1, hx(-0.17)); g.fillStyle = ig; g.beginPath(); g.arc(128, 128, R, 0, 7); g.fill();
+  g.strokeStyle = hx(0.12); g.globalAlpha = 0.35; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; g.beginPath(); g.moveTo(128 + cos(a) * 26, 128 + sin(a) * 26); g.lineTo(128 + cos(a) * 50 * big, 128 + sin(a) * 50 * big); g.stroke(); } g.globalAlpha = 1;
+  g.fillStyle = '#0c0a0c'; g.beginPath(); g.arc(128, 128, 27 * (big > 1 ? 1.22 : 1), 0, 7); g.fill(); if (big > 1) { g.globalAlpha = 0.32; g.fillStyle = '#ffe2b8'; g.beginPath(); g.ellipse(128, 170, 34, 17, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (eyeTex[key] = t);
 }
 const M = (o) => new THREE.MeshStandardMaterial(o);
 const skinM = () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.58, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ff9a78') });
@@ -180,10 +180,10 @@ export function createHead(who, { era = 0, glasses = who === 'wataru', look = nu
   for (const s of [-1, 1]) {
     const e = new THREE.Group(); e.position.set(s * L.eyeX, L.eyeY, ez); e.scale.set(1.08, 1, 0.92); H.add(e);
     const bg = new THREE.SphereGeometry(L.eyeR, 32, 24); { const p = bg.attributes.position, uv = bg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / L.eyeR * 0.5, 0.5 + p.getY(i) / L.eyeR * 0.5); }
-    const ball = add(bg, new THREE.MeshPhysicalMaterial({ map: irisTexture(L.iris), roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 }), e); ball.castShadow = false;
-    const gl = add(new THREE.SphereGeometry(L.eyeR * 0.13, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }), e); gl.position.set(L.eyeR * 0.28, L.eyeR * 0.32, L.eyeR * 0.88); gl.castShadow = false;
+    const ball = add(bg, new THREE.MeshPhysicalMaterial({ map: irisTexture(L.iris, L.big), roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 }), e); ball.castShadow = false;
+    const gl = add(new THREE.SphereGeometry(L.eyeR * (L.big ? 0.17 : 0.13), 12, 10), new THREE.MeshBasicMaterial({ color: '#ffffff' }), e); gl.position.set(L.eyeR * 0.28, L.eyeR * 0.32, L.eyeR * 0.88); gl.castShadow = false;
     const lidG = (up) => { const q = new THREE.SphereGeometry(L.eyeR * 1.055, 28, 14, 0, TAU, 0, PI / 2); if (!up) q.rotateX(PI); return q; };
-    const lm = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(L.skin).lerp(new THREE.Color(L.blush), 0.28), roughness: 0.6, side: THREE.DoubleSide });
+    const lm = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(L.skin).lerp(new THREE.Color(L.blush), L.big ? 0.12 : 0.28), roughness: 0.6, side: THREE.DoubleSide });
     const up = new THREE.Group(), lo = new THREE.Group(); e.add(up, lo); add(lidG(true), lm, up).castShadow = false; add(lidG(false), lm, lo).castShadow = false;
     /* まつげの線 */
     const ls = new Shape(), lp = []; for (let i = 0; i <= 14; i++) { const a = -1.25 + 2.5 * i / 14; lp.push(V(sin(a) * L.eyeR * 1.06, 0, cos(a) * L.eyeR * 1.06)); } ls.tube(lp, (u) => (0.006 + 0.009 * L.lash) * (0.45 + 0.55 * sin(u * PI)), (u) => 0.007 + 0.007 * L.lash, '#2a1c1a', 6, V(0, 1, 0), 18);
@@ -192,12 +192,12 @@ export function createHead(who, { era = 0, glasses = who === 'wataru', look = nu
     eyes.push({ s, e, ball, up, lo, gl });
   }
   /* 眉 */
-  const brows = [-1, 1].map((s) => { const b = new THREE.Group(), q = new Shape(), y = L.eyeY + (who === 'wataru' ? 0.122 : 0.14); b.position.set(s * L.eyeX, y, 0); const pt = (x, dy) => V(s * x, dy, surf(s * (L.eyeX + x), y + dy) + 0.012); q.tube([pt(-0.092, 0.004), pt(-0.03, 0.015), pt(0.045, 0.016), pt(0.112, who === 'wataru' ? -0.026 : -0.014)], (u) => (0.009 + 0.012 * L.brow) * (0.75 + 0.6 * u) * (1 - 0.75 * u * u), 0.011, new THREE.Color(A.hair).multiplyScalar(era > 3 ? 0.92 : 0.85), 7, V(0, 0, 1)); add(q.geo(), M({ vertexColors: true, roughness: 0.75 }), b).castShadow = false; H.add(b); return { b, s, y }; });
+  const brows = [-1, 1].map((s) => { const b = new THREE.Group(), q = new Shape(), y = L.eyeY + (who === 'wataru' ? 0.122 : L.eyeR + 0.065); b.position.set(s * L.eyeX, y, 0); const pt = (x, dy) => V(s * x, dy, surf(s * (L.eyeX + x), y + dy) + 0.012); q.tube(L.big ? [pt(-0.062, 0.0), pt(-0.02, 0.014), pt(0.035, 0.016), pt(0.088, -0.008)] : [pt(-0.092, 0.004), pt(-0.03, 0.015), pt(0.045, 0.016), pt(0.112, who === 'wataru' ? -0.026 : -0.014)], (u) => (0.009 + 0.012 * L.brow) * (0.75 + 0.6 * u) * (1 - 0.75 * u * u), 0.011, new THREE.Color(A.hair).multiplyScalar(era > 3 ? 0.92 : 0.85), 7, V(0, 0, 1)); add(q.geo(), M({ vertexColors: true, roughness: 0.75 }), b).castShadow = false; H.add(b); return { b, s, y }; });
   /* 口：毎回、表情から形を作り直す。上唇・下唇・口の中 */
   const MN = 18, mk = (n) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array((MN + 1) * n * 3), 3)); const ix = []; for (let k = 0; k < n - 1; k++) for (let i = 0; i < MN; i++) { const a = k * (MN + 1) + i, b = a + MN + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); } q.setIndex(ix); return q; };
   const lipG = [mk(4), mk(4)], inG = mk(3), lipM = new THREE.MeshPhysicalMaterial({ color: L.lip, roughness: 0.5, side: THREE.DoubleSide });
-  const inner = add(inG, new THREE.MeshBasicMaterial({ color: '#3a1518', side: THREE.DoubleSide })); inner.castShadow = false; const lips = lipG.map((q) => { const m = add(q, lipM); m.castShadow = false; return m; });
-  const my = who === 'hina' ? -0.235 : -0.245, mw = who === 'wataru' ? 0.098 : who === 'misaki' ? 0.082 : 0.07;
+  const inner = add(inG, new THREE.MeshBasicMaterial({ color: L.big ? '#a23f3f' : '#3a1518', side: THREE.DoubleSide })); inner.castShadow = false; const lips = lipG.map((q) => { const m = add(q, lipM); m.castShadow = false; return m; });
+  const my = who === 'hina' ? -0.235 : -0.245, mw = who === 'wataru' ? 0.098 : who === 'misaki' ? 0.068 : 0.06;
   if (glasses) {
     add(glassesShape(L, surf).geo(), M({ vertexColors: true, roughness: 0.3, metalness: 0.2 }));
     for (const s of [-1, 1]) { const sh = new THREE.Shape(); for (let i = 0; i <= 36; i++) { const a = i / 36 * TAU, X = sign(cos(a)) * Math.pow(abs(cos(a)), 0.62) * 0.118, Y = sign(sin(a)) * Math.pow(abs(sin(a)), 0.62) * 0.094; i ? sh.lineTo(X, Y) : sh.moveTo(X, Y); } const m = add(new THREE.ShapeGeometry(sh), new THREE.MeshPhysicalMaterial({ color: '#cfe9ff', transparent: true, opacity: 0.045, roughness: 0.05, metalness: 0, depthWrite: false })); m.castShadow = false; m.receiveShadow = false; m.position.set(s * (L.eyeX + 0.004), L.eyeY - 0.008, surf(0, 0.03) + 0.075 - 0.055 * (L.eyeX / 0.3) ** 2); m.rotation.y = s * 0.17; (g.userData.lens ||= []).push(m); }
@@ -207,8 +207,8 @@ export function createHead(who, { era = 0, glasses = who === 'wataru', look = nu
   g.userData.update = (t = 0, dt = 0) => {
     if (face.auto) { next -= dt; bt += dt; if (next < 0) { next = 2.2 + Math.random() * 3.2; bt = 0; } }
     const b = max(face.blink, face.auto ? max(0, 1 - abs(bt - 0.08) / 0.08) : 0), w = face.wide;
-    for (const q of eyes) { q.ball.rotation.set(-face.lookY * 0.5, face.lookX * 0.55, 0); q.gl.position.x = L.eyeR * (0.28 + face.lookX * 0.32); q.gl.position.y = L.eyeR * (0.32 + face.lookY * 0.3); q.gl.visible = b < 0.55;
-      q.up.rotation.x = mix(-0.6 - 0.28 * w + 0.12 * face.smile * 0.5 + face.lookY * -0.16, 0.42, b); q.up.rotation.z = q.s * (-0.1 * face.sad + 0.13 * face.angry); q.lo.rotation.x = mix(0.62 - 0.32 * max(0, face.smile) + 0.1 * w, 0.42, b); }
+    for (const q of eyes) { q.ball.rotation.set(-face.lookY * 0.5, face.lookX * 0.55 + (L.big ? q.s * 0.13 : 0), 0); q.gl.position.x = L.eyeR * (0.28 + face.lookX * 0.32); q.gl.position.y = L.eyeR * (0.32 + face.lookY * 0.3); q.gl.visible = b < 0.55;
+      q.up.rotation.x = mix((L.big ? -0.7 : -0.6) - 0.28 * w + 0.12 * face.smile * 0.5 + face.lookY * -0.16, 0.42, b); q.up.rotation.z = q.s * (-0.1 * face.sad + 0.13 * face.angry); q.lo.rotation.x = mix((L.big ? 0.78 : 0.62) - 0.32 * max(0, face.smile) + 0.1 * w, 0.42, b); }
     for (const q of brows) { q.b.position.y = q.y + 0.045 * face.brow + 0.012 * face.sad; q.b.rotation.z = q.s * (-0.3 * face.sad + 0.3 * face.angry); }
     const kk = face.smile.toFixed(2) + face.open.toFixed(2) + face.sad.toFixed(2); if (kk === key) return; key = kk;
     const W = mw * (1 + 0.22 * face.smile - 0.18 * face.open), op = 0.075 * face.open, P = (geo, k, i, x, y, dz) => geo.attributes.position.setXYZ(k * (MN + 1) + i, x, y, surf(x, y) + dz);
@@ -227,10 +227,49 @@ const BODY = {
   misaki: { H: 1.62, head: 0.262, sh: 0.152, chest: 0.14, waist: 0.112, hipW: 0.148, arm: 0.26, fore: 0.235, thigh: 0.42, shin: 0.4, hand: 0.86, shirt: '#e9d9c3', pants: '#51698c', shoe: '#c9a98a' },
   hina: { H: 1.1, head: 0.25, sh: 0.104, chest: 0.104, waist: 0.1, hipW: 0.108, arm: 0.165, fore: 0.15, thigh: 0.235, shin: 0.235, hand: 0.68, shirt: '#ffd36b', pants: '#e8697b', shoe: '#ffffff' },
 };
-function handGeo(s, k, skinCol) {   /* 手のひら＋曲げた指。原点は手首、-Y が指先 */
-  const S = new Shape(), c = skinCol; S.stack([[0, 0.022, 0.019], [-0.03, 0.03, 0.018], [-0.07, 0.036, 0.016], [-0.092, 0.034, 0.013]].map((q) => q.map((x) => x * k)), c, 12);
-  for (let i = 0; i < 4; i++) { const x = (-0.027 + i * 0.018) * k, l = [0.062, 0.07, 0.067, 0.052][s > 0 ? 3 - i : i] * k; S.tube([V(x, -0.085 * k, 0), V(x * 1.06, -0.085 * k - l * 0.45, 0.006 * k), V(x * 1.05, -0.085 * k - l * 0.8, 0.02 * k), V(x, -0.085 * k - l * 0.95, 0.036 * k)], (u) => 0.0095 * k * (1 - 0.25 * u), 0.0092 * k, c, 7, V(1, 0, 0), 6); }
-  S.tube([V(-s * 0.026 * k, -0.025 * k, 0.006 * k), V(-s * 0.05 * k, -0.052 * k, 0.018 * k), V(-s * 0.052 * k, -0.085 * k, 0.03 * k)], (u) => 0.012 * k * (1 - 0.25 * u), 0.011 * k, c, 7, V(1, 0, 0), 6); return S.geo();
+// ---------- 手 ----------
+// 骨（太さの変わる線分）をなめらかに溶け合わせた距離の場から、ひと続きの皮膚の面を取り出す（surface nets）
+const handCache = new Map();
+function skinFromBones(bones, h, smooth) {   /* bones: [ax,ay,az, bx,by,bz, ra, rb] */
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const b of bones) for (let i = 0; i < 3; i++) { const r = max(b[6], b[7]) + h * 2.5; lo[i] = min(lo[i], b[i] - r, b[i + 3] - r); hi[i] = max(hi[i], b[i] + r, b[i + 3] + r); }
+  const B = bones.map((b) => { const x = b[3] - b[0], y = b[4] - b[1], z = b[5] - b[2]; return [b[0], b[1], b[2], x, y, z, 1 / max(1e-9, x * x + y * y + z * z), b[6], b[7] - b[6]]; });
+  const f = (x, y, z) => { let s = 0, m = 1e9; for (const b of B) { const px = x - b[0], py = y - b[1], pz = z - b[2], u = max(0, min(1, (px * b[3] + py * b[4] + pz * b[5]) * b[6])), d = Math.hypot(px - b[3] * u, py - b[4] * u, pz - b[5] * u) - b[7] - b[8] * u; if (d < m) m = d; if (d < smooth * 7) s += exp(-d / smooth); } return s > 0 ? -smooth * Math.log(s) : m; };
+  const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / h) + 1), [X, Y, Z] = n, F = new Float32Array(X * Y * Z), id = (i, j, k) => i + X * (j + Y * k); for (let k = 0; k < Z; k++) for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) F[id(i, j, k)] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+  const pos = [], nor = [], ix = [], vid = new Int32Array(X * Y * Z).fill(-1), E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], c = new Float32Array(8);
+  for (let k = 0; k < Z - 1; k++) for (let j = 0; j < Y - 1; j++) for (let i = 0; i < X - 1; i++) { let q = 0; for (let v = 0; v < 8; v++) { c[v] = F[id(i + (v & 1), j + ((v >> 1) & 1), k + (v >> 2))]; if (c[v] < 0) q++; } if (!q || q === 8) continue; let x = 0, y = 0, z = 0, m = 0;
+    for (const [a, b] of E) { if ((c[a] < 0) === (c[b] < 0)) continue; const u = c[a] / (c[a] - c[b]); x += (a & 1) + ((b & 1) - (a & 1)) * u; y += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * u; z += (a >> 2) + ((b >> 2) - (a >> 2)) * u; m++; }
+    const px = lo[0] + (i + x / m) * h, py = lo[1] + (j + y / m) * h, pz = lo[2] + (k + z / m) * h, e = h * 0.4, N = V(f(px + e, py, pz) - f(px - e, py, pz), f(px, py + e, pz) - f(px, py - e, pz), f(px, py, pz + e) - f(px, py, pz - e)).normalize(); vid[id(i, j, k)] = pos.length / 3; pos.push(px, py, pz); nor.push(N.x, N.y, N.z); }
+  const quad = (a, b, c2, d, flip) => { if (flip) ix.push(a, c2, b, a, d, c2); else ix.push(a, b, c2, a, c2, d); };
+  for (let k = 1; k < Z - 1; k++) for (let j = 1; j < Y - 1; j++) for (let i = 1; i < X - 1; i++) { const s = F[id(i, j, k)] < 0;
+    if (s !== F[id(i + 1, j, k)] < 0) quad(vid[id(i, j - 1, k - 1)], vid[id(i, j, k - 1)], vid[id(i, j, k)], vid[id(i, j - 1, k)], !s);
+    if (s !== F[id(i, j + 1, k)] < 0) quad(vid[id(i - 1, j, k - 1)], vid[id(i - 1, j, k)], vid[id(i, j, k)], vid[id(i, j, k - 1)], !s);
+    if (s !== F[id(i, j, k + 1)] < 0) quad(vid[id(i - 1, j - 1, k)], vid[id(i, j - 1, k)], vid[id(i, j, k)], vid[id(i - 1, j, k)], !s); }
+  return { pos, nor, ix };
+}
+/** 骨から手を作る。nails: [[中心, 外向き]…]。mirror で左右を反転 */
+function handMesh(bones, nails, h, smooth, skin, mirror) {
+  const g = new THREE.BufferGeometry(), { pos, nor, ix } = skinFromBones(bones, h, smooth), base = new THREE.Color(skin), red = base.clone().lerp(new THREE.Color('#d9705a'), 0.3), nail = base.clone().lerp(new THREE.Color('#ffe4dc'), 0.62), c = new THREE.Color(), col = [];
+  for (let i = 0; i < pos.length; i += 3) { c.copy(base); let w = 0, n = 0; for (const [q, d, r] of nails) { const x = pos[i] - q[0], y = pos[i + 1] - q[1], z = pos[i + 2] - q[2], l = Math.hypot(x, y, z), up = nor[i] * d[0] + nor[i + 1] * d[1] + nor[i + 2] * d[2]; w = max(w, exp(-((l / (r * 2)) ** 2))); n = max(n, sm(r, r * 0.8, l) * sm(0.45, 0.75, up)); } c.lerp(red, w * 0.8).lerp(nail, n); col.push(c.r, c.g, c.b); }
+  if (mirror) { for (let i = 0; i < pos.length; i += 3) { pos[i] *= -1; nor[i] *= -1; } for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); return g;
+}
+/** 力を抜いた手。原点は手首、-Y が指先。手のひらは体の側、親指は前 */
+function handGeo(s, k, skin) {
+  const key = [s, k, skin].join(); if (handCache.has(key)) return handCache.get(key).clone();
+  const P = (x, y, z) => [-z * k, y * k, x * k], bones = [], nails = [], put = (a, b, ra, rb) => bones.push([...P(...a), ...P(...b), ra * k, rb * k]), fat = k < 0.8 ? 1.12 : 1;
+  put([0, 0.02, 0], [0, -0.012, 0], 0.0205, 0.021);
+  [[0.027, -0.086, 0.071, 0.3], [0.0095, -0.091, 0.079, 0.36], [-0.0085, -0.087, 0.073, 0.42], [-0.025, -0.077, 0.057, 0.5]].forEach(([x, y, l, curl]) => { put([x * 0.5, -0.012, 0], [x, y, -0.001], 0.0145, 0.0115); let p = [x, y, 0], a = curl * 0.5; [0.46, 0.3, 0.24].forEach((q, j) => { const n = [p[0] * (1 + 0.02 * j), p[1] - cos(a) * l * q, p[2] + sin(a) * l * q]; put(p, n, (0.0098 - j * 0.0008) * fat, (0.009 - j * 0.0009) * fat); if (j === 2) nails.push([P(n[0], n[1] - sin(a) * 0.004, n[2] - cos(a) * 0.006), P(0, -sin(a), -cos(a)).map((v) => v / k), 0.0062 * k]); p = n; a += curl; }); });
+  put([0.012, -0.02, 0.004], [0.034, -0.05, 0.011], 0.0155, 0.0135); put([0.034, -0.05, 0.011], [0.046, -0.074, 0.017], 0.0118 * fat, 0.0105 * fat); put([0.046, -0.074, 0.017], [0.05, -0.096, 0.021], 0.0104 * fat, 0.0084 * fat); nails.push([P(0.057, -0.096, 0.018), P(0.92, 0, -0.38).map((v) => v / k), 0.007 * k]);
+  const g = handMesh(bones, nails, 0.0042 * k, 0.0026 * k, skin, s < 0); handCache.set(key, g); return g.clone();
+}
+/** 写真を両手で持つ手。写真の面に沿った座標（手前が +z）。親指だけを手前にかけ、ほかの指は裏から支える */
+export function photoHands(skin = LOOKS.wataru.skin) {
+  const W = [-0.118, -0.128, -0.006], K = [[-0.095, -0.04, -0.019], [-0.098, -0.056, -0.023], [-0.096, -0.072, -0.025], [-0.089, -0.086, -0.025]], M = [[-0.079, -0.016, -0.024], [-0.078, -0.035, -0.029], [-0.075, -0.056, -0.03], [-0.071, -0.075, -0.029]], T = [[-0.05, -0.006, -0.0125], [-0.046, -0.028, -0.013], [-0.046, -0.051, -0.013], [-0.048, -0.072, -0.012]], bones = [];
+  bones.push([-0.131, -0.155, -0.006, ...W, 0.0215, 0.021]); K.forEach((q, i) => { bones.push([W[0] + (i - 1.5) * 0.002, W[1] + 0.012, -0.008, ...q, 0.0165, 0.012], [...q, ...M[i], 0.0105 - (i === 3 ? 0.0012 : 0), 0.0095 - (i === 3 ? 0.0012 : 0)], [...M[i], ...T[i], 0.0092 - (i === 3 ? 0.001 : 0), 0.0078]); });
+  bones.push([-0.108, -0.108, 0.0, -0.086, -0.071, 0.009, 0.0185, 0.0145], [-0.086, -0.071, 0.009, -0.071, -0.047, 0.0135, 0.0125, 0.0112], [-0.071, -0.047, 0.0135, -0.057, -0.026, 0.0108, 0.0112, 0.0086]);
+  const nails = [[[-0.056, -0.0255, 0.0195], [0.05, 0.1, 0.99], 0.0078]], g = new THREE.Group(), m = skinM(); m.vertexColors = true;
+  for (const mir of [false, true]) { const q = new THREE.Mesh(handMesh(bones, nails, 0.0024, 0.0026, skin, mir), m); q.castShadow = q.receiveShadow = true; g.add(q); }
+  g.userData.wrist = V(...W); return g;
 }
 /** 全身。戻り値の userData：rig（関節）, face, pose(名前), reach(左右, 世界座標), update(t, dt) */
 export function createPerson(who, opt = {}) {
