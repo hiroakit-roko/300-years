@@ -259,7 +259,7 @@ function worker(p,arms,x,z,angle,second,wood,metal) {
   const coat = metal ? (second ? orange : 0xe5ff38) : shirt;
   if (HI) {
     const wrap = b => ({hard:false,face:(c,...v)=>b.face(c,v),box(...a){ bevelBox(this,...a); }}), q = wrap(body), pants = wood ? skin : navy, shoes = wood ? oak : 0x4a342a;
-    const T = [[-13,27,21],[-4,24,19],[9,20,16],[15,19,15],[39,24,18],[48,26,15],[54,12,10]].map(([y,w,d]) => Array.from({length:22},(_,i) => { const a = i/22*2*PI; return [w*sin(a),78+y,d*cos(a)]; }));
+    const T = [[-13,27,26],[-4,24,20.5],[9,20,16],[15,19,15],[39,24,18],[48,26,15],[54,12,10]].map(([y,w,d]) => Array.from({length:22},(_,i) => { const a = i/22*2*PI; return [w*sin(a),78+y,d*cos(a)]; }));
     for (let i=1; i<T.length; i++) for (let j=0; j<22; j++) q.face(i===3 ? oak : coat,T[i-1][j],T[i-1][(j+1)%22],T[i][(j+1)%22],T[i][j]);
     for (const s of signs) {
       cord(q,pants,[[s*10,82,0],[s*11,60,2],[s*12,40,3],[s*12,10,0]],t => 10.5-3*t,14);

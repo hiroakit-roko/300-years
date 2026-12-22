@@ -521,11 +521,11 @@ function infantry(part,id) {
       upper.profile([sleeve,blade?iron:sleeve,trim,blade?silver:blue],0,0,5,
         [[-36,7],[-14,11],[-11,15],[-7,15],[6,9]],'end');
     } else {
-      upper.profile(sleeve,0,0,5,[[-36,7],[-13,10],[-3,10],[6,7]],'end');
+      upper.profile(sleeve,0,0,5,[[-36,5.8],[-24,7],[-10,8.8],[1,8.8],[6.5,6.8],[9.6,3.2]],'end');
     }
     const lower=part('wrist'+name,0,0,0,'body',blade?metal:cloth);
     lower.profile([trim,blade?steel:wild||hunter?oak:sleeve,sleeve],0,0,5,
-      [[-29,6],[-24,7],[-11,8.5],[3,7]],'end');
+      [[-29,5.2],[-24,6],[-11,7.6],[3,6.2]],'end');
     const hand=part(left?'off':'grip',0,0,0,'body',melee&&!left&&!wild?metal:cloth);
     figHand(hand,blade?iron:modern?leather:face,s) || hand.profile(blade?iron:modern?leather:face,0,0,4,[[-8,5],[-2,8,8],[7,6,6]]);
     if(left) {

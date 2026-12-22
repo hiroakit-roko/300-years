@@ -5,7 +5,7 @@ import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameif
 import { bevelBox } from './fine.js';
 import { pool } from './refine.js';
 import * as Sea from './season.js';
-import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
+import { figFace, figSmile, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -319,7 +319,7 @@ function person(r,name,x,z,yaw,i,options={}) {
   if(child) head.scale.setScalar(1.26);
   r.dress(body,p=>{
     p.profile([shirt,trim,shirt,shirt,shirt],0,0,6,
-      [[sit?-8:-13,27,21],
+      [[sit?-8:-13,27,26],
         [9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
@@ -341,8 +341,8 @@ function person(r,name,x,z,yaw,i,options={}) {
     const length=child?29:34;
     // In the bucket line the hem covers the extra thigh section.
     r.dress(thigh,p=>p.profile(navy,0,0,5,crowd?
-      [[-length-4,7,8],[4,10,10]]:[[-length-4,7,8],[-14,10,10],[4,9,10]],false));
-    r.dress(shin,p=>{ p.profile(navy,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); figCuff(p,navy,-length-1,8,1.1); });
+      [[-length-4,7,8],[4,10,10]]:[[-length-4,7,8],[-14,8.4,9],[4,8.4,9.4]],false));
+    r.dress(shin,p=>{ p.profile(navy,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); figCuff(p,navy,-length-1,7.3,1.1); });
     r.dress(foot,p=>{ p.profile(leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); figShoe(p,leather); });
     solve.push(limb(thigh,shin,foot,length,s*.16,sit?1:.18,1));
     thighs.push(thigh);
@@ -350,9 +350,9 @@ function person(r,name,x,z,yaw,i,options={}) {
 
     const upper=r.joint(body,'shoulder',25*s,46), lower=r.joint(body,'elbow');
     const hand=r.joint(body,'hand',s*31,-10,12);
-    r.dress(upper,p=>p.profile(shirt,0,0,5,[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
+    r.dress(upper,p=>p.profile(shirt,0,0,5,[[-36,6.1],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end'));
     r.dress(lower,p=>{ p.profile(shirt,0,0,4,
-      [[-31,6],[-21,9],[3,9]],'end'); figCuff(p,shirt,-31,6.4); });
+      [[-31,5],[-20,7],[3,5.9]],'end'); figCuff(p,shirt,-31,5.4); });
     r.dress(hand,p=>figHand(p,gloves,s) || p.profile(gloves,0,0,crowd?5:4,crowd?
       [[-8,0],[-1,8,9],[8,0]]:[[-7,5],[-1,8,9],[6,6,6]]));
     solve.push(limb(upper,lower,hand,33,s*elbow,-1,-.68));
@@ -1136,7 +1136,7 @@ function gawk(r,v) {
     const i=s<0?v:v+2;
     const a=person(r,'watcher',s*86,s*16,-s*.29,i,{style:s>0?'bun':''});
     scarf(r,a,[gold,teal,red,bone,blue][i]);
-    r.dress(a.head,p=>p.diamond(ink,0,5,13,6,6));
+    r.dress(a.head,p=>figSmile(p,0.62,1.25) || p.diamond(ink,0,5,13,6,6));
     if(s<0) r.dress(a.right,p=>p.beam(a.skin,[0,3,1],[0,4,18],3,2,5));
     a.act(t=>{
       a.body.position.y=74+3*cos(3*t+s);
@@ -1170,8 +1170,7 @@ function spectator(r,name,x,z,yaw,i,options) {
   const a=person(r,name,x,z,yaw,i,{shirt:[teal,red,blue,plum,gold][i],...options});
   scarf(r,a,[gold,bone,red,gold,teal][i]);
   r.dress(a.head,p=>{
-    p.face(ink,[-4,7,13],[0,3,12],[4,7,13]);
-    p.diamond(pink,0,5,13.2,4,2);
+    if(!figSmile(p)) { p.face(ink,[-4,7,13],[0,3,12],[4,7,13]); p.diamond(pink,0,5,13.2,4,2); }
   });
   return a;
 }

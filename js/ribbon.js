@@ -254,12 +254,12 @@ function build(era) {
     const arm=s<0 ? 'armL':'armR', wrist=s<0 ? 'wristL':'wristR';
     joint(arm,'body',25*s,46,0,p=>{
       p.profile([sleeve,era===3 ? white:sleeve,era===3 ? white:sleeve],0,0,5,
-        [[-34,7],[-9,era===3 ? 13:10],[6,8,8,0,-s*3],...(HI ? [[10.5,4.5,5,0,-s*5]]:[])]);
+        [[-34,6.1],[-9,era===3 ? 12:8.5],[6,7,7.4,0,-s*2],...(HI ? [[10.2,3.2,3.6,0,-s*4]]:[])]);
     });
     joint(wrist,arm,0,-31,0,p=>{
       const long=era===2 || era===4 || era===7;
       p.profile([skin,skin,long ? trim:skin,long ? sleeve:skin],0,0,4,
-        [[-37,4,5],[-30,7,9],[-24,6],[-15,long ? 10:8],[3,9]]);
+        [[-37,4,5],[-30,6,7.4],[-24,5.2],[-15,long ? 8:7],[3,6.4]]);
       shifted(p,0,-36,0,q=>figHand(q,skin,s,.92));
     });
     joint(s<0 ? 'tailL':'tailR','bow',0,-1,3,p=>tail(p,s),ribbon);

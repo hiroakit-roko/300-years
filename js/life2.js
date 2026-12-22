@@ -203,7 +203,7 @@ function legs(part,pants,boots,trim,stagger=7) {
     const name=s<0?'left':'right';
     const kneeZ=2-s*stagger;
     const thigh=part(name,s*10,78);
-    thigh.profile(pants,0,0,5,[[-40,7,8,kneeZ,s],[-14,10,10,kneeZ*.3],[4,9,10]],'start');
+    thigh.profile(pants,0,0,5,[[-40,7,8,kneeZ,s],[-14,8.4,9,kneeZ*.3],[4,8.4,9.4]],'start');
     const shin=part(name+'Knee',s,-36,kneeZ,name,boots===steel?metal:cloth);
     shin.profile([boots,boots,trim],0,0,5,
       [[-42,10,16,4],[-35,9,13,2],[-29,7,8,-2],[3,8,9]]);
@@ -437,12 +437,12 @@ function person(part,id,v) {
   } else {
     const belt=monk?bone:armor?iron:leather;
     p.profile([shirt,belt,guard?bronze:shirt,guard?bronze:shirt,shirt],0,0,6,
-      [[long?-38:-13,long?32:27,long?27:21],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
+      [[long?-38:-13,long?32:27,long?27:26],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(armor?c:gold,0,12,14.4,9,5);
     p.profile(bot?iron:faceColor,0,1,5,[[51,8],[61,8]],false);
     headwear(head,id,id==='noble'||monk?shirt:c,faceColor,hairs[v]);
     clothes(p,id,c,shirt);
-    if(!wild && !armor && !guard) figCoat(p,shirt,{hem:long?-38:-13,w:long?32:27,d:long?27:21,trim:belt,seed:v,open:!long && !suit && id!=='noble' && id!=='worker' && id!=='farmer'});
+    if(!wild && !armor && !guard) figCoat(p,shirt,{hem:long?-38:-13,w:long?32:27,d:long?27:26,trim:belt,seed:v,open:!long && !suit && id!=='noble' && id!=='worker' && id!=='farmer'});
   }
   const carrying=wild||guard||id==='farmer'||id==='businessman';
   const bendL=monk||guard ? .36:0, bendR=carrying ? .27:0;
@@ -451,13 +451,13 @@ function person(part,id,v) {
     const sleeve=wild?faceColor:shirt, hand=armor?iron:suit?ink:faceColor;
     const upper=part(name,25*s,46,0,'body',armor?metal:cloth);
     const cuff=knight||id==='noble'?gold:suit||bot?c:sleeve;
-    upper.profile([sleeve,cuff],0,0,5,
-      [[-34,7],[-9,armor?14:10],[6,8,8,0,-s*3]],'end');
+    upper.profile([sleeve,sleeve,cuff,cuff,cuff],0,0,5,
+      [[-34,6.1],[-22,6.9],[-8,armor?12.5:8.4],[1,armor?11.5:8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end');
     const lower=part(left?'wristL':'wristR',0,-31,0,name,armor?metal:cloth);
     lower.profile([hand,hand,wild?oak:bot?c:sleeve,sleeve],0,0,4,
-      [[-37,4,5],[-30,7,9],[-24,monk?11:6],[-15,10],[3,9]]);
+      [[-37,4,5],[-30,6,7.4],[-24,monk?10:5.2],[-15,7.2],[3,5.9]]);
     if(HI && !bot) shifted(lower,0,-36,0,q=>figHand(q,hand,s,.95));
-    if(!wild && !armor && !monk && !suit) figCuff(lower,sleeve,-24,6.4);
+    if(!wild && !armor && !monk && !suit) figCuff(lower,sleeve,-24,5.6);
     const bend=left?bendL:bendR;
     if(bend) equipment(lower,id,left,c,bend);
   }

@@ -124,7 +124,7 @@ export function flameify(mesh, k = 1.35, gain = 0.5) {
 /** 5〜8 角の手足や胴を 12 角にする（n=4 の大きな箱はそのまま）。[色, 角数, 断面] を返す。断面は [y, 半幅, 半奥行, …] */
 export function roundSec(c, n, sec, m = 12) {
   if (!HI || n < 4 || n >= m || (n === 4 && Math.max(...sec.map((s) => s[1])) > 13)) return [c, n, sec];
-  const q = [0.86, 0.96, 0.97, 0.97, 0.95, 0.96, 0.97, 0.98][n - 4];
+  const q = [0.86, 0.96, 0.97, 0.97, 0.95, 0.96, 0.97, 0.98][n - 4] ?? 0.99;
   return [typeof c === 'function' ? (k, i) => c(k, Math.floor(i * n / m)) : c, m, sec.map(([y, w, d = w, ...r]) => [y, w * q, d * q, ...r])];
 }
 

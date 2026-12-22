@@ -142,7 +142,7 @@ function legs(part,pants,boots,trim,stagger=7) {
     const name=s<0?'left':'right';
     const kneeZ=2-s*stagger;
     const thigh=part(name,s*10,78);
-    thigh.profile(pants,0,0,5,[[-40,7,8,kneeZ,s],[-14,10,10,kneeZ*.3],[4,9,10]],'start');
+    thigh.profile(pants,0,0,5,[[-40,7,8,kneeZ,s],[-14,8.4,9,kneeZ*.3],[4,8.4,9.4]],'start');
     const shin=part(name+'Knee',s,-36,kneeZ,name);
     shin.profile([boots,boots,trim],0,0,5,
       [[-42,10,16,4],[-35,9,13,2],[-29,7,8,-2],[3,8,9]]);
@@ -239,20 +239,20 @@ function figure(id,v) {
   legs(part,wild?complexion:long||suit?shirt:navy,boots,wild?complexion:boots);
   const p=part('body',0,78), head=part('head',0,56,2,'body');
   p.profile([shirt,leather,shirt,shirt,shirt],0,0,6,
-    [[long?-38:-13,long?32:27,long?27:21],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
+    [[long?-38:-13,long?32:27,long?27:26],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
   p.patch(gold,0,12,14.4,9,5);
   p.profile(complexion,0,1,5,[[51,8],[61,8]],false);
   headwear(head,id,c,complexion,hairs[v]);
   clothes(p,id,c,shirt);
-  if(!wild) figCoat(p,shirt,{hem:long?-38:-13,w:long?32:27,d:long?27:21,seed:v,open:!long && !suit});
+  if(!wild) figCoat(p,shirt,{hem:long?-38:-13,w:long?32:27,d:long?27:26,seed:v,open:!long && !suit});
   for(const s of sides) {
     const side=s<0?'L':'R', sleeve=wild?complexion:shirt, hand=suit?ink:complexion;
-    part('arm'+side,25*s,46,0,'body').profile([sleeve,suit?c:sleeve],0,0,5,
-      [[-34,7],[-9,10],[6,8,8,0,-s*3]],'end');
+    part('arm'+side,25*s,46,0,'body').profile([sleeve,sleeve,suit?c:sleeve,suit?c:sleeve,suit?c:sleeve],0,0,5,
+      [[-34,6.1],[-22,6.9],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end');
     // Sibling pivots let the two-bone solver work entirely in torso space.
     const wrist=part('wrist'+side,25*s,15,0,'body');
     wrist.profile([hand,hand,wild?oak:sleeve,sleeve],0,0,4,
-      [[-37,4,5],[-30,7,9],[-24,6],[-15,10],[3,9]]);
+      [[-37,4,5],[-30,6,7.4],[-24,5.2],[-15,7.2],[3,5.9]]);
     shifted(wrist,0,-36,0,q=>figHand(q,hand,s,.95));
   }
 

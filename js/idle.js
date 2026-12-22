@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
-import { figFace, figHead, figHair, figBeard, figHand, figShoe, figCoat, figCuff, shifted } from './figure.js';
+import { figFace, figHead, figHair, figBeard, figHand, figLimb, figShoe, figCoat, figCuff, shifted } from './figure.js';
 
 export const IDLE_KINDS = ['sit', 'lean', 'squat'];
 
@@ -145,6 +145,13 @@ function head(p,era,skin,hair) {
   } else if(era===3) {
     p.profile([honey,bone,oak,honey],7,[[15,33],[18,34],[20,18],[24,18],[32,10]]);
   } else if(era===4) {
+    if(HI) {   // ひさしの付いた作業帽：ふくらんだ天井、帯、留めボタン
+      p.profile([navy,0x45669f,0x45669f,0x4d70ab,0x4d70ab],12,[[15,13.6,15.6],[18.6,14,16],[21.5,17.4,18.6,.6],[25,16.6,17.8,.4],[28,9.5,10.5],[29,1.5,1.5]]);
+      p.profile(gold,8,[[28.6,2],[30,1.8],[30.6,.6]]);
+      const V=(k,y)=>Array.from({length:13},(_,i)=>{ const a=-1.15+2.3*i/12; return [sin(a)*14.2*(1+.12*k),y-3.4*k-1.6*Math.abs(sin(a))*k,cos(a)*(15.6+11*k)-k]; });
+      p.hard=true; for(const [A,B,f] of [[V(0,17),V(1,17),0],[V(0,16),V(1,16.2),1]]) for(let i=0;i<12;i++) f?p.face(ink,B[i+1],B[i],A[i],A[i+1]):p.face(navy,B[i],B[i+1],A[i+1],A[i]);
+      p.hard=false; return;
+    }
     p.profile([navy,0x45669f],7,[[15,15,17],[20,18,20,2],[27,11,12]]);
     p.profile(navy,6,[[15,15,8,17],[18,15,8,17]]);
   } else {
@@ -187,7 +194,7 @@ function clothes(p,era,skin,pants) {
 
 function seat(p,era) {
   if(HI && era<2) {   // 切り株：うねる樹皮、広がる根元、年輪
-    const n=30, c=(k,i)=>[oak,0x74402c,wood,0x552f22][(i*7+k*2)%4], row=(y,r,q)=>Array.from({length:n},(_,i)=>{ const a=2*PI*i/n, w=r*(1+q*(.05*sin(a*5+1)+.035*sin(a*11)))+(i%2?.9:-.6); return [w*sin(a),y,-12+w*.93*cos(a)]; });
+    const n=30, c=(k,i)=>[oak,0x6b3d28,0x774630,0x56311f][(i*7)%4], row=(y,r,q)=>Array.from({length:n},(_,i)=>{ const a=2*PI*i/n, w=r*(1+q*(.05*sin(a*5+1)+.035*sin(a*11)))+(i%2?.9:-.6); return [w*sin(a),y,-12+w*.93*cos(a)]; });
     p.hard=true; p.loft(c,[row(0,31,2.4),row(4,27,1.6),row(14,24.5,1),row(26,24,1),row(35.4,24.4,1)],false);
     const top=(r,y)=>Array.from({length:n},(_,i)=>{ const a=2*PI*i/n, w=r*(1+.05*sin(a*5+1)+.02*sin(a*3)); return [w*sin(a),y,-12+w*.93*cos(a)]; });
     p.loft((k)=>[oak,honey,0xb97b40,honey,0xc58849,honey,0xb97b40,honey,0xa86c38][k],[top(24.4,35.4),top(22.6,37),top(19.2,37),top(18.4,37),top(13.6,37),top(12.8,37),top(8,37),top(7.2,37),top(2.6,37),top(.4,37)],false); p.hard=false;
@@ -244,10 +251,10 @@ function build(kind,era) {
   for(const s of sides) {
     const x=s*(sit?22:lean?14:27), y=sit?42:lean?41:40, z=sit?26:lean?5-s*6:16;
     const foot=s*(sit?25:lean?18:29), heel=sit?32+s*8:lean?-s*9:6;
-    p.profile([boots,boots,pants],5,
-      [[0,11,17,heel+5,foot+s*3],[7,10,14,heel+3,foot+s*2],[13,8,9,heel,foot],[y+5,9,10,z,x]]);
+    p.profile(HI?[boots,boots,pants,pants,pants]:[boots,boots,pants],5,
+      [[0,11,17,heel+5,foot+s*3],[7,10,14,heel+3,foot+s*2],[13,8,9,heel,foot],...(HI?[[y-3,9,10,z,x],[y+4,7.6,8.4,z,x],[y+8.6,2.6,3,z-1,x]]:[[y+5,9,10,z,x]])]);
     if(era && boots===leather) shifted(p,foot,10,heel,q=>figShoe(q,boots));
-    if(!lean) p.beam(pants,[s*10,hip,back],[x,y,z],9,7);
+    if(!lean) HI ? figLimb(p,pants,[s*10.5,hip+1,back],[x,y+1,z],[[0,11.5],[.35,10.6],[1,8.6]],16) : p.beam(pants,[s*10,hip,back],[x,y,z],9,7);
   }
   if(lean) for(const s of sides) {
     p.joint(s<0?'thighL':'thighR','root',14*s,41,5-s*6);
@@ -261,7 +268,8 @@ function build(kind,era) {
   head(p,era,skin,hairs[v]);
 
   function forearm(a,b) {
-    p.beam([era>=4?sleeve:skin,cuff,hand],a,b,6.7,5.2,[0,.52,.68,1]);
+    const arm=era>=4?sleeve:skin;
+    if(HI) figLimb(p,t=>t<.62?arm:t<.76?cuff:hand,a,b,[[0,6.8],[.22,7.4],[.62,5.6],[.63,6.1],[.75,5.9],[.76,5],[.92,4.6]]); else p.beam([arm,cuff,hand],a,b,6.7,5.2,[0,.52,.68,1]);
     if(HI) shifted(p,...b,q=>figHand(q,hand,a[0]<b[0]?-1:1,.95));
   }
   if(lean) {
@@ -269,15 +277,15 @@ function build(kind,era) {
     for(const s of sides) {
       // Stack the elbows in depth so both diagonals read from above.
       const y=s<0?16:21, z=s<0?18:25;
-      p.profile(sleeve,5,[[y-3,8,9,z,s*23],[43,11,12,3,s*25],...(HI?[[50,9,10,1,s*22],[55,4.5,6,0,s*18]]:[[51,7,8,0,s*22]])]);
+      p.profile(sleeve,5,[...(HI?[[y-8.5,2.6,3,z,s*23],[y-6,6,6.8,z,s*23]]:[]),[y-3,8,9,z,s*23],[43,9.4,10.4,3,s*24],...(HI?[[50,9,10,1,s*22],[55,4.5,6,0,s*18]]:[[51,7,8,0,s*22]])]);
       forearm([s*23,y,z],[-s*19,s<0?26:38,s<0?17:22]);
     }
   } else {
     // Fixed elbow pivots. The upper arms follow the breathing shoulders.
     p.joint('armL','root',...(sit?[-23,55,29]:[-37,39,6]));
-    p.profile(sleeve,5,HI?[[-6,6.4],[-3,8],[29,11],[36,8],[40,3.5]]:[[-4,8],[30,11],[35,7]]);
+    p.profile(sleeve,5,HI?[[-7,2.6],[-5,5.4],[0,7],[14,7.8],[28,9],[35,7.4],[39.5,3.2]]:[[-4,8],[30,11],[35,7]]);
     p.joint('armR','root',...(sit?[21,55,29]:[40,36,31]));
-    p.profile(sleeve,5,HI?[[-6,6.4],[-3,8],[29,11],[36,8],[40,3.5]]:[[-4,8],[30,11],[35,7]]);
+    p.profile(sleeve,5,HI?[[-7,2.6],[-5,5.4],[0,7],[14,7.8],[28,9],[35,7.4],[39.5,3.2]]:[[-4,8],[30,11],[35,7]]);
     p.joint('rest');
     if(sit) {
       forearm([-23,55,29],[-8,35,52]);

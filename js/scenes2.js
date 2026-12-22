@@ -288,11 +288,11 @@ function person(r,name,x,z,yaw,i,options={}) {
   if(child) head.scale.setScalar(1.26);
   r.dress(body,p=>{
     p.profile([shirt,trim,shirt,shirt,shirt],0,0,6,
-      [[sit?-8:skirt?-25:-13,skirt?34:27,skirt?32:21,skirt?5:0],
+      [[sit?-8:skirt?-25:-13,skirt?34:27,skirt?32:26,skirt?5:0],
         [9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
-    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-8:skirt?-25:-13,w:skirt?34:27,d:skirt?32:21,z:skirt?5:0});
+    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-8:skirt?-25:-13,w:skirt?34:27,d:skirt?32:26,z:skirt?5:0});
   });
   r.dress(head,p=>{
     const covered=style==='helmet'||style==='straw'||style==='wool';
@@ -311,7 +311,7 @@ function person(r,name,x,z,yaw,i,options={}) {
     const length=child?29:34;
     // In the five-person dances the hem covers the extra thigh section.
     r.dress(thigh,p=>p.profile(pants,0,0,5,crowd?
-      [[-length-4,7,8],[4,10,10]]:[[-length-4,7,8],[-14,10,10],[4,9,10]],false));
+      [[-length-4,7,8],[4,10,10]]:[[-length-4,7,8],[-14,8.4,9],[4,8.4,9.4]],false));
     r.dress(shin,p=>{ p.profile(pants,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(!bare) figCuff(p,pants,-length-1,8,1.1); });
     r.dress(foot,p=>{ p.profile(bare?oak:leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); figShoe(p,bare?oak:leather); });
     solve.push(limb(thigh,shin,foot,length,s*.16,sit?1:.18,1));
@@ -321,9 +321,9 @@ function person(r,name,x,z,yaw,i,options={}) {
     const upper=r.joint(body,'shoulder',25*s,46), lower=r.joint(body,'elbow');
     const hand=r.joint(body,'hand',s*31,-10,12);
     const sleeve=bare?skin:shirt;
-    r.dress(upper,p=>p.profile(sleeve,0,0,5,[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
+    r.dress(upper,p=>p.profile(sleeve,0,0,5,[[-36,6.1],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end'));
     r.dress(lower,p=>{ p.profile([bare?oak:sleeve,sleeve],0,0,4,
-      [[-31,6],[-21,9],[3,9]],'end'); figCuff(p,bare?oak:sleeve,-31,6.4); });
+      [[-31,5],[-20,7],[3,5.9]],'end'); figCuff(p,bare?oak:sleeve,-31,5.4,1,1,bare?0:3); });
     r.dress(hand,p=>figHand(p,skin,s) || p.profile(skin,0,0,crowd?5:4,crowd?
       [[-8,0],[-1,8,9],[8,0]]:[[-7,5],[-1,8,9],[6,6,6]]));
     solve.push(limb(upper,lower,hand,33,s*elbow,-1,-.68));

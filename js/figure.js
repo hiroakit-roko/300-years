@@ -37,12 +37,25 @@ export function figHead(p, skin, brow = 0x33241e, { old = false, eye = 0x3a2418 
   const lip = tint(skin, 0.42, 0xa03034), T = [[-3, 5], [-1.5, 5.45], [0, 5.25], [1.5, 5.45], [3, 5]], M = [[-3, 5], [-1.5, 4.75], [0, 4.7], [1.5, 4.75], [3, 5]], D = [[-3, 5], [-1.5, 3.95], [0, 3.7], [1.5, 3.95], [3, 5]], z = ([x, y], o) => [x, y, frontZ(x, y) + o]; for (let i = 0; i < 4; i++) { p.face(tint(lip, 0.25, 0x401010), z(M[i], 0.25), z(M[i + 1], 0.25), z(T[i + 1], 0.45), z(T[i], 0.45)); p.face(lip, z(D[i], 0.3), z(D[i + 1], 0.3), z(M[i + 1], 0.6), z(M[i], 0.6)); }
 }
 
-/** 髪。生えぎわから、頭の丸みに沿って束の溝を付ける。hat のときは帽子の下に出る所だけ */
+/** 髪。横の分け目から、束がつむじへ流れる。色は束ごとに少しずつ変え、太い縞にしない。hat のときは帽子の下に出る所だけ */
 export function figHair(p, hair, { wild = false, hat = false, seed = 0 } = {}) {
-  const n = 40, m = 8, dark = tint(hair, 0.35), lite = tint(hair, 0.12, 0xffe8c8);
-  const line = (a) => { const c = cos(a), u = abs(Math.atan2(sin(a), cos(a))); return (c > 0 ? lerp(18.6, wild ? 8 : 10.5, sm(0.75, 1.45, u)) : lerp(wild ? 4 : 8.5, wild ? -5 : 3, sm(1.75, 2.5, u))) + 0.75 * sin(a * 9 + seed) + 0.5 * sin(a * 17); };
-  const top = hat ? 19.5 : 26.4, rows = Array.from({ length: m + 1 }, (_, k) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, lo = min(top - 0.5, line(a)), y = lerp(lo, top, (k / m) ** 0.85), g = (hat ? 0.7 : 1.15 + (wild ? 0.8 : 0)) * sm(0, 0.18, k / m) + 0.15 + (0.34 + (wild ? 0.3 : 0)) * sin(a * 20 + y * 0.35 + seed) * (1 - (k / m) ** 3) + 0.3 * sin(a * 7 + y * 0.5); const q = ringAt(max(0, min(25.95, y)), a, max(0.12, g)); q[1] = y + (y > 24 ? 0.5 : 0); if (y < 0) q[2] *= 1; return q; }));
-  band(p, (k, i) => (i % 4 === 0 ? dark : i % 4 === 2 && k > 2 ? lite : hair), rows);
+  const n = 54, m = hat ? 6 : 11, part = 0.55 * (seed % 2 ? 1 : -1), rnd = (i) => { const v = sin((i + seed * 7.3) * 127.1) * 43758.5; return v - Math.floor(v); };
+  const wrap = (a) => Math.atan2(sin(a), cos(a)), line = (a) => { const c = cos(a), u = abs(wrap(a)), d = abs(wrap(a - part)); return (c > 0 ? lerp(18.4 + 1.5 * (1 - sm(0, 0.3, d)), wild ? 8 : 10.5, sm(0.75, 1.45, u)) : lerp(wild ? 4 : 8.5, wild ? -5 : 3, sm(1.75, 2.5, u))) + 0.55 * sin(a * 9 + seed) + 0.45 * sin(a * 14 + 1) + 0.35 * sin(a * 23); };
+  const top = hat ? 19.5 : 26, flow = (a, t) => a + (wrap(a - part) > 0 ? 0.62 : -0.62) * t * t * (hat ? 0 : 1), lock = (a, t) => { const u = flow(a, t); return sin(u * 11 + seed) * 0.5 + sin(u * 19 + 2) * 0.35; };
+  const rows = Array.from({ length: m + 1 }, (_, k) => Array.from({ length: n }, (_, i) => {
+    const a = i / n * TAU, t = k / m, lo = min(top - 0.5, line(a)), y = lerp(lo, top, t ** 0.85), root = sm(0, 0.16, t), rise = hat ? 0 : (wild ? 2.6 : 1.9) * sm(13, 25, y), cut = hat ? 0 : 0.7 * (1 - sm(0, 0.13, abs(wrap(a - part)))) * (cos(a) > 0 ? 1 : 0) * sm(0.1, 0.5, t);
+    const g = 0.15 + root * ((hat ? 0.7 : wild ? 2 : 1.35) + (hat ? 0.2 : wild ? 0.7 : 0.42) * lock(a, t) * (1 - t ** 4)) - cut, q = ringAt(max(0, min(25.6, y)), a, max(0.12, g)); q[1] = y + rise - cut * 0.6; return q;
+  }));
+  const col = Array.from({ length: 9 }, (_, i) => (i < 5 ? tint(hair, 0.2 - i * 0.05) : tint(hair, (i - 5) * 0.035, 0xffe8c8)));
+  band(p, (k, i) => { const t = (k + 0.5) / m, u = flow((i + 0.5) / n * TAU, t); return col[max(0, min(8, Math.round(4 + 2 * lock(u, 0) + 1.6 * (rnd(Math.floor(u / TAU * n)) - 0.5) - (k ? 0 : 1.6))))]; }, rows);
+  if (!hat) { const r = rows[m], c = [0, r[0][1] + 0.25, 0]; for (let i = 0; i < n; i++) p.face(hair, r[i], r[(i + 1) % n], c); }
+}
+/** 声をあげて笑う口。上の歯と舌 */
+export function figSmile(p, wide = 1, tall = 1) {
+  if (!HI) return false; const h0 = p.hard; p.hard = true; const n = 8, arc = (w, y, b, o) => Array.from({ length: n + 1 }, (_, i) => { const u = i / n * 2 - 1, x = u * w * wide, Y = 5.4 + (y + b * (1 - u * u) - 5.4) * tall; return [x, Y, frontZ(x, Y) + o]; });
+  const fill = (c, lo, up) => { for (let i = 0; i < n; i++) p.face(c, lo[i], lo[i + 1], up[i + 1], up[i]); };
+  fill(0xb4584e, arc(3.9, 5.5, -4.2, 0.66), arc(3.9, 5.5, 0.35, 0.66)); fill(0x4a1416, arc(3.4, 5.4, -3.5, 0.74), arc(3.4, 5.4, -0.15, 0.74)); fill(0xfbf4ea, arc(3, 5.3, -1.2, 0.82), arc(3, 5.3, -0.1, 0.82)); fill(0xd9706a, arc(1.9, 2.95, -0.85, 0.82), arc(1.9, 2.95, 0.55, 0.82));
+  p.hard = h0; return true;
 }
 
 /** 顔一式。HI でなければ false を返し、呼び出し側の簡単な形を使う */
@@ -70,7 +83,7 @@ export function figHand(p, skin, s = 1, k = 1) {
 const BODY = [[-34, 36, 34], [-13, 27, 21], [9, 20, 16], [15, 19, 15], [39, 24, 18], [48, 26, 15], [54, 12, 10]];
 const bz = (x, y, S = BODY) => { let i = 0; while (i < S.length - 2 && S[i + 1][0] < y) i++; const a = S[i], b = S[i + 1], t = (y - a[0]) / (b[0] - a[0]), w = lerp(a[1], b[1], t), d = lerp(a[2], b[2], t); return d * sqrt(max(0.04, 1 - (x / w) ** 2)) * 0.97; };
 /** 上着：前立て・ボタン・えり・ポケット・すそのひだと縫い目・ベルトの金具 */
-export function figCoat(p, c, { hem = -13, w = 27, d = 21, z = 0, sit = false, trim = 0x432e28, open = true, seed = 0 } = {}) {
+export function figCoat(p, c, { hem = -13, w = 27, d = 26, z = 0, sit = false, trim = 0x432e28, open = true, seed = 0 } = {}) {
   if (!HI) return; const h0 = p.hard; p.hard = true; const dk = shade(c, 0.74), lt = shade(c, 1.16), S = [[hem, w, d], ...BODY.slice(2)], f = (x, y, o = 0.6) => [x, y, bz(x, y, S) + o + z * max(0, (9 - y) / (9 - hem))];
   /* すそのひだ */
   if (!sit) for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU, q = (y, k) => { const t = (y - hem) / (9 - hem), W = lerp(w, 20, t), D = lerp(d, 16, t); return [sin(a) * W * k, y, z * (1 - t) + cos(a) * D * k]; }; rope(p, i % 2 ? dk : lt, [q(7, 0.97), q(lerp(7, hem, 0.5), 0.985), q(hem + 0.4, 1.0)], (t) => 0.5 + 1.5 * t, 5); }
@@ -89,8 +102,14 @@ export function figCoat(p, c, { hem = -13, w = 27, d = 21, z = 0, sit = false, t
 }
 /** 靴（甲が原点、底 -10） */
 export function figShoe(p, c) { if (!HI) return; const h0 = p.hard; p.hard = true; const n = 18, P = (k, y) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, C0 = cos(a); return [sin(a) * 9.4 * k * (C0 > 0 ? 1 : 0.86), y, 3.6 + C0 * (C0 > 0 ? 16.4 : 13) * k]; }); band(p, 0x17120f, [P(0.96, -10.2), P(1.05, -9), P(1.05, -7.4), P(0.9, -6.6)]); rope(p, shade(c, 1.7), [...P(1.0, -6.9), P(1.0, -6.9)[0]], 0.42, 4); rope(p, shade(c, 0.6), [[-6.6, -4.6, 11], [-3.4, -2.2, 12.6], [0, -1.4, 13], [3.4, -2.2, 12.6], [6.6, -4.6, 11]], 0.6, 5); for (let i = 0; i < 3; i++) for (const s of sides) rope(p, 0xe8d8b8, [[s * 3.4, -1 + i * 2.2, 11.4 - i * 2.4], [0, 0.4 + i * 2.3, 11.4 - i * 2.4], [-s * 3.2, 1.2 + i * 2.2, 9.6 - i * 2.4]], 0.5, 4); p.hard = h0; }
+/** 腕・もも：a から b へ、両端の丸い筒。S は [割合, 半径]、c は割合ごとの色を返す関数か色 */
+export function figLimb(p, c, a, b, S, n = 14) {
+  const h0 = p.hard; p.hard = true; const d = b.map((v, i) => v - a[i]), L = Math.hypot(...d), u = d.map((v) => v / L), e = abs(u[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], x = (q, r) => [q[1] * r[2] - q[2] * r[1], q[2] * r[0] - q[0] * r[2], q[0] * r[1] - q[1] * r[0]], U0 = x(e, u), l = Math.hypot(...U0), U = U0.map((v) => v / l), W = x(u, U), r0 = S[0][1], r1 = S.at(-1)[1], q = [];
+  for (const k of [0.98, 0.8, 0.45]) q.push([-r0 / L * k, r0 * sqrt(1 - k * k)]); for (let i = 0; i < S.length - 1; i++) for (let j = 0; j < 3; j++) { const t = j / 3; q.push([lerp(S[i][0], S[i + 1][0], t), lerp(S[i][1], S[i + 1][1], sm(0, 1, t))]); } q.push([1, r1]); for (const k of [0.45, 0.8, 0.98]) q.push([1 + r1 / L * k, r1 * sqrt(1 - k * k)]);
+  band(p, (k) => (typeof c === 'function' ? c((q[k][0] + q[k + 1][0]) / 2) : c), q.map(([t, r]) => Array.from({ length: n }, (_, i) => { const g = i / n * TAU; return a.map((v, m) => v + d[m] * t + r * (W[m] * sin(g) + U[m] * cos(g))); }))); p.hard = h0;
+}
 /** 筒（すね・前腕）の口の折り返しと、曲げじわ。y＝口の高さ、r＝半径 */
-export function figCuff(p, c, y, r, k = 1, up = 1) { if (!HI) return; const h0 = p.hard; p.hard = true; const R = (Y, q) => Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU; return [sin(a) * q, Y, cos(a) * q * k]; }), q = [R(y, r * 0.96), R(y, r * 1.12), R(y + 4.2 * up, r * 1.15), R(y + 4.6 * up, r * 1.0)]; if (up < 0) q.reverse(); band(p, shade(c, 1.1), q); rope(p, shade(c, 0.7), [...R(y + 3.4 * up, r * 1.16), R(y + 3.4 * up, r * 1.16)[0]], 0.35, 4); for (let i = 0; i < 5; i++) { const a = i * 1.35 + r, Y = y + up * (8 + i * 4.2); rope(p, i % 2 ? shade(c, 0.8) : shade(c, 1.12), [-0.55, -0.2, 0.2, 0.55].map((b, j) => [sin(a + b) * r * 1.05, Y + up * (j - 1.5) * 1.1, cos(a + b) * r * k * 1.05]), (t) => 0.85 * sin(PI * t) + 0.1, 4); } p.hard = h0; }
+export function figCuff(p, c, y, r, k = 1, up = 1, folds = 3) { if (!HI) return; const h0 = p.hard; p.hard = true; const R = (Y, q) => Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU; return [sin(a) * q, Y, cos(a) * q * k]; }), q = [R(y, r * 0.96), R(y, r * 1.12), R(y + 4.2 * up, r * 1.15), R(y + 4.6 * up, r * 1.0)]; if (up < 0) q.reverse(); band(p, shade(c, 1.1), q); rope(p, shade(c, 0.7), [...R(y + 3.4 * up, r * 1.16), R(y + 3.4 * up, r * 1.16)[0]], 0.35, 4); for (let i = 0; i < folds; i++) { const a = i * 1.35 + r, Y = y + up * (8 + i * 4.2); rope(p, i % 2 ? shade(c, 0.8) : shade(c, 1.12), [-0.55, -0.2, 0.2, 0.55].map((b, j) => [sin(a + b) * r * 1.05, Y + up * (j - 1.5) * 1.1, cos(a + b) * r * k * 1.05]), (t) => 0.85 * sin(PI * t) + 0.1, 4); } p.hard = h0; }
 /** p への面を平行移動して描く */
 export function shifted(p, x, y, z, f) { const own = Object.prototype.hasOwnProperty.call(p, 'face'), old = p.face; p.face = (c, ...v) => old.call(p, c, ...v.map((q) => [q[0] + x, q[1] + y, q[2] + z])); f(p); if (own) p.face = old; else delete p.face; }
 /** 腰から裾へのひだと、裾の縫い目 */

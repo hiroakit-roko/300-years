@@ -287,7 +287,7 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
   if(child) head.scale.setScalar(1.26);
   r.dress(body,p=>{
     p.profile([shirt,trim,shirt,shirt,shirt],0,0,6,
-      [[hem,27,21],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
+      [[hem,27,26],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(robot?mint:gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
     if(!robot) figCoat(p,shirt,{trim,hem,seed:child?1:2});
@@ -307,8 +307,8 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
 
     const upper=r.joint(body,'shoulder',25*s,46), lower=r.joint(body,'elbow');
     const hand=r.joint(body,'hand',s*31,-10,12);
-    r.dress(upper,p=>p.profile(sleeve,0,0,5,HI ? [[-36,7],[-10,10],[5,8.6,9,0,-s*2],[10,5,6,0,-s*4]]:[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
-    r.dress(lower,p=>{ p.profile([cuff,sleeve],0,0,4,[[-31,6],[-21,9],[3,9]],'end'); if(robot) { if(HI) bellows(p,2,7,7); } else if(!wild) figCuff(p,cuff,-31,6); });
+    r.dress(upper,p=>p.profile(sleeve,0,0,5,HI ? [[-36,6.1],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]]:[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
+    r.dress(lower,p=>{ p.profile([cuff,sleeve],0,0,4,[[-31,5],[-20,7],[3,5.9]],'end'); if(robot) { if(HI) bellows(p,2,7,7); } else if(!wild) figCuff(p,cuff,-31,5.2); });
     r.dress(hand,p=>figHand(p,gloves,s) || p.profile(gloves,0,0,4,[[-7,5],[-1,8,9],[6,6,6]]));
     solve.push(limb(upper,lower,hand,33,s*.78,-1,-.68));
     hands.push(hand);
