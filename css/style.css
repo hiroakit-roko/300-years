@@ -721,3 +721,44 @@ body.gate #gate { display: block; } body.gate #titleBox, body.gate #btnSoundT { 
 #gate .sp { display: none; }
 @media (pointer: coarse) { #gate .pc { display: none; } #gate .sp { display: inline; } }
 @keyframes gatep { 50% { opacity: 0.35; } }
+
+/* 建設の説明：小さく、うしろの盤面が透けて見える。場所を選んでいるあいだは、名前と費用だけの細い札 */
+#card { max-width: 230px; padding: 7px 10px; background: #10141c8c; border-color: #ffffff24; backdrop-filter: none; box-shadow: none; text-shadow: 0 1px 3px #000, 0 0 6px #000a; }
+#card .hd { margin-bottom: 0; } #card .tipline { margin: 4px 0 0; font-size: 11.5px; line-height: 1.45; }
+#card .ks { margin-top: 5px; gap: 4px; } #card .ks .k { padding: 1px 6px; font-size: 11px; background: #0006; }
+#card.mini { padding: 3px 9px; border-radius: 999px; background: #10141c66; border-color: transparent; }
+#card.mini .hd .ic { font-size: 16px; } #card.mini .hd b { font-size: 12px; }
+#hint { max-width: 220px; padding: 6px 10px; background: #10141cb8; font-size: 11.5px; line-height: 1.5; box-shadow: none; text-shadow: 0 1px 2px #000; }
+#modalBox .mh .sub { display: block; width: 100%; font-size: 12px; font-weight: 400; opacity: 0.8; margin-top: 2px; }
+
+/* 右の一覧 */
+#tally { position: fixed; right: 10px; top: 52px; width: 164px; max-height: calc(100dvh - 52px - 128px); display: flex; flex-direction: column; border-radius: 12px; background: #10141c8c; border: 1px solid #ffffff20; font-size: 11.5px; z-index: 1; transition: opacity 0.35s; }
+#tally .tabs { display: flex; flex: none; gap: 3px; padding: 3px; }
+#tally .tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; height: 26px; border-radius: 9px; font-size: 11.5px; color: #c9d1dd; background: transparent; border: 0; white-space: nowrap; }
+#tally .tabs button span { font-size: 14px; } #tally .tabs button.on { background: color-mix(in srgb, var(--era) 45%, #1a1f2a); color: #fff; font-weight: 700; }
+#tally .tabs #tallyShut { flex: 0 0 20px; }
+#tallyList { overflow-y: auto; padding: 0 4px 6px; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; text-shadow: 0 1px 2px #000; }
+#tally .th { display: flex; align-items: center; gap: 4px; margin: 5px 4px 1px; padding-bottom: 1px; border-bottom: 1px solid #ffffff1f; color: #dfe6f2; font-size: 11px; } #tally .th span { flex: 1; white-space: nowrap; }
+#tally .th.res { font-size: 12px; font-weight: 700; } #tally .th em { font-style: normal; font-size: 9.5px; padding: 0 4px; border-radius: 5px; background: #ffb14a; color: #2a1a00; text-shadow: none; }
+#tally .tr { display: flex; align-items: center; gap: 4px; width: 100%; padding: 1px 4px; border: 0; border-radius: 6px; background: transparent; color: #c9d1dd; font-size: 11.5px; line-height: 1.45; text-align: left; } #tally button.tr:hover { background: #ffffff1c; color: #fff; }
+#tally .tr .ic { flex: 0 0 17px; text-align: center; font-size: 13px; } #tally .tr .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #tally .tr .n { color: #fff; } #tally .tr b, #tally .th b { font-variant-numeric: tabular-nums; }
+#tally .up { color: #9be28a; } #tally .down { color: #ff9a8a; } #tally .tr.idle { opacity: 0.5; } #tally .tr.wip { opacity: 0.75; } #tally .none { margin: 6px; color: var(--dim); }
+#tally.shut { width: auto; } #tally.shut #tallyList { display: none; }
+body.tallyOpen #toasts { right: 184px; } body:not(.tallyOpen) #toasts { top: 92px; }
+@media (max-width: 720px) {
+  #tally { top: auto; bottom: 190px; right: 6px; width: 150px; max-height: 42dvh; } #tally.shut .tabs { flex-direction: column; } #tally.shut .tabs button { width: 40px; flex: none; flex-direction: column; gap: 0; height: 36px; font-size: 9px; } #tallyShut { display: none !important; }
+  body.tallyOpen #toasts, body:not(.tallyOpen) #toasts { right: 10px; top: max(150px, var(--topB, 150px)); }
+  body.infoOpen #tally, body.unitOpen #tally, body.coaching #tally { visibility: hidden; }
+}
+
+/* 全画面：四隅の印（外向き＝広げる、内向き＝戻す） */
+.fs { display: inline-block; width: 15px; height: 15px; vertical-align: -2px; }
+.fs { background: linear-gradient(currentColor, currentColor) 0 0 / 6px 2px, linear-gradient(currentColor, currentColor) 0 0 / 2px 6px, linear-gradient(currentColor, currentColor) 100% 0 / 6px 2px, linear-gradient(currentColor, currentColor) 100% 0 / 2px 6px, linear-gradient(currentColor, currentColor) 0 100% / 6px 2px, linear-gradient(currentColor, currentColor) 0 100% / 2px 6px, linear-gradient(currentColor, currentColor) 100% 100% / 6px 2px, linear-gradient(currentColor, currentColor) 100% 100% / 2px 6px; background-repeat: no-repeat; }
+.fs.out { background-position: 0 5px, 5px 0, 100% 5px, 10px 0, 0 10px, 5px 100%, 100% 10px, 10px 100%; background-size: 6px 2px, 2px 6px, 6px 2px, 2px 6px, 6px 2px, 2px 6px, 6px 2px, 2px 6px; }
+kbd { display: inline-block; min-width: 1.5em; padding: 0 5px; border: 1px solid #ffffff55; border-bottom-width: 2px; border-radius: 5px; background: #0006; font: 600 0.82em/1.5 inherit; text-align: center; }
+#btnFull.on { background: var(--gold); color: #10141c; }
+#btnFullT { margin: 12px auto 0; display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 999px; border: 1px solid #ffffff40; background: #0006; color: #eef2fa; font-size: 13px; } #btnFullT[hidden] { display: none; } #btnFullT:hover { border-color: #fff9; }
+@media (pointer: coarse) { #btnFullT kbd { display: none; } }
+#fullNote { position: fixed; z-index: 90; left: 50%; top: 18%; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 10px 20px; border-radius: 14px; background: #10141ce0; border: 1px solid #ffffff33; color: #fff; font-size: 15px; pointer-events: none; opacity: 0; } #fullNote.on { animation: fnote 4.2s both; }
+@keyframes fnote { 0% { opacity: 0; } 8%, 82% { opacity: 1; } 100% { opacity: 0; } }
+#modalBox .mh .sub { text-align: center; } #modalBox .mh:has(.sub) { flex-wrap: wrap; }

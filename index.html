@@ -29,6 +29,7 @@
     <button id="btnNarr" class="ibtn" data-tip="narr" hidden>🎙️</button>
     <button id="btnHeat" class="ibtn" data-tip="heat">🏘️</button>
     <button id="btnCine" class="ibtn" title="眺める">🎥</button>
+    <button id="btnFull" class="ibtn"></button>
     <button id="btnSound" class="ibtn">🔊</button>
     <button id="btnMenu" class="ibtn">☰</button>
   </div>
@@ -41,6 +42,11 @@
   <div id="dis" hidden></div>
   <button id="raidArrow" data-tip="x:敵のいる方角（領土に入った敵がいればその敵、いなければ集落にいちばん近い敵）。押すと、そこへ画面が動く" hidden>➤</button>
   <div id="toasts"></div>
+  <!-- 右の一覧：建物の数 ／ 資源の出どころ -->
+  <section id="tally" aria-label="集落の一覧">
+    <div class="tabs"><button data-tally="bld" data-tip="x:いま建っている建物の数"><span>🏘️</span>建物</button><button data-tally="res" data-tip="x:1秒あたりの資源の増減と、その出どころ"><span>📦</span>資源</button><button id="tallyShut">▸</button></div>
+    <div id="tallyList"></div>
+  </section>
 
   <aside id="side">
     <button id="btnTech" class="big"><span>🔬</span><i id="techBadge" hidden></i></button>
@@ -92,6 +98,7 @@
       <button id="btnContinue" class="cta ghost" hidden>つづきから <span></span></button>
       <button id="btnStart" class="cta">▶ はじめる</button>
     </div>
+    <button id="btnFullT"></button>
   </div>
 </div>
 

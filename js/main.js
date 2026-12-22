@@ -642,7 +642,7 @@ let labEra = -1;
 function labDone() {
   if (!s.labDone || !s.labDone.length) { labEra = s.era; return; }
   const ids = s.labDone.splice(0), up = labEra >= 0 && s.era > labEra; labEra = s.era;
-  sfx.tech(); view.sync(s); renderAll(); toasts(); save();
+  sfx.tech(); view.sync(s); renderAll(); save();
   showLore(ids[ids.length - 1], up ? () => { $('#tech').hidden = true; celebrateEra(); } : null);
 }
 function renderSide() {
@@ -683,7 +683,9 @@ function renderCard() {
   el.hidden = !id;
   if (!id) return;
   const d = B[id];
-  setHTML(el, `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><span class="cost">${costHTML(S.costOf(s, id))}${workHTML(S.workNeed(s, id))}</span></div>${d.tip ? `<p class="tipline">${d.tip}</p>` : ''}<div class="kls">${chipLines(defChips(d))}</div>`);
+  /* ボタンの上にいるあいだだけ、要点（最初の一文と数字）を出す。盤面で場所を選んでいるときは、名前と費用だけの細い札にする */
+  const mini = !hoverCard; el.classList.toggle('mini', mini);
+  setHTML(el, `<div class="hd"><span class="ic">${d.icon}</span><b>${d.name}</b><span class="cost">${costHTML(S.costOf(s, id))}${workHTML(S.workNeed(s, id))}</span></div>${mini ? '' : `${d.tip ? `<p class="tipline">${d.tip.split('。')[0]}。</p>` : ''}<div class="ks">${defChips(d).map((c) => `<span class="k">${c.split('|')[0]}</span>`).join('')}</div>`}`);
   const btn = document.querySelector(`#builds [data-b="${id}"]`);
   if (btn) {
     const r = btn.getBoundingClientRect();
@@ -695,6 +697,34 @@ function renderCard() {
 /** 雇うと食料が底をつく（残りが住民の30秒ぶんに満たない）か */
 /** 兵の小屋の数（＝そろえられる兵の数） */
 const garN = () => { let n = 0; for (const k in s.st.counts) if (B[k] && B[k].gar) n += s.st.counts[k]; return n; };
+/** 右の一覧：🏘️ 建物の数 ／ 📦 資源の出どころ。上の切り替えで替える。押すと、その建物へ画面が動く */
+const TALLY = '300y-tally'; let tally = { tab: 'bld', open: innerWidth > 720, ...(readJSON(TALLY) || {}) }, tallyAt = {};
+function renderTally() {
+  const el = $('#tally'); if (!el) return;
+  el.classList.toggle('shut', !tally.open); document.body.classList.toggle('tallyOpen', tally.open);
+  for (const b of el.querySelectorAll('[data-tally]')) { const on = tally.open && b.dataset.tally === tally.tab; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  $('#tallyShut').textContent = tally.open ? '▸' : '◂'; $('#tallyShut').setAttribute('aria-label', tally.open ? '一覧をたたむ' : '一覧をひらく');
+  if (!tally.open) return;
+  const row = (id, n, v, cls = '') => { const d = B[id]; return `<button class="tr ${cls}" data-goto="${id}"><span class="ic">${d.icon}</span><span class="nm">${d.name}</span>${n > 1 || v == null ? `<span class="n">×${n}</span>` : ''}${v == null ? '' : `<b class="${v < 0 ? 'down' : 'up'}">${sgn(v)}</b>`}</button>`; }, sgn = (v) => (v < 0 ? '−' : '+') + fmtRate(Math.abs(v));
+  let h = '';
+  if (tally.tab === 'bld') {
+    const n = {}, wip = {}; for (const b of s.b) { if (!b || b.part || B[b.id].part) continue; if (b.id === 'site') wip[b.of] = (wip[b.of] || 0) + 1; else n[b.id] = (n[b.id] || 0) + 1; }
+    for (const c in CATS) { const ids = Object.keys(B).filter((k) => B[k].cat === c && n[k]); if (!ids.length) continue; h += `<div class="th"><span>${CATS[c].icon} ${CATS[c].name}</span><b>${ids.reduce((a, k) => a + n[k], 0)}</b></div>` + ids.sort((a, b) => n[b] - n[a]).map((k) => row(k, n[k])).join(''); }
+    const w = Object.keys(wip); if (w.length) h += `<div class="th"><span>🔨 建設中</span><b>${w.reduce((a, k) => a + wip[k], 0)}</b></div>` + w.map((k) => row(k, wip[k], null, 'wip')).join('');
+  } else {
+    const o = S.incomeOf(s), etc = { tax: ['👥', '住民の税'], eat: ['👥', '住民の食事'], keep: ['🛠️', '維持費'] };
+    for (const r in RES) { const e = o[r]; if (!e) continue;
+      h += `<div class="th res"><span>${RES[r].icon} ${RES[r].name}</span>${s.full?.[r] ? '<em>満杯</em>' : ''}<b class="${e.net < -0.005 ? 'down' : 'up'}">${sgn(e.net)}/秒</b></div>` + e.src.map(([k, n, v]) => (etc[k] ? `<div class="tr"><span class="ic">${etc[k][0]}</span><span class="nm">${etc[k][1]}</span><b class="${v < 0 ? 'down' : 'up'}">${sgn(v)}</b></div>` : k.startsWith('use:') ? row(k.slice(4), n, v) : row(k, n, v, v < 0.005 ? 'idle' : ''))).join(''); }
+  }
+  setHTML($('#tallyList'), h || '<p class="none">まだ何もない</p>');
+}
+$('#tally').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t || !s) return; const d = t.dataset;
+  if (d.tally) { tally.open = !(tally.open && tally.tab === d.tally && innerWidth <= 720); tally.tab = d.tally; $('#tallyList').scrollTop = 0; }
+  else if (t.id === 'tallyShut') tally.open = !tally.open;
+  else if (d.goto) { const at = []; s.b.forEach((b, i) => { if (b && (t.classList.contains('wip') ? b.of : b.id) === d.goto) at.push(i); }); if (!at.length) return; const k = (tallyAt[d.goto] = ((tallyAt[d.goto] ?? -1) + 1) % at.length); sfx.click(); view.focus((at[k] % s.w) + 0.5, ((at[k] / s.w) | 0) + 0.5); view.popIcon(at[k], B[d.goto].icon); return; }
+  sfx.click(); writeJSON(TALLY, tally); renderTally();
+});
 function renderInfo() {
   const el = $('#info');
   const b = sel && s.b[sel.y * s.w + sel.x];
@@ -730,12 +760,13 @@ function renderInfo() {
 }
 
 function renderAll() {
-  renderTop(); renderCrisis(); renderRaid(); renderDis(); renderArmy(); renderSide(); renderBar(); renderInfo();
+  renderTop(); renderCrisis(); renderRaid(); renderDis(); renderArmy(); renderSide(); renderBar(); renderInfo(); renderTally();
   if (!$('#tech').hidden) renderTree();
   renderCoach();
 }
 
 function toasts() {
+  if (cin.active || !$('#lore').hidden || eraFlow === s) return;   /* 発明・時代の進化のあいだは、知らせをためておき、終わってから出す */
   for (const l of s.log) {
     if (l.n <= lastSeq) continue;
     lastSeq = l.n;
@@ -795,15 +826,23 @@ function openTech() {
 function celebrateEra() {
   /* 到達した年と、自己最速との差 */
   const e = s.era, ey = s.eraAt?.[e], eb = meta.eraAt?.[e], st = s, when = ey == null ? '' : `${ey}年目${eb != null && ey < eb ? `　自己最速 ▲${eb - ey}年` : ''}`;
-  holdModal = Infinity; hushWorld();
+  eraFlow = s; holdModal = Infinity; voice.stop(); hushWorld();   /* 発明の朗読はここで終える（映画の語りと重ねない） */
   /* 時の大河を次の時代へ渡る映画。終わったら、盤面でお祝い */
   cin.play(eraFilm(e, when), { done: () => {
     if (s !== st) return;
-    cin.lift(); voice.hush(); holdModal = performance.now() + 2600; music.era(s.era);
-    Bt.onEra(s); view.fireworks(10); view.stage.celebrate(60); setTimeout(() => sfx.festival(), 900);
-    if (ey != null && eb != null && ey < eb) setTimeout(() => { sfx.quest?.(); view.burst?.(s.cx, s.cy, 30, '#ffd166'); }, 700);
-    setTimeout(() => { if (s && !s.over) parade(); }, 2600); hayashiAt = performance.now() + 7600; setTimeout(() => s === st && showPending(), 2650);
+    cin.lift(); voice.hush(); music.era(s.era); Bt.onEra(s); view.sync(s); renderAll(); save();
+    /* 盤面が落ち着いてから体制を選ぶ。選ぶものが無ければ、そのままお祝いへ */
+    holdModal = performance.now() + 1500; const best = ey != null && eb != null && ey < eb;
+    if (s.pend[0]?.type === 'gov') eraBest = best; else setTimeout(() => s === st && eraParty(best), 1500);
   } });
+}
+/** 時代の進化の順番：発明の窓 → 時代の映画 → 体制を選ぶ → お祝い。前の段が閉じるまで、次を出さない。eraFlow はその途中の盤面 */
+let eraFlow = null, eraBest = false;
+function eraParty(best = eraBest) {
+  const st = s; eraFlow = null; eraBest = false; holdModal = performance.now() + 7000;   /* ほかの選択が残っていれば、お祝いを見たあとで */
+  toasts(); view.fireworks(10); view.stage.celebrate(60); setTimeout(() => sfx.festival(), 900);
+  if (best) setTimeout(() => { sfx.quest?.(); view.burst?.(s.cx, s.cy, 30, '#ffd166'); }, 700);
+  setTimeout(() => { if (s === st && !s.over) parade(); }, 2600); hayashiAt = performance.now() + 7600;
 }
 
 // ---------- 技術の発明：主人公が、その技術の歴史（前半）と、この集落で何ができるようになるか（後半）を語る ----------
@@ -825,7 +864,7 @@ function showLore(id, after) {
 function closeLore() {
   if ($('#lore').hidden) return;
   $('#lore').hidden = true; cin.stop(); cin.lift();
-  const f = loreAfter; loreAfter = null; if (f) f();
+  const f = loreAfter; loreAfter = null; if (f) f(); else if (s) toasts();
 }
 voice.onstate = () => { const b = $('#btnNarr'); b.hidden = !voice.nowId; /* いま読んでいる技術の印を添える */ b.innerHTML = voice.nowId && TECHS[voice.nowId] ? `🎙️<small>${TECHS[voice.nowId].icon}</small>` : '🎙️'; b.classList.toggle('on', !!voice.nowId); b.dataset.n = voice.queue.length || ''; music.battle(!!voice.nowId, 'voice'); sfx.duck(!!voice.nowId); };
 
@@ -839,13 +878,13 @@ function showIntro() {
 }
 function showPending() {
   if (s.intro != null) return showIntro();
-  if (performance.now() < holdModal) return;
+  if (performance.now() < holdModal || cin.active || !$('#lore').hidden) return;   /* 映画と発明の窓が閉じるまで待つ */
   const v = S.pendingView(s);
   $('#modal').hidden = !v;
   if (!v) return;
   let h = '';
   if (v.type === 'perk') {
-    h = `<div class="mh"><span class="big">${v.icon}</span>${v.gov ? `<b>${v.title}</b>` : ''}</div><div class="opts">` + v.options.map((o, i) => `<button class="perkcard r${o.r}" data-opt="${i}"><span class="big">${o.icon}</span><b>${o.label}</b>${v.gov ? '' : `<span class="rar">${RARITY[o.r].name}</span>`}<div class="ks">${chipsHTML(o.chips)}</div>${o.fx && fxWords(o.fx).length ? `<small class="fxw">${fxWords(o.fx).join('<br>')}</small>` : ''}</button>`).join('') + '</div>';
+    h = `<div class="mh"><span class="big">${v.icon}</span>${v.gov ? `<b>${v.title}</b><small class="sub">${ERAS[GOVS[s.pend[0].opts[0]].era].icon} ${ERAS[GOVS[s.pend[0].opts[0]].era].name}の国のかたちを、1つ選ぶ</small>` : ''}</div><div class="opts">` + v.options.map((o, i) => `<button class="perkcard r${o.r}" data-opt="${i}"><span class="big">${o.icon}</span><b>${o.label}</b>${v.gov ? '' : `<span class="rar">${RARITY[o.r].name}</span>`}<div class="ks">${chipsHTML(o.chips)}</div>${o.fx && fxWords(o.fx).length ? `<small class="fxw">${fxWords(o.fx).join('<br>')}</small>` : ''}</button>`).join('') + '</div>';
   } else if (v.type === 'event') {
     h = `<div class="mh${v.bad ? ' bad' : ''}"><span class="big">${v.icon}</span><b>${v.title}</b></div>${v.desc ? `<p class="mdesc">${v.desc}</p>` : ''}<div class="opts">` + v.options.map((o, i) => `<button class="opt${o.can ? '' : ' na'}" data-opt="${i}"><span class="big">${o.icon}</span>${o.label ? `<b>${o.label}</b>` : ''}${o.can ? '' : '<small class="ng">足りない</small>'}${o.give ? `<span class="give">${o.give}</span>` : ''}${o.get ? `<span class="get">${o.get}</span>` : ''}</button>`).join('') + '</div>';
   } else {
@@ -1021,7 +1060,9 @@ function setTool(t) {
 }
 function refreshSites() {
   const list = [];
-  if (tool === 'plant') {
+  if (B[tool]?.claim) {   /* 開拓地：建てられるマスを光らせる（領土の縁の少し外まで）。外へ広がるほど明るい */
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const c = S.canPlace(s, tool, x, y); if (c.ok || c.why === 'cost') list.push({ x, y, m: S.inTerr(s, x, y) ? 1 : 1.5 }); }
+  } else if (tool === 'plant') {
     // 候補は多すぎるので光らせない
   } else if (B[tool] && (B[tool].need != null || B[tool].adj || tool === 'farm' || B[tool].housing)) {
     for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
@@ -1280,6 +1321,7 @@ document.addEventListener('click', (e) => {
     const ns = S.newGame({ leader: 'chief', diff: 1 }); if (meta.tut) ns.tut = { i: 0 }; meta.tut = false; writeJSON(META, meta); ns.intro = 0; return startGame(ns); }
   if (d.coach) { sfx.click(); if (d.coach === 'skip') s.tut = null; else tutNext(); renderCoach(); return save(); }
   if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.click(); startGame(sv); } return; }
+  if (t.id === 'btnFull' || t.id === 'btnFullT') { sfx.click(); return toggleFull(); }
   if (t.id === 'btnSound' || t.id === 'btnSoundT') { meta.sound = !meta.sound; writeJSON(META, meta); music.setOn(meta.sound); sfx.setOn(meta.sound); voice.setOn(meta.sound); for (const q of ['#btnSound', '#btnSoundT']) $(q).textContent = meta.sound ? '🔊' : '🔇'; return; }
   if (!s) return;
   if (d.sp) { sfx.click(); return setSpeed(+d.sp); }
@@ -1322,7 +1364,7 @@ document.addEventListener('click', (e) => {
     } else if (S.launch(s)) { sfx.era(); after(true); } else sfx.bad();
     return;
   }
-  if (d.opt) { if (S.choose(s, +d.opt)) { sfx.click(); view.sync(s); renderAll(); toasts(); showPending(); save(); } else sfx.bad(); return; }
+  if (d.opt) { if (S.choose(s, +d.opt)) { sfx.click(); view.sync(s); renderAll(); if (eraFlow === s && s.pend[0]?.type !== 'gov') { $('#modal').hidden = true; eraParty(); } toasts(); showPending(); save(); } else sfx.bad(); return; }
   if (d.end) return toTitle();
   if (t.id === 'btnMenu') return showMenu();
   if (t.id === 'raidArrow') { const f = s.foes.find((q) => S.inTerr(s, Math.floor(q.x), Math.floor(q.y))) || s.foes.reduce((a, q) => (!a || Math.hypot(q.x - s.cx, q.y - s.cy) < Math.hypot(a.x - s.cx, a.y - s.cy) ? q : a), null); if (f) view.focus(f.x, f.y); return sfx.click(); }   /* 出ている敵へ。出る前の砦は映さない */
@@ -1370,6 +1412,7 @@ const FOE_HUMAN = new Set(['raider', 'raider_spear', 'horseman', 'brigand', 'reb
 let prevSpeed = 1;   /* 一時停止の前の速さ（Space で戻す） */
 const closeTech = () => { $('#tech').hidden = true; burnArm = null; armedTech = null; };
 addEventListener('keydown', (e) => {
+  if (keyOf(e) === 'f' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); return toggleFull(); }   /* 全画面：いつでも F */
   if (cin.active && !cin.quiet) { const k = keyOf(e); if (!cin.S.hold && (k === 'escape' || k === ' ' || k === 'enter')) { e.preventDefault(); if (!e.repeat) k === 'escape' ? cin.skip() : cin.next(); } return; }   /* 映画：Esc で飛ばす、Space・Enter で次の場面へ */
   if (!s) return;
   const k = keyOf(e);
@@ -1465,7 +1508,7 @@ function hintText(key) {
   if (key.startsWith('x:')) return `<p>${key.slice(2)}</p>`;
   if (key === 'crisis') { const c = S.crisisInfo(s); return c ? `<b>${c.def.icon} ${c.def.name}</b><p>${c.live ? `いま起きている。あと ${Math.ceil(c.left)} 秒で終わる。` : `あと ${Math.ceil(c.left)} 秒で来る。`}</p><p>${c.def.desc}</p>${c.def.win ? `<p><b>🏁 乗り切る条件</b>：${c.def.win}</p>` : ''}${(c.def.prep || []).length ? `<p><b>備え</b>：${c.def.prep.join('／')}</p>` : ''}` : ''; }
   if (key.startsWith('tech:')) return techHint(key.slice(5)) + (S.canBurn(s, key.slice(5)) ? `<p class="ng">⏳ 知識が足りない。2回押すと、寿命 ${S.burnYears(s, key.slice(5))} 年で払って研究する。</p>` : '');
-  if (key.startsWith('cat:')) { const c = key.slice(4), m = s.work?.[c] ?? 1, list = Object.values(B).filter((d) => d.cat === c && !d.site && S.unlocked(s, d.id)).map((d) => d.icon).slice(0, 12).join(' '); return `<b>${CATS[c].icon} ${CATS[c].name}</b><p>${CATS[c].tip}</p>${list ? `<p>${list}</p>` : ''}${m !== 1 ? `<p class="ng">${m ? '⏩ 残業中（働き手2倍・産出1.5倍）' : '⏸ 止めている'}</p>` : ''}`; }
+  if (key.startsWith('cat:')) { const c = key.slice(4), m = s.work?.[c] ?? 1; return `<b>${CATS[c].icon} ${CATS[c].name}</b><p>${CATS[c].tip.split('。')[0]}。</p>${m !== 1 ? `<p class="ng">${m ? '⏩ 残業中（働き手2倍・産出1.5倍）' : '⏸ 止めている'}</p>` : ''}`; }
   if (key === 'workmode') return '<b>👷 働き方</b><p>この分野の建物の働き方。⏸ 止める（働き手を使わない）／▶ ふつう／⏩ 残業（働き手2倍で産出1.5倍）。働き手が足りないときは、止める分野を選ぶ。</p>';
   if (key === 'narr') return `<b>🎙️ 朗読中：${voice.nowId ? TECHS[voice.nowId].name : ''}</b><p>${voice.queue.length ? `このあと ${voice.queue.map((q) => TECHS[q].name).join('、')}。` : ''}押すと、いまの朗読をやめて次へ進む。</p>`;
   if (key === 'unithome') return '<b>小屋へ戻る</b><p>選んだ兵を、それぞれの小屋の前へ戻す。</p>';
@@ -1513,13 +1556,15 @@ function showHint(el) {
   hint.hidden = !h;
   if (!h) return;
   hint.innerHTML = h;
+  /* 出しっぱなしにしない：読み終わるころに消える（長い説明ほど長く） */
+  clearTimeout(flashHint.t); clearTimeout(showHint.t); showHint.t = setTimeout(() => { hint.hidden = true; }, 3500 + hint.textContent.length * 70);
   const r = el.getBoundingClientRect();
   hint.style.left = Math.max(8, Math.min(innerWidth - hint.offsetWidth - 8, r.left + r.width / 2 - hint.offsetWidth / 2)) + 'px';
   if (r.top > innerHeight / 2) { hint.style.top = ''; hint.style.bottom = innerHeight - r.top + 8 + 'px'; } else { hint.style.bottom = ''; hint.style.top = r.bottom + 8 + 'px'; }
 }
 // 指で触ったかどうか（技術ツリーは、指なら1回目で説明・2回目で研究）
 let touchTap = false, armedTech = null;
-addEventListener('pointerdown', (e) => { touchTap = e.pointerType === 'touch'; if (!e.target.closest?.('[data-tech]')) { armedTech = null; if (touchTap) $('#hint').hidden = true; } }, true);
+addEventListener('pointerdown', (e) => { touchTap = e.pointerType === 'touch'; if (!e.target.closest?.('[data-tech]')) { armedTech = null; if (touchTap) $('#hint').hidden = true; } if (!touchTap) $('#hint').hidden = true; }, true);
 // ---------- ループ ----------
 let last = performance.now();
 let edge = null;
@@ -1672,6 +1717,29 @@ renderTitle();
 Promise.race([loadHumans().catch((e) => console.warn('people.bin', e)), new Promise((r) => setTimeout(r, 6000))]).then(() => { if (!s) playTitle(); });
 requestAnimationFrame(frame);
 setTimeout(() => { if (!s) view.renderer.compileAsync(view.scene, view.camera).catch(() => {}); }, 2500);   /* 盤面の絵の準備を、タイトルのあいだに済ませる */
+
+// ---------- 全画面 ----------
+/* 画面いっぱいで遊ぶ。ボタン（右上とタイトル）か F キーで入り、もう一度押すと戻る。Esc は道具の取り消しにも使うので、使えるブラウザではゲーム側で受け、長押しで戻る */
+const fullEl = () => document.fullscreenElement || document.webkitFullscreenElement, canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const appMode = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+async function toggleFull() {
+  if (!canFull) return fullNote('この端末では、ブラウザの共有メニューから「ホーム画面に追加」すると、全画面で遊べます');
+  try { const r = document.documentElement;
+    if (fullEl()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else { await (r.requestFullscreen || r.webkitRequestFullscreen).call(r, { navigationUI: 'hide' }); try { await navigator.keyboard?.lock?.(['Escape']); fullEsc = !!navigator.keyboard?.lock; } catch { fullEsc = false; } fullNote(fullHow()); }
+  } catch { fullNote('全画面にできませんでした'); }
+}
+let fullEsc = false;
+const fullHow = () => (matchMedia('(pointer: coarse)').matches ? '全画面にしました。右上の ⛶ でもとに戻ります' : `全画面にしました。<kbd>F</kbd> か ${fullEsc ? '<kbd>Esc</kbd> 長押し' : '<kbd>Esc</kbd>'}でもとに戻ります`);
+function fullNote(html) { let n = $('#fullNote'); if (!n) { n = document.createElement('div'); n.id = 'fullNote'; n.setAttribute('role', 'status'); document.body.appendChild(n); } n.innerHTML = html; n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); }
+function fullSync() {
+  const on = !!fullEl(); document.body.classList.toggle('full', on); $('#hint').hidden = true;
+  for (const q of ['#btnFull', '#btnFullT']) { const b = $(q); b.hidden = appMode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? '全画面をやめる' : '全画面にする'); }
+  $('#btnFullT').innerHTML = on ? '<i class="fs out"></i>もとに戻す <kbd>F</kbd>' : '<i class="fs"></i>全画面で遊ぶ <kbd>F</kbd>'; $('#btnFull').innerHTML = `<i class="fs${on ? ' out' : ''}"></i>`;
+  $('#btnFull').dataset.tip = on ? 'x:<b>もとの大きさに戻す</b>（F キー）' : 'x:<b>全画面にする</b>（F キー）。もう一度押すと戻る';
+}
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, fullSync);
+fullSync();
 
 // デバッグ用フック
 window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, nearSlab: (x, y) => nearSlab(x, y), get hover() { return lastHov; }, get visitN() { return visitN; }, get dayCues() { return dayCues; }, set cueAt(v) { cueAt = v; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame, cin, showEnd, showLore, celebrateEra, music };

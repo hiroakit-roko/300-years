@@ -231,11 +231,13 @@ export const TERR_R = 6;
 export const FRONTIER = 0.2;
 export const terrR = () => TERR_R;
 /** 開拓地が広げている領土の円 [x, y, r] */
+/** 開拓地は、領土の縁からこのマス数だけ外まで建てられる（領土の円どうしは必ず重なるので、飛び地にはならない） */
+export const CLAIM_REACH = 2;
 export function claimsOf(s) {
   /* 集落の領土から、開拓地を順につないでいく。途中の開拓地を失うと、その先は領土でなくなる */
   const all = [], out = [];
   for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && B[b.id].claim) all.push([i % s.w, (i / s.w) | 0, B[b.id].claim]); }
-  const inside = (x, y) => Math.hypot(x - s.cx, y - s.cy) <= TERR_R + 0.01 || out.some((c) => Math.hypot(x - c[0], y - c[1]) <= c[2] + 0.01);
+  const inside = (x, y) => nearTerr(s, x, y, out);
   for (let grew = true; grew;) { grew = false; for (let k = all.length - 1; k >= 0; k--) if (inside(all[k][0], all[k][1])) { out.push(all[k]); all.splice(k, 1); grew = true; } }
   return out;
 }
@@ -246,6 +248,10 @@ export function inTerr(s, x, y) {
   if (Math.hypot(x - s.cx, y - s.cy) <= terrR(s) + 0.01) return true;
   for (const c of s.claims || []) if (Math.hypot(x - c[0], y - c[1]) <= c[2] + 0.01) return true;
   return false;
+}
+/** 開拓地を建てられる範囲：領土と、その縁から CLAIM_REACH マス外まで */
+export function nearTerr(s, x, y, claims = s.claims || []) {
+  return Math.hypot(x - s.cx, y - s.cy) <= TERR_R + CLAIM_REACH + 0.01 || claims.some((c) => Math.hypot(x - c[0], y - c[1]) <= c[2] + CLAIM_REACH + 0.01);
 }
 function eachAdj(s, x, y, fn) {
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -666,7 +672,7 @@ export function recalc(s) {
     const b = s.b[i];
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
-    if (inTerr(s, i % s.w, (i / s.w) | 0)) delete b.out; else b.out = 1;
+    if (inTerr(s, i % s.w, (i / s.w) | 0) || (b.of && B[b.of].claim && nearTerr(s, i % s.w, (i / s.w) | 0))) delete b.out; else b.out = 1;   /* 開拓地の敷地は、領土の少し外でも止めない */
     b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street; if (si.shade) b.shade = 1; else delete b.shade; if (si.view) b.view = si.view; else delete b.view; if (si.head) b.head = 1; else delete b.head; if (si.calm) b.calm = si.calm; else delete b.calm; if (si.supply) b.supply = si.supply; else delete b.supply;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
@@ -751,10 +757,20 @@ export function setWork(s, cat, mode) {
 }
 
 /** 建物1つの現在の産出（表示用） */
+/** 1 秒あたりの資源の出どころと使い道。{資源: {net, src: [[建物の id か 'tax'・'eat'・'keep'・'use:建物', 棟数, 量]]}} */
+export function incomeOf(s) {
+  const o = {}, add = (r, k, v, n = 0) => { if (Math.abs(v) < 1e-6 && !n) return; const e = (o[r] ||= { net: 0, map: {} }), q = (e.map[k] ||= [k, 0, 0]); q[1] += n; q[2] += v; e.net += v; };
+  for (const b of s.b) { if (!b) continue; const d = B[b.id], out = outputOf(s, b); for (const r in out) add(r, b.id, out[r], 1); for (const r in d.cons || {}) add(r, 'use:' + b.id, -d.cons[r] * (b.eff || 0), 1); }
+  if (s.fx.tax) add('gold', 'tax', s.pop * 0.004 * (s.fx.res.gold || 1));
+  for (const r in s.st.keep) add(r, 'keep', -s.st.keep[r]);
+  add('food', 'eat', -s.pop * 0.15);
+  for (const r in o) { o[r].src = Object.values(o[r].map).sort((a, b) => b[2] - a[2]); delete o[r].map; }
+  return o;
+}
 export function outputOf(s, b) {
   const def = B[b.id], out = {};
   if (!def.prod) return out;
-  const hm = 0.7 + 0.4 * (s.st.happy / 100);
+  const hm = 0.85 + 0.3 * (s.st.happy / 100);   /* tick と同じ式 */
   const m = b.eff * b.m * multOf(s.fx, def) * s.fx.all * hm;
   for (const r in def.prod) out[r] = def.prod[r] * m * (s.fx.res[r] || 1) * modOf(s, r);
   return out;
@@ -819,7 +835,7 @@ export function canPlace(s, id, x, y) {
   if (!def || !unlocked(s, id)) return { ok: false, why: 'lock' };
   if (x < 0 || y < 0 || x >= s.w || y >= s.h) return { ok: false, why: 'tile' };
   const i = y * s.w + x, t = s.terrain[i];
-  if (!inTerr(s, x, y)) return { ok: false, why: 'terr' };
+  if (!inTerr(s, x, y) && !(def.claim && nearTerr(s, x, y))) return { ok: false, why: 'terr' };
   if ((s.gates || []).some((g) => Math.hypot(g.x - x, g.y - y) <= 2.01)) return { ok: false, why: 'gate' };   /* 敵の砦のまわりには建てられない */
   if (s.b[i] || (def.water ? t !== T.WATER : t === T.WATER) || t === T.MOUNTAIN || s.feat[i] === FEAT.RUINS) return { ok: false, why: 'tile' };
   if (def.claim && (s.st.counts[id] || 0) >= outpostCap(s)) return { ok: false, why: 'unique' };

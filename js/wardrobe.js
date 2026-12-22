@@ -11,7 +11,7 @@ const metal = (c, r = 0.35) => new THREE.MeshStandardMaterial({ color: c, metaln
 
 // ---------- 顔だち ----------
 const FACE = {
-  wataru: { H: 1.76, skin: '#e0a985', blush: '#cf7a62', lip: '#bb7f6a', hair: '#1f1713', iris: '#5a3620', style: 'short', browN: 260, browW: 0.0042, browY: 0.0165, stubble: 0.08, smile: 0.1 },
+  wataru: { H: 1.76, skin: '#e0a985', blush: '#cf7a62', lip: '#bb7f6a', hair: '#1f1713', iris: '#5a3620', style: 'short', browN: 220, browW: 0.0033, browY: 0.0165, stubble: 0.08, smile: 0.1 },
   misaki: { H: 1.6, skin: '#f0c4a7', blush: '#e88378', lip: '#cf6468', hair: '#3a241a', iris: '#6d4426', style: 'bob', browN: 170, browW: 0.0024, browY: 0.0175, lash: 1, liner: 1, smile: 0.3 },
   hina: { H: 1.1, skin: '#f6cdb1', blush: '#f08a80', lip: '#db7a78', hair: '#33201a', iris: '#6d4426', style: 'twin', browN: 130, browW: 0.002, browY: 0.0175, lash: 1, smile: 0.3 },
   hunter: { H: 1.72, skin: '#966446', blush: '#8f4a36', lip: '#8a4a3a', hair: '#17100c', iris: '#4a2c1a', style: 'wild', browN: 280, browW: 0.0052, browY: 0.0155, stubble: 0.25 },
