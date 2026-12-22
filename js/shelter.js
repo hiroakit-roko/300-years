@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The entrance faces +Z.
 import * as THREE from 'three';
+import { trim } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
@@ -155,7 +156,7 @@ export function createShelter(id) {
     };
   }
   group.userData.animate(0,0);
-  return group;
+  return trim(key,group);
 }
 
 function wave(flag,t) {

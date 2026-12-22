@@ -126,7 +126,7 @@ export function createLevee(id) {
     };
   }
   group.userData.animate(0);
-  return key==='levee_earth' ? trim(key,group) : group;
+  return trim(key,group);
 }
 
 // Each arm ends in the same closed section, even across a change of era.

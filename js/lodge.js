@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The open work bay faces +Z.
 import * as THREE from 'three';
+import { trim } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
@@ -159,7 +160,7 @@ export function createLodge(id) {
   group.userData.animate(0,0);
   model.height ??= new THREE.Box3().setFromObject(group,true).max.y;
   group.userData.height = model.height;
-  return group;
+  return trim(key,group);
 }
 
 function yard(p,ground,edge) {

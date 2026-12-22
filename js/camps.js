@@ -1,5 +1,6 @@
 // Hostile strongholds. Build in thousandths of a tile, with +Z forward.
 import * as THREE from 'three';
+import { trim } from './models.js';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 import { bevelBox, skull, rope } from './fine.js';
 import { smokeBall, softMaterial } from './storm.js';
@@ -173,6 +174,7 @@ function assemble(id,tier) {
   } else {
     data.height = height*.001;
     bind(rig,data,id);
+    trim('camp_'+id,group);
   }
   return group;
 }

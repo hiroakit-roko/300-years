@@ -1,5 +1,6 @@
 // Two-tile-square village centres. Dimensions in thousandths of a tile, plaza facing +Z.
 import * as THREE from 'three';
+import { trim as finish } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
@@ -175,7 +176,7 @@ export function createTownhall(id) {
   group.userData.animate(0,0);
   model.height ??= new THREE.Box3().setFromObject(group,true).max.y;
   group.userData.height = model.height;
-  return group;
+  return finish(key,group);
 }
 
 // The two relative shapes are the sine and cosine components of a travelling

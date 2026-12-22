@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The open side faces +Z.
 import * as THREE from 'three';
+import { trim } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
@@ -171,7 +172,7 @@ export function createOutpost(id) {
     }
   };
   group.userData.animate(0);
-  return group;
+  return trim(key,group);
 }
 
 // A low clearing keeps the small props legible against the terrain.
