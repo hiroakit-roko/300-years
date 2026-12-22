@@ -852,6 +852,8 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 5px; border: 1px solid
   #btnEra { margin-top: 5px; padding: 4px 8px; font-size: 11px; gap: 5px; } #btnEra .lb { font-size: 0; } #btnEra .lb::after { content: "次"; font-size: 11px; } #btnEra b { font-size: 14px; }
   #labNews { max-width: calc(100vw - 24px); }
 }
+/* 横向きのスマホ：背が低いので、部隊のボタンは研究の札の右に横並びで置く */
+@media (max-height: 560px) and (min-width: 721px) { #army { top: auto; left: 262px; bottom: calc(var(--barB, 70px) + 8px); flex-direction: row; } body.infoOpen #army, body.unitOpen #army { opacity: 0; pointer-events: none; } }
 @media (max-height: 560px) and (min-width: 721px) { #btnTech { height: 84px; } #btnTech .ti { font-size: 25px; bottom: 30px; } }
 @media (prefers-reduced-motion: reduce) { #btnTech .art.on, #btnTech.ready, #btnTech.ready .sheen::after, #techBadge { animation: none; } }
 #card { z-index: 13; }

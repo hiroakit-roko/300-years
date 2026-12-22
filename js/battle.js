@@ -926,7 +926,7 @@ export function step(s, dt) {
     for (const f of s.foes) { if (f.pin > 0) f.pin -= dt; if (f.twT != null) f.twT += dt; }
     for (const i of tw) {
       const b = s.b[i];
-      if (!b) continue;
+      if (!b || !B[b.id].tw) continue;   /* 一覧は1刻みごとに作り直すので、その間に改築・破壊で塔でなくなったものは飛ばす */
       const def = B[b.id], x = (i % s.w) + 0.5, y = ((i / s.w) | 0) + 0.5;
       const cd = (cds.get(i) || 0) - dt;
       if (cd > 0) { cds.set(i, cd); continue; }

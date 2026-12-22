@@ -1,4 +1,4 @@
-// 釣り合いを測るための自動プレイ（ブラウザなし）。例：node tools/balance-bot.mjs seeds=1,2,3 v=1
+// 釣り合いを測るための自動プレイ（ブラウザなし）。例：node tools/balance-bot.mjs seeds=1,2,3 v=1（強化も使う：boost=all、難しさ：diff=0〜）
 // 単純な方針で 300 年を回し、どの波で崩れるか・研究がいつ終わるかを出す。乱数は固定。
 // ブラウザなしの通しプレイ：単純な方針のボットで 300 年を回し、波の圧力と研究の進みを測る
 { let z = 12345; Math.random = () => { z = (z + 0x6D2B79F5) | 0; let r = Math.imul(z ^ (z >>> 15), 1 | z); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; }
@@ -11,6 +11,7 @@ const ORDER = {
   def: 'tools fire hunting building writing bronze farming currency castle iron printing navigation feudal banking sanitation steam electricity massprod science computer medicine rocketry lifesupport republic market_eco internet welfare fusion',
   eco: 'tools fire building writing farming currency republic printing hunting banking sanitation electricity science medicine bronze steam computer massprod rocketry lifesupport castle iron navigation feudal market_eco internet welfare fusion',
 }[style].split(' ');
+const BST = arg('boost', ''), BRATE = +arg('brate', 0.35), SPARE = +arg('spare', 0);   // spare=0.6：蔵の6割を超えて余っている資源だけで強化する
 if (arg('hp', '')) for (const df of D.DIFFS) df.foeHp *= +arg('hp', 1);
 globalThis.LOG = arg('log', '0') === '1';
 const count = (s, id) => s.st.counts[id] || 0;
@@ -69,11 +70,17 @@ function act(s, stat) {
   // 塔・兵舎の改築
   if (s.tick % 9 === 0) for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && (B[b.id].tw || B[b.id].gar || B[b.id].store)) { const u = S.upgradeInfo(s, i % s.w, (i / s.w) | 0); if (u && u.ok) { S.upgrade(s, i % s.w, (i / s.w) | 0); break; } } }
   for (const [id, n] of wants(s)) { if (count(s, id) >= n) continue; if (tryBuild(s, id)) break; }
+  // 強化：boost=all（塔・兵舎・生産）/ war（塔・兵舎だけ）/ out（生産だけ）。資源に余りがあるとき、段の低いものから1つずつ
+  if (BST && s.tick % 6 === 0) {
+    let best = null;
+    for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (!b || b.part || !B[b.id]) continue; for (const k of S.boostKinds(b.id)) { if (BST === 'war' && k === 'out' || BST === 'out' && k !== 'out') continue; const q = S.boostInfo(s, i, k); if (!q || !q.ok) continue; let r = q.lv; for (const c in q.cost) r += 2 * q.cost[c] / Math.max(1, s.res[c]); if (Object.keys(q.cost).every((c) => q.cost[c] < s.res[c] * BRATE && (!SPARE || s.res[c] > s.st.store * SPARE)) && (!best || r < best[0])) best = [r, i, k]; } }
+    if (best && S.boost(s, best[1], best[2])) stat.boost++;
+  }
   if (S.launchInfo(s)?.ok) { S.launch(s); stat.launch.push(Math.round(s.tick / 60 * 10) / 10); }
 }
 function run(seed) {
   const s = S.newGame({ seed, diff }); s.tut = null; s.intro = null; Bt.init(s);
-  const stat = { tech: [], launch: [], razed: 0, lines: [], per: [], last: 0 };
+  const stat = { boost: 0, tech: [], launch: [], razed: 0, lines: [], per: [], last: 0 };
   const hero = s.units.find((u) => u.type === 'hero');
   for (let t = 0; t < 2100 && !s.over; t++) {
     act(s, stat);
@@ -86,6 +93,6 @@ function run(seed) {
     if (t === 2000 && verbose) for (const id of ['spacecenter']) { const why = {}; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (S.inTerr(s, x, y)) { const c = S.canPlace(s, id, x, y); why[c.ok ? 'ok' : c.why] = (why[c.ok ? 'ok' : c.why] || 0) + 1; } console.log('  WHY', id, JSON.stringify(why), 'unlocked', S.unlocked(s, id), 'power', s.st.power, s.st.pr); }
     if (t % 300 === 299 || s.over) { const c = s.b[s.cy * s.w + s.cx]; stat.lines.push(`${String(Math.round((t + 1) / 60)).padStart(2)}分 ${D.ERAS[s.era].name.padEnd(5)} 人${String(s.pop).padStart(4)} 💡${String(Math.round(s.res.know)).padStart(6)}(+${s.rate.know.toFixed(1)}) 💰${String(Math.round(s.res.gold)).padStart(6)}(+${s.rate.gold.toFixed(1)}) 🪨${String(Math.round(s.res.stone)).padStart(6)} 🍖${s.rate.food.toFixed(1)} 塔${Object.keys(B).filter((k) => B[k].tw).reduce((a, k) => a + count(s, k), 0)} 兵${Bt.army(s).length} 🚩${count(s, 'outpost')} 集落HP${c.hp == null ? 'full' : Math.round(c.hp)} 壊${stat.razed} 敵${s.foes.length} 波${s.raid.w} 技${Object.keys(s.techs).length} 🪵${Math.round(s.res.wood)}(${s.rate.wood.toFixed(1)}) 蔵${s.st.store} 空${s.st.free} 次:${(() => { const id = ORDER.find((k) => !s.techs[k]); return id ? id + '=' + S.techState(s, id) + JSON.stringify(S.techRes(s, id)) : '-'; })()} 建:${Object.entries(s.st.counts).filter(([k]) => !['road', 'plaza', 'center'].includes(k)).map(([k, v]) => k + v).join(',')}`); }
   }
-  return { seed, over: (s.over || "running") + (s.lostBy ? "(" + s.lostBy + ")" : s.over === "lose" ? "(pop" + s.pop + ")" : ""), era: s.era, min: Math.round(s.tick / 6) / 10, techs: Object.keys(s.techs).length, razed: stat.razed, launch: stat.launch, eraAt: (s.eraAt || []).map((y) => Math.round(y * 7 / 6) / 10), lines: stat.lines, tech: stat.tech, per: stat.per };
+  return { seed, over: (s.over || "running") + (s.lostBy ? "(" + s.lostBy + ")" : s.over === "lose" ? "(pop" + s.pop + ")" : ""), era: s.era, min: Math.round(s.tick / 6) / 10, techs: Object.keys(s.techs).length, razed: stat.razed, boost: stat.boost, launch: stat.launch, eraAt: (s.eraAt || []).map((y) => Math.round(y * 7 / 6) / 10), lines: stat.lines, tech: stat.tech, per: stat.per };
 }
-for (const seed of seeds) { const r = run(seed); console.log(`seed ${seed} [${style} diff${diff}] → ${r.over} 時代${r.era} ${r.min}分 技術${r.techs} 壊された建物${r.razed} 時代到達(分)=${r.eraAt.join('/')} 発射=${r.launch.join('/')}`); if (verbose) { console.log(r.lines.join('\n')); console.log(r.tech.map((x) => x.join('@')).join(' ')); console.log('波ごとに壊された建物: ' + r.per.join(' ')); } }
+for (const seed of seeds) { const r = run(seed); console.log(`seed ${seed} [${style} diff${diff}] → ${r.over} 時代${r.era} ${r.min}分 技術${r.techs} 壊された建物${r.razed} 強化${r.boost} 時代到達(分)=${r.eraAt.join('/')} 発射=${r.launch.join('/')}`); if (verbose) { console.log(r.lines.join('\n')); console.log(r.tech.map((x) => x.join('@')).join(' ')); console.log('波ごとに壊された建物: ' + r.per.join(' ')); } }
