@@ -293,10 +293,10 @@ function figure(id,v,palm=false) {
 // The cut faces, fruit and coloured seals point up or out towards the town camera.
 function log(p,a,b,r,bark) {
   if(HI) {   // 樹皮のうねと、年輪の見える切り口
-    const A=new THREE.Vector3(...a), B=new THREE.Vector3(...b), q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize()), L=A.distanceTo(B), v=new THREE.Vector3(), n=20;
-    const at=(y,R,rough=1)=>Array.from({length:n},(_,i)=>{ const w=tau*i/n, k=R*(1+rough*(.035*sin(i*2.4+y*.06)+(i%2?.03:-.02))); v.set(k*sin(w),y,k*cos(w)).applyQuaternion(q).add(A); return v.toArray(); });
+    const A=new THREE.Vector3(...a), B=new THREE.Vector3(...b), q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize()), L=A.distanceTo(B), v=new THREE.Vector3(), n=40;
+    const at=(y,R,rough=1)=>Array.from({length:n},(_,i)=>{ const w=tau*i/n, k=R*(1+rough*(.02*sin(w*3+y*.03)+.016*sin(w*11+y*.05))); v.set(k*sin(w),y,k*cos(w)).applyQuaternion(q).add(A); return v.toArray(); });
     const tone=[shade(bark,.8),bark,shade(bark,1.18),shade(bark,.92)], h0=p.hard; p.hard=true;
-    p.loft((k,i)=>tone[(i*3+k)%4],[0,.2,.4,.6,.8,1].map(t=>at(t*L,r*(1-.08*t))),false);
+    p.loft((k,i)=>shade(tone[Math.floor(4*hash(i,r+a[0]))%4],.96+.08*hash(i>>1,k)),[0,.012,.15,.3,.45,.6,.75,.9,.988,1].map(t=>at(t*L,r*(1-.08*t)*(t===0||t===1?.955:1))),false);
     const cut=[[1,0],[.92,.7],[.68,.7],[.61,.7],[.4,.7],[.33,.7],[.03,.7]], col=[shade(bark,.75),0xf2bc73,0xc98e4c,0xf2bc73,0xc98e4c,0xe6ab60];
     p.loft(col,cut.map(([k,o])=>at(L+o,r*.92*k)),false); p.loft(k=>col[5-k],cut.map(([k,o])=>at(-o,r*k)).reverse(),false);
     p.hard=h0; return;
@@ -304,6 +304,13 @@ function log(p,a,b,r,bark) {
   p.beam(bark,a,b,r,r*.92,6,true,0xf2bc73);
 }
 
+// 果物に添える葉：中央の筋で折れ、先がしなる
+function leaf(p,c,a,b,w) {
+  const d=b.map((v,i)=>v-a[i]), l=Math.hypot(d[0],d[2])||1, u=[-d[2]/l,0,d[0]/l], h0=p.hard, n=9; p.hard=true;
+  const at=(t,m)=>{ const e=w*sin(PI*Math.min(1,t*.96+.03))**.75; return [a[0]+d[0]*t+u[0]*m*e, a[1]+d[1]*sin(t*PI*.62)/sin(PI*.62)+Math.abs(m)*e*.35, a[2]+d[2]*t+u[2]*m*e]; };
+  for(let i=0;i<n;i++) for(const m of sides) { const g=[at(i/n,0),at(i/n,m),at((i+1)/n,m),at((i+1)/n,0)], k=shade(c,(m>0?1.05:.9)-.05*(i%2)); p.face(k,...g); p.face(shade(k,.8),...g.slice().reverse()); }
+  rope(p,shade(c,1.35),Array.from({length:7},(_,i)=>{ const q=at(i/6,0); q[1]+=.25; return q; }),.45,4); p.hard=h0;
+}
 function fruit(p,x,y,z,r,c) {
   if(HI) {   // くぼみと軸のある実
     orb(p,(i)=>shade(c,.86+.22*hash(i,x+z)),x,y,z,r*.92,r*.9,r*.92,14,9,(a,v)=>1-.22*Math.max(0,sin(v)-.8)*4*.5);
@@ -319,6 +326,7 @@ function basket(p,x,y,z) {
   fruit(p,x-9,y,z+10,12,gold);
   fruit(p,x+10,y,z+9,13,0xf14927);
   fruit(p,x,y+8,z,12,orange);
+  if(HI) { leaf(p,0x519237,[x-2,y+17,z],[x-17,y+22,z+5],5); leaf(p,0x7da834,[x+2,y+17,z],[x+13,y+25,z-7],4.6); return; }
   p.beam(0x519237,[x,y+12,z],[x-14,y+25,z+4],6,0,4,false);
   p.beam(0xa6cb36,[x,y+10,z],[x+8,y+29,z-2],6,0,4,false);
 }
@@ -496,7 +504,8 @@ function freight(p,kind,era) {
       for(let i=0;i<9;i++)
         fruit(p,21*(i%3-1),34+i%2*5,23*(Math.floor(i/3)-1),14,
           [red,gold,0x86c334,orange][i%4]);
-      for(const s of sides) p.beam(0x78b934,[0,40,0],[s*16,61,s*9],9,0,4,false);
+      if(HI) for(let i=0;i<6;i++) { const a=i*tau/6+.4; leaf(p,i%2?0x5f9a34:0x78b934,[3*sin(a),46,3*cos(a)],[21*sin(a),54+3*(i%3),21*cos(a)],5.4); }
+      else for(const s of sides) p.beam(0x78b934,[0,40,0],[s*16,61,s*9],9,0,4,false);
     } else {
       for(const s of sides) {
         const x=s*16,z=s*13,h=s<0?49:59;

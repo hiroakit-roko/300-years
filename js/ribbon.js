@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, shade, rope } from './fine.js';
-import { figFace, figHead, figHair, figBeard, figHand, figShoe, figStrip, figPleats, shifted, bz } from './figure.js';
+import { figFace, figHead, figHair, figBeard, figHand, figShoe, figStrip, figPleats, figFringe, shifted, bz } from './figure.js';
 import { figLoose, digits, flex } from './soft.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
@@ -241,7 +241,10 @@ function clothes(p,era,{dress,trim}) {
   p.profile(skin,0,1,5,[[51,8],[61,8]],false);
   if(era && era!==4) seams(p,dress,hem);
   if(era===0) {
-    p.profile([0x73432c,trim],0,0,7,[[36,26,18],[46,30,20],[54,15,13]],false);
+    if(HI) {   // 肩に掛けた毛皮：丸い肩にそって落ち、縁に房が下がる
+      p.profile([0x73432c,shade(trim,.86),trim,trim,shade(trim,1.08)],0,0,8,[[36,25.6,18],[40,28,20],[46,28.6,20],[50.5,23.5,17],[54,16,13],[56,11.5,11]],false);
+      figFringe(p,shade(trim,.8),39,27.6,19.6,8,44);
+    } else p.profile([0x73432c,trim],0,0,7,[[36,26,18],[46,30,20],[54,15,13]],false);
     for(let i=-2;i<=2;i++)
       p.beam(i%2 ? trim:dress,[i*8,39,16-Math.abs(i)*2],[i*9,27+i%2*5,18-Math.abs(i)*2],5,0,3,false);
   } else if(era===1) {
@@ -322,7 +325,7 @@ function build(era) {
       p.profile(pants,0,0,5,[[-40,7,8,kneeZ,s],[-14,8,8,kneeZ*.3],[4,6,6]],'start');
     });
     joint(knee,leg,s,-36,kneeZ,p=>{
-      p.profile(pants,0,0,5,[[-34,5.5,6,-1],[3,8,9]]);
+      p.profile(pants,0,0,5,HI ? [[-34,5.3,5.8,-1],[-22,6.5,7.3,-2],[-10,7.1,8,-1.6],[0,7.2,8],[5,5.6,6.2],[8,2.4,2.8]]:[[-34,5.5,6,-1],[3,8,9]]);
     });
     joint(leg+'Foot',knee,0,-32,0,p=>{
       p.profile([boots,boots,era===7 ? trim:boots],0,0,5,
@@ -332,12 +335,14 @@ function build(era) {
     const arm=s<0 ? 'armL':'armR', wrist=s<0 ? 'wristL':'wristR';
     joint(arm,'body',25*s,46,0,p=>{
       const puff=era===3 ? white:sleeve;
-      p.profile([sleeve,puff,puff,puff,puff],0,0,5,
-        HI ? [[-34,5.6],[-22,era===3 ? 9:6.4],[-9,era===3 ? 11:7.4],[1,era===3 ? 9:7.2],[6,5.8,6.4,0,-s*2],[9.4,2.8,3.2,0,-s*4]]:[[-34,6.1],[-9,era===3 ? 12:8.5],[6,7,7.4,0,-s*2]]);
+      p.profile(HI ? [sleeve,sleeve,sleeve,puff,puff,puff,puff]:[sleeve,puff,puff,puff,puff],0,0,5,
+        HI ? [[-36,2.2],[-34.4,4.4],[-30.5,5.7],[-22,era===3 ? 9:6.4],[-9,era===3 ? 11:7.4],[1,era===3 ? 9:7.2],[6,5.8,6.4,0,-s*2],[9.4,2.8,3.2,0,-s*4]]:[[-34,6.1],[-9,era===3 ? 12:8.5],[6,7,7.4,0,-s*2]]);
     });
     joint(wrist,arm,0,-31,0,p=>{
       const long=era===2 || era===4 || era===7;
-      p.profile([skin,skin,long ? trim:skin,long ? sleeve:skin],0,0,4,
+      if(HI) { const c=long ? sleeve:skin; p.profile([skin,skin,long ? trim:skin,c,c,c,c],0,0,5,
+        [[-36,3.5,3.9],[-30,4.2,4.4],[-24,4.7],[-15,long ? 7.2:6.3],[-6,5.9],[0,5.1],[3.6,3.5],[5.4,1.6]]); }
+      else p.profile([skin,skin,long ? trim:skin,long ? sleeve:skin],0,0,4,
         [[-37,4,5],[-30,6,7.4],[-24,5.2],[-15,long ? 8:7],[3,6.4]]);
       shifted(p,0,-36,0,q=>figLoose(q,skin,s,.92,s>0?2:0) || figHand(q,skin,s,.92));
     });
