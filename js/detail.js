@@ -19,7 +19,8 @@ vec4 gDetail;   /* rgb=色の倍率, a=高さ */ float gRough;
 void dDetail(vec3 base){
   float t = floor(vDl.w + 0.5); vec3 L = vDl.xyz, O = vDo, n = normalize(vDn), a = abs(n); float px = max(length(dFdx(O)), length(dFdy(O))) + 1e-6;
   if (uDa < -0.5) { t = abs(L.x) + abs(L.y) + abs(L.z) < 1e-6 && t > 1.5 ? t : 0.0; }   /* 種類だけ指定された面（dl=0,0,0,種類） */
-  if (uDa > 0.5) { t = uDa; if (dot(abs(L), vec3(1.0)) < 1e-6) L = O; if (t > 24.5 && t < 25.5) L = O * vec3(900.0, 260.0, 420.0); }
+  bool kd = uDa > 24.5 && uDa < 25.5 && t > 1.5 && dot(abs(L), vec3(1.0)) < 1e-6;   /* 毛の材質の中で、目・蹄・くちばしなど毛でない面 */
+  if (uDa > 0.5 && !kd) { t = uDa; if (dot(abs(L), vec3(1.0)) < 1e-6) L = O; if (t > 24.5 && t < 25.5) L = O * vec3(1300.0, 700.0, 330.0); }
   if (t < 0.5) { L = O; float mx = max(base.r, max(base.g, base.b)), mn = min(base.r, min(base.g, base.b)), sat = (mx - mn) / max(mx, 0.001);
     if (base.g > base.r * 1.05 && base.g > base.b * 1.2) t = 8.0; else if (sat < (uDa < -0.5 ? (base.b > base.r ? 0.52 : 0.4) : 0.22)) t = mx > (uDa < -0.5 ? 0.62 : 0.72) ? 19.0 : 2.0; else if (base.r > base.b * 1.5 && mx < 0.32) t = 1.0; else if (base.r > base.b * 2.2 && base.r > base.g * 2.4) t = 5.0; else if (base.r > base.b * 1.35) t = 6.0; else t = 17.0; if (uDm > 3.5 && uDm < 4.5) { if (t == 6.0 && mx > 0.45 && base.g > base.r * 0.4 && base.b < base.r * 0.3) t = 4.0; } else if (uDm > 0.5 && (t == 2.0 || t == 19.0 || t == 6.0 && uDm < 13.0)) t = uDm; }
   vec3 m = vec3(1.0); float h = 0.0; gRough = 1.0;

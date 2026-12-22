@@ -1,4 +1,5 @@
 // 300 years • defence miniatures. +Z faces the target. One tile = 1000 model units.
+import * as Arms from './arms.js';
 import { dart, missile, tracer } from './relics.js';
 import * as THREE from 'three';
 import { HI, organic, crease, detail, crafted, flameify, roundRings } from './detail.js';
@@ -280,11 +281,12 @@ function headwear(p,id,face,mark) {
       }
     } else {
       if(!fine) p.profile(leather,0,7,5,[[-6,0,0,3],[2,9,8],[7,10,7]],false);
-      if(id==='archer') p.beam(white,[-11,18,-4],[-24,41,-19],6,0);
+      if(id==='archer') { if(HI) for(const [k,c] of [[0,white],[1,0xd95a3a]]) Arms.quill(p,[[-12-k,17,-3-4*k],[-17-3*k,27,-7-4*k],[-22-5*k,37-3*k,-14-5*k],[-25-6*k,42-6*k,-22-5*k]],4.2,c,[1,0,0],ink); else p.beam(white,[-11,18,-4],[-24,41,-19],6,0); }
     }
   } else if(id==='musketeer') {
     tricorn(p,0,15,0);
-    p.beam(white,[17,20,-2],[30,42,-15],6,1);
+    if(HI) for(let k=0;k<2;k++) Arms.quill(p,[[17,19,4-5*k],[23,31,0-6*k],[26,41-4*k,-11-7*k],[25,41-6*k,-25-7*k],[22,33-6*k,-34-6*k]],6.4,k?0xe9dfc8:white,[1,0,0]);
+    else p.beam(white,[17,20,-2],[30,42,-15],6,1);
     p.diamond(gold,0,21,34,9,11);
   } else if(id==='medic'||bandit) {
     const c=bandit?ink:navy;
@@ -304,11 +306,12 @@ function headwear(p,id,face,mark) {
     p.profile([foe?wine:ancient?gold:iron,c,c,c],0,0,7,[[14,rim],[18,rim],[19,16],[26,13],[30,5]]);
     for(const s of sides) p.beam(modern?mark:c,[s*13,17,0],[s*12,modern?9:1,4],6,4);
     if(foe) {
-      for(const s of sides) p.beam(bone,[s*12,21,-3],[s*26,37,-9],7,0);
+      for(const s of sides) HI ? Arms.horn(p,s) : p.beam(bone,[s*12,21,-3],[s*26,37,-9],7,0);
     } else if(!modern && id!=='crossbow') p.diamond(gold,0,12,16,5,19);
   }
   if(knight||id==='spearman'||id==='swordsman') {
-    p.barrel(blue,0,31,5,[[-32,0,0,-14],[-16,6,10],[4,6,10,2],[15,3,6,-2]]);
+    if(HI) Arms.crest(p,blue);
+    else p.barrel(blue,0,31,5,[[-32,0,0,-14],[-16,6,10],[4,6,10,2],[15,3,6,-2]]);
   }
 }
 
@@ -338,9 +341,11 @@ function sword(p,length) {
   p.beam(gold,[-20,10,0],[20,10,0],5,5);
   const edge=(y,w)=>[[w,y,0],[0,y,-4],[-w,y,0],[0,y,4]];
   p.loft((k,i)=>i%2?white:steel,[edge(12,9),edge(length-21,6),[[0,length,0]]],false);
+  if(HI) Arms.hilt(p,length,blue);
 }
 
 function quiver(p) {
+  if(HI) return Arms.quiver(p,blue);
   p.beam(oak,[-16,-4,-21],[21,56,-33],11,15,6);
   p.beam(honey,[18,51,-32],[23,58,-34],16,16,6,false);
   for(let i=-1;i<=1;i++) {
@@ -352,6 +357,12 @@ function quiver(p) {
 
 function bows(part,p,hunter) {
   const string=part('string',0,0,hunter?-24:26,'grip');
+  if(HI) {
+    if(hunter) Arms.selfBow(p,string);
+    else Arms.crossbow(part('stock',0,0,0,'grip',metal),string);
+    Arms.nocked(part('nock',0,4,0,'grip'),hunter?144:107,!hunter,blue);
+    return;
+  }
   for(const s of sides) {
     const mid=hunter?[44*s,35*s,-6]:[53*s,0,47];
     const end=hunter?[71*s,57*s,-24]:[82*s,0,26];
@@ -371,12 +382,16 @@ function bows(part,p,hunter) {
 
 function firearm(part,p,id) {
   const rocket=id==='rebel', long=id==='musketeer', length=rocket?98:long?135:97;
-  p.beam(oak,[0,-10,1],[0,10,4],5);
-  if(rocket) {
+  if(HI) {
+    const gun=part('gun',0,0,0,'grip',metal);
+    if(rocket) Arms.launcher(gun,red); else if(long) Arms.musket(gun,length); else Arms.rifle(gun,length,id==='brigand'?red:blue);
+  } else if(rocket) {
+    p.beam(oak,[0,-10,1],[0,10,4],5);
     p.barrel([red,iron,khaki,ink,red,wine,red],0,17,7,
       [[-81,17],[-68,14],[-36,14],[59,13],[63,14],[70,13],[80,17],[98,0]]);
     p.beam(iron,[-5,14,38],[-5,-4,38],5);
   } else {
+    p.beam(oak,[0,-10,1],[0,10,4],5);
     p.barrel(long?wood:ink,0,6,5,[[-38,7,11,-5],[-12,5,6],[4,7,8],[long?88:55,5,6]]);
     p.barrel([iron,steel,ink,long?gold:iron,ink],0,12,6,
       [[-8,5],[32,5],[length-14,4],[length-10,5],[length,5],[length,3]]);
@@ -493,7 +508,7 @@ function infantry(part,id) {
     }
     if(id==='crossbow') {
       p.profile([gold,blue,gold],0,-32,6,[[-47,31,14],[-37,41,19],[48,41,19],[55,32,15]]);
-      p.beam(gold,[0,-38,-49],[0,51,-49],4);
+      if(HI) Arms.pavise(p); else p.beam(gold,[0,-38,-49],[0,51,-49],4);
     }
   }
   for(const s of sides) {
@@ -517,6 +532,7 @@ function infantry(part,id) {
       hand.profile([oak,wood,mark,foe?iron:oak],0,0,6,
         [[-18,5],[25,6],[44,15,13,0,4],[52,16,14,0,5],[67,11,11,0,7]]);
       if(foe) for(const j of sides) hand.beam(steel,[6+j*10,58,0],[7+j*26,63,0],6,0);
+      if(HI) Arms.club(hand,foe,mark);
     } else if(spear) {
       hand.barrel([oak,leather,wood,trim,silver,silver],0,0,5,
         [[-79,4],[-10,4],[11,4],[121,4],[131,6],[140,10,5],[157,0]]);

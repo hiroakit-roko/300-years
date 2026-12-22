@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings } from './detail.js';
 import { bevelBox } from './fine.js';
+import { groom } from './fauna.js';
+import { robot } from './arms.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, shifted } from './figure.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
@@ -31,6 +33,8 @@ class Part {
       this.positions.push(...a,...d,...e);
       this.colors.push(...rgb,...rgb,...rgb);
     }
+    // Eyes, hooves and beaks sit inside the pelt material but carry no fur.
+    if (this.kind) (this.bare||=[]).push([this.positions.length/3-(e?6:3),this.positions.length/3,this.kind]);
   }
 
   loft(c,rings,caps=true) {
@@ -114,6 +118,12 @@ class Part {
       for(let j=0;j<3;j++) this.colors[3*i+j]*=shade;
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    if(this.bare) {
+      const k=new Float32Array(p.count*4);
+      for(let i=0;i<p.count;i++) k[4*i+3]=1;
+      for(const [a,b,t] of this.bare) for(let i=a;i<b;i++) k[4*i+3]=t;
+      g.setAttribute('dl',new THREE.BufferAttribute(k,4));
+    }
     return g;
   }
 }
@@ -140,6 +150,7 @@ function build(make,id,v) {
     joints.push({name,x,y,z,parent,material,shape});
     return shape;
   }
+  part.get=name=>joints.find(j=>j.name===name)?.shape;
   const bind=make(part,id,v);
   return {bind,joints:joints.map(({shape,...joint})=>({...joint,geo:shape.finish()}))};
 }
@@ -450,6 +461,7 @@ function person(part,id,v) {
     const bend=left?bendL:bendR;
     if(bend) equipment(lower,id,left,c,bend);
   }
+  if(HI && bot) robot(name=>part.get(name),c);
   return (r,data)=>{
     if(child) {
       r.head.scale.setScalar(1.26);
@@ -776,7 +788,7 @@ function animalLegs(part,id,coat,h,spread,base,r) {
       contacts.push({knee,heel:3,toe:15});
       thigh.profile([gold,coat],0,0,4,[[knee-h-2,2.7],[-10,4,5,-3],[0,7]],false);
       foot.beam(gold,[0,1,0],[0,-knee+2,4],2,2,4,false);
-      for(let j=-1;j<=1;j++) foot.beam(orange,[0,-knee+2,3],[j*5,-knee+.6,j?11:15],2,.6,3);
+      if(!HI) for(let j=-1;j<=1;j++) foot.beam(orange,[0,-knee+2,3],[j*5,-knee+.6,j?11:15],2,.6,3);
     } else if(mammoth) {
       contacts.push({knee,heel:-26,toe:34});
       thigh.profile(coat,0,0,5,[[knee-h-6,25,27],[13,36,41]],false);
@@ -798,7 +810,7 @@ function animalLegs(part,id,coat,h,spread,base,r) {
 
 // Place a dark bead on each cheek, with a small catchlight.
 function animalEyes(p,x,y,z,r) {
-  if(HI) { x+=r*.55; z+=r*.55; }
+  if(HI) return;
   for(const s of sides) {
     p.beam(ink,[s*(x-r),y,z-r],[s*x,y,z],r*1.35,r,6,'end');
     p.diamond(white,s*x,y+r*.3,z+r*.55,r*.62,r*.7);
@@ -812,18 +824,20 @@ function mammoth(b,head,tail,c) {
     for(let i=-2;i<=2;i++) {
       b.beam(i%2?oak:c,[s*(78-4*i*i),-14,43*i],[s*(58-4*i*i),-95-14*(i%2),43*i-12],21,0,4,false);
     }
-    head.profile(oak,s*65,30,5,[[-28,8,14],[27,29,43],[76,19,34]],false);
+    if(!HI) head.profile(oak,s*65,30,5,[[-28,8,14],[27,29,43],[76,19,34]],false);
     // Successive cross sections turn from down to forward to up.
     const path=[[34,1,90,15,-.55],[49,-36,127,13,-.27],[65,-45,177,11,.05],
       [73,-30,219,8,.49],[68,-4,245,5,1],[55,36,254,0,1.5]];
+    if(HI) head.kind=17;
     head.loft(white,path.map(([x,y,z,r,a])=>r?bore(s*x,0,0,r,5)
       .map(([u,v])=>[u,y+v*cos(a),z-v*sin(a)]):[[s*x,y,z]]),false);
+    head.kind=0;
   }
   head.profile([oak,c,c,oak],0,63,7,[[-19,32,38],[20,62,63],[62,67,63],[88,50,48],[107,24,27]]);
   head.profile([oak,c,c,c],0,0,6,[[-132,16,16,162],[-116,21,33,155],
     [-96,25,29,132],[-26,30,34,116],[54,35,32,103]]);
   head.beam(c,[0,-120,164],[0,-95,191],19,13,6,'end');
-  for(let i=-2;i<=2;i++) head.beam(oak,[i*17,71,117-i*i*3],[i*18,52-i%2*6,125-i*i*3],11,0,4,false);
+  if(!HI) for(let i=-2;i<=2;i++) head.beam(oak,[i*17,71,117-i*i*3],[i*18,52-i%2*6,125-i*i*3],11,0,4,false);
   animalEyes(head,39,40,109,6);
   tail.profile([oak,c],0,0,4,[[-118,0,0,-47],[-90,11,12,-39],[6,7]]);
 }
@@ -843,18 +857,18 @@ function ungulate(b,head,tail,c,horse) {
     b.barrel(c,0,0,8,[[-52,9,13,4],[-34,23,26],[-7,19,21,1],[21,23,26,-2],[43,14,19,4]]);
     head.profile(c,0,0,6,[[-11,16,16],[19,13,16,7],[40,10,12,20]]);
     head.beam(bone,[0,0,15],[0,34,29],7,4);
-    head.barrel([c,c,bone,ink],0,37,7,[[13,10,11],[30,15,16],[48,11,12,-3],[59,8,8,-7],[65,5,5,-6]]);
+    head.barrel([c,c,bone,HI?bone:ink],0,37,7,[[13,10,11],[30,15,16],[48,11,12,-3],[59,8,8,-7],[65,5,5,-6]]);
     tail.profile([white,c],0,0,5,[[-10,0,0,-15],[0,8,9,-6],[5,6]]);
     animalEyes(head,13,40,39,2.6);
     for(const s of sides) {
-      head.beam(oak,[s*8,48,25],[s*23,72,12],4,3,4,false);
-      head.beam(oak,[s*23,71,12],[s*34,95,4],3.5,0);
-      head.beam(oak,[s*22,70,12],[s*16,94,22],3,0);
-      head.beam(oak,[s*16,62,18],[s*18,78,35],3,0);
-      for(let i=-1;i<=1;i++) b.beam(bone,[s*15,10,-27+9*i],[s*21,10,-27+9*i],3,2,3,'end');
+      if(!HI) head.beam(oak,[s*8,48,25],[s*23,72,12],4,3,4,false);
+      if(!HI) head.beam(oak,[s*23,71,12],[s*34,95,4],3.5,0);
+      if(!HI) head.beam(oak,[s*22,70,12],[s*16,94,22],3,0);
+      if(!HI) head.beam(oak,[s*16,62,18],[s*18,78,35],3,0);
+      if(!HI) for(let i=-1;i<=1;i++) b.beam(bone,[s*15,10,-27+9*i],[s*21,10,-27+9*i],3,2,3,'end');
     }
   }
-  for(const s of sides) head.beam(c,[s*10,horse?53:44,29],[s*(horse?15:27),horse?74:60,16],7,0,5);
+  if(!HI) for(const s of sides) head.beam(c,[s*10,horse?53:44,29],[s*(horse?15:27),horse?74:60,16],7,0,5);
 }
 
 function canine(b,head,tail,c,wolf) {
@@ -862,19 +876,19 @@ function canine(b,head,tail,c,wolf) {
   if(wolf) {
     b.barrel(c,0,0,8,[[-49,9,11,4],[-34,20,22],[-8,17,18,3],[22,22,25],[41,15,17,4]]);
     head.profile([0xc4b9a8,c,coal],0,0,6,[[-18,10,16],[0,23,23],[17,20,19,3],[26,13,16,8]]);
-    for(const s of sides) for(let i=0;i<3;i++)
+    if(!HI) for(const s of sides) for(let i=0;i<3;i++)
       head.beam(coal,[s*(13+i),19-i*6,5],[s*21,12-i*8,-14],8,0,5,false);
-    head.barrel([c,c,0xc5b6a0,ink],0,17,7,[[-3,11,12],[11,17,17],[27,11,10,-4],[39,8,7,-6],[43,6,5,-5]]);
+    head.barrel([c,c,0xc5b6a0,HI?0xc5b6a0:ink],0,17,7,[[-3,11,12],[11,17,17],[27,11,10,-4],[39,8,7,-6],[43,6,5,-5]]);
     tail.profile([bone,coal,c],0,0,6,[[-39,0,0,-49],[-31,11,12,-36],[-12,10,14,-17],[4,6]]);
     animalEyes(head,13,19,22,2.8);
   } else {
     b.barrel(c,0,0,7,[[-32,8,9],[-22,15,15],[-4,13,13],[15,16,17],[29,11,13]]);
     head.profile([bone,red,c],0,0,6,[[-11,10,13],[4,14,15],[10,14,15,2],[16,10,12,4]]);
-    head.barrel([c,c,white,ink],0,15,7,[[-3,9,9],[12,15,15],[23,12,11,-2],[32,8,7,-6],[36,6,5,-5]]);
+    head.barrel([c,c,white,HI?white:ink],0,15,7,[[-3,9,9],[12,15,15],[23,12,11,-2],[32,8,7,-6],[36,6,5,-5]]);
     tail.profile([c,c,white],0,0,5,[[-5,5],[9,6,7,-20],[23,5,6,-30],[31,0,0,-24]]);
     animalEyes(head,11,17,21,2.5);
   }
-  for(const s of sides) {
+  if(!HI) for(const s of sides) {
     if(wolf) {
       head.beam(coal,[s*10,26,10],[s*17,44,4],8,0,5);
       head.face(0xad7664,[s*11-4,28,16],[s*11+4,28,16],[s*16,40,8]);
@@ -891,7 +905,7 @@ function livestock(b,head,tail,c,id,v) {
     head.profile(c,0,0,6,[[-19,22,21],[16,30,27,14],[26,18,21,30]]);
     head.barrel([patch,c,c,0xe59c89],0,16,7,[[19,16,18],[40,26,28],[61,20,24,-4],[77,18,17,-13],[89,15,11,-14]]);
     animalEyes(head,21,20,58,3.5);
-    for(const s of sides) {
+    if(!HI) for(const s of sides) {
       head.beam(bone,[s*15,34,39],[s*47,62,33],9,0,6);
       head.beam(patch,[s*18,30,36],[s*41,23,27],10,3,5);
       head.diamond(oak,8*s,3,89.2,5,5);
@@ -901,7 +915,7 @@ function livestock(b,head,tail,c,id,v) {
     b.barrel(c,0,0,9,[[-49,13,18],[-36,31,31],[-14,35,35],[15,35,35],[36,31,30],[45,13,18]]);
     for(const s of sides) {
       b.profile(c,s*20,1,6,[[-24,8,20],[4,14,36],[23,8,25]]);
-      head.beam(ink,[s*12,16,24],[s*28,5,20],8,4,5);
+      if(!HI) head.beam(ink,[s*12,16,24],[s*28,5,20],8,4,5);
     }
     head.profile(coal,0,0,6,[[-14,13],[9,18,18,14],[18,14,17,24]]);
     head.barrel([coal,coal,ink],0,8,7,[[10,15],[31,19,20],[49,14,16,-6],[59,8,9,-11]]);
@@ -912,7 +926,7 @@ function livestock(b,head,tail,c,id,v) {
     b.barrel(c,0,0,8,[[-53,12,17],[-33,30,31],[-5,31,30,1],[25,33,36,3],[48,23,26,2]]);
     b.barrel(oak,0,26,5,[[-37,0,0,-3],[11,9,15],[38,13,13],[54,0,0,-3]]);
     head.barrel([c,c,oak,0xcf8875],0,0,8,[[-6,20,22],[16,26,28],[39,22,21,-4],[61,13,11,-13],[70,12,10,-12]]);
-    for(const s of sides) {
+    if(!HI) for(const s of sides) {
       head.beam(oak,[s*14,16,22],[s*24,38,20],10,0,5);
       head.beam(white,[s*12,-19,43],[s*23,0,59],6,0,5);
       head.diamond(leather,5*s,-11,70.2,4,6);
@@ -928,20 +942,20 @@ function smallAnimal(b,head,tail,c,chicken) {
     b.barrel(c,0,0,8,[[-25,8,10,7],[-14,17,17],[6,20,20],[21,13,17],[26,6,10,3]]);
     head.profile(c,0,0,7,[[-11,11,13],[9,12,14,6],[22,10,11,9],[31,9,10,12]]);
     head.barrel(c,0,24,7,[[2,6],[13,13,12],[23,8]]);
-    head.barrel(gold,0,23,5,[[20,8,6],[36,0,0,-4]]);
-    head.beam(red,[0,17,22],[0,6,19],5,3,5);
-    for(let i=-1;i<=1;i++) {
+    if(!HI) head.barrel(gold,0,23,5,[[20,8,6],[36,0,0,-4]]);
+    if(!HI) head.beam(red,[0,17,22],[0,6,19],5,3,5);
+    if(!HI) for(let i=-1;i<=1;i++) {
       head.beam(red,[0,30,13+i*6],[0,43-i*i*3,11+i*6],5,3,5);
       tail.beam(i?0x285756:teal,[i*6,-2,0],[i*11,25-i*i*6,-19+i*3],8,1,5);
     }
     for(const s of sides)
-      b.barrel([honey,bone,honey],s*15,1,6,[[-20,0,0,6],[-6,8,11],[11,7,12],[16,0]]);
+      if(!HI) b.barrel([honey,bone,honey],s*15,1,6,[[-20,0,0,6],[-6,8,11],[11,7,12],[16,0]]);
     animalEyes(head,10,26,19,2.3);
   } else {
     b.barrel(c,0,0,8,[[-25,7,10],[-15,17,19,2],[-4,17,18],[13,13,15],[23,7,9,2]]);
-    head.barrel([c,c,c,0xd97e79],0,13,8,[[-6,8,10],[9,15,15],[22,13,12,-2],[30,7,5,-5],[33,3,3,-5]]);
+    head.barrel([c,c,c,HI?c:0xd97e79],0,13,8,[[-6,8,10],[9,15,15],[22,13,12,-2],[30,7,5,-5],[33,3,3,-5]]);
     animalEyes(head,12,15,20,3);
-    for(const s of sides) {
+    if(!HI) for(const s of sides) {
       head.profile(c,6*s,8,6,[[10,4,5],[29,6,6,-4,4*s],[46,5,5,-9,7*s],[55,0,0,-13,8*s]]);
       head.face(0xe59992,[s*9-3,22,12],[s*9+3,22,12],[s*13,43,4]);
     }
@@ -962,6 +976,7 @@ function animal(part,id,v) {
   else if(rabbit||chicken) smallAnimal(b,head,tail,coat,chicken);
   else livestock(b,head,tail,coat,id,v);
   const contacts=animalLegs(part,id,coat,h,spread,base,r);
+  if(HI) groom(id,name=>part.get(name),coat,contacts.map(k=>k.knee),r,v);
 
   return (rig,data)=>{
     const legs=[rig.leg0,rig.leg1,rig.leg2,rig.leg3], feet=[rig.foot0,rig.foot1,rig.foot2,rig.foot3];
