@@ -583,8 +583,9 @@ function modern(p,part) {
 
   // The orange drum spins about its inclined axis. The lip turns inward.
   const mixer=part('mixer',-273,189,224);
-  const drum=[[-104,56],[-39,109],[-19,109],[32,109],[98,71],[113,71],[113,55],[55,71]];
-  mixer.loft([orange,iron,gold,orange,lemon,steel,iron],
+  const drum=HI ? [[-104,56],[-100,66],[-90,79],[-76,92],[-58,103],[-39,109],[-19,109],[32,109],[48,106],[65,99],[82,88],[98,71],[113,71],[113,55],[55,71]]
+    : [[-104,56],[-39,109],[-19,109],[32,109],[98,71],[113,71],[113,55],[55,71]];
+  mixer.loft(HI ? [orange,orange,orange,orange,orange,iron,gold,orange,orange,orange,orange,lemon,steel,iron] : [orange,iron,gold,orange,lemon,steel,iron],
     drum.map(([z,r]) => disc(0,0,z,r,HI?40:10)),iron,steel);
   for (let i=0; i<3; i++) {
     const a=i*PI*2/3;

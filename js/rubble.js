@@ -453,10 +453,24 @@ function slab(p,c,x,y,z,w,d,a,slope) {
   }
 }
 
+// 折れ線をなめらかな曲線に割り直す（両端はそのまま）
+function bend(path,m) {
+  const out = [];
+  for (let i=0; i<path.length-1; i++) {
+    const a = path[Math.max(0,i-1)], b = path[i], c = path[i+1], d = path[Math.min(path.length-1,i+2)];
+    for (let q=0; q<m; q++) {
+      const t = q/m, t2 = t*t, t3 = t2*t;
+      out.push(b.map((_,k) => (2*t3-3*t2+1)*b[k]+(t3-2*t2+t)*(c[k]-a[k])*.42+(3*t2-2*t3)*c[k]+(t3-t2)*(d[k]-b[k])*.42));
+    }
+  }
+  return [...out,path.at(-1)];
+}
+
 // Flanges and recessed web of a buckled steel I-beam.
 function girder(p,path) {
   const profile = [[-28,-34],[28,-34],[28,-22],[6,-22],[6,22],[28,22],
     [28,34],[-28,34],[-28,22],[-6,22],[-6,-22],[-28,-22]];
+  if (HI && path.length>2) path = bend(path,5);
   const rows = sections(path,profile);
   if (path[0][1]===0) {
     for (const v of rows[0]) v[1] = 0;

@@ -724,9 +724,9 @@ function statue(b, x, y, z, s = 1, c = C.bronze) {
 
 function hull(b, c, len, wid, hgt, x, y, z, ry = 0) {
   b.push(x, y, z, ry);
-  b.add(new THREE.SphereGeometry(1, 10, 4, 0, TAU, HP, HP), c, 0, hgt, 0, { s: [len / 2, hgt, wid / 2] });
-  b.cyl(shade(c, 0.6), 1, 1, 0.006, 0, hgt - 0.012, 0, 10, { s: [len / 2 * 0.93, 1, wid / 2 * 0.9] });
-  b.torus(shade(c, 0.8), 1, 0.012, 0, hgt, 0, { rx: HP, s: [len / 2, wid / 2, 1], ts: 4, rs: 14 });
+  b.add(new THREE.SphereGeometry(1, HI ? 44 : 10, HI ? 12 : 4, 0, TAU, HP, HP), c, 0, hgt, 0, { s: [len / 2, hgt, wid / 2] });
+  b.cyl(shade(c, 0.6), 1, 1, 0.006, 0, hgt - 0.012, 0, HI ? 44 : 10, { s: [len / 2 * 0.93, 1, wid / 2 * 0.9] });
+  b.torus(shade(c, 0.8), 1, 0.012, 0, hgt, 0, { rx: HP, s: [len / 2, wid / 2, 1], ts: HI ? 8 : 4, rs: HI ? 44 : 14 });
   b.pop();
 }
 
