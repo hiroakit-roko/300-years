@@ -162,12 +162,12 @@ function bevelBox(w, h, d, r) {
 }
 /** 葉のかたまり：暗い芯のまわりに、葉を一枚ずつ付ける */
 function foliageGeo(r, n, rand, leaf = 0.016, squash = [1, 1, 1]) {
-  const T3 = new Tris(), N = [], core = new THREE.IcosahedronGeometry(r * 0.86, 2).toNonIndexed(), cp = core.attributes.position, o = rand() * 90;
+  const T3 = new Tris(), N = [], core = new THREE.IcosahedronGeometry(r * 0.86, r > 0.05 ? 4 : 2).toNonIndexed(), cp = core.attributes.position, o = rand() * 90;
   const bump = (x, y, z) => 0.8 + 0.42 * vn3(x / r * 1.7 + o, y / r * 1.7, z / r * 1.7);
   for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), b = bump(x, y, z); T3.p.push(x * b * squash[0], y * b * squash[1], z * b * squash[2]); const k = 0.42 + 0.3 * (y / r + 1) * 0.5; T3.c.push(k, k, k); const l = Math.hypot(x, y, z); N.push(x / l, y / l, z / l); }
   const a = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3(), up = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
-    const f = Math.acos(1 - 2 * (i + 0.5) / n), g = i * 2.399963 + rand() * 0.5; a.set(Math.sin(f) * Math.cos(g), Math.cos(f), Math.sin(f) * Math.sin(g)); const b = bump(a.x * r, a.y * r, a.z * r) * (0.9 + 0.22 * rand()), s = leaf * (0.7 + 0.6 * rand());
+    const f = Math.acos(1 - 2 * (i + 0.5) / n), g = i * 2.399963 + rand() * 0.5; a.set(Math.sin(f) * Math.cos(g), Math.cos(f), Math.sin(f) * Math.sin(g)); const b = bump(a.x * r, a.y * r, a.z * r) * (0.86 + 0.15 * rand()), s = leaf * (0.7 + 0.6 * rand());
     up.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize(); u.crossVectors(a, up).normalize(); w.crossVectors(u, a).addScaledVector(a, 0.55 * rand()).normalize(); const p = [a.x * r * b * squash[0], a.y * r * b * squash[1], a.z * r * b * squash[2]], P = (du, dw) => [p[0] + u.x * du * s + w.x * dw * s, p[1] + u.y * du * s + w.y * dw * s, p[2] + u.z * du * s + w.z * dw * s];
     const k = (0.72 + 0.5 * rand()) * (0.78 + 0.3 * (a.y + 1) * 0.5), kk = [k * (0.95 + 0.25 * rand()), k, k * 0.85]; T3.quad(P(0, -0.7), P(0.42, 0.05), P(0, 0.9), P(-0.42, 0.05), kk, kk.map((v) => v * 1.18)); for (let j = 0; j < 6; j++) N.push(a.x, a.y * 0.8 + 0.3, a.z);
   }
@@ -179,7 +179,7 @@ function pineGeo(r, h, rand) {
 }
 /** 岩：細かく割った球を、ごつごつした面へ寄せる */
 function hiRock(r, rand) {
-  const g = new THREE.IcosahedronGeometry(r, 3).toNonIndexed(), p = g.attributes.position, o = rand() * 60, cuts = Array.from({ length: 9 }, () => { const v = new THREE.Vector3(rand() - 0.5, rand() * 0.8 - 0.15, rand() - 0.5).normalize(); return [v, r * (0.68 + 0.24 * rand())]; }), v = new THREE.Vector3(), col = [];
+  const g = new THREE.IcosahedronGeometry(r, r > 0.14 ? 9 : r > 0.06 ? 6 : 3).toNonIndexed(), p = g.attributes.position, o = rand() * 60, cuts = Array.from({ length: 9 }, () => { const v = new THREE.Vector3(rand() - 0.5, rand() * 0.8 - 0.15, rand() - 0.5).normalize(); return [v, r * (0.68 + 0.24 * rand())]; }), v = new THREE.Vector3(), col = [];
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const [n, d] of cuts) { const k = v.dot(n) - d; if (k > 0) v.addScaledVector(n, -k * 0.93); } const w = vn3(v.x / r * 3.1 + o, v.y / r * 3.1, v.z / r * 3.1) - 0.5, w2 = vn3(v.x / r * 9 + o, v.y / r * 9, v.z / r * 9) - 0.5; v.multiplyScalar(1 + w * 0.16 + w2 * 0.05); v.y = Math.max(-0.02 * r, v.y); p.setXYZ(i, v.x, v.y, v.z); const k = 0.86 + 0.22 * vn3(v.x / r * 2 + o, v.y / r * 2, v.z / r * 2); col.push(k, k, k); }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }
@@ -2925,17 +2925,17 @@ const BUILDERS = {
     const dy = y + H + 0.012;
     b.dome(C.steel, R - 0.012, cx, dy, cz, { ws: 24, hs: 8, k: 'metal' });
     b.cyl(C.steelDark, R - 0.004, R - 0.004, 0.014, cx, dy - 0.004, cz, 24, { k: 'metal' });
-    b.torus(C.black, R - 0.03, 0.036, cx, dy, cz, { ry: -HP, arc: Math.PI * 0.62, ts: 4, rs: 14, s: [1, 1, 1.6] });
-    for (const s of [-1, 1]) b.torus(C.steelDark, R - 0.008, 0.007, cx + s * 0.062, dy, cz, { ry: -HP, arc: Math.PI * 0.66, ts: 4, rs: 14, k: 'metal' });
-    for (let i = 1; i < 6; i++) b.torus(C.steelDark, R - 0.011, 0.003, cx, dy, cz, { ry: -HP + i * (Math.PI / 6), arc: Math.PI, ts: 3, rs: 14, k: 'metal' });
+    b.torus(C.black, R - 0.03, 0.036, cx, dy, cz, { ry: -HP, arc: Math.PI * 0.62, ts: 4, rs: HI ? 64 : 14, s: [1, 1, 1.6] });
+    for (const s of [-1, 1]) b.torus(C.steelDark, R - 0.008, 0.007, cx + s * 0.062, dy, cz, { ry: -HP, arc: Math.PI * 0.66, ts: 4, rs: HI ? 64 : 14, k: 'metal' });
+    for (let i = 1; i < 6; i++) b.torus(C.steelDark, R - 0.011, 0.003, cx, dy, cz, { ry: -HP + i * (Math.PI / 6), arc: Math.PI, ts: 3, rs: HI ? 64 : 14, k: 'metal' });
     // telescope
     const ta = 0.9;
     const p0 = [cx, dy + 0.05, cz + 0.04], dir = [0, Math.sin(ta), Math.cos(ta)];
     const at = (t) => [p0[0] + dir[0] * t, p0[1] + dir[1] * t, p0[2] + dir[2] * t];
-    b.beam(C.white, 0.085, at(0), at(0.34), { round: true, seg: 12, k: 'smooth' });
-    b.beam(C.steelDark, 0.095, at(0.3), at(0.345), { round: true, seg: 12, k: 'metal' });
-    b.beam(C.glassBlue, 0.07, at(0.343), at(0.349), { round: true, seg: 12, k: 'glossy' });
-    b.beam(C.steelDark, 0.092, at(0.12), at(0.15), { round: true, seg: 12, k: 'metal' });
+    b.beam(C.white, 0.085, at(0), at(0.34), { round: true, seg: HI ? 40 : 12, k: 'smooth' });
+    b.beam(C.steelDark, 0.095, at(0.3), at(0.345), { round: true, seg: HI ? 40 : 12, k: 'metal' });
+    b.beam(C.glassBlue, 0.07, at(0.343), at(0.349), { round: true, seg: HI ? 40 : 12, k: 'glossy' });
+    b.beam(C.steelDark, 0.092, at(0.12), at(0.15), { round: true, seg: HI ? 40 : 12, k: 'metal' });
     b.beam(C.white, 0.03, at(0.16).map((v, i) => v + (i === 1 ? 0.05 : 0)), at(0.3).map((v, i) => v + (i === 1 ? 0.05 : 0)), { round: true, k: 'smooth' });
     // entrance
     b.box(C.white, 0.14, 0.2, 0.08, cx, y, cz + R + 0.02, { k: 'smooth' });

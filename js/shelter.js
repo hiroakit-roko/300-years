@@ -1,4 +1,5 @@
 // Dimensions in thousandths of a tile. The entrance faces +Z.
+import { sweep, heights } from './curve.js';
 import * as THREE from 'three';
 import { trim } from './models.js';
 import { fineLoft, kindAttr, dress } from './refine.js';
@@ -218,8 +219,11 @@ function cave(p,door,fire,flag) {
   const rim = [[-189,228],[189,228],[359,169],[435,-36],[357,-280],
     [143,-425],[-188,-405],[-371,-249],[-434,-23],[-345,178]];
   const hill = (y,k) => smooth(rim.map(([x,z],i) =>
-    [x*k,y+(i>1 && y ? 20*cos(i*4) : 0),(z+70)*k-70]));
-  p.loft([earth,0xb28b55,moss,turf],[hill(0,1),hill(155,.91),hill(270,.74),
+    [x*k,y+(i>1 && y ? 20*cos(i*4)*(HI ? Math.min(1,y/155) : 1) : 0),(z+70)*k-70]));
+  const slope = [[1,0],[.91,155],[.74,270],[.69,312],[.43,373]];
+  if (HI) { const at = sweep(slope), c = [earth,0xb28b55,moss,turf];
+    p.loft(Array.from({length:24},(_,i) => c[i/6|0]),heights(slope,6).map(y => hill(y,at(y)[0])),grass);
+  } else p.loft([earth,0xb28b55,moss,turf],[hill(0,1),hill(155,.91),hill(270,.74),
     hill(312,.69),hill(373,.43)],grass);
   const rocks = [0x83776b,0x9a8971,0x756c66,0x958674];
   const caps = [0xb9ac94,0xcab995,0x9f9484,0xbdb198];
@@ -232,7 +236,7 @@ function cave(p,door,fire,flag) {
     [-211,0,-312,110,147,102,2],[113,0,-336,113,163,99,3],
   ]) boulder(p,x,y,z,w,h,d,rocks[i],caps[i]);
 
-  const mouth = z => [[-160,0],[160,0],[160,171],[109,249],[-109,249],[-160,171]]
+  const mouth = z => (HI ? [[-160,0],[160,0],[160,160],[154,190],[138,218],[114,239],[84,249],[-84,249],[-114,239],[-138,218],[-154,190],[-160,160]] : [[-160,0],[160,0],[160,171],[109,249],[-109,249],[-160,171]])
     .map(([x,y]) => [x,y,z]);
   p.loft(0x554037,[mouth(122),mouth(273)],shade);
   p.loft(0xbca27d,[rect(0,0,352,316,158),rect(0,13,352,289,149)],0xd8c8ac);

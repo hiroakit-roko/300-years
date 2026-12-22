@@ -1551,7 +1551,7 @@ function tower(part,id) {
   // follows the recoil, so the launch point stays attached to it.
   const [deck,pivot,offset,tip] = ({
     watchtower:[393,124,101,54], stonetower:[561,142,0,302],
-    cannontower:[371,117,0,348], turret:[342,118,0,359], lasertower:[581,108,0,245],
+    cannontower:[371,117,0,348], turret:[342,118,0,359], lasertower:[581,186,0,245],
   })[id];
   const gun = part('weapon',0,pivot,offset,'seat',watch ? cloth : metal);
   if (watch) {

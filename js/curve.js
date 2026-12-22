@@ -44,3 +44,21 @@ function weigh(P, n, id, V, lim) {
   }
   return W;
 }
+
+/** 高さ y（各行の1番目）の順に並んだ断面を、行き過ぎのない曲線でつなぐ。yを渡すと、その高さの断面を返す */
+export function sweep(rows) {
+  const n = rows.length, w = rows[0].length, h = rows.slice(1).map((r, i) => r[1] - rows[i][1]);
+  const m = rows.map((_, i) => Array.from({ length: w }, (_, k) => {
+    const d = (j) => (rows[j + 1][k] - rows[j][k]) / h[j];
+    if (i === 0) return d(0); if (i === n - 1) return d(n - 2);
+    const a = d(i - 1), b = d(i); if (a * b <= 0) return 0;
+    const p = 2 * h[i] + h[i - 1], q = h[i] + 2 * h[i - 1]; return (p + q) / (p / a + q / b);
+  }));
+  return (y) => {
+    let i = 0; while (i < n - 2 && y > rows[i + 1][1]) i++;
+    const s = h[i], t = Math.min(1, Math.max(0, (y - rows[i][1]) / s)), u = 1 - t;
+    return rows[i].map((a, k) => k === 1 ? y : a * (1 + 2 * t) * u * u + m[i][k] * s * t * u * u + rows[i + 1][k] * t * t * (3 - 2 * t) - m[i + 1][k] * s * t * t * u);
+  };
+}
+/** 断面の間を each 等分した高さの列 */
+export const heights = (rows, each) => rows.slice(1).flatMap((r, i) => Array.from({ length: each }, (_, j) => rows[i][1] + (r[1] - rows[i][1]) * j / each)).concat(rows.at(-1)[1]);

@@ -5,6 +5,7 @@ import { split, ripple } from './soft.js';
 import { HI } from './detail.js';
 import { fineLoft, kindAttr, pool as wet } from './refine.js';
 import { rope as cord } from './fine.js';
+import { sweep, heights } from './curve.js';
 import { figHead, figHair, figBeard, figHand, figPalm, figLimb, figShoe, shifted } from './figure.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
@@ -433,9 +434,11 @@ function classical(p,f,part) {
   p.turn([bronze,marble,gold,bronze],0,479,8,[[56,119],[86,89],[220,69],[230,155],[286,170]],oak);
   flames(part,0,286,479);
   for (const [a,b] of [[523,406],[685,487],[485,593]]) {
-    p.turn([tile,0xe08b52,navy,tile,bronze],a,b,7,[[12,34],[106,71],[131,68],[154,49],
+    if (HI) p.turn([tile,tile,tile,0xe08b52,0xe08b52,navy,navy,tile,tile,tile,bronze,bronze],a,b,9,[[12,34],[44,52],[78,65],[100,71],[112,72],[122,71],[133,67],[146,57],[158,46],[173,35],[191,30],[203,35],[212,44]],oak);
+    else p.turn([tile,0xe08b52,navy,tile,bronze],a,b,7,[[12,34],[106,71],[131,68],[154,49],
       [191,29],[212,44]],oak);
     for (const s of signs) {
+      if (HI) { cord({face:(c,...q) => p.face(c,q)},tile,[[58,122],[72,138],[83,156],[88,174],[83,190],[69,199],[51,199],[34,193],[22,186]].map(([x,y]) => [a+s*x,y,b]),10,14); continue; }
       p.rod(tile,[a+s*53,130,b],[a+s*86,185,b],12,4,cream);
       p.rod(tile,[a+s*86,185,b],[a+s*28,185,b],12,4);
     }
@@ -796,7 +799,8 @@ function modern(p,f,part) {
       const a=717*s;
       p.block(white,a,12,z,205,91,193,0x76903b);
       p.turn(bark,a,z,5,[[103,26],[289,21]]);
-      p.turn([0x368346,0x64ad46,0x9dcf57],a,z,7,[[219,71],[295,139],[391,110],[451,56]],0xbada67,0x297246);
+      if (HI) p.turn([0x24602f,0x24602f,0x2c6f38,0x2c6f38,0x358044,0x358044,0x3f8d49],a,z,9,[[232,40],[246,78],[274,108],[312,122],[352,118],[392,100],[424,70],[446,30]],0x3f8d49,0x1e5229);
+      else p.turn([0x368346,0x64ad46,0x9dcf57],a,z,7,[[219,71],[295,139],[391,110],[451,56]],0xbada67,0x297246);
     }
     const x=435*s;
     for (const u of signs) p.block(iron,x+u*91,12,710,24,66,87);
@@ -824,6 +828,14 @@ function future(p,f,part) {
   // Four swept porcelain ribs curve inward from the low side wings.
   for (const s of signs) for (const u of signs) {
     const blade=(x,y,d,w,h) => rect(s*x,y,z+u*d,w,h);
+    if (HI) {
+      const rows=[[541,10,213,485,342],[570,285,225,429,307],[379,726,199,242,241],[254,1379,156,133,154],[148,2017,99,71,107],[93,2478,65,13,29]];
+      const at=sweep(rows), ys=heights(rows,8), gold2=ys.filter(y => y>71 && y<=2017);
+      p.loft(ys.slice(1).map((_,i) => i<8 || i>=32 ? pearl : white),ys.map(y => blade(...at(y))),white);
+      trim.loft(gold,[71,...gold2].map(y => { const [x,,d,w]=at(y), t=(y-71)/1946, g=28-15*t;
+        return blade(x+w/2+10-g/2,y,d,g,48-20*t); }),gold);
+      continue;
+    }
     p.loft([pearl,white,white,white,pearl],[blade(541,10,213,485,342),
       blade(570,285,225,429,307),blade(379,726,199,242,241),
       blade(254,1379,156,133,154),blade(148,2017,99,71,107),blade(93,2478,65,13,29)],white);
@@ -831,6 +843,8 @@ function future(p,f,part) {
       blade(502,726,199,21,42),blade(322,1379,156,17,35),blade(184,2017,99,13,28)],gold);
   }
   for (const s of signs) {
+    if (HI) { const rows=[[276,10,398,116,191],[157,440,358,99,163],[87,952,310,33,68]], at=sweep(rows);
+      p.loft(white,heights(rows,8).map(at).map(([x,y,d,w,h]) => rect(s*x,y,z+d,w,h)),pearl); continue; }
     p.loft(white,[rect(s*276,10,z+398,116,191),rect(s*157,440,z+358,99,163),
       rect(s*87,952,z+310,33,68)],pearl);
   }
