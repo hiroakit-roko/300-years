@@ -94,7 +94,7 @@ function burn(o, t, dt, k, smoke, life) {
   H.userData.update(t, dt, (r) => {
     r.spine.rotation.x = lerp(0.12, 0.3, low); r.spine.rotation.y = lerp(0.04, 0.1, low); r.head.rotation.x = life > 0.3 ? 0 : lerp(lerp(0.3, 0.14, out), 0.36, low); r.head.rotation.y = -0.1 * (1 - low);
     const chest = H.userData.touch ? H.userData.touch(0.0, 0.1, 0.035) : r.chest.localToWorld(V(0, 0.1, 0.17)), upS = V(0.4, 0.72, -0.58), show = V(-0.05, y + 0.97, 0.43), upM = V(0.12, 1, 0.1), up = V(0, 1, 0).applyQuaternion(body.quaternion), at = tip.clone().addScaledVector(up, -GR);
-    turnTo(QA, upS, V(0.6, 0.1, 1)); turnTo(QB, upM, V(0.25, 0, 1)); QA.slerp(QB, out); body.quaternion.copy(QA.slerp(body.quaternion.clone(), low));
+    turnTo(QA, upS, V(-0.6, -0.1, -1)); turnTo(QB, upM, V(-0.25, 0, -1)); /* 下ろした時と同じ面から始める。逆だと途中で半回転ひねる */ QA.slerp(QB, out); body.quaternion.copy(QA.slerp(body.quaternion.clone(), low));
     const hold = V(-0.27, y + 0.62, 0.3).lerp(chest, into).lerp(show, out).add(V(-0.03, -0.02, 0.07).multiplyScalar(sin(out * PI))).lerp(at, low).add(V(-0.1, -0.02, -0.24).multiplyScalar(back)), rod = V(0, 1, 0).applyQuaternion(body.quaternion); body.position.copy(hold).addScaledVector(rod, GR);
     const f = V(0.75, 0.25, 0.1).lerp(V(0.55, 0.15, 0.8), out).lerp(V(0.8, -0.5, 0.45), low), pole = V(-0.75, -0.8, 0.1).lerp(V(-0.55, -1, -0.15), out);
     if (H.userData.grip) { H.userData.reach('R', hold, pole, { f, a: rod }); H.userData.grip('R', 'pole', lerp(0.55, 1, sm(0.35, 0.75, t))); } else H.userData.reach('R', hold, pole);
