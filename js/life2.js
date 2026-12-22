@@ -8,6 +8,7 @@ import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff
 import { garb, hat as fineHat, gear } from './garb.js';
 import { orb } from './season.js';
 import { rope } from './fine.js';
+import { figLoose, digits, skirt, swayHem, flex } from './soft.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, coal=0x383540, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -155,7 +156,11 @@ function build(make,id,v) {
   }
   part.get=name=>joints.find(j=>j.name===name)?.shape;
   const bind=make(part,id,v);
-  return {bind,joints:joints.map(({shape,...joint})=>({...joint,geo:shape.finish()}))};
+  return {bind,joints:joints.map(({shape,...joint})=>{
+    const geo=shape.finish();
+    if(geo) { digits(geo,shape); if(HI && shape.hem) skirt(geo,shape.hem); }
+    return {...joint,geo};
+  })};
 }
 
 function miniature(make,id,variants,scale=.001) {
@@ -448,6 +453,7 @@ function person(part,id,v) {
   const boots=armor?steel:wild?oak:suit?iron:leather;
   legs(part,pants,boots,bot?c:knight?iron:wild?faceColor:scientist?iron:boots,child?10:guard?11:7,long);
   const p=part('body',0,78,0,'root',armor?metal:cloth);
+  if(!armor && !suit) p.hem=long?-38:scientist?-30:-13;
   const head=part('head',0,child?51:56,2,'body',armor?metal:cloth);
   if(scientist) {
     const tie=[teal,wine,navy,0x976431][v];
@@ -478,9 +484,9 @@ function person(part,id,v) {
     const lower=part(left?'wristL':'wristR',0,-31,0,name,armor?metal:cloth);
     lower.profile([hand,hand,wild?oak:bot?c:sleeve,sleeve],0,0,4,
       [[-37,4,5],[-30,6,7.4],[-24,monk?10:5.2],[-15,7.2],[3,5.9]]);
-    if(HI && !bot) shifted(lower,0,-36,0,q=>figHand(q,hand,s,.95));
-    if(!wild && !armor && !monk && !suit) figCuff(lower,sleeve,-24,5.6);
     const bend=left?bendL:bendR;
+    if(HI && !bot) shifted(lower,0,-36,0,q=>bend||armor||suit?figHand(q,hand,s,.95):figLoose(q,hand,s,.95));
+    if(!wild && !armor && !monk && !suit) figCuff(lower,sleeve,-24,5.6);
     if(bend) equipment(lower,id,left,c,bend);
   }
   if(HI && bot) robot(name=>part.get(name),c);
@@ -496,6 +502,8 @@ function person(part,id,v) {
       r.armR.rotation.set(.06-(carrying ? .16:1)*swing,0,.1);
       r.wristL.rotation.x=bendL?bendL-.15:-.33-.13*swing;
       r.wristR.rotation.x=bendR-.33+(carrying?0:.13*swing);
+      swayHem(r.body,r.left.rotation.x-r.body.rotation.x,r.right.rotation.x-r.body.rotation.x,t+v,step,moving,long?.8:.62);
+      flex(r.wristL,t,v*1.7,moving?.42:.3); flex(r.wristR,t,v*1.7+2.4,moving?.42:.3);
       if(child) {
         r.body.position.y-=10;
         r.left.position.y-=10;

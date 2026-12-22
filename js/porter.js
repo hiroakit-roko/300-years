@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
+import { skirt, swayHem } from './soft.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figStrip, figWrap, figFringe, figPalm, shifted } from './figure.js';
 import { hat as fineHat, garb } from './garb.js';
 import { orb, basket as wicker } from './season.js';
@@ -264,11 +265,12 @@ function figure(id,v,palm=false) {
     shifted(wrist,0,-36,0,q=>palm?figPalm(q,hand,s,1.05):figHand(q,hand,s,.95));
   }
 
-  const positions=[], normals=[], colors=[], indices=[], weights=[];
+  const positions=[], normals=[], colors=[], indices=[], weights=[]; let bodice;
   const bones=joints.map(({shape,...joint},i)=>{
     const piece=shape.finish(), {x,y,z}=offsets[joint.name];
     piece.translate(x,y,z);
     const {position,normal,color}=piece.attributes;
+    if(joint.name==='body') bodice=[positions.length/3,position.count,x,y,z];
     positions.push(...position.array);
     normals.push(...normal.array);
     colors.push(...color.array);
@@ -284,6 +286,7 @@ function figure(id,v,palm=false) {
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(indices,4));
   geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
+  if(HI && !suit) skirt(geo,long?-38:-13,bodice);
   return {geo,bones};
 }
 
@@ -635,6 +638,7 @@ function bind(r,data,model,era) {
       r.load.position.y=moving ? .85*step*step : 0;
       if(r.wheels && moving) r.wheels.rotation.x=t*(loaded?290:380)/radius;
     }
+    swayHem(r.root,r.left.rotation.x-r.body.rotation.x,r.right.rotation.x-r.body.rotation.x,t,step,moving,robe?.8:.62);
     const swing=moving?step*(loaded ? .24 : .42):.045*sin(2.2*t);
     left(loaded,swing,r.body,r.cart);
     right(loaded,swing,r.body,r.cart);

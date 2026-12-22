@@ -6,6 +6,7 @@ import { bevelBox } from './fine.js';
 import { pool } from './refine.js';
 import * as Sea from './season.js';
 import { figFace, figSmile, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
+import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -191,6 +192,8 @@ class Cast {
   origin=new THREE.Bone();
   bones=[];
   motions=[];
+  hems=new Hems();
+  loose=0;
   constructor(buffers) {
     this.buffers=buffers;
     if(!buffers.cast) {
@@ -232,10 +235,9 @@ class Cast {
 
   finish() {
     if(this.shape) {
-      const geo=this.shape.finish();
-      const weights=new Uint8Array(this.indices.length);
-      for(let i=0;i<weights.length;i+=4) weights[i]=1;
-      geo.setAttribute('skinIndex',new THREE.Uint8BufferAttribute(this.indices,4));
+      const geo=digits(this.shape.finish(),this.shape);
+      const weights=this.hems.weigh(this.shape.positions,this.indices);
+      geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(this.indices,4));
       geo.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));
       this.buffers.cast=geo;
     }
@@ -247,11 +249,13 @@ class Cast {
     // Enclose the full sweep of limbs and tools, including the water thrown towards +Z.
     mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,120,0),620);
     this.root.add(mesh);
-    const group=new THREE.Group(), {origin,motions}=this;
+    const group=new THREE.Group(), {origin,motions,hems}=this;
     group.add(this.root);
     group.addEventListener('removed',()=>skeleton.dispose());
     group.userData.animate=t=>{
       for(let i=0;i<motions.length;i++) motions[i](t);
+      hems.move();
+      flex(mesh,t,0,.34);
       origin.updateMatrixWorld(true);
       mesh.boundingBox=null; // Box3 can request precise current bounds on demand.
     };
@@ -309,7 +313,7 @@ function hat(p,style,c) {
 // Hand targets are relative to the waist. Feet are relative to the ground.
 function person(r,name,x,z,yaw,i,options={}) {
   const {child=false,sit=false,style='',shirt=dyes[i%5],hair=hairs[i%5],
-    y=0,parent=r.origin,trim=leather,skin=skins[i%5],gloves=skin,crowd=false,elbow=.78}=options;
+    y=0,parent=r.origin,trim=leather,skin=skins[i%5],gloves=skin,crowd=false,elbow=.78,free=''}=options;
   const hip=sit?13:child?68:78;
   const base=r.joint(parent,name,x,y,z);
   base.rotation.y=yaw;
@@ -334,7 +338,7 @@ function person(r,name,x,z,yaw,i,options={}) {
       p.profile(hair,s*11,-2,5,[[-3,5,9],[10,6,12],[19,3,9]]);
   });
   if(sit) r.dress(base,p=>p.profile(navy,0,0,6,[[0,17,13],[7,22,18],[15,20,16]],'start'));
-  const solve=[], hands=[], feet=[], thighs=[];
+  const solve=[], hands=[], feet=[], thighs=[], open=[], turn=HI && free ? r.loose++:0;
   for(const s of sides) {
     const thigh=r.joint(base,'hip',s*10,hip), shin=r.joint(base,'knee');
     const foot=r.joint(base,'boot',s*(sit?24:13),10,sit?(child?50:54)-s*5:-s*7);
@@ -353,11 +357,14 @@ function person(r,name,x,z,yaw,i,options={}) {
     r.dress(upper,p=>p.profile(shirt,0,0,5,[[-36,6.1],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end'));
     r.dress(lower,p=>{ p.profile(shirt,0,0,4,
       [[-31,5],[-20,7],[3,5.9]],'end'); figCuff(p,shirt,-31,5.4); });
-    r.dress(hand,p=>figHand(p,gloves,s) || p.profile(gloves,0,0,crowd?5:4,crowd?
+    const limp=HI && free.includes(s<0?'L':'R');
+    if(limp) open.push([hand,lower,s]);
+    r.dress(hand,p=>limp?figLoose(p,gloves,s,1,turn+(s>0?2:0)):figHand(p,gloves,s) || p.profile(gloves,0,0,crowd?5:4,crowd?
       [[-8,0],[-1,8,9],[8,0]]:[[-7,5],[-1,8,9],[6,6,6]]));
     solve.push(limb(upper,lower,hand,33,s*elbow,-1,-.68));
     hands.push(hand);
   }
+  if(!sit) r.hems.add(r,body,thighs,-13);
   const inverse=new THREE.Quaternion();
   function grip(hand,x,y,z) {
     inverse.copy(body.quaternion).invert();
@@ -369,6 +376,7 @@ function person(r,name,x,z,yaw,i,options={}) {
       thighs[0].position.copy(body.position).x-=10;
       thighs[1].position.copy(body.position).x+=10;
       for(let j=0;j<solve.length;j++) solve[j]();
+      for(const [hand,lower,s] of open) aimPalm(hand,lower,s);
     });
   }
   return {base,body,head,left:hands[0],right:hands[1],feet,act,grip,skin};
@@ -395,7 +403,7 @@ function scarf(r,a,c) {
 
 function winter(r,name,x,z,yaw,i,child=true) {
   const trim=[gold,teal,red,blue,pink][i%5];
-  const a=person(r,name,x,z,yaw,i,{child,style:'wool',trim:dyes[i%5],gloves:trim});
+  const a=person(r,name,x,z,yaw,i,{child,style:'wool',trim:dyes[i%5],gloves:trim,free:name==='thrower'?'L':'LR'});
   scarf(r,a,trim);
   return a;
 }
@@ -474,7 +482,7 @@ function hanami(r,v) {
       a.grip(s<0?a.left:a.right,s*34,10,15);
     });
   }
-  const kid=person(r,'clapping',0,83,.08,v+2,{sit:true,child:true,y:5,style:'bob'});
+  const kid=person(r,'clapping',0,83,.08,v+2,{sit:true,child:true,y:5,style:'bob',free:'LR'});
   kid.act(t=>{
     const spread=5+32*smooth(.36+.62*sin(9*t));
     kid.body.rotation.x=.11*cos(9*t);
@@ -498,7 +506,7 @@ function hanami(r,v) {
 
 function kite(r,v) {
   const accent=[red,teal,plum][v];
-  const a=person(r,'runner',-57,50,-.86,v+2,{child:true,style:'bun'});
+  const a=person(r,'runner',-57,50,-.86,v+2,{child:true,style:'bun',free:'L'});
   const scarfEnd=r.joint(a.body,'streaming scarf',0,49,-12);
   r.dress(a.body,p=>p.profile(accent,0,0,6,[[45,21,17],[52,23,18],[56,13,12]],false));
   r.dress(scarfEnd,p=>{
@@ -576,7 +584,7 @@ function splash(r,v) {
   });
   for(let i=0;i<3;i++) {
     const yaw=i*tau/3, x=sin(yaw), z=cos(yaw);
-    const a=person(r,'bather',-104*x,-104*z,yaw,v+i,{child:true,style:['bun','bob',''][i]});
+    const a=person(r,'bather',-104*x,-104*z,yaw,v+i,{child:true,style:['bun','bob',''][i],free:'LR'});
     r.dress(a.head,p=>p.profile(white,0,-1,7,[[15,16,17],[20,16,17]],false));
     const spray=r.prop('spray'+i,p=>{
       for(let j=0;j<8;j++) {
@@ -723,7 +731,7 @@ function harvest(r,v) {
       leaf(p,green,x+11,r*1.46,z,16,.4);
     }
   });
-  const a=person(r,'reaper',118,30,-.53,v,{style:'straw'});
+  const a=person(r,'reaper',118,30,-.53,v,{style:'straw',free:'R'});
   const blade=r.joint(a.base,'sickle');
   r.dress(blade,p=>{
     p.beam(oak,[0,0,-14],[0,0,43],5,4,5);
@@ -806,7 +814,7 @@ function leafpile(r,v) {
     a.grip(a.left,49*sin(sweep),broom.position.y-19,49*cos(sweep));
   });
   for(const s of sides) {
-    const kid=person(r,'diver',s*159,27+s*34,-s*1.4,v+(s>0?1:2),{child:true,style:s>0?'bob':''});
+    const kid=person(r,'diver',s*159,27+s*34,-s*1.4,v+(s>0?1:2),{child:true,style:s>0?'bob':'',free:'LR'});
     const phase=t=>(t*.38+(s>0?.5:0))%1;
     kid.act(t=>{
       const u=phase(t), flight=Math.min(1,u/.34), air=4*flight*(1-flight);
@@ -1049,7 +1057,7 @@ function brigade(r,v) {
       burst.visible=u<1;
     });
   }
-  const kid=person(r,'calling',137,35,-.64,v+4,{child:true,crowd:true});
+  const kid=person(r,'calling',137,35,-.64,v+4,{child:true,crowd:true,free:'LR'});
   kid.act(t=>{
     const wave=sin(10*t);
     kid.body.position.y=62+5*wave;
@@ -1135,7 +1143,7 @@ function pump(r,v) {
 function gawk(r,v) {
   for(const s of sides) {
     const i=s<0?v:v+2;
-    const a=person(r,'watcher',s*86,s*16,-s*.29,i,{style:s>0?'bun':''});
+    const a=person(r,'watcher',s*86,s*16,-s*.29,i,{style:s>0?'bun':'',free:s<0?'L':'LR'});
     scarf(r,a,[gold,teal,red,bone,blue][i]);
     r.dress(a.head,p=>figSmile(p,0.62,1.25) || p.diamond(ink,0,5,13,6,6));
     if(s<0) r.dress(a.right,p=>p.beam(a.skin,[0,3,1],[0,4,18],3,2,5));
@@ -1156,7 +1164,7 @@ function gawk(r,v) {
       }
     });
   }
-  const kid=person(r,'hop',0,83,.05,v+1,{child:true,shirt:[plum,gold,teal][v]});
+  const kid=person(r,'hop',0,83,.05,v+1,{child:true,shirt:[plum,gold,teal][v],free:'LR'});
   scarf(r,kid,red);
   kid.act(t=>{
     const up=hop(kid,(1.62*t)%1,53.5,.74);
@@ -1183,7 +1191,7 @@ function wave(a,t) {
 }
 
 function cheerPair(r,v) {
-  const a=spectator(r,'clapper',-49,-22,.13,v);
+  const a=spectator(r,'clapper',-49,-22,.13,v,{free:'LR'});
   a.act(t=>{
     const beat=cos(13*t), spread=5+36*smooth(.42-.58*beat);
     a.body.position.y=73+4*beat;
@@ -1192,7 +1200,7 @@ function cheerPair(r,v) {
     a.left.position.set(-spread,87+5*beat,36);
     a.right.position.set(spread,87+5*beat,36);
   });
-  const b=spectator(r,'waver',47,22,-.14,v+2,{style:'bun'});
+  const b=spectator(r,'waver',47,22,-.14,v+2,{style:'bun',free:'LR'});
   b.act(t=>{
     b.body.position.y=73+4*sin(9*t);
     b.body.rotation.set(-.05,.12*cos(4*t),-.12*sin(8*t));
@@ -1215,11 +1223,11 @@ function flag(p,s,color) {
 }
 
 function cheerFamily(r,v) {
-  const a=spectator(r,'parent',0,0,0,v);
+  const a=spectator(r,'parent',0,0,0,v,{free:'LR'});
   a.head.position.z=9;
   // Mount the rider in the shoulder frame. The parent's supporting palm
   // and the child's left boot then share every sway and turn.
-  const b=spectator(r,'rider',0,-17,0,v+2,{child:true,parent:a.body,y:47,sit:true});
+  const b=spectator(r,'rider',0,-17,0,v+2,{child:true,parent:a.body,y:47,sit:true,free:'R'});
   b.feet[0].position.set(-39,-21,34);
   b.feet[1].position.set(39,-21,34);
   a.left.position.set(-33,30,11);
@@ -1242,7 +1250,7 @@ function cheerFamily(r,v) {
 
 function cheerKids(r,v) {
   for(const s of sides) {
-    const a=spectator(r,'jumper',s*46,s*15,-s*.1,s<0?v:v+2,{child:true,style:s>0?'bun':''});
+    const a=spectator(r,'jumper',s*46,s*15,-s*.1,s<0?v:v+2,{child:true,style:s>0?'bun':'',free:s<0?'R':'L'});
     const hand=s<0?a.left:a.right, free=s<0?a.right:a.left;
     if(s<0) {
       r.dress(hand,p=>p.beam(wood,[0,-12,0],[0,41,0],4));

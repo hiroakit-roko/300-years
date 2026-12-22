@@ -1,8 +1,9 @@
 // Hina's ribbon on a town child. Same +Z forward, hip and scale as life2.
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
-import { bevelBox } from './fine.js';
-import { figFace, figHead, figHair, figBeard, figHand, figShoe, shifted } from './figure.js';
+import { bevelBox, shade } from './fine.js';
+import { figFace, figHead, figHair, figBeard, figHand, figShoe, figStrip, figPleats, shifted } from './figure.js';
+import { figLoose, digits, flex } from './soft.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, navy=0x233d6c, leather=0x432e28, white=0xfff5dd, gold=0xf4b842;
@@ -147,7 +148,37 @@ function face(p) {
 }
 
 // Folded loops and notched ends from the keepsake, in the knot's local axes.
+// 蝶結び：左右の輪は前から後ろへ返る1枚の帯、たれは先を切り込んだ波打つ帯
+function band(p,n,m,at,front,back) {
+  const h0=p.hard; p.hard=true;
+  for(let i=0;i<n;i++) for(let j=0;j<m;j++) {
+    const q=[at(i/n,j/m),at((i+1)/n,j/m),at((i+1)/n,(j+1)/m),at(i/n,(j+1)/m)];
+    p.face(front(i/n),...q);
+    p.face(back(i/n),...q.reverse());
+  }
+  p.hard=h0;
+}
+function fineLoops(p) {
+  for(const s of sides) band(p,22,5,(t,v) => {
+    const a=PI*t, o=sin(a), w=2.6+7.4*o**1.3, e=v*2-1, x=1+18*o**.75;
+    return [s*x,3.6*o+e*w+.9*o*sin(5*e),(t<.5 ? 1:-1)*(6.4*sin(2*a)**2*.7+1)*(1-.18*e*e)+1.2*o*cos(4*e)+1.5];
+  },t=>s>0===t<.5 ? 0xff4a4e:0xd21632,t=>s>0===t<.5 ? 0xb8122c:0xf22032);
+  const h0=p.hard; p.hard=true;
+  for(let i=0;i<8;i++) for(let j=0;j<14;j++) {
+    const at=(u,v)=>{ const a=PI*(u/8-.5), b=tau*v/14; return [4.6*cos(a)*sin(b),4.9*sin(a),1.4+5.8*cos(a)*cos(b)+.5*cos(3*b)*cos(a)]; };
+    p.face(0xff5055,at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j));
+  }
+  p.hard=h0;
+}
+function fineTail(p,s) {
+  band(p,12,4,(t,v) => {
+    const e=v*2-1, w=2.2+2.7*t, cut=4.2*(1-Math.abs(e))*Math.max(0,t-.6)/.4;
+    return [s*(1+9*t**.8)+e*w*.92,-19*t+cut+e*w*.36*s,1+3.4*sin(PI*1.5*t)-.6*e*sin(4*t)];
+  },()=>red,()=>0xc3182f);
+}
+
 function loops(p) {
+  if(HI) return fineLoops(p);
   for(const s of sides) {
     const rim=[[s,2,1],[16*s,12,2],[19*s,-5,1],[2*s,-3,1]];
     if(s>0) rim.reverse();
@@ -161,6 +192,7 @@ function loops(p) {
 }
 
 function tail(p,s) {
+  if(HI) return fineTail(p,s);
   const tip=[[8*s,-2,0],[13*s,-15,4],[9*s,-12,3],[5*s,-19,4]];
   if(s>0) tip.reverse();
   for(let i=0;i<3;i++) {
@@ -181,25 +213,53 @@ const outfits=[
   {dress:0xe5f5ff, trim:0x4ee5ec, sleeve:0xd1e4f6, boots:navy},
 ];
 
+// すそのひだと、裏地
+function seams(p,c,hem) {
+  if(!HI) return;
+  figPleats(p,c,[7,20.2,16.2],[hem+6,27.6,22.8]);
+  const h0=p.hard, at=(y,w,d)=>Array.from({length:28},(_,i)=>[w*sin(tau*i/28),y,d*cos(tau*i/28)]);
+  p.hard=true;
+  const a=at(hem+.6,28.6,23.8), b=at(4,20,16.4), dark=shade(c,.38);
+  for(let i=0;i<28;i++) { const j=(i+1)%28; p.face(dark,a[j],a[i],b[i],b[j]); }
+  p.hard=h0;
+}
+// 背中で結んだ前掛けのひも
+function figBow(p,c) {
+  for(const s of sides) band(p,12,3,(t,v)=>{ const o=sin(PI*t), e=v*2-1; return [s*(1+12*o**.8),12+1.5*o+e*(1.6+3.4*o),-17-(t<.5 ? 3.4:1)*o]; },()=>c,()=>shade(c,.8));
+  for(const s of sides) band(p,8,2,(t,v)=>[s*(1.5+5*t)+(v*2-1)*2.4,11-17*t,-17.5-5*t-1.2*sin(4*t)],()=>c,()=>shade(c,.8));
+}
+
 function clothes(p,era,{dress,trim}) {
   const hem=[-16,-23,-26,-26,-24,-20,-18,-11][era];
   const belt=era<3 ? leather:era===7 ? navy:trim;
   p.profile([trim,dress,belt,dress,dress,era===0 ? trim:dress],0,0,6,
     [[hem,30,25],[hem+4,29,24],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
   p.profile(skin,0,1,5,[[51,8],[61,8]],false);
+  if(era && era!==4) seams(p,dress,hem);
   if(era===0) {
     p.profile([0x73432c,trim],0,0,7,[[36,26,18],[46,30,20],[54,15,13]],false);
     for(let i=-2;i<=2;i++)
       p.beam(i%2 ? trim:dress,[i*8,39,16-Math.abs(i)*2],[i*9,27+i%2*5,18-Math.abs(i)*2],5,0,3,false);
   } else if(era===1) {
-    p.beam(trim,[-15,50,12],[14,14,14],5,4,4,false);
+    if(HI) figStrip(p,trim,[[-15,50],[-2,34],[13,15]],8,2.5); else p.beam(trim,[-15,50,12],[14,14,14],5,4,4,false);
     p.diamond(gold,-11,45,17,8,9);
   } else if(era===2 || era===3) {
     p.profile(trim,0,0,6,[[40,25,18,1],[49,26,16],[54,13,11]],false);
-    p.face(white,[-10,49,15],[0,32,16],[10,49,15]);
+    if(!HI) p.face(white,[-10,49,15],[0,32,16],[10,49,15]);
     if(era===2) p.diamond(gold,0,37,HI ? 19:17,7,10);
     else for(const s of sides) p.beam(trim,[s*7,32,16],[-s*6,17,15],2,2,4,false);
   } else if(era===4) {
+    if(HI) {   // 前掛け・胸当て・肩ひもを、体の丸みに沿わせる
+      seams(p,dress,hem);
+      band(p,9,12,(t,v) => {
+        const y=9.5+(hem+4.6-9.5)*t, k=(9-y)/(5-hem), a=(v*2-1)*(.5+.16*t), g=1.075+.2*sin(PI*t**.42)+.03*cos(a*22)*t;
+        return [(20+9*k)*g*sin(a),y,(16+8*k)*g*cos(a)];
+      },()=>white,()=>shade(white,.75));
+      figStrip(p,white,[[0,38],[0,13.5]],18,2.6);
+      for(const s of sides) figStrip(p,white,[[s*15,51],[s*12,45],[s*8,36]],4,2.8);
+      figBow(p,white);
+      return;
+    }
     p.face(white,[-13,hem+4,21.5],[13,hem+4,21.5],[8,10,14.5],[-8,10,14.5]);
     p.face(white,[-8,14,14],[8,14,14],[10,39,16.5],[-10,39,16.5]);
     for(const s of sides) p.beam(white,[s*8,37,15],[s*16,51,10],4,4,4,false);
@@ -209,14 +269,17 @@ function clothes(p,era,{dress,trim}) {
     p.profile([pack,pack,trim],0,-17,6,[[11,14,8],[16,19,12],[40,19,12],[45,15,9]]);
     p.box(leather,0,34,-28,6,9,3);
     for(const s of sides) {
-      p.beam(pack,[s*14,16,11],[s*16,48,12],3,3,4,false);
+      if(HI) figStrip(p,pack,[[s*16,51],[s*15,34],[s*13,15]],5,2.4); else p.beam(pack,[s*14,16,11],[s*16,48,12],3,3,4,false);
       p.beam(pack,[s*16,48,12],[s*14,43,-20],3,3,4,false);
     }
-    p.face(white,[-6,38,17],[0,48,15],[-15,49,14]);
-    p.face(white,[15,49,14],[0,48,15],[6,38,17]);
+    if(HI) for(const s of sides) figStrip(p,white,[[s*14,52],[s*8,45],[s*1.5,39]],[5,7],2.8);
+    else {
+      p.face(white,[-6,38,17],[0,48,15],[-15,49,14]);
+      p.face(white,[15,49,14],[0,48,15],[6,38,17]);
+    }
   } else {
     p.profile([navy,trim],0,0,6,[[41,25,19,1],[47,28,18],[53,18,15]],false);
-    p.beam(navy,[0,14,14],[0,45,17],2,2,4,false);
+    if(HI) figStrip(p,navy,[[0,41],[0,14]],3,2.3); else p.beam(navy,[0,14,14],[0,45,17],2,2,4,false);
     p.diamond(trim,9,32,16,8,10);
   }
 }
@@ -260,13 +323,13 @@ function build(era) {
       const long=era===2 || era===4 || era===7;
       p.profile([skin,skin,long ? trim:skin,long ? sleeve:skin],0,0,4,
         [[-37,4,5],[-30,6,7.4],[-24,5.2],[-15,long ? 8:7],[3,6.4]]);
-      shifted(p,0,-36,0,q=>figHand(q,skin,s,.92));
+      shifted(p,0,-36,0,q=>figLoose(q,skin,s,.92,s>0?2:0) || figHand(q,skin,s,.92));
     });
     joint(s<0 ? 'tailL':'tailR','bow',0,-1,3,p=>tail(p,s),ribbon);
   }
   // Let the bottom rings and apron swing clear of the knees, keeping the
   // waist fixed. The hem and body share an origin.
-  const geo=figure.finish(), {position,skinIndex}=geo.attributes;
+  const geo=digits(figure.finish(),figure), {position,skinIndex}=geo.attributes;
   for(let i=0;i<position.count;i++) {
     if(skinIndex.getX(i)===body && position.getY(i)<0) skinIndex.setX(i,hem);
   }
@@ -364,6 +427,7 @@ export function createRibbonChild(era) {
   group.userData.setPose=value=>{ pose=value; };
   group.userData.animate=(t,moving)=>{
     poseChild(r,pose,t,moving);
+    flex(child,t,0,pose==='wave' ? .16:moving ? .55:.32);
     r.root.updateMatrixWorld(true);
     child.boundingBox=bow.boundingBox=null;
   };

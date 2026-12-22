@@ -4,6 +4,7 @@ import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, rope, shade } from './fine.js';
 import { garlandRing, orb } from './season.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
+import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -171,6 +172,8 @@ class Cast {
   origin=new THREE.Bone();
   bones=[];
   motions=[];
+  hems=new Hems();
+  loose=0;
   constructor(key) {
     this.key=key;
     if(!cache.has(key)) {
@@ -199,10 +202,9 @@ class Cast {
 
   finish(builder) {
     if(this.shape) {
-      const geo=this.shape.finish();
-      const weights=new Uint8Array(this.indices.length);
-      for(let i=0;i<weights.length;i+=4) weights[i]=1;
-      geo.setAttribute('skinIndex',new THREE.Uint8BufferAttribute(this.indices,4));
+      const geo=digits(this.shape.finish(),this.shape);
+      const weights=this.hems.weigh(this.shape.positions,this.indices);
+      geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(this.indices,4));
       geo.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));
       cache.set(this.key,geo);
     }
@@ -215,11 +217,13 @@ class Cast {
     mesh.boundingSphere=builder ? new THREE.Sphere(new THREE.Vector3(0,80,0),150)
       : new THREE.Sphere(new THREE.Vector3(0,150,0),350);
     this.root.add(mesh);
-    const group=new THREE.Group(), {origin,motions}=this;
+    const group=new THREE.Group(), {origin,motions,hems}=this;
     group.add(this.root);
     group.addEventListener('removed',()=>skeleton.dispose());
     group.userData.animate=(t,moving)=>{
       for(let i=0;i<motions.length;i++) motions[i](t,moving);
+      hems.move();
+      flex(mesh,t,0,.34);
       origin.updateMatrixWorld(true);
       mesh.boundingBox=null; // Box3 can request precise current bounds on demand.
     };
@@ -279,7 +283,7 @@ function bellows(p,y,w,d) {
 }
 function person(r,name,x,z,shirt,skin,hair,options={}) {
   const {child=false,scale=child ? .74:.95,covered=false,wild=false,robot=false,
-    trim=gold,pants=navy,boots=leather,sleeve=shirt,cuff=sleeve,gloves=skin,hem=-13}=options;
+    trim=gold,pants=navy,boots=leather,sleeve=shirt,cuff=sleeve,gloves=skin,hem=-13,free=''}=options;
   const hip=child?68:78, length=child?29:34;
   const base=r.joint(r.origin,name,x,0,z);
   base.scale.setScalar(scale);
@@ -295,7 +299,7 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
   });
   if(!robot) r.dress(head,p=>face(p,skin,hair,wild,covered));
 
-  const solve=[], hands=[], feet=[], thighs=[];
+  const solve=[], hands=[], feet=[], thighs=[], open=[], turn=HI && free ? r.loose++:0;
   for(const s of sides) {
     const thigh=r.joint(base,'hip',s*10,hip), shin=r.joint(base,'knee');
     const foot=r.joint(base,'boot',s*13,10,-s*7);
@@ -310,10 +314,13 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
     const hand=r.joint(body,'hand',s*31,-10,12);
     r.dress(upper,p=>p.profile(sleeve,0,0,5,HI ? [[-36,6.1],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]]:[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
     r.dress(lower,p=>{ p.profile([cuff,sleeve],0,0,4,[[-31,5],[-20,7],[3,5.9]],'end'); if(robot) { if(HI) bellows(p,2,7,7); } else if(!wild) figCuff(p,cuff,-31,5.2); });
-    r.dress(hand,p=>figHand(p,gloves,s) || p.profile(gloves,0,0,4,[[-7,5],[-1,8,9],[6,6,6]]));
+    const limp=HI && free.includes(s<0?'L':'R');
+    if(limp) open.push([hand,lower,s]);
+    r.dress(hand,p=>limp?figLoose(p,gloves,s,1,turn+(s>0?2:0)):figHand(p,gloves,s) || p.profile(gloves,0,0,4,[[-7,5],[-1,8,9],[6,6,6]]));
     solve.push(limb(upper,lower,hand,33,s*.78,-1,-.68));
     hands.push(hand);
   }
+  if(!robot) r.hems.add(r,body,thighs,hem);
   const inverse=new THREE.Quaternion();
   function grip(hand,x,y,z) {
     inverse.copy(body.quaternion).invert();
@@ -325,6 +332,7 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
       thighs[0].position.copy(body.position).x-=10;
       thighs[1].position.copy(body.position).x+=10;
       for(let j=0;j<solve.length;j++) solve[j]();
+      for(const [hand,lower,s] of open) aimPalm(hand,lower,s);
     });
   }
   return {base,body,head,left:hands[0],right:hands[1],feet,act,grip,hip};
@@ -345,11 +353,11 @@ function step(a,phase,moving,stride,lift) {
 }
 
 const dyes=[0x1476c7,0xd83055,teal];
-function festivalCoat(r,name,x,z,k,color,style,child=false) {
+function festivalCoat(r,name,x,z,k,color,style,child=false,free='') {
   const band=style==='band', wrap=style==='wrap';
   const a=person(r,name,x,z,color,skins[k],hairs[k],{
     trim:band||name==='bearer'?white:gold,child,covered:band||wrap,
-    gloves:band?white:skins[k],cuff:band?gold:white,hem:band?-11:-21
+    gloves:band?white:skins[k],cuff:band?gold:white,hem:band?-11:-21,free
   });
   r.dress(a.body,p=>{
     for(const s of sides) {
@@ -551,7 +559,7 @@ function dancers(r,v) {
 function lanterns(r,v) {
   for(let i=0;i<3;i++) {
     const k=(i+v)%3, s=i?1:-1, z=i===0?0:i===1?149:-149;
-    const a=festivalCoat(r,'carrier',0,z,k,dyes[k],'lantern',i>0);
+    const a=festivalCoat(r,'carrier',0,z,k,dyes[k],'lantern',i>0,i?'L':'R');
     r.dress(a.head,p=>p.profile(red,0,-1,8,[[16,15,17],[21,15,17]],false));
     const hand=i?a.right:a.left, free=i?a.left:a.right;
     r.dress(hand,p=>{
@@ -720,7 +728,7 @@ function festivalFloat(r,v) {
       flag.rotation.y=s*(.49+sin(t*(moving?10.4:3.2)+s)*(moving ? .36:.06));
     });
   }
-  const a=festivalCoat(r,'rider',0,0,v,c,'rider');
+  const a=festivalCoat(r,'rider',0,0,v,c,'rider',false,'LR');
   a.base.position.y=191;
   a.base.scale.setScalar(.88);
   r.dress(a.head,p=>{
@@ -731,7 +739,7 @@ function festivalFloat(r,v) {
     }
     flower(p,-11,21,17,0,12,pink);
   });
-  r.dress(a.right,p=>{
+  if(!HI) r.dress(a.right,p=>{
     for(let i=-1;i<=1;i++) p.beam(skins[v],[3*i,4,0],[4*i,15-Math.abs(i)*2,0],2.3,1.6,4);
     p.beam(skins[v],[-4,0,0],[-10,8,1],3,2);
   });

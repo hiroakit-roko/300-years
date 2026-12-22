@@ -1,6 +1,8 @@
 // Two-tile-square village centres. Dimensions in thousandths of a tile, plaza facing +Z.
 import * as THREE from 'three';
 import { trim as finish } from './models.js';
+import { split, ripple } from './soft.js';
+import { HI } from './detail.js';
 import { fineLoft, kindAttr, pool as wet } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
@@ -110,6 +112,7 @@ class Part {
     if (this.waves) {
       g.morphTargetsRelative = true;
       g.morphAttributes.position = this.waves.map(a => new THREE.Float32BufferAttribute(a,3));
+      if (this.tints) g.morphAttributes.color = this.tints.map(a => new THREE.Float32BufferAttribute(a,3));
     }
     crease(g);
     g.computeBoundingBox();
@@ -207,6 +210,22 @@ function banner(f,x,y,z,length,width,hanging=false) {
   for (const s of signs) {
     strip(blue,.75,1,0,.42*s,.24*s,.42*s);
     strip(gold,.75,1,.42*s,.5*s,.42*s,.5*s);
+  }
+  if (HI) {
+    const [P,C]=split(f.positions.slice(start),f.colors.slice(start),width*.085);
+    f.positions.length=f.colors.length=start;
+    for (let i=0; i<P.length; i+=3) { f.positions.push(P[i],P[i+1],P[i+2]); f.colors.push(C[i],C[i+1],C[i+2]); }
+    const W=ripple(P,C,(px,py) => {
+      const u=(hanging ? y-py : px-x)/length, v=hanging ? (px-x)/width : (py-y)/width;
+      return [hanging ? u*.7:u,7.4*u+x*.005+v*.9,length*u*(hanging ? .06*(.4+.6*u) : .125)*(1+.35*v)];
+    });
+    f.waves ??= [[],[]];
+    f.tints ??= [[],[]];
+    for (const j of [0,1]) {
+      for (const a of W.position[j]) f.waves[j].push(a);
+      for (const a of W.color[j]) f.tints[j].push(a);
+    }
+    return;
   }
   f.waves ??= [[],[]];
   for (let i=start; i<f.positions.length; i+=3) {

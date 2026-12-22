@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameify, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
+import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 
 const span=(eraMin,eraMax,radius,district)=>({eraMin,eraMax,radius,district});
 export const DISTRICT_SCENES = {
@@ -186,6 +187,8 @@ class Cast {
   origin=new THREE.Bone();
   bones=[];
   motions=[];
+  hems=new Hems();
+  loose=0;
   lights=[];
 
   glow(name,draw) {
@@ -235,10 +238,9 @@ class Cast {
 
   finish() {
     if(this.shape) {
-      const geo=this.shape.finish();
-      const weights=new Uint8Array(this.indices.length);
-      for(let i=0;i<weights.length;i+=4) weights[i]=1;
-      geo.setAttribute('skinIndex',new THREE.Uint8BufferAttribute(this.indices,4));
+      const geo=digits(this.shape.finish(),this.shape);
+      const weights=this.hems.weigh(this.shape.positions,this.indices);
+      geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(this.indices,4));
       geo.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));
       this.buffers.cast=geo;
     }
@@ -250,7 +252,7 @@ class Cast {
     // Enclose the full sweep of limbs and tools, in model space.
     mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,100,0),350);
     this.root.add(mesh);
-    const group=new THREE.Group(), {origin,motions}=this;
+    const group=new THREE.Group(), {origin,motions,hems}=this;
     group.add(this.root);
     group.addEventListener('removed',()=>{
       skeleton.dispose();
@@ -258,6 +260,8 @@ class Cast {
     });
     group.userData.animate=t=>{
       for(let i=0;i<motions.length;i++) motions[i](t);
+      hems.move();
+      flex(mesh,t,0,.34);
       origin.updateMatrixWorld(true);
       mesh.boundingBox=null; // Box3 can request precise current bounds on demand.
     };
@@ -312,7 +316,7 @@ function hat(p,style,c) {
 // Hand targets are relative to the waist. Feet are relative to the ground.
 function person(r,name,x,z,yaw,i,options={}) {
   const {child=false,sit=false,style='',shirt=dyes[i%5],hair=hairs[i%5],
-    y=0,parent=r.origin,trim=leather,skin=skins[i%5],gloves=skin,elbow=.78}=options;
+    y=0,parent=r.origin,trim=leather,skin=skins[i%5],gloves=skin,elbow=.78,free=''}=options;
   const hip=sit?13:child?68:78;
   const base=r.joint(parent,name,x,y,z);
   base.rotation.y=yaw;
@@ -335,7 +339,7 @@ function person(r,name,x,z,yaw,i,options={}) {
     if(style==='bun') p.profile(hair,0,-14,5,[[12,0],[19,9],[26,4]]);
   });
   if(sit) r.dress(base,p=>p.profile(navy,0,0,6,[[0,17,13],[7,22,18],[15,20,16]],'start'));
-  const solve=[], hands=[], feet=[], thighs=[];
+  const solve=[], hands=[], feet=[], thighs=[], open=[], turn=HI && free ? r.loose++:0;
   for(const s of sides) {
     const thigh=r.joint(base,'hip',s*10,hip), shin=r.joint(base,'knee');
     const foot=r.joint(base,'boot',s*(sit?24:13),10,sit?(child?50:54)-s*5:-s*7);
@@ -352,10 +356,13 @@ function person(r,name,x,z,yaw,i,options={}) {
     r.dress(upper,p=>p.profile(shirt,0,0,5,[[-36,6.1],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end'));
     r.dress(lower,p=>{ p.profile(shirt,0,0,4,
       [[-31,5],[-20,7],[3,5.9]],'end'); figCuff(p,shirt,-31,5.4); });
-    r.dress(hand,p=>figHand(p,gloves,s) || p.profile(gloves,0,0,5,[[-8,0],[-1,8,9],[8,0]]));
+    const limp=HI && free.includes(s<0?'L':'R');
+    if(limp) open.push([hand,lower,s]);
+    r.dress(hand,p=>limp?figLoose(p,gloves,s,1,turn+(s>0?2:0)):figHand(p,gloves,s) || p.profile(gloves,0,0,5,[[-8,0],[-1,8,9],[8,0]]));
     solve.push(limb(upper,lower,hand,33,s*elbow,-1,-.68));
     hands.push(hand);
   }
+  if(!sit) r.hems.add(r,body,thighs,-13);
   const inverse=new THREE.Quaternion();
   function grip(hand,x,y,z) {
     inverse.copy(body.quaternion).invert();
@@ -367,6 +374,7 @@ function person(r,name,x,z,yaw,i,options={}) {
       thighs[0].position.copy(body.position).x-=10;
       thighs[1].position.copy(body.position).x+=10;
       for(let j=0;j<solve.length;j++) solve[j]();
+      for(const [hand,lower,s] of open) aimPalm(hand,lower,s);
     });
   }
   return {base,body,head,left:hands[0],right:hands[1],feet,act,grip,skin};
@@ -436,7 +444,7 @@ function lesson(r,v) {
     }
   });
   board.position.set(-35,0,-115);
-  const teacher=person(r,'teacher',104,-53,-PI/2,v,{shirt:[navy,teal,0x844175][v],hair:silver,trim:gold});
+  const teacher=person(r,'teacher',104,-53,-PI/2,v,{shirt:[navy,teal,0x844175][v],hair:silver,trim:gold,free:'R'});
   scarf(r,teacher,bone);
   r.dress(teacher.head,p=>p.profile(white,0,9,6,[[-13,0,0,6],[0,10,8],[7,10,6]]));
   const point=pointer(r,teacher,teacher.left,honey,90);
@@ -450,7 +458,7 @@ function lesson(r,v) {
   for(let i=0;i<3;i++) {
     const angle=(i-1)*.68;
     const a=person(r,'pupil',195*sin(angle),192*cos(angle)-64,PI+angle,i+v+1,
-      {child:true,sit:true,style:i===1?'bun':''});
+      {child:true,sit:true,style:i===1?'bun':'',free:i?'LR':'L'});
     if(i===0) r.dress(a.base,p=>{
       p.box(honey,0,34,35,52,5,38,-.38);
       p.box(iron,0,36,34,46,3,33,-.38);
@@ -489,7 +497,7 @@ function seminar(r,v) {
     p.barrel(gold,0,132,10,[[6,13],[8,13]],'end');
   });
   board.position.z=-106;
-  const prof=person(r,'professor',-146,-46,PI/2,v,{shirt:navy,trim:iron,hair:silver});
+  const prof=person(r,'professor',-146,-46,PI/2,v,{shirt:navy,trim:iron,hair:silver,free:'L'});
   r.dress(prof.body,p=>{
     p.face(white,[-11,51,14],[0,25,16],[11,51,14]);
     for(const s of sides) p.sheet(red,[0,45,17],[9*s,50,17],[9*s,40,17]);
@@ -502,7 +510,7 @@ function seminar(r,v) {
     point(50-13*(1-rebut),128+31*rebut-26*trace,88+49*trace,21,20*rebut-10*trace);
     prof.left.position.set(-34-25*rebut,13+36*rebut+12*sin(6*t),31);
   });
-  const student=person(r,'debater',128,-36,-PI/2,v+1,{style:'bun',shirt:[red,teal,blue][v]});
+  const student=person(r,'debater',128,-36,-PI/2,v+1,{style:'bun',shirt:[red,teal,blue][v],free:'R'});
   scarf(r,student,gold);
   r.dress(student.left,p=>p.beam(blue,[0,0,-5],[0,0,23],4,3));
   student.act(t=>{
@@ -616,7 +624,7 @@ function haggling(r,v) {
     seller.grip(seller.right,65-14*sin(tilt),balance.position.y+14*cos(tilt),34);
     seller.grip(seller.left,-25,85+20*reach,26+42*reach);
   });
-  const buyer=person(r,'buyer',73,-29,-PI/2,v+1,{style:'straw',shirt:[red,blue,teal][v]});
+  const buyer=person(r,'buyer',73,-29,-PI/2,v+1,{style:'straw',shirt:[red,blue,teal][v],free:'L'});
   const coins=r.joint(r.origin,'payment');
   r.dress(coins,p=>{
     for(let i=0;i<3;i++) p.profile(i===1?honey:gold,i%2?2:0,0,8,[[4*i,10],[4*i+4,10]]);
@@ -699,7 +707,7 @@ function cafe(r,v) {
       a.grip(a.right,34,y,z);
     });
   }
-  const waiter=person(r,'waiter',-43,-170,0,v+2,{shirt:white,trim:ink});
+  const waiter=person(r,'waiter',-43,-170,0,v+2,{shirt:white,trim:ink,free:'R'});
   r.dress(waiter.body,p=>{
     p.face(ink,[-19,-14,19],[19,-14,19],[15,13,16],[-15,13,16]);
     for(const s of sides) p.sheet(accent,[0,47,16],[s*9,51,16],[s*9,42,16]);

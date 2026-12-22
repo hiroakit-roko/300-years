@@ -11,7 +11,7 @@ const loop = (p, c, y, w, d, r, z = 0, n = 36, k = 6, wave = 0) => rope(p, c, Ar
 
 export const fur = (p, c) => { figFringe(p, shade(c, 1.1), -12, 27, 26, 9, 40); figFringe(p, 0x7d5634, 40, 25, 18.5, 8, 34); figFringe(p, honey, 49, 24, 16.5, 10, 36); hard(p, () => { rope(p, bone, Array.from({ length: 13 }, (_, i) => { const x = -12 + i * 2; return [x, 47 - 9 * cos(x / 12 * 1.5), 20.5 - x * x * 0.03]; }), 0.6, 5); for (let i = -2; i <= 2; i++) rope(p, white, [[i * 3.4, 40.5 + abs(i) * 1.6, 20.6 - i * i * 0.3], [i * 3.7, 37 + abs(i) * 1.7, 21.6 - i * i * 0.3], [i * 3.8, 33.6 + abs(i) * 1.8, 21 - i * i * 0.3]], (t) => 1.6 * (1 - t) + 0.15, 7); }); };
 export const sash = (p) => { const Q = [[-17, 50], [-4, 33], [11, 18], [14, 3]]; figStrip(p, bone, Q, 10, 2.6); figStrip(p, 0xb4483b, Q, 2.4, 3.3); hard(p, () => { orb(p, gold, -11, 43, 20.6, 5, 5, 2.4, 16, 8); orb(p, 0xb4483b, -11, 43, 22.4, 2.4, 2.4, 1.4, 10, 6); }); };
-export const overalls = (p, c = navy) => { figStrip(p, c, [[0, 35], [0, 0]], [23, 29], 2.3); figStrip(p, shade(c, 1.3), [[0, 30], [0, 21]], 13, 3); for (const s of sides) { figStrip(p, bone, [[s * 17, 52], [s * 13, 42], [s * 9.6, 32]], 4.2, 2.8); hard(p, () => { orb(p, gold, s * 9.6, 33, 21.6, 2.1, 2.1, 1.2, 10, 6); for (const f of sides) rope(p, shade(c, 1.5), [[s * 6.5 + f * 0, 31, 21.9], [s * 6.5, 20.5, 18.6]], 0.35, 4); }); } };
+export const overalls = (p, c = navy) => { figStrip(p, c, [[0, 35], [0, 0]], [23, 29], 3.7); figStrip(p, shade(c, 1.3), [[0, 30], [0, 21]], 13, 4.3); for (const s of sides) { figStrip(p, bone, [[s * 17, 52], [s * 13, 42], [s * 9.6, 32]], 4.2, 2.8); hard(p, () => { orb(p, gold, s * 9.6, 33, 22.8, 2.1, 2.1, 1.2, 10, 6); for (const f of sides) rope(p, shade(c, 1.5), [[s * 6.5 + f * 0, 31, 21.9], [s * 6.5, 20.5, 18.6]], 0.35, 4); }); } };
 const strapOver = (p, c, x) => { figStrip(p, c, [[x * 1.12, 52], [x, 38], [x * 0.9, 14]], 4, 2.7); };
 
 /** 胴の上に着けるもの。扱ったら true */
@@ -28,7 +28,7 @@ export function garb(p, id, c, shirt) {
     }); for (const s of sides) strapOver(p, honey, s * 14); return true;
     case 'monk': hard(p, () => {
       const B = Array.from({ length: 27 }, (_, i) => { const t = i / 26 * 2 - 1, x = 12 * t, y = 22 + 28 * t * t; return [x, y, bz(x, y) + 2.4]; }); rope(p, leather, B, 0.4, 4); B.forEach((q, i) => orb(p, i % 6 === 1 ? gold : 0x8a4a2a, ...q, i % 6 === 1 ? 1.9 : 1.45, i % 6 === 1 ? 1.9 : 1.45, i % 6 === 1 ? 1.9 : 1.45, 8, 6)); const z = bz(0, 14) + 3; box(p, gold, 0, 14, z, 2.6, 13, 1.6); box(p, gold, 0, 16.4, z, 8.4, 2.6, 1.6);
-      for (const o of [0, 1]) loop(p, o ? 0xe6d3a4 : 0xc9b07a, 11 + o * 2.4, 21, 17.4, 1.5, 0, 36, 6); for (const s of sides) { rope(p, 0xe6d3a4, [[9, 12, 18.5], [10 + s * 1.6, 2, 22], [10 + s * 2.6, -10 - s * 3, 25.5]], 1.2, 6); orb(p, 0xc9b07a, 10 + s * 2.7, -12 - s * 3, 26, 2, 2.6, 2, 9, 6); }
+      for (const o of [0, 1]) loop(p, o ? 0xe6d3a4 : 0xc9b07a, 11 + o * 2.4, 19.8, 16.4, 1.5, 0, 36, 6); for (const s of sides) { rope(p, 0xe6d3a4, [[9, 12, 18.5], [10 + s * 1.6, 2, 22], [10 + s * 2.6, -10 - s * 3, 25.5]], 1.2, 6); orb(p, 0xc9b07a, 10 + s * 2.7, -12 - s * 3, 26, 2, 2.6, 2, 9, 6); }
     }); return true;
     case 'noble': hard(p, () => {
       /* ひだ襟・飾り鎖・宝石・縁取り */

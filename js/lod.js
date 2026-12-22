@@ -32,7 +32,7 @@ export function lighten(g, cell) {
   o.setIndex(idx); if (g.groups.length > 1) for (const [s, c, m] of out) o.addGroup(s, c, m);
   if (!g.boundingSphere) g.computeBoundingSphere(); o.boundingSphere = g.boundingSphere.clone(); o.userData.lodOf = g; return o;
 }
-const usable = (m) => m.isMesh && !m.isSkinnedMesh && m.geometry && !m.geometry.morphAttributes.position && m.geometry.attributes.position && m.geometry.attributes.position.usage === THREE.StaticDrawUsage && m.geometry.drawRange.count === Infinity && !m.userData.noLod;
+const usable = (m) => m.isMesh && !m.isSkinnedMesh && m.geometry && (!m.geometry.morphAttributes.position || m.geometry.userData.soft) && m.geometry.attributes.position && m.geometry.attributes.position.usage === THREE.StaticDrawUsage && m.geometry.drawRange.count === Infinity && !m.userData.noLod;
 
 /** メッシュ1つを段 L の形にする。まだ作っていなければ順番待ちに入れ、できるまで今の形のまま */
 function put(m, L) {

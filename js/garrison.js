@@ -1,6 +1,8 @@
 // One-tile guard posts. Dimensions in thousandths of a tile, gate facing +Z.
 import * as THREE from 'three';
 import { trim } from './models.js';
+import { split, ripple } from './soft.js';
+import { HI } from './detail.js';
 import { fineLoft, kindAttr, dress } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
@@ -107,6 +109,10 @@ class Part {
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
     kindAttr(this,g);
+    if (this.wave) {
+      g.morphTargetsRelative = true;
+      for (const k of ['position','color']) g.morphAttributes[k]=this.wave[k].map(a => new THREE.BufferAttribute(a,3));
+    }
     crease(g);
     g.computeBoundingBox();
     g.computeBoundingSphere();
@@ -128,9 +134,14 @@ function build(era,role) {
   era.build(body);
   role.build(body,era.paved,era.tech || 0);
   standard(body,flag,tail,era.paved);
+  if (HI) {
+    [flag.positions,flag.colors]=split(flag.positions,flag.colors,17);
+    // 柄の側はひもで張り、先へ行くほど大きくうねる
+    flag.wave=ripple(flag.positions,flag.colors,(x,y) => { const u=-x/321; return [u,8.2*u+y*.0032,38*u*(1-.25*u),5*u]; });
+  }
   beacon(body,lamp,era.paved);
   if (era.tech) dress(body,era.tech>1 ? 9 : 11,30);
-  return {body:body.geometry(), flag:flag.geometry(), tail:tail.geometry(), lamp:lamp.geometry()};
+  return {body:body.geometry(), flag:flag.geometry(), tail:HI ? null:tail.geometry(), lamp:lamp.geometry()};
 }
 
 export function createGarrison(eraKind,role) {
@@ -150,7 +161,7 @@ export function createGarrison(eraKind,role) {
     return mesh;
   }
   add('body',matte);
-  const flag=add('flag',cloth), tail=add('tail',cloth,flag), lamp=add('lamp',glow.clone());
+  const flag=add('flag',cloth), tail=model.tail ? add('tail',cloth,flag):new THREE.Group(), lamp=add('lamp',glow.clone());
   flag.position.set(mastX,0,mastZ);
   tail.position.x=-163;
   lamp.position.set(lampX,126,lampZ);
@@ -158,8 +169,16 @@ export function createGarrison(eraKind,role) {
   group.userData.height=mastHeight*.001;
   group.userData.animate=(t,ready=1) => {
     flag.position.y=mastHeight*.5+(mastHeight*.5-120)*ready;
-    flag.rotation.y=.22+.16*sin(4*t)+.06*cos(7*t);
-    flag.rotation.z=.048*sin(3*t);
+    if (flag.morphTargetInfluences) {
+      const wind=4.2*t+.5*sin(1.3*t), gust=.85+.25*sin(.7*t);
+      flag.morphTargetInfluences[0]=gust*sin(wind);
+      flag.morphTargetInfluences[1]=gust*cos(wind);
+      flag.rotation.y=.22+.07*sin(1.7*t);
+      flag.rotation.z=.03*sin(1.9*t)-.02;
+    } else {
+      flag.rotation.y=.22+.16*sin(4*t)+.06*cos(7*t);
+      flag.rotation.z=.048*sin(3*t);
+    }
     tail.rotation.y=.39*sin(4*t-1.2);
     tail.rotation.z=.063*sin(5*t);
     const busy=1-ready, flicker=.29*sin(17*t)+.18*cos(29*t);
@@ -186,8 +205,10 @@ function standard(p,flag,tail,paved) {
     for (const [r,c,d] of [[53,white,2],[26,gold,4]]) {
       flag.face(c,[[-83,-r,s*d],[-83+r,0,s*d],[-83,r,s*d],[-83-r,0,s*d]]);
     }
-    tail.face(blue,[[0,0,0],[0,70*s,0],[-146,60*s,18],[-73,0,8]]);
-    tail.face(gold,[[0,80*s,0],[0,70*s,0],[-146,60*s,18],[-157,69*s,18]]);
+    const end=HI ? flag:tail, x0=HI ? -164:0, lean=HI ? 0:1;   // 細かい旗は、尾まで1枚の布にする
+    const swallow=q=>q.map(([u,v,w]) => [u+x0,v,w*lean]);
+    end.face(blue,swallow([[0,0,0],[0,70*s,0],[-146,60*s,18],[-73,0,8]]));
+    end.face(gold,swallow([[0,80*s,0],[0,70*s,0],[-146,60*s,18],[-157,69*s,18]]));
   }
 }
 
@@ -258,6 +279,26 @@ function primitive(p) {
 
 // A garrison badge above the entry, repeated on the standard.
 function badge(p,x,y,z) {
+  if (HI) {   // 金の棒から垂れる布。縦のひだと、布の質感
+    const q=new Part(), rod=y+44;
+    q.face(blue,[[x-43,y-47,0],[x,y-69,0],[x+43,y-47,0],[x+43,rod,0],[x-43,rod,0]]);
+    for (const s of signs) {
+      const edge=[[x+s*43,rod,1],[x+s*37,rod,1],[x+s*37,y-43.5,1],[x+s*43,y-47,1]];
+      q.face(gold,s>0 ? edge:edge.reverse());
+      const foot=[[x+s*43,y-47,1],[x+s*37,y-43.5,1],[x,y-62,1],[x,y-69,1]];
+      q.face(gold,s>0 ? foot:foot.reverse());
+    }
+    q.face(white,[[x,y-36,1.2],[x+29,y,1.2],[x,y+36,1.2],[x-29,y,1.2]]);
+    q.face(gold,[[x,y-16,2.2],[x+13,y,2.2],[x,y+16,2.2],[x-13,y,2.2]]);
+    const [P,C]=split(q.positions,q.colors,9), from=p.positions.length/3;
+    for (let i=0; i<P.length; i+=3) {
+      const fall=(rod-P[i+1])/113;
+      p.positions.push(P[i],P[i+1],z+P[i+2]+3+4.2*fall*(1+sin(P[i]*.17)));
+      p.colors.push(C[i],C[i+1],C[i+2]);
+    }
+    (p.kinds ||= []).push([from,p.positions.length/3,13]);
+    return p.box(gold,x,rod,z+5,98,7,7);
+  }
   p.front(blue,x,y-47,z,86,96);
   p.face(blue,[[x-43,y-47,z],[x,y-69,z],[x+43,y-47,z]]);
   p.face(white,[[x,y-36,z+2],[x+29,y,z+2],[x,y+36,z+2],[x-29,y,z+2]]);

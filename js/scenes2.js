@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
+import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -161,6 +162,8 @@ class Cast {
   origin=new THREE.Bone();
   bones=[];
   motions=[];
+  hems=new Hems();
+  loose=0;
   constructor(buffers) {
     this.buffers=buffers;
     if(!buffers.cast) {
@@ -202,10 +205,9 @@ class Cast {
 
   finish() {
     if(this.shape) {
-      const geo=this.shape.finish();
-      const weights=new Uint8Array(this.indices.length);
-      for(let i=0;i<weights.length;i+=4) weights[i]=1;
-      geo.setAttribute('skinIndex',new THREE.Uint8BufferAttribute(this.indices,4));
+      const geo=digits(this.shape.finish(),this.shape);
+      const weights=this.hems.weigh(this.shape.positions,this.indices);
+      geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(this.indices,4));
       geo.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));
       this.buffers.cast=geo;
     }
@@ -217,11 +219,13 @@ class Cast {
     // Enclose the full sweep of limbs and tools, including the construction strips.
     mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,120,0),585);
     this.root.add(mesh);
-    const group=new THREE.Group(), {origin,motions}=this;
+    const group=new THREE.Group(), {origin,motions,hems}=this;
     group.add(this.root);
     group.addEventListener('removed',()=>skeleton.dispose());
     group.userData.animate=t=>{
       for(let i=0;i<motions.length;i++) motions[i](t);
+      hems.move();
+      flex(mesh,t,0,.34);
       origin.updateMatrixWorld(true);
       mesh.boundingBox=null; // Box3 can request precise current bounds on demand.
     };
@@ -278,7 +282,7 @@ function hat(p,style,c) {
 // Hand targets are relative to the waist. Feet are relative to the ground.
 function person(r,name,x,z,yaw,i,options={}) {
   const {child=false,sit=false,style='',shirt=dyes[i%5],hair=hairs[i%5],
-    y=0,parent=r.origin,trim=leather,skirt=false,bare=false,crowd=false,elbow=.78}=options;
+    y=0,parent=r.origin,trim=leather,skirt=false,bare=false,crowd=false,elbow=.78,free=''}=options;
   const skin=skins[i%5], hip=sit?13:child?68:78;
   const base=r.joint(parent,name,x,y,z);
   base.rotation.y=yaw;
@@ -303,7 +307,7 @@ function person(r,name,x,z,yaw,i,options={}) {
       p.profile(hair,s*11,-2,5,[[-3,5,9],[10,6,12],[19,3,9]]);
   });
   if(sit) r.dress(base,p=>p.profile(navy,0,0,6,[[0,17,13],[7,22,18],[15,20,16]],'start'));
-  const solve=[], hands=[], feet=[], thighs=[];
+  const solve=[], hands=[], feet=[], thighs=[], open=[], turn=HI && free ? r.loose++:0;
   for(const s of sides) {
     const thigh=r.joint(base,'hip',s*10,hip), shin=r.joint(base,'knee');
     const foot=r.joint(base,'boot',s*(sit?24:13),10,sit?54-s*5:-s*7);
@@ -324,11 +328,14 @@ function person(r,name,x,z,yaw,i,options={}) {
     r.dress(upper,p=>p.profile(sleeve,0,0,5,[[-36,6.1],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end'));
     r.dress(lower,p=>{ p.profile([bare?oak:sleeve,sleeve],0,0,4,
       [[-31,5],[-20,7],[3,5.9]],'end'); figCuff(p,bare?oak:sleeve,-31,5.4,1,1,bare?0:3); });
-    r.dress(hand,p=>figHand(p,skin,s) || p.profile(skin,0,0,crowd?5:4,crowd?
+    const limp=HI && free.includes(s<0?'L':'R');
+    if(limp) open.push([hand,lower,s]);
+    r.dress(hand,p=>limp?figLoose(p,skin,s,1,turn+(s>0?2:0)):figHand(p,skin,s) || p.profile(skin,0,0,crowd?5:4,crowd?
       [[-8,0],[-1,8,9],[8,0]]:[[-7,5],[-1,8,9],[6,6,6]]));
     solve.push(limb(upper,lower,hand,33,s*elbow,-1,-.68));
     hands.push(hand);
   }
+  if(!sit) r.hems.add(r,body,thighs,skirt?-25:-13);
   const inverse=new THREE.Quaternion();
   function grip(hand,x,y,z) {
     inverse.copy(body.quaternion).invert();
@@ -339,6 +346,7 @@ function person(r,name,x,z,yaw,i,options={}) {
       move(t);
       thighs[0].position.y=thighs[1].position.y=body.position.y;
       for(let j=0;j<solve.length;j++) solve[j]();
+      for(const [hand,lower,s] of open) aimPalm(hand,lower,s);
     });
   }
   return {base,body,head,left:hands[0],right:hands[1],feet,act,grip,skin};
@@ -376,7 +384,7 @@ function buildersWood(r,v) {
     p.box(wood,-382,55,-24,26,24,226);
   });
   for(const s of sides) {
-    const a=person(r,'carpenter',s*184,389,-s*PI/2,v+(s+1)/2);
+    const a=person(r,'carpenter',s*184,389,-s*PI/2,v+(s+1)/2,{free:'L'});
     r.dress(a.head,p=>p.profile(bone,0,-1,7,[[15,16,17],[20,16,17]],false));
     const hammer=r.joint(a.base,'mallet');
     r.dress(hammer,p=>{
@@ -515,7 +523,7 @@ function buildersModern(r,v) {
 function dancer(r,parent,i,x,z,yaw,primitive) {
   const trim=primitive?dyes[i%5]:bone;
   const a=person(r,'dancer',x,z,yaw,i,{parent,trim,skirt:true,bare:primitive,crowd:true,
-    shirt:primitive?[wood,honey,oak][i%3]:dyes[i%5],style:i%2?'bun':''});
+    shirt:primitive?[wood,honey,oak][i%3]:dyes[i%5],style:i%2?'bun':'',free:'LR'});
   r.dress(a.head,p=>{
     p.profile(trim,0,-1,7,[[15,16,17],[20,16,17]],false);
     if(primitive) p.beam(bone,[-12,17,0],[-23,43,-10],5,0,4,false);
@@ -607,7 +615,7 @@ function festival(r,v) {
 
 function parade(r,v) {
   for(const s of sides) {
-    const a=person(r,'spectator',s*202,-54,-s*.45,v+(s+1)/2,{style:s>0?'bob':'',skirt:s>0});
+    const a=person(r,'spectator',s*202,-54,-s*.45,v+(s+1)/2,{style:s>0?'bob':'',skirt:s>0,free:'LR'});
     a.act(t=>{
       const beat=sin(6*t+s);
       a.body.rotation.set(.06,.23*sin(t*2),.07*beat);
@@ -623,7 +631,7 @@ function parade(r,v) {
       }
     });
   }
-  const child=person(r,'child',82,94,-.5,v+3,{child:true,shirt:pink,style:'bun',skirt:true});
+  const child=person(r,'child',82,94,-.5,v+3,{child:true,shirt:pink,style:'bun',skirt:true,free:'L'});
   child.right.position.set(49,38,24);
   const balloons=r.joint(child.right,'balloons');
   r.dress(balloons,p=>{
@@ -639,7 +647,7 @@ function parade(r,v) {
     balloons.rotation.set(.15*sin(t*2),.32*sin(t*1.6),.19*cos(t*2.3));
     balloons.scale.y=1+.056*cos(t*3);
   });
-  const a=person(r,'thrower',-72,49,.28,v+2,{shirt:navy});
+  const a=person(r,'thrower',-72,49,.28,v+2,{shirt:navy,free:'LR'});
   r.dress(a.head,p=>p.profile(gold,0,-1,7,[[15,16,17],[20,16,17]],false));
   a.act(t=>{
     const up=pulse(t%2.4,.05,1.54,.46);
@@ -708,9 +716,9 @@ function marketStall(r,v) {
       fruit(p,x,103,-2,c);
     }
   });
-  const seller=person(r,'seller',8,-51,0,v,{shirt:stripe,style:'bun'});
-  const buyer=person(r,'buyer',58,88,PI,v+2,{style:'straw',skirt:true});
-  const kid=person(r,'customer',-89,94,PI-.36,v+1,{child:true});
+  const seller=person(r,'seller',8,-51,0,v,{shirt:stripe,style:'bun',free:'L'});
+  const buyer=person(r,'buyer',58,88,PI,v+2,{style:'straw',skirt:true,free:'L'});
+  const kid=person(r,'customer',-89,94,PI-.36,v+1,{child:true,free:'LR'});
   r.dress(seller.body,p=>{
     p.face(bone,[-17,-9,19],[17,-9,19],[12,38,17],[-12,38,17]);
     p.patch(wood,0,12,19,21,10);
@@ -757,7 +765,7 @@ function childrenPlay(r,v) {
   r.motions.push(t=>{ ring.rotation.y=1.85*t; });
   for(let i=0;i<3;i++) {
     const angle=i*1.67, radius=i===1?164:144;
-    const a=person(r,'runner',0,0,angle+PI/2,i+v,{parent:ring,child:true,style:i===1?'bun':''});
+    const a=person(r,'runner',0,0,angle+PI/2,i+v,{parent:ring,child:true,style:i===1?'bun':'',free:'LR'});
     r.dress(a.body,p=>p.profile(bone,0,0,6,[[46,21,17],[53,22,18],[56,13,12]],false));
     const scarf=r.joint(a.body,'scarf',0,49,-13);
     r.dress(scarf,p=>{
@@ -811,7 +819,7 @@ function childrenPlay(r,v) {
 
 function storyteller(r,v) {
   const sage=person(r,'elder',0,-101,0,v,{shirt:[0x89478d,teal,red][v],
-    hair:steel,style:'bun',trim:bone,skirt:true});
+    hair:steel,style:'bun',trim:bone,skirt:true,free:'LR'});
   r.dress(sage.head,p=>{
     p.profile(white,0,9,6,[[-19,0,0,5],[-1,10,8],[7,10,6]]);
     for(const s of sides) p.patch(white,s*5,14,13.4,8,2);
@@ -827,7 +835,7 @@ function storyteller(r,v) {
   for(const i of [-1.5,-.5,.5,1.5]) {
     const angle=i*.73;
     const a=person(r,'listener',163*sin(angle),163*cos(angle)-48,PI+angle,i+1.5+v,
-      {child:true,sit:true,style:i>0?'bun':''});
+      {child:true,sit:true,style:i>0?'bun':'',free:'LR'});
     a.act(t=>{
       const gasp=pulse(t%6,1.5+.16*i,4.4,.55);
       a.body.rotation.x=.14-.24*gasp+.06*sin(4*t+i);
@@ -932,7 +940,7 @@ function picnic(r,v) {
     mom.left.position.set(-12,cup.position.y-3,cup.position.z);
     mom.right.position.set(17,cup.position.y,cup.position.z);
   });
-  const girl=person(r,'daughter',97,46,-.82,v+2,{sit:true,child:true,y:5,shirt:gold,style:'bob'});
+  const girl=person(r,'daughter',97,46,-.82,v+2,{sit:true,child:true,y:5,shirt:gold,style:'bob',free:'LR'});
   r.dress(girl.head,p=>{
     for(const s of sides) p.profile([hairs[(v+2)%5],red],s*15,-4,5,[[1,6,8,-4,s*4],[14,6],[18,4]]);
   });
@@ -986,7 +994,7 @@ function stargazer(r,v) {
     a.grip(a.left,-16,146,53);
     a.grip(a.right,29,151,57);
   });
-  const kid=person(r,'skywatcher',64,97,1.02,v+2,{child:true,shirt:orange,style:'bun'});
+  const kid=person(r,'skywatcher',64,97,1.02,v+2,{child:true,shirt:orange,style:'bun',free:'L'});
   r.dress(kid.body,p=>p.profile(white,0,0,6,[[27,23,17],[33,24,18]],false));
   r.dress(kid.right,p=>p.beam(kid.skin,[0,3,2],[0,4,18],2.8,2,5));
   kid.act(t=>{

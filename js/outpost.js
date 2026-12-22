@@ -1,6 +1,8 @@
 // Dimensions in thousandths of a tile. The open side faces +Z.
 import * as THREE from 'three';
 import { trim } from './models.js';
+import { split, ripple } from './soft.js';
+import { HI } from './detail.js';
 import { fineLoft, kindAttr, dress } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
@@ -95,10 +97,17 @@ function flag(x,y,z,w,h,style) {
   const hide = style==='hide', holo = style==='holo';
   const columns = [0,.065,.14,.285,.36,.435,.58,.67,.74,1];
   const star = [0,0,0,.085,.34,.085,0,0,0,0];
+  // 細かい旗は、まず平らな型紙（u=長さ, v=幅）で割り、それから布の曲面へ載せる
+  const shape = ([u,v]) => {
+    const taper = hide ? 1-.97*u : holo ? 1-.68*u : 1;
+    const notch = style==='fork' ? .23*(1-2*Math.abs(v))*Math.max(0,u-.74)/.26 : 0, a = u-notch;
+    return [x+w*a,y+h*(taper*v-.09*sin(PI*a)),z+38*a-48*taper*v*Math.min(1,6*a)];
+  };
   let prev;
   columns.forEach((u,i) => {
     const taper = hide ? 1-.97*u : holo ? 1-.68*u : 1;
     const row = v => {
+      if (HI) return [u,v*.6,0];
       const notch = style==='fork' && u===1 ? .23*(1-2*Math.abs(v)) : 0;
       const a = u-notch;
       return [x+w*a,y+h*(taper*v-.09*sin(PI*a)),z+38*a-48*taper*v*Math.min(1,6*a)];
@@ -120,6 +129,23 @@ function flag(x,y,z,w,h,style) {
 
   // Two quadrature waves make a travelling ripple. Only the weights change
   // at runtime, so flags can share buffers even at different animation times.
+  if (HI) {
+    const [P,C] = split(p.positions,p.colors,.05);
+    p.colors = C;
+    p.positions = [];
+    for (let i=0; i<P.length; i+=3) p.positions.push(...shape([P[i],P[i+1]/.6]));
+    const {position,color} = ripple(p.positions,C,(px,py) => {
+      const u = (px-x)/w;
+      return [u,7.6*u+(py-y)/h*.8,50*u,14*u];
+    });
+    const g = p.geometry();
+    g.morphTargetsRelative = true;
+    g.morphAttributes.position = position.map(a => new THREE.BufferAttribute(a,3));
+    if (!holo) g.morphAttributes.color = color.map(a => new THREE.BufferAttribute(a,3));
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    return g;
+  }
   const g = p.geometry(), pos = g.attributes.position;
   g.morphTargetsRelative = true;
   g.morphAttributes.position = [0,PI/2].map(phase => {

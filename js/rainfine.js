@@ -13,7 +13,7 @@ function handle(q, leaf, trim, wide) {
 export function fineLeaf(p, greens, wide) {
   const q = via(fan(p)), mid = [[-13, -8, 0], [0, 0, 0], [42, 3, 0], [72, -11, 0], [90, -27, 0]], edge = [[-13, -8, 0], [-36, -12, 23], [-26, -17, 44], [0, -14, 56], [25, -18, 60], [48, -13, 49], [68, -19, 29], [90, -27, 0]], N = 48, M = 9;
   const S = (i, k, s) => { const t = i / N, m = along(mid, t), e = along(edge, t), u = k / M, w = t * 7, v = abs((w + u * 0.9) % 1 - 0.5) * 2, r = [0, 1, 2].map((d) => lerp(m[d], e[d], u)); return [r[0], r[1] + 3.6 * sin(u * PI) * v + (k === M ? 1.3 * sin(i * 1.7) : 0), max(0, r[2] + (k === M ? 0.8 * sin(i * 2.3) : 0)) * s]; };
-  for (const s of sides) { for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) q.face(shade(greens[(k > 5 ? 1 : 0) + (hash(i >> 2, k >> 2) > 0.7 ? 1 : 0)], 0.92 + 0.12 * hash(i, k + s)), S(i, k, s), S(i + 1, k, s), S(i + 1, k + 1, s), S(i, k + 1, s));
+  for (const s of sides) { for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) q.face(shade(greens[k > 5 + sin(i * 0.9) ? 1 : 0], 0.9 + 0.1 * hash(i, k + s) + 0.07 * sin(i * 0.31 + k * 0.5 + s)), S(i, k, s), S(i + 1, k, s), S(i + 1, k + 1, s), S(i, k + 1, s));
     for (let j = 1; j < 7; j++) rope(q, 0xb6d96a, Array.from({ length: 7 }, (_, i) => { const u = i / 6 * 0.96, t = max(0, (j + 0.5 - u * 0.9) / 7), v = S(t * N, u * M, s); return [v[0], v[1] + 0.5, v[2]]; }), 0.8, 5); }
   rope(q, 0xc4d967, Array.from({ length: 17 }, (_, i) => { const v = along(mid, i / 16); return [v[0], v[1] + 0.6, 0]; }), 1.7, 7);
   for (let i = 0; i < 16; i++) { const t = 0.12 + 0.76 * hash(i, 1), v = S(t * N, (0.2 + 0.7 * hash(i, 2)) * M, i % 2 ? 1 : -1), r = 1 + 1.2 * hash(i, 3); orb(q, 0xd6f3f5, v[0], v[1] + 0.9, v[2], r, r * 0.6, r, 8, 5); }
