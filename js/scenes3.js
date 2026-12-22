@@ -6,9 +6,10 @@ import { bevelBox } from './fine.js';
 import { pool } from './refine.js';
 import * as Sea from './season.js';
 import { figFace, figSmile, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
+import { bun, awning, fanRibs } from './kit.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
-import { muffler, stream } from './garb.js';
-import { shade } from './fine.js';
+import { muffler, stream, drape } from './garb.js';
+import { shade, rope } from './fine.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -325,21 +326,21 @@ function person(r,name,x,z,yaw,i,options={}) {
   if(child) head.scale.setScalar(1.26);
   r.dress(body,p=>{
     p.profile([shirt,trim,shirt,shirt,shirt],0,0,6,
-      [[sit?-9:-13,sit?21:27,sit?18:26],
+      [[sit?-9:-13,sit?25:27,sit?21:26],
         [9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
-    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-9:-13,w:sit?21:27,d:sit?18:26});
+    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-9:-13,w:sit?25:27,d:sit?21:26});
   });
   r.dress(head,p=>{
     const covered=style==='helmet'||style==='straw'||style==='wool';
     face(p,skin,hair,covered);
     if(covered) hat(p,style,trim);
-    if(style==='bun') p.profile(hair,0,-14,5,[[12,0],[19,9],[26,4]]);
+    if(style==='bun') HI ? bun(p,hair,trim===leather?0xb4483b:trim) : p.profile(hair,0,-14,5,[[12,0],[19,9],[26,4]]);
     if(style==='bob') for(const s of sides)
       p.profile(hair,s*11,-2,5,[[-3,5,9],[10,6,12],[19,3,9]]);
   });
-  if(sit) r.dress(base,p=>p.profile(navy,0,0,6,[[0,17,13],[7,22,18],[15,20,16]],'start'));
+  if(sit) r.dress(base,p=>p.profile(navy,0,HI?2:0,6,HI?[[0,15,11],[6,19,15],[14,17,13]]:[[0,17,13],[7,22,18],[15,20,16]],'start'));
   const solve=[], hands=[], feet=[], thighs=[], open=[], turn=HI && free ? r.loose++:0;
   for(const s of sides) {
     const thigh=r.joint(base,'hip',s*10,hip), shin=r.joint(base,'knee');
@@ -629,7 +630,8 @@ function melon(r,v) {
       p.box(oak,151*s,191,-67,11,10,144,.19);
     }
     p.box(oak,0,190,-76,322,11,12);
-    for (let i=-3; i<=3; i++) {
+    if(HI) awning(p,-168,168,7,i=>i%2 ? white:stripe,[213,-139],[186,10],3);
+    else for (let i=-3; i<=3; i++) {
       const color = i%2 ? stripe : white, x = i*48;
       p.box(color,x,198,-65,48,7,151,.19);
       p.profile(color,x,9,4,[[160,18,5],[168,34,5],[185,34,5]]);
@@ -662,7 +664,8 @@ function melon(r,v) {
         p.beam(wood,[0,-9,0],[0,35,0],3);
         p.barrel(white,0,49,10,[[-2,30,32],[2,30,32]]);
         p.barrel(red,0,54,8,[[2,13],[3,13]],'end');
-        for(let j=-2;j<=2;j++) p.face(straw,[0,18,2.5],[2+j*11,41,2.5],[-2+j*11,41,2.5]);
+        if(HI) fanRibs(p,49,31);
+        else for(let j=-2;j<=2;j++) p.face(straw,[0,18,2.5],[2+j*11,41,2.5],[-2+j*11,41,2.5]);
       });
     } else {
       r.dress(a.right,p=>{
@@ -854,9 +857,16 @@ function snowman(r,v) {
     p.ball(ice,0,5,-20,105,5,86,10);
     p.ball(snow,0,54,-25,65,54,60,10);
     p.ball(snow,0,139,-25,48,46,46,10);
+    if(HI) {   // 首に二重に巻いた毛糸のえり巻き
+      const h0=p.hard; p.hard=true;
+      for(let k=0;k<3;k++) rope(p,(i,j)=>shade(red,.86+.14*((i+j)%2)),Array.from({length:49},(_,i)=>{ const a=i/48*tau; return [47*sin(a),94+k*5+sin(a*3+k),-25+47*cos(a)]; }),5,9);
+      for(const s of sides) drape(p,shade(red,s>0?1:.9),t=>{ const y=93-(44+s*6)*t, x=20+s*6+(8+s*5)*t; return [x,y,-21+60*Math.sqrt(Math.max(.05,1-((y-54)/54)**2-(x/65)**2))]; },[7,10],1,16);
+      p.hard=h0;
+    } else {
     p.profile(red,0,-25,10,[[92,46],[107,47]]);
     p.box(red,25,80,19,20,56,11,.35,0,.31);
     p.box(white,32,59,26,21,6,12,.35,0,.31);
+    }
     for (const s of sides) {
       p.ball(ink,s*16,147,16,6,6,5,5);
       p.beam(oak,[s*45,69,-25],[s*103,113,-25],5,4);

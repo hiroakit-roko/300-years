@@ -74,9 +74,12 @@ export function figBeard(p, hair, k = 1) {
 /** 握った手。指4本と親指。中心が握りの位置、+Y が手首側ではなく、にぎった棒の向き */
 export function figHand(p, skin, s = 1, k = 1) {
   if (!HI) return false; p.hard = true; const sh = tint(skin, 0.14, 0x5a1a10);
-  blob(p, skin, 0, 0.6 * k, -0.8 * k, 5.6 * k, 7.2 * k, 5.4 * k, 12, 7);
-  for (let i = 0; i < 4; i++) { const y = (4.6 - i * 2.9) * k, r = (1.75 - (i === 3 ? 0.3 : 0)) * k, w = (4.6 - (i === 3 ? 0.7 : 0)) * k; blob(p, i % 2 ? tint(skin, 0.05, 0x5a1a10) : skin, 0, y, 3.9 * k, w, r, 2.9 * k, 8, 5); }
-  blob(p, skin, -s * 4.4 * k, 3 * k, 3 * k, 1.9 * k, 3.6 * k, 2.2 * k, 8, 5); blob(p, sh, -s * 4.6 * k, 5.6 * k, 4.2 * k, 1.1 * k, 1 * k, 1 * k, 6, 4); p.hard = false; return true;
+  const P = p.positions, mean = (a, b) => { const m = [0, 0, 0]; for (let j = a; j < b; j++) m[j % 3] += P[j] * 3 / (b - a); return m; }, from = P?.length ?? 0;
+  /* 握り直し：指ごとに、道具の芯から少しだけ浮く分を覚える（soft.js の digits が形のずれにする） */
+  const loosen = (i, at, core) => { if (!P || p.noDigits) return; const m = mean(at, P.length), D = new Float32Array(P.length - at); for (let j = 0; j < D.length; j++) D[j] = (P[at + j] - m[j % 3]) * 0.07 + (m[j % 3] - core[j % 3]) * 0.17; (p.digits ??= []).push({ i, at, D }); };
+  blob(p, skin, 0, 0.6 * k, -0.8 * k, 5.6 * k, 7.2 * k, 5.4 * k, 14, 9); const core = P ? mean(from, P.length) : null;
+  for (let i = 0; i < 4; i++) { const at = P?.length; const y = (4.6 - i * 2.9) * k, r = (1.75 - (i === 3 ? 0.3 : 0)) * k, w = (4.6 - (i === 3 ? 0.7 : 0)) * k; blob(p, i % 2 ? tint(skin, 0.05, 0x5a1a10) : skin, 0, y, 3.9 * k, w, r, 2.9 * k, 12, 7); loosen(i + 1, at, core); }
+  const at = P?.length; blob(p, skin, -s * 4.4 * k, 3 * k, 3 * k, 1.9 * k, 3.6 * k, 2.2 * k, 10, 7); loosen(0, at, core); blob(p, sh, -s * 4.6 * k, 5.6 * k, 4.2 * k, 1.1 * k, 1 * k, 1 * k, 6, 4); p.hard = false; return true;
 }
 
 // ---------- 服と靴の細部（胴は腰が原点、首が 54） ----------

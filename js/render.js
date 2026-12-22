@@ -116,6 +116,18 @@ export class View {
   }
 
   /** 領土外を暗くし、境界線を描くシェーダ拡張 */
+  /** 積雪：光を当てる前の地の色へ混ぜるので、影も起伏も残る。むらのある吹きだまりにして、地面の色をところどころ見せる */
+  static SNOW = `
+  float snH(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 17.0); }
+  float snN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(snH(i), snH(i + vec2(1.0, 0.0)), f.x), mix(snH(i + vec2(0.0, 1.0)), snH(i + vec2(1.0, 1.0)), f.x), f.y); }
+  void snowOn(inout vec3 c, vec3 wp, float up, float thin) {
+    if (uSnow < 0.002) return;
+    float n = snN(wp.xz * 0.55 + 7.3) * 0.55 + snN(wp.xz * 1.9 + 3.1) * 0.3 + snN(wp.xz * 7.0) * 0.15;
+    float t = mix(0.95, thin, uSnow), k = smoothstep(t, t + 0.2, n) * up;
+    c = mix(c, vec3(0.46, 0.52, 0.60), uSnow * 0.13 * up);                       /* 霜：ごく薄く */
+    c = mix(c, mix(vec3(0.42, 0.51, 0.65), vec3(0.62, 0.68, 0.76), smoothstep(t, t + 0.4, n)), k * 0.86);   /* 縁は青み、厚い所は白 */
+  }
+`;
   /** 建物用：上を向いた面（屋根・土台）だけに雪を積もらせる。同じマテリアルには一度だけ */
   #snowify(obj) {
     obj.traverse((o) => {
@@ -126,10 +138,10 @@ export class View {
         mat.onBeforeCompile = (sh, r) => {
           prev?.call(mat, sh, r);
           sh.uniforms.uSnow = this.snowU;
-          sh.vertexShader = 'varying float vSnowUp;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>',
-            '#include <beginnormal_vertex>\nvec3 snN = objectNormal;\n#ifdef USE_INSTANCING\nsnN = mat3(instanceMatrix) * snN;\n#endif\nvSnowUp = normalize(mat3(modelMatrix) * snN).y;');
-          sh.fragmentShader = 'uniform float uSnow;\nvarying float vSnowUp;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
-            '#include <dithering_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.9, 0.94, 1.0), uSnow * 0.7 * smoothstep(0.45, 0.8, vSnowUp));');
+          sh.vertexShader = 'varying float vSnowUp;\nvarying vec3 vSnowP;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>',
+            '#include <beginnormal_vertex>\nvec3 snN = objectNormal;\n#ifdef USE_INSTANCING\nsnN = mat3(instanceMatrix) * snN;\n#endif\nvSnowUp = normalize(mat3(modelMatrix) * snN).y;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 snP = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nsnP = instanceMatrix * snP;\n#endif\nvSnowP = (modelMatrix * snP).xyz;');
+          sh.fragmentShader = 'uniform float uSnow;\nvarying float vSnowUp;\nvarying vec3 vSnowP;\n' + View.SNOW + sh.fragmentShader.replace('#include <lights_physical_fragment>',
+            'snowOn(diffuseColor.rgb, vSnowP, smoothstep(0.45, 0.8, vSnowUp), 0.40);\n#include <lights_physical_fragment>');
         };
         mat.customProgramCacheKey = () => 'snow' + pkey;
         mat.needsUpdate = true;
@@ -146,9 +158,8 @@ export class View {
       sh.uniforms.uSnow = this.snowU;
       sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\nvec4 wp4 = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwp4 = instanceMatrix * wp4;\n#endif\nvWPos = (modelMatrix * wp4).xyz;');
-      sh.fragmentShader = 'uniform vec3 uTerr;\nuniform vec3 uClaim[10];\nuniform float uSnow;\nvarying vec3 vWPos;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
+      sh.fragmentShader = 'uniform vec3 uTerr;\nuniform vec3 uClaim[10];\nuniform float uSnow;\nvarying vec3 vWPos;\n' + View.SNOW + sh.fragmentShader.replace('#include <lights_physical_fragment>', 'snowOn(diffuseColor.rgb, vWPos, smoothstep(-0.03, 0.01, vWPos.y) * smoothstep(0.1, 0.7, dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.38);\n#include <lights_physical_fragment>').replace('#include <dithering_fragment>',
         `#include <dithering_fragment>
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.9, 0.94, 1.0), uSnow * 0.62 * smoothstep(-0.03, 0.01, vWPos.y));
         float dT = distance(vWPos.xz, uTerr.xy) - uTerr.z;
         for (int ci = 0; ci < 10; ci++) dT = min(dT, distance(vWPos.xz, uClaim[ci].xy) - uClaim[ci].z);
         float kT = smoothstep(0.35, 1.4, dT);
@@ -589,7 +600,7 @@ export class View {
     for (let i = 0; i < RN; i++) { rp[i * 3] = (Math.random() - 0.5) * 44; rp[i * 3 + 1] = Math.random() * 16; rp[i * 3 + 2] = (Math.random() - 0.5) * 36; }
     const rg = new THREE.BufferGeometry();
     rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
-    this.snow = new THREE.Points(rg, new THREE.PointsMaterial({ color: '#ffffff', size: 0.24, map: this.smokeTex, transparent: true, opacity: 0, depthWrite: false }));
+    this.snow = new THREE.Points(rg, new THREE.PointsMaterial({ color: '#ffffff', size: 0.13, map: this.smokeTex, transparent: true, opacity: 0, depthWrite: false }));
     this.snow.frustumCulled = false;
     this.scene.add(this.snow);
     const lp = new Float32Array(RN * 6), lg = new THREE.BufferGeometry();
@@ -1354,7 +1365,7 @@ export class View {
         l.needsUpdate = true;
       }
       this.rain.position.set(tg.x, 0, tg.z); this.snow.position.set(tg.x, 0, tg.z);
-      this.rain.material.opacity = this.wetK * 0.5; this.snow.material.opacity = this.wetK * 0.95;
+      this.rain.material.opacity = this.wetK * 0.5; this.snow.material.opacity = this.wetK * (this.blizzard ? 0.85 : 0.6); this.snow.geometry.setDrawRange(0, this.blizzard ? Infinity : 900);   /* ふだんの冬は、まばらに降る */
     }
     if (this.memObjs) for (const g of this.memObjs.values()) {
       // 屋根のついた石板の灯り：夜ほど明るい光の輪

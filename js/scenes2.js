@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
+import { bun, awning, lantern, lanternCap, pennant } from './kit.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 import { muffler, stream } from './garb.js';
 import { shade } from './fine.js';
@@ -297,21 +298,21 @@ function person(r,name,x,z,yaw,i,options={}) {
   if(child) head.scale.setScalar(1.26);
   r.dress(body,p=>{
     p.profile([shirt,trim,shirt,shirt,shirt],0,0,6,
-      [[sit?-9:skirt?-25:-13,sit?21:skirt?34:27,sit?18:skirt?32:26,skirt&&!sit?5:0],
+      [[sit?-9:skirt?-25:-13,sit?25:skirt?34:27,sit?21:skirt?32:26,skirt&&!sit?5:0],
         [9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
-    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-9:skirt?-25:-13,w:sit?21:skirt?34:27,d:sit?18:skirt?32:26,z:skirt&&!sit?5:0});
+    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-9:skirt?-25:-13,w:sit?25:skirt?34:27,d:sit?21:skirt?32:26,z:skirt&&!sit?5:0});
   });
   r.dress(head,p=>{
     const covered=style==='helmet'||style==='straw'||style==='wool';
     face(p,skin,hair,covered);
     if(covered) hat(p,style,trim);
-    if(style==='bun') p.profile(hair,0,-14,5,[[12,0],[19,9],[26,4]]);
+    if(style==='bun') HI ? bun(p,hair,trim===leather?0xb4483b:trim) : p.profile(hair,0,-14,5,[[12,0],[19,9],[26,4]]);
     if(style==='bob') for(const s of sides)
       p.profile(hair,s*11,-2,5,[[-3,5,9],[10,6,12],[19,3,9]]);
   });
-  if(sit) r.dress(base,p=>p.profile(navy,0,0,6,[[0,17,13],[7,22,18],[15,20,16]],'start'));
+  if(sit) r.dress(base,p=>p.profile(navy,0,HI?2:0,6,HI?[[0,15,11],[6,19,15],[14,17,13]]:[[0,17,13],[7,22,18],[15,20,16]],'start'));
   const solve=[], hands=[], feet=[], thighs=[], open=[], turn=HI && free ? r.loose++:0;
   for(const s of sides) {
     const thigh=r.joint(base,'hip',s*10,hip), shin=r.joint(base,'knee');
@@ -572,9 +573,11 @@ function festival(r,v) {
     p.box(oak,0,153,-190,19,306,19);
     p.box(wood,0,267,-190,440,11,13);
     p.profile(gold,0,-190,4,[[292,15],[310,15],[330,0]]);
-    for(const x of [-190,-94,94,190]) p.beam(gold,[x,180,-190],[x,267,-190],5,5,3);
+    for(const x of [-190,-94,94,190]) HI ? lanternCap(p,x,223,-190,264) : p.beam(gold,[x,180,-190],[x,267,-190],5,5,3);
+    if(HI) for(let k=-1;k<=1;k+=2) cord(p,bone,Array.from({length:13},(_,i)=>[k*(20+178*i/12),263-3*sin(PI*i/12),-180]),.9,5);
     for(const x of [-143,-46,46,143]) {
       const c=Math.abs(x)>100?teal:red;
+      if(HI) { pennant(p,c,x,263,-180,42,52,x>0?1:-1); continue; }
       const a=[x-21,265,-190], b=[x+21,265,-190], tip=[x,213,-181];
       p.face(c,a,b,tip);
       p.face(c,b,a,tip);
@@ -582,7 +585,7 @@ function festival(r,v) {
   });
   r.prop('paper lanterns',p=>{
     for(const x of [-190,-94,94,190])
-      p.profile(Math.abs(x)>100?0xff5341:0xffc755,x,-190,6,[[196,17],[223,29],[250,17]]);
+      HI ? lantern(p,Math.abs(x)>100?0xff5341:0xffc755,x,223,-190) : p.profile(Math.abs(x)>100?0xff5341:0xffc755,x,-190,6,[[196,17],[223,29],[250,17]]);
   },r.root,light);
   const drum=person(r,'drummer',-108,-90,.24,v,{shirt:navy,crowd:true});
   r.dress(drum.base,p=>{
@@ -982,6 +985,7 @@ function picnic(r,v) {
 function stargazer(r,v) {
   const a=person(r,'observer',-66,-46,1.02,v,{shirt:navy,style:'wool',trim:[red,blue,teal][v]});
   r.dress(a.body,p=>{
+    if(HI) return muffler(p,teal,true,true);
     p.profile(teal,0,0,7,[[44,20,17],[50,24,18],[56,14,12]]);
     p.beam(teal,[-8,51,-12],[-16,13,-22],8,5);
   });

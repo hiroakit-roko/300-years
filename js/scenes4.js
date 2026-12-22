@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameify, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
+import { bun } from './kit.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 import { muffler } from './garb.js';
 
@@ -327,19 +328,19 @@ function person(r,name,x,z,yaw,i,options={}) {
   if(child) head.scale.setScalar(1.26);
   r.dress(body,p=>{
     p.profile([shirt,trim,shirt,shirt,shirt],0,0,6,
-      [[sit?-9:-13,sit?21:27,sit?18:26],
+      [[sit?-9:-13,sit?25:27,sit?21:26],
         [9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
-    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-9:-13,w:sit?21:27,d:sit?18:26});
+    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-9:-13,w:sit?25:27,d:sit?21:26});
   });
   r.dress(head,p=>{
     const covered=style==='helmet'||style==='straw';
     face(p,skin,hair,covered);
     if(covered) hat(p,style,trim);
-    if(style==='bun') p.profile(hair,0,-14,5,[[12,0],[19,9],[26,4]]);
+    if(style==='bun') HI ? bun(p,hair,trim===leather?0xb4483b:trim) : p.profile(hair,0,-14,5,[[12,0],[19,9],[26,4]]);
   });
-  if(sit) r.dress(base,p=>p.profile(navy,0,0,6,[[0,17,13],[7,22,18],[15,20,16]],'start'));
+  if(sit) r.dress(base,p=>p.profile(navy,0,HI?2:0,6,HI?[[0,15,11],[6,19,15],[14,17,13]]:[[0,17,13],[7,22,18],[15,20,16]],'start'));
   const solve=[], hands=[], feet=[], thighs=[], open=[], turn=HI && free ? r.loose++:0;
   for(const s of sides) {
     const thigh=r.joint(base,'hip',s*10,hip), shin=r.joint(base,'knee');

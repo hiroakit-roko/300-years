@@ -6,9 +6,10 @@ import {swing,hop,load,pulse,kickOf} from './swing.js';
 import { HI, organic, crease, detail, crafted, flameify, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
-import { skirt, swayHem, capeMorph, swayCape } from './soft.js';
+import { skirt, swayHem, capeMorph, swayCape, digits, flex } from './soft.js';
 import { shieldBack, pelt } from './garb.js';
 import { orb } from './season.js';
+import { brimmed, steelHat, pack } from './kit.js';
 import { cavalry } from './cavalry.js';
 import { sheet, hem, closed } from './flag.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figLimb, figShoe } from './figure.js';
@@ -187,6 +188,7 @@ function build(id) {
   if(make===beast) for(const j of joints) if(j.material===cloth && !['rider','swordArm','sabre','rhead'].includes(j.name)) j.material=hide;
   return {bind,shadow:make!==shot,joints:joints.map(({shape,...joint})=>{
     const geo=shape.finish();
+    if(geo && HI) digits(geo,shape);
     if(geo && shape.skirt) skirt(geo,shape.skirt);
     if(geo && shape.cape) capeMorph(geo,shape.cape,49,shape.cape[2]);
     return {...joint,geo};
@@ -317,7 +319,8 @@ function headwear(p,id,face,mark) {
     p.diamond(gold,0,21,34,9,11);
   } else if(id==='medic'||bandit) {
     const c=bandit?ink:navy;
-    p.profile([c,c,bandit?wine:blue,c],0,1,8,[[15,bandit?31:20,bandit?30:24],
+    if(HI) brimmed(p,c,bandit?wine:blue,bandit?31:22,bandit?1.6:.6);
+    else p.profile([c,c,bandit?wine:blue,c],0,1,8,[[15,bandit?31:20,bandit?30:24],
       [18,bandit?31:20,bandit?30:24],[19,17],[23,17],[29,14]]);
     if(!bandit) p.diamond(gold,0,23,17,7,8);
     else p.profile(red,0,3,7,[[-4,14,14],[7,13,13]],false);
@@ -330,7 +333,8 @@ function headwear(p,id,face,mark) {
     const ancient=id==='spearman', modern=id==='rebel'||id==='rifleman';
     const c=foe||id==='rebel'?coal:ancient?bronze:modern?khaki:steel;
     const rim=id==='crossbow'?25:18;
-    p.profile([foe?wine:ancient?gold:iron,c,c,c],0,0,7,[[14,rim],[18,rim],[19,16],[26,13],[30,5]]);
+    if(HI && modern) steelHat(p,c,mark);
+    else p.profile([foe?wine:ancient?gold:iron,c,c,c],0,0,7,[[14,rim],[18,rim],[19,16],[26,13],[30,5]]);
     for(const s of sides) p.beam(modern?mark:c,[s*13,17,0],[s*12,modern?9:1,4],6,4);
     if(foe) {
       for(const s of sides) HI ? Arms.horn(p,s) : p.beam(bone,[s*12,21,-3],[s*26,37,-9],7,0);
@@ -556,6 +560,14 @@ function infantry(part,id) {
     }
     if(medic) {
       p.profile(oak,0,-23,6,[[5,18,11],[29,20,13],[34,18,12]]);
+      if(HI) {   // 救護かばんのふた、留め金、白い札
+        const box=(...a)=>{ p.box(...a); p.hard=true; }, h0=p.hard;
+        p.hard=true;
+        box(0x7a4a32,0,30,-25,42,9,28); box(0x7a4a32,0,22,-36.4,41,15,3); box(white,0,20,-38.4,15,15,1.2);
+        for(const [w,h] of [[10,3.4],[3.4,10]]) box(green,0,20,-39,w,h,1.2);
+        for(const s of sides) { box(leather,s*14,16,-38,3,20,1.6); box(gold,s*14,14,-39,4.6,4,1.4); }
+        p.hard=h0;
+      }
       p.patch(white,11,34,16,14,13);
       cross(p,11,34,16.4,10);
     }
@@ -566,7 +578,7 @@ function infantry(part,id) {
         for(const s of sides) { orb(p,0x4c5238,s*22,54,-24,1.6,6.2,6.2,16,8); Fine.rope(p,mark,[[s*11,54.4,-24.5],[s*14,54.4,-24.4]],7,16); }
         p.hard=h0;
       } else p.beam(mark,[-17,45,-23],[-41,45,-23],8,7,5,'end');
-      p.profile(foe?oak:navy,0,-22,6,[[10,21,12],[48,21,12]]);
+      if(HI) pack(p,foe?0x6b4632:0x4e5a3c); else p.profile(foe?oak:navy,0,-22,6,[[10,21,12],[48,21,12]]);
       p.profile([iron,mark],0,0,6,[[20,22,18],[36,25,20],[42,25,19]],false);
       for(const s of sides) p.box(foe?leather:khaki,9*s,25,17,14,14,8);
     }
@@ -700,6 +712,7 @@ function infantry(part,id) {
     data.animate=(t,state,a)=>{
       pose(t,state,a);
       const lean=r.body.rotation.x, walk=state==='walk';
+      if(!hero) { const g=state==='attack'?.02:.34; flex(hand,t,.7,g); flex(off,t,3.1,g); }   // 打ち込む間は、しっかり握る
       if(!knight) swayHem(r.body,r.left.rotation.x-lean,r.right.rotation.x-lean,t,sin(6*t),walk,hero||medic?1:.7);
       if(walk && (hero||medic) && r.body.morphTargetInfluences) r.body.morphTargetInfluences[2]+=.1;   // 長い上着は、足の出るぶん大きくひらく
       swayCape(r.body,knight?0:3,t,walk?1:state==='attack'?.7:0);

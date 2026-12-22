@@ -221,7 +221,7 @@ function clearLine(s, x0, y0, x1, y1) {
 /** 経路。水と山は通れない。届かなければ一番近いところまで。
  *  8方向（斜めは角を切らない）で最短を探し、見通せる角まで一直線に結び直すので、斜めにもまっすぐ歩く */
 const D8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
-function findPath(s, x0, y0, x1, y1) {
+function findPath(s, x0, y0, x1, y1, near) {
   const sx = Math.floor(x0), sy = Math.floor(y0), gx = Math.floor(x1), gy = Math.floor(y1), W = s.w;
   if (!passable(s, sx, sy)) return [];
   const N = W * s.h, dist = new Float32Array(N).fill(1e9), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N);
@@ -229,14 +229,15 @@ function findPath(s, x0, y0, x1, y1) {
   const push = (i, d) => { heap.push([d, i]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
   dist[start] = 0; prev[start] = start; push(start, 0);
-  let best = start, bd = Math.hypot(sx - gx, sy - gy);
+  /* near：届かない場所を押されたとき、わずかに近づくために山や川の裏へ大回りしないよう、歩く長さも勘定に入れる */
+  let best = start, bd = Math.hypot(sx - gx, sy - gy); const w = near ? 0.6 : 0;
   while (heap.length) {
     const [d0, i] = pop();
     if (done[i]) continue;
     done[i] = 1;
     const x = i % W, y = (i / W) | 0, dg = Math.hypot(x - gx, y - gy);
-    if (dg < bd) { bd = dg; best = i; }
-    if (i === goal) break;
+    if (i === goal) { best = i; break; }
+    if (dg + w * d0 < bd) { bd = dg + w * d0; best = i; }
     for (const [dx, dy, c] of D8) {
       const nx = x + dx, ny = y + dy;
       if (!passable(s, nx, ny)) continue;
@@ -266,7 +267,7 @@ export function order(s, uids, x, y) {
   list.forEach((u, k) => {
     const ring = Math.ceil(Math.sqrt(k + 1)) - 1, a = k * 2.4;
     const tx = x + Math.cos(a) * ring * 0.32, ty = y + Math.sin(a) * ring * 0.32;
-    u.path = findPath(s, u.x, u.y, passable(s, Math.floor(tx), Math.floor(ty)) ? tx : x, passable(s, Math.floor(tx), Math.floor(ty)) ? ty : y);
+    u.path = findPath(s, u.x, u.y, passable(s, Math.floor(tx), Math.floor(ty)) ? tx : x, passable(s, Math.floor(tx), Math.floor(ty)) ? ty : y, true);
     u.hold = false; u.post = null; u.pat = null; u.idle = 0; u.tgt = null; u.explore = false; u.drill = 0;
   });
   return list.filter((u) => u.path && u.path.length).length;   /* 1体も動けないなら 0（行けない場所） */
@@ -295,7 +296,7 @@ export function attack(s, uids, target) {
   let list = s.units.filter((u) => uids.includes(u.uid) && !u.down);
   if (target.foe != null) { const f = s.foes.find((q) => q.uid === target.foe); if (f && FOES[f.type].fly) list = list.filter((u) => roleOf(u.type === 'hero' ? UNIT_OF_ERA[s.era] : u.type) === 'ranged'); }
   if (target.wild != null && !s.wild.some((o) => o.uid === target.wild && !o.dead)) return 0;
-  for (const u of list) { u.tgt = target.wild != null ? { w: target.wild } : target.foe != null ? { f: target.foe } : { cx: target.camp.x, cy: target.camp.y }; u.path = null; u.rp = 0; u.post = null; u.pat = null; u.idle = 0; }
+  for (const u of list) { u.tgt = target.wild != null ? { w: target.wild } : target.foe != null ? { f: target.foe } : { cx: target.camp.x, cy: target.camp.y }; u.path = null; u.rp = 0; u.post = null; u.pat = null; u.idle = 0; u.explore = false; }   /* 命じたら探索はやめる（倒したあと、ひとりでに歩き出さない） */
   return list.length;
 }
 
@@ -519,7 +520,8 @@ export function hurtUnit(s, u, dmg) {
   else if (covered(s, u)) dmg *= ROLE.ranged.cover;
   u.hp -= dmg;
   if (u.hp > 0) return dmg;
-  if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '航が倒れた。しばらくすると集落で起き上がる', 'bad'); }
+  if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; u.tgt = null; u.explore = false; u.post = null; u.pat = null;   /* 倒れたら命令も消す（起き上がってから、ひとりで敵陣へ戻らない） */
+    events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '航が倒れた。しばらくすると集落で起き上がる', 'bad'); }
   else { u.dead = true; events.push({ t: 'die', x: u.x, y: u.y, foe: false }); const hb = u.home != null && s.b[u.home]; if (hb && B[hb.id].gar) hb.rt = hb.rt0 = Math.round(GAR_RESPAWN * (restNear(s, u.home % s.w, (u.home / s.w) | 0) ? 0.5 : 1)); }
   return dmg;
 }
@@ -758,7 +760,7 @@ export function step(s, dt) {
   // 主人公と兵
   for (const u of s.units) {
     const def = u.type === 'hero' ? bandDef(s) : vet(s, u.type) * ironHit(s, u.type) === 1 ? UNITS[u.type] : { ...UNITS[u.type], dmg: unitDmg(s, u.type) }, max = unitMaxHp(s, u);
-    if (u.down) { u.down -= dt; if (u.down <= 0) { u.down = 0; u.hp = max * 0.5; u.x = s.cx + 0.5; u.y = s.cy + 1.45; events.push({ t: 'up', x: u.x, y: u.y }); } continue; }
+    if (u.down) { u.down -= dt; if (u.down <= 0) { u.down = 0; u.tgt = null; u.path = null; u.explore = false; u.hp = max * 0.5; u.x = s.cx + 0.5; u.y = s.cy + 1.45; events.push({ t: 'up', x: u.x, y: u.y }); } continue; }
     if (u.sore > 0) u.sore -= dt; else if (calm && u.hp < max) u.hp = Math.min(max, u.hp + max * 0.03 * dt);
     /* 衛生兵：まわりの傷ついた味方を治す */
     if (def.heal) for (const o of s.units) { if (o === u || o.down || o.dead) continue; const om = unitMaxHp(s, o); if (o.hp < om && Math.hypot(o.x - u.x, o.y - u.y) <= 1.8) o.hp = Math.min(om, o.hp + def.heal * dt); }
@@ -772,7 +774,7 @@ export function step(s, dt) {
       else {
         const o = tf || tw, gx = o ? o.x : tc.x + 0.5, gy = o ? o.y : tc.y + 0.5;
         if (Math.hypot(gx - u.x, gy - u.y) <= def.r + (covered(s, u) || highGround(s, u) ? ROLE.ranged.reach : 0) + (tc ? 0.45 : tw ? WILD[tw.type].size * 0.2 : 0)) u.path = null;
-        else { u.rp = (u.rp || 0) - dt; if (u.rp <= 0) { u.rp = 0.7; u.path = findPath(s, u.x, u.y, gx, gy); } }
+        else { u.rp = (u.rp || 0) - dt; if (u.rp <= 0) { u.rp = 0.7; u.path = findPath(s, u.x, u.y, gx, gy, !tc); } }
       }
     }
     // 自動探索：道がなく、近くに敵もいなければ、次の未踏の場所へ

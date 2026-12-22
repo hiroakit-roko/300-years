@@ -600,6 +600,30 @@ export function siteInfo(s, def, x, y) {
   return { ok: def.need == null || need > 0 || (def.id === 'quarry' && vein > 0), m, vein, iron, dig, rd, rdd, led, dist, street, shade, view, head, calm, supply };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
 }
 
+/** 建ったときに見せるボーナスの一覧 [{icon, name, add}]。siteInfo の倍率のうち、上がる分だけを名前つきで返す */
+export function siteBonuses(s, id, x, y) {
+  const d = B[id], si = siteInfo(s, d, x, y), out = [], add = (icon, name, v) => { if (v > 0.004) out.push({ icon, name, add: v }); };
+  if (d.fixed || d.claim || d.bridge || d.wall || d.canal || d.levee) return out;
+  if (d.adj) {
+    const a = d.adj; let n = 0;
+    eachAdj(s, x, y, (i) => { const nb = s.b[i]; if (a.t != null ? (s.terrain[i] === a.t && !nb) || (a.t === T.WATER && nb && nb.wet && !nb.dirty) : nb && (a.b ? nb.id === a.b : B[nb.id].cat === a.cat)) n++; });
+    const [ic, nm] = a.t === T.FOREST ? ['🌲', '森のとなり'] : a.t === T.WATER ? ['🌊', '水辺'] : a.t != null ? ['⛰️', '山のとなり'] : a.b ? [B[a.b].icon, `${B[a.b].name}のとなり`] : ['🏠', '家が近い'];
+    add(ic, nm, Math.min(a.max, a.per * n) * (s.fx ? s.fx.adj : 1));
+  }
+  if (si.vein) add(VEIN[si.vein].icon, `${VEIN[si.vein].name}のとなり`, FRONTIER);
+  if ((id === 'farm' || id === 'gatherer') && s.feat[y * s.w + x] === FEAT.FERTILE) add('🌼', '肥えた土地', FRONTIER);
+  if (si.dist) add(DISTRICT[si.dist.k].icon, `${DISTRICT[si.dist.k].name}（${si.dist.n}軒）`, si.dist.add);
+  if (si.street) add('🛣️', '道ばたのにぎわい', STREET[si.street.kind]);
+  if (si.head) add('🌉', '橋のたもと', BRIDGEHEAD);
+  if (si.supply) add('📦', '仕入れ先のとなり', SUPPLY.per * si.supply);
+  if (si.view) add(si.view === 'water' ? '🌊' : '⛰️', '眺めがいい', VIEW.home);
+  if (si.calm === 'calm') add('🌿', '静かな場所', CALM.bonus);
+  { let c = 0, cw = 0; eachAdj(s, x, y, (i) => { const nb = s.b[i]; if (nb && nb.wet) { cw = 1; if (!nb.dirty) c = 1; } }); if (c && isHome(d)) add('💧', 'きれいな水路', CANAL_HOME); if (cw && usesCanal(d)) add('💧', '水路の水', CANAL_CRAFT); }
+  add(isHome(d) ? '🏡' : '🏆', isHome(d) ? '住みよい場所' : '名所のそば', auraMult(s, d, x, y) - 1);
+  if (si.rd) add('🛣️', '道が近い', roadBonus(si.rdd));
+  return out.sort((a, b) => b.add - a.add);
+}
+
 /** 水路：水辺（か、水の来ている水路）にとなり合う水路に水が流れる。b.wet を付け直す */
 export function canalFlow(s) {
   const q = [];
@@ -872,13 +896,13 @@ export function buildTime(s, id) {
   for (const k in c) sum += c[k];
   return Math.round(Math.min(70, (B[id].wall ? 3 : 5) + Math.sqrt(sum) * 0.9) * (B[id].cat === 'wonder' ? 1.5 : 1));
 }
-/** 職人の出どころと着くまでの秒数：集落の中心か、建ち上がった開拓地のうち近いほうから出る。道でつながった敷地へは1.6倍速い */
+/** 職人の出どころと着くまでの秒数：集落の中心か、建ち上がった開拓地のうち近いほうから出る。道でつながった敷地へは1.2倍速い */
 export function dispatch(s, id, x, y) {
   let from = [s.cx, s.cy], bd = Math.hypot(x - s.cx, y - s.cy);
   for (const c of s.claims || []) { const d = Math.hypot(x - c[0], y - c[1]); if (d < bd) { bd = d; from = [c[0], c[1]]; } }
   for (const c of lodges(s)) { const d = Math.hypot(x - c[0], y - c[1]); if (d < bd) { bd = d; from = c; } }
   const road = roadLinked(s, x, y);
-  return { from, road: !!road, walk: bd / (BUILDER_SPEED * (road ? 1.6 : 1)) };
+  return { from, road: !!road, walk: bd / (BUILDER_SPEED * (road ? ROAD.speed : 1)) };
 }
 /** 建設を1秒ぶん進める。建ち上がった敷地は s.built に [タイル番号, 建物ID] を積む（画面と音のため） */
 /** 同時に動ける職人の組の数：時代と開拓地で増える。超えた敷地は順番待ち */

@@ -56,6 +56,10 @@ body[data-tool]:not([data-tool=""]) #view { cursor: crosshair; }
 #toasts { position: fixed; top: 52px; right: 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; pointer-events: none; }
 .toast { padding: 6px 12px; border-radius: 12px; background: var(--bg2); border-left: 3px solid var(--dim); font-size: 13px; animation: tin 0.25s; transition: opacity 0.5s, transform 0.5s; }
 .toast .ic { margin-right: 6px; }
+/* 壊された建物の一覧：通知のいちばん上に、長めに残る */
+#lost { order: -1; pointer-events: auto; box-sizing: border-box; width: 212px; max-width: 100%; padding: 6px 8px 7px; border-radius: 12px; background: var(--bg2); border-left: 3px solid var(--ng); font-size: 13px; animation: tin 0.25s; } #lost[hidden] { display: none; }
+#lost .lh { display: flex; align-items: center; gap: 6px; padding: 0 2px 3px; font-size: 12px; font-weight: 700; } #lost .lh b { padding: 0 7px; border-radius: 9px; background: var(--ng); color: #fff; font-size: 11px; line-height: 17px; } #lost .lh button { margin-left: auto; min-width: 24px; height: 22px; padding: 0; border: 0; background: none; color: inherit; opacity: 0.65; cursor: pointer; }
+#lost .lr { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 26px; padding: 2px 4px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } #lost .lr:hover, #lost .lr:focus-visible { background: #ffffff1c; } #lost .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #lost small { font-size: 11px; opacity: 0.75; white-space: nowrap; font-variant-numeric: tabular-nums; } #lost .lm { padding: 2px 4px 0; font-size: 11px; opacity: 0.75; }
 .toast.good { border-color: var(--ok); }
 .toast.bad { border-color: var(--ng); }
 .toast.tech { border-color: #7db7ff; }
@@ -856,3 +860,14 @@ body:not(.air) #title { background: #04060a; }
 body:not(.ready) #title > * { display: none; }
 body:not(.ready) #title::after { content: '読み込み中'; color: #fff8; font-size: 14px; letter-spacing: 0.3em; text-indent: 0.3em; animation: loadin 0.6s 1.2s both; }
 @keyframes loadin { from { opacity: 0; } }
+
+/* 建ったときのボーナス：建物の上に浮く札 */
+.bonus { position: fixed; left: 0; top: 0; z-index: 9; width: 0; height: 0; pointer-events: none; will-change: transform; }
+.bonus .bi { position: absolute; left: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; transform: translateX(-50%); transition: opacity 0.4s, translate 0.4s; }
+.bonus.out .bi { opacity: 0; translate: 0 -14px; }
+.bonus .bt { font-size: 23px; font-weight: 900; font-style: italic; letter-spacing: 0.04em; line-height: 1.15; color: #ffd95a; -webkit-text-stroke: 4px #6b3606; paint-order: stroke fill; filter: drop-shadow(0 2px 3px #0009); animation: bonusPop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.bonus span { padding: 2px 9px; border-radius: 10px; background: #1a1408e0; border: 1px solid #ffd95a77; color: #fff; font-size: 12.5px; font-weight: 700; white-space: nowrap; animation: bonusRow 0.3s ease-out both; }
+.bonus em { margin-left: 6px; font-style: normal; color: #9bf08a; font-variant-numeric: tabular-nums; } .bonus small { color: #ffe9a8; font-size: 11px; text-shadow: 0 1px 2px #000; }
+@keyframes bonusPop { from { opacity: 0; scale: 0.3; rotate: -8deg; } 60% { opacity: 1; } to { opacity: 1; scale: 1; rotate: -3deg; } }
+@keyframes bonusRow { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .bonus .bt, .bonus span { animation-duration: 0.01s; animation-delay: 0s !important; } }

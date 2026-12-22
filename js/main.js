@@ -284,7 +284,8 @@ function moveUnits(pt, en = view.war.pickEnemy(s, pt.x, pt.y)) {
   if (en) { if (Bt.attack(s, selU, en)) { if (!sfx.play('order_attack', { vol: 0.5, gap: 0.5, rev: 0.15 })) sfx.move(); voice.say(heroSel() ? 'hero_attack' : 'army_attack'); } else if (en.foe != null) { S.log(s, '🏹', '飛んでいる敵は、射手（弓・弩・銃）と塔しか撃てない', 'bad'); sfx.bad(); } return; }
   if (!Bt.order(s, selU, pt.x, pt.y)) { S.log(s, '🚫', 'そこへは行けない（山や水にさえぎられている）', 'bad'); sfx.bad(); return; }
   { const lead = s.units.find((q) => selU.includes(q.uid) && q.path && q.path.length), end = lead ? lead.path[lead.path.length - 1] : [pt.x, pt.y], far = Math.hypot(end[0] - pt.x, end[1] - pt.y) > 1.5;
-    view.war.flag(far ? end[0] : pt.x, far ? end[1] : pt.y, view.ox, view.oz); if (far) S.log(s, '🚧', 'そこへは届かない。行けるところまで行く', ''); }
+    view.war.flag(far ? end[0] : pt.x, far ? end[1] : pt.y, view.ox, view.oz); if (far) S.log(s, '🚧', 'そこへは届かない。行けるところまで行く', '');
+    else if (lead) { const dx = pt.x - lead.x, dy = pt.y - lead.y, p = lead.path[0]; if (Math.hypot(dx, dy) > 1 && (p[0] - lead.x) * dx + (p[1] - lead.y) * dy < 0) S.log(s, '↩️', 'まっすぐは行けないので、回り道をする', ''); } }
   sfx.move(); voice.say(heroSel() ? 'hero_move' : 'army_move', 0.7);
 }
 /** ミニマップ：地形・領土・建物・道・兵（緑）・敵（赤）・侵攻の旗・いま見ている場所 */
@@ -544,11 +545,35 @@ function disNear() {
 }
 /** 建ち上がった建物：音と土ぼこり、遺産なら花火 */
 let builtAt = 0;
+/* 建ったときのボーナス：建物の上に BONUS! の札を数秒だけ浮かべる */
+let bonusTags = [];
+function bonusAt(i, id, wait) {
+  const x = i % s.w, y = (i / s.w) | 0, d = B[id], list = S.siteBonuses(s, id, x, y).map((q) => ({ icon: q.icon, name: q.name, v: `+${Math.round(q.add * 100)}%` }));
+  if (d.tw) { const tr = Bt.towerRange(s, d, x, y); if (tr.mt) list.push({ icon: '⛰️', name: '高い所・射程', v: `+${(tr.mt * 0.8).toFixed(1)}` }); if (tr.wl) list.push({ icon: '🧱', name: '壁の上・射程', v: `+${(tr.wl * Bt.WALL_REACH).toFixed(1)}` }); }
+  if (!list.length) return;
+  setTimeout(() => {
+    if (!s || s.b[i]?.id !== id || cin.active || !$('#modal').hidden || !$('#lore').hidden || !$('#tech').hidden) return;
+    while (bonusTags.length >= 4) bonusTags.shift().el.remove();
+    const el = document.createElement('div'); el.className = 'bonus';
+    el.innerHTML = `<div class="bi"><b class="bt">BONUS!</b>${list.slice(0, 3).map((q, k) => `<span style="animation-delay:${0.18 + k * 0.12}s">${q.icon} ${q.name}<em>${q.v}</em></span>`).join('')}${list.length > 3 ? `<small>ほか ${list.length - 3}</small>` : ''}</div>`;
+    $('#hud').append(el); bonusTags.push({ el, x, y, i, id, t: performance.now(), life: 2800 + Math.min(3, list.length) * 500 }); bonusStep();
+    view.burst(x, y, 12, '#ffe08a'); sfx.play('district', { vol: 0.45, rev: 0.2, gap: 0.4 });
+  }, 350 + wait * 260);
+}
+function bonusStep() {
+  if (!bonusTags.length) return; const now = performance.now();
+  bonusTags = bonusTags.filter((q) => {
+    const a = now - q.t; if (!s || a > q.life || s.b[q.i]?.id !== q.id) { q.el.remove(); return false; }
+    const p = view.project(q.x, q.y, 1.25); q.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; q.el.style.visibility = p.z < 1 ? '' : 'hidden'; q.el.classList.toggle('out', a > q.life - 450); return true;
+  });
+}
 function builtEvents() {
   /* 順番待ちだった敷地に職人が向かい始めた：小さな土ぼこりと音で知らせる */
   if (s.begun && s.begun.length) { let n = 0; for (const i of s.begun.splice(0)) { if (i < 0) continue; view.burst(i % s.w, (i / s.w) | 0, 8, '#ffd166'); n++; } if (n) { sfx.play('ui_tick') || sfx.move(); view.sync(s); renderAll(); } }
   if (!s.built || !s.built.length) return;
+  let nth = 0;
   for (const [i, id] of s.built.splice(0)) {
+    bonusAt(i, id, nth++);
     const x = i % s.w, y = (i / s.w) | 0, d = B[id];
     view.burst(x, y, d.cat === 'wonder' ? 30 : 14);
     tell(d.shelter ? 'shelter' : d.lodge ? 'lodge' : 'built');
@@ -607,7 +632,7 @@ function warEvents() {
     else if (e.t === 'die') { sfx.fall(e.foe); if (!e.foe) voice.cry('army_die'); else if (FOE_HUMAN.has(e.type)) voice.cry('foe_die', 0.5); }
     else if (e.t === 'hunt') { sfx.fall(true); setTimeout(() => sfx.play('haul_sack', { vol: 0.5 }), 220); S.log(s, WILD[e.type].icon, `${WILD[e.type].name}をしとめた 🍖+${e.n}`, 'good'); renderTop(); }
     else if (e.t === 'blast') view.burst(Math.floor(e.x), Math.floor(e.y), 10, '#ffb060');
-    else if (e.t === 'raze') { razed = true; if (!B[e.id]?.bridge && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
+    else if (e.t === 'raze') { razed = true; addLost(e); if (!B[e.id]?.bridge && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
     else if (e.t === 'alarm') { view.popIcon(e.i, '🚨'); sfx.bad(); voice.say('army_alarm'); }
     else if (e.t === 'wave') { sfx.raid(e.boss ? 'horde' : 'start'); setTimeout(() => voice.say('army_raid'), 1500); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); }
@@ -863,11 +888,32 @@ function renderAll() {
   renderCoach();
 }
 
+/* 壊された建物の一覧：右上の通知のいちばん上に、長めに残す。同じ名前はまとめ、押すとその場所へ動く */
+const LOST_KEEP = 60, LOST_ROWS = 6; let lost = [];
+function addLost(e) {
+  const def = B[e.id]; if (!def) return;
+  lost = lost.filter((q) => q.i !== e.y * s.w + e.x); lost.push({ i: e.y * s.w + e.x, x: e.x, y: e.y, id: e.id, name: def.name, burn: e.burn, age: 0 }); renderLost();
+}
+function lostStep(dt) {   /* 時計は、遊んでいるあいだだけ進む。建て直した場所は、一覧から外す */
+  if (!lost.length) return;
+  const sec = Math.floor(lost[0].age), n = lost.length; for (const q of lost) q.age += dt;
+  lost = lost.filter((q) => q.age < LOST_KEEP && !s.b[q.i]);
+  if (lost.length !== n || Math.floor(lost[0].age) !== sec) renderLost();
+}
+function renderLost() {
+  const el = $('#lost'); el.hidden = !lost.length; if (!lost.length) { el.innerHTML = ''; return; }
+  const by = new Map(); for (const q of lost.slice().reverse()) { const k = q.id + (q.burn ? '*' : ''), g = by.get(k); if (g) g.n++; else by.set(k, { q, n: 1 }); }
+  const rows = [...by.values()], ago = (t) => (t < 5 ? 'いま' : `${Math.floor(t / 5) * 5}秒前`);
+  const html = `<div class="lh"><span>🔥 壊された建物</span><b>${lost.length}</b><button data-lostx aria-label="一覧を閉じる">✕</button></div>` + rows.slice(0, LOST_ROWS).map(({ q, n }) => `<button class="lr" data-lost="${q.i}" style="opacity:${q.age > LOST_KEEP - 10 ? 0.65 : 1}"><span class="ic">${B[q.id].icon}</span><span class="nm">${q.name}${n > 1 ? `<b> ×${n}</b>` : ''}</span><small>${q.burn ? '焼失・' : ''}${ago(q.age)}</small></button>`).join('') + (rows.length > LOST_ROWS ? `<div class="lm">ほか ${rows.length - LOST_ROWS} 種類</div>` : '');
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+}
+
 function toasts() {
   if (cin.active || !$('#lore').hidden || eraFlow === s) return;   /* 発明・時代の進化のあいだは、知らせをためておき、終わってから出す */
   for (const l of s.log) {
     if (l.n <= lastSeq) continue;
     lastSeq = l.n;
+    if (l.icon === '🔥' && /(壊された|焼け落ちた)$/.test(l.msg)) continue;   /* 壊された建物は、一覧（#lost）のほうに残す */
     /* 同じ知らせが続いたら、1枚にまとめて ×n と数える */
     const same = $('#toasts').firstElementChild;
     if (same && !same.classList.contains('out') && same.dataset.key === l.icon + l.msg && l.kind !== 'story') { same.dataset.n = +(same.dataset.n || 1) + 1; same.querySelector('.cnt')?.remove(); same.insertAdjacentHTML('beforeend', `<b class="cnt"> ×${same.dataset.n}</b>`); continue; }
@@ -1127,7 +1173,7 @@ function startGame(state) {
   S.migrate(s);
   S.recalc(s);
   Bt.init(s); Bt.events.length = 0; selU = []; selE = null;
-  lastSeq = s.seq; tool = null; sel = null; acc = 0; speed = 1; ending = false;
+  lost = []; renderLost(); lastSeq = s.seq; tool = null; sel = null; acc = 0; speed = 1; ending = false;
   view.setState(s);
   view.setGhost(null); view.showSites([]); view.setHover(null); view.setShip(S.shipFrac(s));
   $('#title').hidden = true; $('#hud').hidden = false;
@@ -1293,7 +1339,7 @@ function onHover(x, y, px, py) {
     if (c.ok && d.tw) { const tr = Bt.towerRange(s, d, x, y); T(`🎯${tr.r.toFixed(1)}`, 'ここに置いたときの射程（マス）'); if (tr.mt) T(`⛰️+${(tr.mt * 0.8).toFixed(1)}`, 'となりの山の高さで射程が伸びる'); if (tr.fo) T(`🌲-${(tr.fo * 0.3).toFixed(1)}`, 'まわりの森にさえぎられて射程が縮む'); if (tr.wl) T(`🧱+${(tr.wl * Bt.WALL_REACH).toFixed(1)}`, 'となりの壁の上から撃てるので射程が伸びる'); }
     else if (c.ok) { if (Math.abs(c.m - 1) > 0.001) T(`×${c.m.toFixed(2)}`, 'この場所での効率。地形・となりの建物・道などを掛け合わせた倍率で、産出や住める人数に掛かる'); if (au.some((q) => q.d > 0)) T(`▲${au.filter((q) => q.d > 0).length}`, 'ここに置くと、まわりの建物（緑の輪）の効率が上がる。数字はその軒数'); if (au.some((q) => q.d < 0)) T(`▼${au.filter((q) => q.d < 0).length}`, 'ここに置くと、まわりの建物（赤い輪）の効率が下がる。数字はその軒数'); }
     else txt = whyText(c, tool);
-    if (d.claim && (c.ok || c.why === 'cost')) { const e = network(s, [x, y]).edges.find((q) => q.to[0] === x && q.to[1] === y); if (e) { view.showNewRoad(e.pts); T('🛣️', 'ここに建てると、点線のように道が自動で通る。道の近くでは味方が 1.6 倍速く歩ける'); } }
+    if (d.claim && (c.ok || c.why === 'cost')) { const e = network(s, [x, y]).edges.find((q) => q.to[0] === x && q.to[1] === y); if (e) { view.showNewRoad(e.pts); T('🛣️', 'ここに建てると、点線のように道が自動で通る。道の近くでは味方が 1.2 倍速く歩ける'); } }
     if (c.ok && d.claim) { let land = 0, fert = 0; const ore = {}; for (let yy = y - d.claim; yy <= y + d.claim; yy++) for (let xx = x - d.claim; xx <= x + d.claim; xx++) { if (xx < 0 || yy < 0 || xx >= s.w || yy >= s.h || Math.hypot(xx - x, yy - y) > d.claim + 0.01 || S.inTerr(s, xx, yy)) continue; land++; const ft = s.feat[yy * s.w + xx]; if (ft === FEAT.FERTILE) fert++; else if (VEIN[ft]) ore[ft] = (ore[ft] || 0) + 1; } T(`🚩+${land}`, '新しく領土になるマスの数'); if (fert) T(`🌼${fert}`, '広がる領土にある、肥えた土地の数（畑・採集場 +20%）'); for (const f in ore) T(`${VEIN[f].icon}${ore[f]}`, `${VEIN[f].name}が領土に入る。${VEIN[f].tip}`); T('⚠️', '敵は開拓地と外の建物を先に襲う。壊されると、その先の領土と建物が止まる'); }
     if (c.ok || c.why === 'cost') { const si = S.siteInfo(s, d, x, y); if (si.vein) T(`${VEIN[si.vein].icon}+20%`, si.iron ? '鉄の山のとなり。資材 +20%、さらに鉄がとれる：中世の兵舎・城・塔が元の値段になり、鉄の武器の攻撃 +20%' : `${VEIN[si.vein].name}のとなり。産出 +20%${si.dig ? '、さらに金も掘る' : ''}`); }
     if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) T(`🔥${fr}`, '火事の危うさ。となり合う建物の数で、多いほど火が燃え移りやすい'); else if (!d.well && !d.bridge && !d.wall && !d.tw && Bt.watered(s, x, y)) T('💧', '井戸のそば。火が燃え移らず、疫病もうつらない'); }
@@ -1335,7 +1381,9 @@ function onHover(x, y, px, py) {
   cv.addEventListener('pointerdown', (e) => {
     fingers.add(e.pointerId);
     if (fingers.size > 1) { down = null; box.hidden = true; return; }
-    down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, m: e.pointerType === 'mouse' }; if (down.m && e.button === 0) cv.setPointerCapture?.(e.pointerId);
+    down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, m: e.pointerType === 'mouse' };
+    /* 右の命令は、押した瞬間の場所で決める（右ボタンを引くとカメラが回り、離した時には別の地面を指してしまう） */
+    if (s && e.button === 2 && !tool && selU.length) { down.pt = view.pickPoint(e.clientX, e.clientY); down.en = enemyAt(e, down.pt); } if (down.m && e.button === 0) cv.setPointerCapture?.(e.pointerId);
   });
   cv.addEventListener('pointermove', (e) => {
     /* 左ボタンを押したまま引くと、囲んだ兵をまとめて選ぶ */
@@ -1351,7 +1399,7 @@ function onHover(x, y, px, py) {
   cv.addEventListener('pointerup', (e) => {
     lift(e);
     if (!s || !down || s.over) { down = null; box.hidden = true; return; }
-    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), b = down.b, quick = performance.now() - down.t < 400;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), b = down.b, quick = performance.now() - down.t < 400, aim = down;
     if (!box.hidden && Math.max(Math.abs(e.clientX - down.x), Math.abs(e.clientY - down.y)) <= BOX_AT) box.hidden = true;   /* 引いて戻した：クリック扱い */
     if (!box.hidden) {
       box.hidden = true;
@@ -1369,7 +1417,7 @@ function onHover(x, y, px, py) {
     if (moved > (!mouse ? 10 : b === 2 && selU.length && !tool ? (quick ? 30 : 10) : b === 0 && tool ? (quick ? 40 : 20) : BOX_AT)) return;
     const pt = view.pickPoint(e.clientX, e.clientY);
     if (b === 2) {
-      if (!tool && selU.length && pt) return moveUnits(pt, enemyAt(e, pt));
+      if (!tool && selU.length && (aim.pt || pt)) return moveUnits(aim.pt || pt, aim.pt ? aim.en : enemyAt(e, pt));
       if (tool) setTool(tool); sel = null; if (selU.length || selE) { selU = []; selE = null; renderArmy(); } renderInfo(); return;
     }
     if (b !== 0) return;
@@ -1470,6 +1518,8 @@ document.addEventListener('click', (e) => {
   if (d.opt) { if (S.choose(s, +d.opt)) { sfx.click(); view.sync(s); renderAll(); if (eraFlow === s && s.pend[0]?.type !== 'gov') { $('#modal').hidden = true; eraParty(); } toasts(); showPending(); save(); } else sfx.bad(); return; }
   if (d.end) return toTitle();
   if (t.id === 'btnMenu') return showMenu();
+  if ('lostx' in t.dataset) { lost = []; renderLost(); return sfx.click(); }
+  if (t.dataset.lost) { const i = +t.dataset.lost; view.focus(i % s.w + 0.5, ((i / s.w) | 0) + 0.5); view.popIcon(i, '🔥'); return sfx.click(); }
   if (t.id === 'heroArrow' || t.id === 'armyArrow') { const u = t.id === 'heroArrow' ? s.units.find((q) => q.type === 'hero') : s.units.find((q) => q.uid == t.dataset.uid); if (u) view.focus(u.x, u.y); return sfx.click(); }
   if (t.id === 'raidArrow') { const f = s.foes.find((q) => S.inTerr(s, Math.floor(q.x), Math.floor(q.y))) || s.foes.reduce((a, q) => (!a || Math.hypot(q.x - s.cx, q.y - s.cy) < Math.hypot(a.x - s.cx, a.y - s.cy) ? q : a), null); if (f) view.focus(f.x, f.y); return sfx.click(); }   /* 出ている敵へ。出る前の砦は映さない */
   if (t.id === 'raid') { const f = s.foes.find((q) => S.inTerr(s, Math.floor(q.x), Math.floor(q.y))) || s.foes.reduce((a, q) => (!a || Math.hypot(q.x - s.cx, q.y - s.cy) < Math.hypot(a.x - s.cx, a.y - s.cy) ? q : a), null); if (f) view.focus(f.x, f.y); return sfx.click(); }
@@ -1704,7 +1754,7 @@ function frame(now) {
       disEvents(); if (fxTick !== s.tick) { fxTick = s.tick; districtFx(); canalFx(); }
       builtEvents();
       foundEvents();
-      warEvents();
+      warEvents(); lostStep(dt);
       labDone();
       if (!n && (s.foes.length || selU.length)) { renderRaid(); if (performance.now() % 300 < 20) renderArmy(); } else if (!n && selE && performance.now() % 300 < 20) renderArmy();
       if (n || s.over) {   /* 勝ち負けは、ティックの合間（戦いの処理）で決まることもある */
@@ -1743,7 +1793,7 @@ function frame(now) {
     }
   }
   view.update(dt, s && !s.over && $('#modal').hidden ? speed : 0.3);
-  raidArrow(); unitArrows();
+  raidArrow(); unitArrows(); bonusStep();
   drawMini(performance.now());
   drawHeat(performance.now());
   if (s && s.raid?.live && !s.over && speed > 0 && $('#modal').hidden) {
@@ -1804,6 +1854,7 @@ function frame(now) {
     /* 災害は空模様も変える：竜巻・洪水は嵐、吹雪は雪、干ばつの間は降らない。竜巻と吹雪は空が暗くなる */
     const dk = new Set((s.dis || []).map((d) => d.k));
     view.gloomTo = dk.has('tornado') ? 0.45 : dk.has('blizzard') ? 0.35 : dk.has('flood') ? 0.25 : 0;
+    view.blizzard = dk.has('blizzard') || cr === 0;
     view.setWeather(dk.has('blizzard') ? 'snow' : dk.has('tornado') || dk.has('flood') ? 'rain' : dk.has('drought') ? null : cr === 0 ? 'snow' : cr === 6 ? 'rain' : view.winter ? 'snow' : view.autoWeather);
     s.rainy = view.weather === 'rain' && view.wetK > 0.5;
     if (S.season(s) !== lastSeason) { if (lastSeason >= 0) { S.log(s, SEASONS[S.season(s)].icon, SEASONS[S.season(s)].name); sfx.season?.(S.season(s)); } lastSeason = S.season(s); if (lastSeason === 3) tell('winter'); else if (lastSeason === 0 && s.tick > 100) tell('spring'); }

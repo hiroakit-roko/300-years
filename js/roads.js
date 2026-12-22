@@ -4,7 +4,7 @@
 import { BUILDINGS as B, TERRAIN as T } from './data.js';
 
 /** near 味方が速く歩ける、道からの距離（マス） / speed そのときの速さ / reach 建物に荷が届く距離 / home 集落のまわりで荷が届く距離 */
-export const ROAD = { near: 1.5, speed: 1.6, reach: 2, home: 3.6 };
+export const ROAD = { near: 1.5, speed: 1.2, reach: 2, home: 3.6 };
 const NETS = new WeakMap();
 const h2 = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
 /** なだらかな濃淡（0〜1）。まっすぐ行けるところでも、道が少し寄り道する */

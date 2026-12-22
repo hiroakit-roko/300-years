@@ -6,7 +6,7 @@ import { HI, crafted, flameify } from './detail.js';
 
 const {sin, cos, PI} = Math, sides = [-1,1];
 const oak = 0x623821, cedar = 0xa36135, pine = 0xe2ac69, rope = 0x96502a;
-const snow = 0xf6fcff, ice = 0xb7d5eb, straw = 0xe4a840, lapis = 0x2863a1;
+const snow = 0xd3deea, ice = 0xb7d5eb, straw = 0xe4a840, lapis = 0x2863a1;
 const cache = new Map(), fields = new Map();
 // The farm has its own snow line. Leave the dark furrow bottoms exposed
 // even when render.js applies its general snow treatment to other buildings.

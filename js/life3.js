@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, shade } from './fine.js';
+import { hide, cowSpots } from './kit.js';
 import { dress, tyre, cartWheel, strakes } from './livery.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
@@ -183,7 +184,8 @@ function team(part0,ox,v) {
   const b=part('back',0,94,94), h=part('head',0,0,45,'back');
   const tail=part('tail',0,14,-65,'back');
   if(ox) {
-    b.barrel((k,i)=>(k===1&&i>=4)||(k===3&&i<3)||(k===2&&i===1)?patch:c,0,0,6,
+    if(HI) hide(b,0,0,[[-79,23,29,2],[-52,40,42,1],[-21,41,42,-3],[18,42,45,-4],[49,40,41],[71,23,29]],cowSpots(c,patch));
+    else b.barrel((k,i)=>(k===1&&i>=4)||(k===3&&i<3)||(k===2&&i===1)?patch:c,0,0,6,
       [[-79,23,29,2],[-52,40,42,1],[-21,41,42,-3],[18,42,45,-4],[49,40,41],[71,23,29]]);
     h.profile(c,0,0,6,[[-19,22,21],[16,30,27,14],[26,18,21,30]],false);
     h.barrel([patch,c,c,0xd89380],0,16,6,[[19,16,18],[40,26,28],[61,20,24,-4],[77,18,17,-13],[89,15,11,-14]],'end');
@@ -196,7 +198,8 @@ function team(part0,ox,v) {
     tail.profile([ink,ink,c],0,0,4,[[-86,0,0,-24],[-74,9,9,-23],[-57,4,5,-19],[4,5]]);
     b.beam(wood,[-50,37,39],[50,37,39],9,9,5);
   } else {
-    b.barrel(c,0,0,6,[[-72,10,16,5],[-55,31,32,4],[-20,31,32],[12,32,36,-4],[45,32,34],[66,17,23,6]]);
+    if(HI) hide(b,0,0,[[-66,20,25,5],[-55,31,32,4],[-20,31,32],[12,32,36,-4],[45,32,34],[66,17,23,6]],(a,z,i,k)=>shade(c,(.97+.04*Math.sin(i*1.3+.8*Math.sin(k*.7)))*(1+.08*Math.cos(a))));
+    else b.barrel(c,0,0,6,[[-72,10,16,5],[-55,31,32,4],[-20,31,32],[12,32,36,-4],[45,32,34],[66,17,23,6]]);
     h.profile(c,0,0,6,[[-16,23,24],[18,25,27,7],[47,15,19,28]],false);
     h.profile(ink,0,-20,5,[[9,11,13],[39,10,13,18],[55,8,14,42]]);
     h.barrel([c,c,c,leather,ink],0,40,6,[[14,12,13],[32,19,21],[48,16,18,-5],
