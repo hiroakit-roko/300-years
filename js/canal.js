@@ -17,7 +17,7 @@ const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
 const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
 const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
 const blades = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85, side:THREE.DoubleSide});
-const water = new THREE.MeshBasicMaterial({vertexColors:true, toneMapped:false});
+const water = HI ? crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.22})) : new THREE.MeshBasicMaterial({vertexColors:true, toneMapped:false});
 
 function rect(x,y,z,w,d) {
   return [[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2]];
@@ -151,7 +151,23 @@ function waterSurface() {
   g.morphAttributes.position = targets.map(a => new THREE.Float32BufferAttribute(a,3));
   return g;
 }
-const surface = waterSurface();
+/* さざ波の立つ水面。二通りの波へ、色と高さをゆっくり行き来させる */
+function ripples() {
+  const p = new Part(), N = 26, R = 435, mix = (a,b,t) => [16,8,0].reduce((v,s) => v | (Math.round(((a>>s)&255)*(1-t)+((b>>s)&255)*t)<<s),0);
+  const wave = (x,z,o) => { x/=R; z/=R; return .42*sin(9*x+5*z+o+1.6*sin(4*z+o))+.33*sin(-6*x+11*z+2.1*o)+.25*sin(17*x+3*z-o*1.3+sin(7*z)); };
+  const hue = (x,z,o) => { const w=wave(x,z,o), e=1-Math.min(1,(R-Math.max(Math.abs(x),Math.abs(z)))/90); let c=mix(0x1a6f9c,0x3f9fc4,.5+.5*w); c=mix(c,0x6fae9c,.45*e*e); return w>.62 ? mix(c,0xc9eef6,(w-.62)*1.9) : c; };
+  const paint = (q,o) => { for (let i=0; i<N; i++) for (let j=0; j<N; j++) {
+    const at = (u,v) => { const x=-R+2*R*u/N, z=-R+2*R*v/N, e=Math.min(1,(R-Math.max(Math.abs(x),Math.abs(z)))/60); return [x,54+3.4*e*wave(x,z,o),z]; };
+    q.face(0,[at(i,j+1),at(i+1,j+1),at(i+1,j),at(i,j)]);
+  }
+  for (let i=0; i<q.positions.length; i+=3) q.color.setHex(hue(q.positions[i],q.positions[i+2],o)).toArray(q.colors,i); };
+  paint(p,0); p.kinds = [[0,p.positions.length/3,26]];
+  const T = [1.9,4.1].map(o => { const q = new Part(); paint(q,o); return q; }), g = p.geometry();
+  g.morphAttributes.position = T.map(q => new THREE.Float32BufferAttribute(q.positions,3));
+  g.morphAttributes.color = T.map(q => new THREE.Float32BufferAttribute(q.colors,3));
+  return g;
+}
+const surface = HI ? ripples() : waterSurface();
 
 function bed(p,key) {
   const earth = key==='canal_earth';

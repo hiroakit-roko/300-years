@@ -2,7 +2,7 @@
 import * as Arms from './arms.js';
 import { dart, missile, tracer } from './relics.js';
 import * as THREE from 'three';
-import { HI, organic, crease, detail, crafted, flameify, roundRings } from './detail.js';
+import { HI, organic, crease, detail, crafted, flameify, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
 import { cavalry } from './cavalry.js';
@@ -75,6 +75,7 @@ class Part {
 
   // Y sections [height, half width, half depth, forward shift, lateral shift].
   profile(c,x,z,n,sections,caps=true) {
+    if(!this.hard) [c,n,sections]=roundSec(c,n,sections);
     this.loft(c,sections.map(([y,w,d=w,dz=0,dx=0])=>w===0 ? [[x+dx,y,z+dz]] :
       Array.from({length:n},(_,i)=>{
         const a=tau*(i+.5)/n;

@@ -121,6 +121,13 @@ export function flameify(mesh, k = 1.35, gain = 0.5) {
 }
 
 /** 少ない角で作った輪を、丸い輪に細かくする（円に近いものだけ）。戻り値 null ならそのまま */
+/** 5〜8 角の手足や胴を 12 角にする（n=4 の大きな箱はそのまま）。[色, 角数, 断面] を返す。断面は [y, 半幅, 半奥行, …] */
+export function roundSec(c, n, sec, m = 12) {
+  if (!HI || n < 4 || n >= m || (n === 4 && Math.max(...sec.map((s) => s[1])) > 13)) return [c, n, sec];
+  const q = [0.86, 0.96, 0.97, 0.97, 0.95, 0.96, 0.97, 0.98][n - 4];
+  return [typeof c === 'function' ? (k, i) => c(k, Math.floor(i * n / m)) : c, m, sec.map(([y, w, d = w, ...r]) => [y, w * q, d * q, ...r])];
+}
+
 export function roundRings(rings, m = 4) {
   if (!HI) return null; const n = rings[0].length; if (n < 5 || n > 20) return null;
   for (const r of rings) { if (r.length === 1) continue; if (r.length !== n) return null; const c = [0, 1, 2].map((k) => r.reduce((a, p) => a + p[k], 0) / n), d = r.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2])), a = Math.max(...d), b = Math.min(...d); if (a - b > a * 0.07) return null; const e = r.map((p, i) => { const q = r[(i + 1) % n]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }); if (Math.max(...e) - Math.min(...e) > Math.max(...e) * 0.12) return null; }

@@ -1,7 +1,8 @@
 // Workers at a stopped workplace. As in porter.js, +Z faces out of the door
 // and 1000 model units make one tile.
 import * as THREE from 'three';
-import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
+import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figShoe, figCoat, figCuff, shifted } from './figure.js';
 
 export const IDLE_KINDS = ['sit', 'lean', 'squat'];
@@ -55,6 +56,7 @@ class Figure {
 
   // [height, half width, half depth, forward shift, lateral shift]
   profile(c,n,sections,caps=true) {
+    if(!this.hard) [c,n,sections]=roundSec(c,n,sections);
     this.loft(c,sections.map(([y,w,d=w,z=0,x=0])=>Array.from({length:n},(_,i)=>{
       const a=2*PI*(i+.5)/n;
       return [x+w*sin(a),y,z+d*cos(a)];
@@ -184,7 +186,19 @@ function clothes(p,era,skin,pants) {
 }
 
 function seat(p,era) {
-  if(era<2) {
+  if(HI && era<2) {   // 切り株：うねる樹皮、広がる根元、年輪
+    const n=30, c=(k,i)=>[oak,0x74402c,wood,0x552f22][(i*7+k*2)%4], row=(y,r,q)=>Array.from({length:n},(_,i)=>{ const a=2*PI*i/n, w=r*(1+q*(.05*sin(a*5+1)+.035*sin(a*11)))+(i%2?.9:-.6); return [w*sin(a),y,-12+w*.93*cos(a)]; });
+    p.hard=true; p.loft(c,[row(0,31,2.4),row(4,27,1.6),row(14,24.5,1),row(26,24,1),row(35.4,24.4,1)],false);
+    const top=(r,y)=>Array.from({length:n},(_,i)=>{ const a=2*PI*i/n, w=r*(1+.05*sin(a*5+1)+.02*sin(a*3)); return [w*sin(a),y,-12+w*.93*cos(a)]; });
+    p.loft((k)=>[oak,honey,0xb97b40,honey,0xc58849,honey,0xb97b40,honey,0xa86c38][k],[top(24.4,35.4),top(22.6,37),top(19.2,37),top(18.4,37),top(13.6,37),top(12.8,37),top(8,37),top(7.2,37),top(2.6,37),top(.4,37)],false); p.hard=false;
+  } else if(HI && era<5) {   // 板を打った木箱
+    p.hard=true; const slab=(c,x,y,z,w,h,d)=>bevelBox(p,c,x,y,z,w,h,d), pl=[wood,0xb4673a,0x985230,0xae6236];
+    slab(oak,0,18,-12,45,33,39);
+    for(const s of sides) { for(let i=0;i<4;i++) { slab(pl[(i+(s>0?1:0))%4],0,5.4+i*8.6,-12+s*20.6,50,7.8,2.6); slab(pl[(i+2)%4],s*23.8,5.4+i*8.6,-12,2.6,7.8,40); }
+      for(const e of sides) { slab(honey,e*23.6,18,-12+s*22.6,5.6,35,2.4); slab(honey,s*25.8,18,-12+e*19.4,2.4,35,5.6); for(const y of [6,30]) slab(iron,e*23.6,y,-12+s*24,1.6,1.6,1); } }
+    for(let i=0;i<5;i++) slab([honey,0xcb8b4c,0xdfa762,0xc98848,honey][i],-21+i*10.5,36.2,-12,9.9,3,46);
+    p.hard=false;
+  } else if(era<2) {
     p.profile((k,i)=>k===2?honey:i%2?oak:wood,8,
       [[0,30,27,-12],[6,26,24,-12],[35,25,23,-12],[37,24,22,-12]],'end');
   } else if(era<5) {
@@ -242,7 +256,7 @@ function build(kind,era) {
 
   p.joint('body','root',0,hip,back);
   clothes(p,era,skin,pants);
-  if(era && era<7) figCoat(p,shirts[era],{sit:true,seed:era,open:era>=3,hem:-10.6,w:24,d:19});
+  if(era && era<7) figCoat(p,shirts[era],{sit:true,seed:era,open:era>=3,hem:-10.6,w:23.4,d:18.4});
   p.joint('head','body',0,56,lean?3:6);
   head(p,era,skin,hairs[v]);
 
@@ -255,15 +269,15 @@ function build(kind,era) {
     for(const s of sides) {
       // Stack the elbows in depth so both diagonals read from above.
       const y=s<0?16:21, z=s<0?18:25;
-      p.profile(sleeve,5,[[y-3,8,9,z,s*23],[43,11,12,3,s*25],[51,7,8,0,s*22]]);
+      p.profile(sleeve,5,[[y-3,8,9,z,s*23],[43,11,12,3,s*25],...(HI?[[50,9,10,1,s*22],[55,4.5,6,0,s*18]]:[[51,7,8,0,s*22]])]);
       forearm([s*23,y,z],[-s*19,s<0?26:38,s<0?17:22]);
     }
   } else {
     // Fixed elbow pivots. The upper arms follow the breathing shoulders.
     p.joint('armL','root',...(sit?[-23,55,29]:[-37,39,6]));
-    p.profile(sleeve,5,[[-4,8],[30,11],[35,7]]);
+    p.profile(sleeve,5,HI?[[-6,6.4],[-3,8],[29,11],[36,8],[40,3.5]]:[[-4,8],[30,11],[35,7]]);
     p.joint('armR','root',...(sit?[21,55,29]:[40,36,31]));
-    p.profile(sleeve,5,[[-4,8],[30,11],[35,7]]);
+    p.profile(sleeve,5,HI?[[-6,6.4],[-3,8],[29,11],[36,8],[40,3.5]]:[[-4,8],[30,11],[35,7]]);
     p.joint('rest');
     if(sit) {
       forearm([-23,55,29],[-8,35,52]);

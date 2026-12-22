@@ -1,6 +1,6 @@
 // The scientist, in life2's local coordinates. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
-import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { figCoat, figShoe, figCuff, shifted } from './figure.js';
 import { bevelBox } from './fine.js';
 import { headTriangles } from './cast.js';
@@ -81,6 +81,7 @@ class Part {
 
   // Y sections [height, half width, half depth, forward shift, lateral shift].
   profile(c,x,z,n,sections,caps=true) {
+    if(!this.hard) [c,n,sections]=roundSec(c,n,sections);
     this.loft(c,sections.map(([y,w,d=w,dz=0,dx=0])=>w===0 ? [[x+dx,y,z+dz]] :
       Array.from({length:n},(_,i)=>{
         const a=tau*(i+.5)/n;
@@ -250,7 +251,11 @@ function fieldKit(p,era,bent) {
     p.box(oak,8,18,-34,6,19,4);
     p.box(gold,8,14,-37,8,6,2);
   } else if(era===1) {
-    p.profile([oak,0xb67943],0,0,7,[[36,31,20],[47,35,23],[55,15,14]],false);
+    p.profile(HI ? [oak,0xa66b39,0xb67943]:[oak,0xb67943],0,0,7,HI ? [[35,38,22],[44,40.5,24.5],[52.5,33,20.5],[57.5,14,13]]:[[36,31,20],[47,35,23],[55,15,14]],false);
+    if(HI) for(let j=0;j<3;j++) for(let i=0;i<38;i++) {   // 毛皮の毛束。肩から裾へ三段
+      const a=tau*(i+j*.5)/38, h=.5+.5*sin(i*12.9+j*7), W=[37.5,39.5,33.5][j], D=[22,24.3,21][j], y=[36.5,45,52.6][j];
+      p.beam([oak,0x9a6233,0xc48a50,0xa9703c][(i*3+j)%4],[W*sin(a),y,D*cos(a)],[(W+2.2+h)*sin(a+.05),y-7-3*h,(D+2.2+h)*cos(a+.05)],2.1,0,3,false);
+    }
     for(let i=-2;i<=2;i++) {
       p.beam(i%2?honey:wood,[i*10,44,17-2*Math.abs(i)],[i*12,30+4*(i%2),19-3*Math.abs(i)],7,0,4,false);
     }
@@ -264,8 +269,9 @@ function fieldKit(p,era,bent) {
       p.face(i%2?accent:0x215257,a[i],a[i+1],b[i+1],b[i]);
       p.face(accent,b[i],b[i+1],a[i+1],a[i]);
     }
-    p.profile(accent,0,0,7,[[35,34,21],[47,32,22],[55,14,13]],false);
-    p.diamond(gold,-9,42,20,10,14);
+    p.profile(accent,0,0,7,HI ? [[33,38.5,23],[43,39.5,24.5],[52,33,20.5],[57.5,14,13]]:[[35,34,21],[47,32,22],[55,14,13]],false);
+    if(HI) for(let i=0;i<26;i++) { const a=tau*i/26, w=1+.03*sin(i*2.6); p.beam(i%2 ? 0x1d5c60:0x3fa39a,[39.6*w*sin(a),42,24.6*w*cos(a)],[33.4*sin(a),52,20.8*cos(a)],1.1,.5,4,false); }   // ひだ
+    p.diamond(gold,-9,42,HI ? 26:20,10,14);
     p.patch(oak,12,-3,21,10,10);
   } else if(era===3) {
     p.profile(accent,0,0,6,[[9,24,18],[16,23,17]],false);

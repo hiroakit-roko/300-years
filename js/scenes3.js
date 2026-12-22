@@ -1,7 +1,7 @@
 // Seasonal work and play, fire crews, spectators and memorial visits.
 // As in scenes2.js, +Z faces the action and 1000 model units span a tile.
 import * as THREE from 'three';
-import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameify } from './detail.js';
+import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameify, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { pool } from './refine.js';
 import * as Sea from './season.js';
@@ -63,6 +63,7 @@ class Part {
 
   // Y sections [height, half width, half depth, forward shift, lateral shift].
   profile(c,x,z,n,sections,caps=true) {
+    if(!this.hard) [c,n,sections]=roundSec(c,n,sections);
     this.loft(c,sections.map(([y,w,d=w,dz=0,dx=0])=>w===0 ? [[x+dx,y,z+dz]] :
       ring(x+dx,y,z+dz,w,d,n)),caps);
   }

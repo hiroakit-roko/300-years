@@ -1,6 +1,6 @@
 // Travelling work crews and festival processions. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
-import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { garlandRing } from './season.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
@@ -61,12 +61,14 @@ class Part {
 
   // Y sections [height, half width, half depth, forward shift, lateral shift].
   profile(c,x,z,n,sections,caps=true) {
+    if(!this.hard) [c,n,sections]=roundSec(c,n,sections);
     this.loft(c,sections.map(([y,w,d=w,dz=0,dx=0])=>w===0 ? [[x+dx,y,z+dz]] :
       ring(x+dx,y,z+dz,w,d,n)),caps);
   }
 
   // Z sections [depth, half width, half height, rise].
   barrel(c,x,y,n,sections,caps=true) {
+    if(!this.hard) [c,n,sections]=roundSec(c,n,sections,16);
     this.loft(c,sections.map(([z,w,h=w,dy=0])=>w===0 ? [[x,y+dy,z]] :
       bore(x,y+dy,z,1,n).map(([u,v])=>[x+(u-x)*w,y+dy+(v-y-dy)*h,z])),caps);
   }
@@ -270,6 +272,10 @@ function limb(upper,lower,end,length,px,py,pz) {
 
 // Landmarks, boot sections and sleeve taper from the scenes3 crowd.
 // Work in pelvis space for hand-held props, in ground space for shared loads.
+// Rubber gaiter over a robot's joint, three ribs high.
+function bellows(p,y,w,d) {
+  for(let i=0;i<3;i++) p.profile(i%2 ? iron:ink,0,0,8,[[y-5+i*3.4,w+.4,d+.4],[y-3.3+i*3.4,w+1.9,d+1.9],[y-1.6+i*3.4,w+.4,d+.4]],false);
+}
 function person(r,name,x,z,shirt,skin,hair,options={}) {
   const {child=false,scale=child ? .74:.95,covered=false,wild=false,robot=false,
     trim=gold,pants=navy,boots=leather,sleeve=shirt,cuff=sleeve,gloves=skin,hem=-13}=options;
@@ -293,16 +299,16 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
     const thigh=r.joint(base,'hip',s*10,hip), shin=r.joint(base,'knee');
     const foot=r.joint(base,'boot',s*13,10,-s*7);
     r.dress(thigh,p=>p.profile(pants,0,0,5,[[-length-4,7,8],[4,10,10]],false));
-    r.dress(shin,p=>{ p.profile(pants,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(!robot) figCuff(p,pants,-length-1,8,1.1); });
-    r.dress(foot,p=>{ p.profile(boots,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); if(!robot) figShoe(p,boots); });
+    r.dress(shin,p=>{ p.profile(pants,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(robot) { if(HI) bellows(p,2,7.6,8.4); } else if(!wild) figCuff(p,pants,-length-1,7.6,1.1); });
+    r.dress(foot,p=>{ p.profile(boots,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); if(!robot) figShoe(p,boots); else if(HI) { p.box(ink,0,-9,3.6,16,2.6,26); p.box(teal,0,-5,15,9,3.4,4); } });
     solve.push(limb(thigh,shin,foot,length,s*.16,.18,1));
     thighs.push(thigh);
     feet.push(foot);
 
     const upper=r.joint(body,'shoulder',25*s,46), lower=r.joint(body,'elbow');
     const hand=r.joint(body,'hand',s*31,-10,12);
-    r.dress(upper,p=>p.profile(sleeve,0,0,5,[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
-    r.dress(lower,p=>{ p.profile([cuff,sleeve],0,0,4,[[-31,6],[-21,9],[3,9]],'end'); if(!robot) figCuff(p,cuff,-31,6.4); });
+    r.dress(upper,p=>p.profile(sleeve,0,0,5,HI ? [[-36,7],[-10,10],[5,8.6,9,0,-s*2],[10,5,6,0,-s*4]]:[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
+    r.dress(lower,p=>{ p.profile([cuff,sleeve],0,0,4,[[-31,6],[-21,9],[3,9]],'end'); if(robot) { if(HI) bellows(p,2,7,7); } else if(!wild) figCuff(p,cuff,-31,6); });
     r.dress(hand,p=>figHand(p,gloves,s) || p.profile(gloves,0,0,4,[[-7,5],[-1,8,9],[6,6,6]]));
     solve.push(limb(upper,lower,hand,33,s*.78,-1,-.68));
     hands.push(hand);
@@ -735,6 +741,13 @@ function builder(r,era) {
       p.barrel([iron,teal],0,32,6,[[9,20,16],[20,17,13],[22,12,10]],'end');
       p.patch(mint,0,33,22.3,16,4);
       p.box(iron,0,27,-19,27,35,13);
+      if(HI) {
+        for(let i=0;i<5;i++) p.box(ink,0,16+i*5,-26,19,2,2);          // 背中の放熱口
+        for(const s of sides) { p.box(silver,s*10,46,-20,5,5,9); p.beam(ink,[s*11,18,-20],[s*17,9,-9],1.7,1.7,8); }
+        for(let i=0;i<8;i++) { const a=(i+.5)*tau/8; p.box(silver,15.6*sin(a),32+12.6*cos(a),20.4,2.2,2.2,1.6); }   // 胸の丸ふたの留めねじ
+        for(const s of sides) p.box(s<0?gold:mint,s*17,13,14,5,3,2);
+        for(let i=0;i<3;i++) p.box(ink,-6+i*6,2,17.6,3.4,5,1.6);
+      }
     }
   });
   r.dress(a.head,p=>{
@@ -753,7 +766,12 @@ function builder(r,era) {
       p.barrel(teal,0,10,6,[[14,20,10],[23,17,8]],'end');
       p.patch(ink,0,10,23.2,26,9);
       p.patch(mint,-3,11,23.5,15,4);
-      for(const s of sides) p.beam(teal,[s*19,10,0],[s*24,10,0],8,7,5,'end');
+      for(const s of sides) p.beam(teal,[s*19,10,0],[s*24,10,0],8,7,HI?14:5,'end');
+      if(HI) {
+        for(const s of sides) { p.beam(ink,[s*24,10,0],[s*25,10,0],4.6,4.6,12); p.box(silver,s*8,1,19.5,2.4,2.4,1.6); }
+        p.beam(iron,[13,22,-6],[15,37,-8],1.3,.9,8); p.box(red,15.2,38.5,-8.2,3.6,3.6,3.6);
+        p.box(silver,0,25.6,-1,3,1.6,27); for(let i=0;i<4;i++) p.box(ink,-6+i*4,-1.5,16.4,2,3.4,1.6);   // 頭の継ぎ目と声の口
+      }
     }
   });
 
@@ -782,6 +800,13 @@ function woodwork(r,a,era) {
       p.box(wood,0,0,88,27.4,15.4,5);
     } else {
       for(const [x,y,c] of [[-10,-6,oak],[10,-6,wood],[0,10,0x865031]]) {
+        if(HI) {   // 樹皮のうね、年輪の見える切り口
+          p.hard=true; const n=22, at=(z,r)=>bore(x,y,z,r,n).map(([u,v,w],i)=>{ const q=1+(r>10?.035*sin(i*2.4+z*.05)+.03*(i%2):0); return [x+(u-x)*q,y+(v-y)*q,w]; });
+          p.loft((k,i)=>[c,0x6b3a24,c,0x7d4a2e][(i+k)%4],[-81,-50,-18,14,48,81].map(z=>at(z,11)),false);
+          const end=z=>[[11,0],[10,.6],[7.4,.6],[6.8,.6],[4.4,.6],[3.8,.6],[.3,.6]].map(([r,o])=>at(z+Math.sign(z)*o,Math.min(r,9.9)));
+          const tone=[oak,honey,0xb5783f,0xe0ab68,0xb5783f,honey]; p.loft(tone,end(81),false); p.loft(k=>tone[5-k],end(-81).reverse(),false);
+          p.hard=false; continue;
+        }
         const ring=z=>bore(x,y,z,11,5);
         p.loft(c,[ring(-81),ring(81)],false);
         for(const s of sides) {
@@ -844,8 +869,14 @@ function woodwork(r,a,era) {
 function masonry(r,a) {
   const tray=r.joint(a.base,'cargo'), trowel=r.joint(a.base,'trowel');
   r.dress(tray,p=>{
-    p.loft([wood,bone],[rect(0,0,0,53,33),rect(0,18,0,74,46),rect(0,24,0,75,47)]);
-    for(const s of sides) p.box(s<0?red:0xb44828,s*16,30,0,29,13,35);
+    p.hard=HI; p.loft([wood,bone],[rect(0,0,0,53,33),rect(0,18,0,74,46),rect(0,24,0,75,47)]); p.hard=false;
+    if(HI) {   // 船板の継ぎ目と鋲、二段に積んだれんが、目地用の泥
+      for(const s of sides) for(let i=0;i<3;i++) { p.box(i%2?0x8c4d2a:0xa9633a,0,5+i*5.4,s*(18.6+i*2.7),52+i*7,4.6,2.2); for(const e of sides) p.box(ink,e*(22+i*3.4),5+i*5.4,s*(20+i*2.7),1.8,1.8,1.4); }
+      const c=[0xb9472f,0xa63c28,0xc85a3a,0x9a3a2a,0xc04f34], brick=(x,y,z,t,i)=>{ p.box(c[i%5],x,y,z,20,8,11,0,t,0); };
+      let n=0; for(let i=0;i<3;i++) for(let j=0;j<3;j++) brick(-22+i*21.4,28.4,-13.4+j*12.6,(((i*5+j*3)%7)-3)*.018,n++);
+      for(let i=0;i<4;i++) brick(-11+(i%2)*21.6,36.8,-6.5+(i>>1)*12.8,(i-1.5)*.05,n+=2);
+      brick(1,45.2,1,.5,1);
+    } else for(const s of sides) p.box(s<0?red:0xb44828,s*16,30,0,29,13,35);
   });
   r.dress(trowel,p=>{
     p.beam(wood,[-8,0,0],[10,0,0],4);
@@ -877,6 +908,15 @@ function masonry(r,a) {
 function toolbox(r,a) {
   const kit=r.joint(a.base,'toolbox');
   r.dress(kit,p=>{
+    if(HI) {   // 折り曲げた鉄の箱：ふた、合わせ目、留め金、ちょうつがい、丸い取っ手
+      p.box(red,0,-28,0,29,24,54); p.box(0xb92a26,0,-15.4,0,31,3,56); p.box(red,0,-10.5,0,26,7,50); p.box(0xc92f2a,0,-6.6,0,17,3,42);
+      for(const e of sides) { p.box(iron,0,-1,e*13,5,11,3.4); p.box(silver,15.2,-16,e*16,2,9,6); p.box(ink,16.2,-18.5,e*16,1.4,2,3); p.box(silver,-15.2,-15.4,e*17,2,4,9); }
+      p.beam(ink,[0,3.4,-15],[0,3.4,15],2.9,2.9,12); p.beam(leather,[0,3.4,-9],[0,3.4,9],3.7,3.7,12);
+      for(const a of sides) for(const e of sides) { p.box(silver,a*13,-37.6,e*25.4,5,5,5); }
+      for(const a of sides) p.box(0xcf322c,a*14.8,-29,0,1.4,13,38);
+      p.box(silver,0,-26,27.4,13,8,1.4); p.box(ink,0,-26,28.2,9,1.4,.8);
+      return;
+    }
     p.box(iron,0,-6,0,7,15,26);
     p.loft([red,ink,red],[rect(0,-40,0,28,54),rect(0,-19,0,28,54),
       rect(0,-14,0,30,56),rect(0,-9,0,25,49)]);
@@ -956,6 +996,18 @@ function technician(r,a) {
   r.dress(scout,p=>{
     p.profile([teal,white],0,0,6,[[-8,11,13],[4,17,16],[9,10]]);
     for(const s of sides) p.profile([iron,white],s*18,0,6,[[-3,8,13],[3,10,16],[8,8,13]]);
+    if(HI) {   // 左右の囲い付き回転翼、目のレンズ、足、空中線
+      for(const s of sides) {
+        const X=s*18, ringAt=(y,r)=>Array.from({length:28},(_,i)=>{ const a=tau*i/28; return [X+s*3+r*sin(a),y,r*cos(a)]; });
+        p.hard=true; p.loft([teal,iron,teal,ink],[ringAt(8.6,12.4),ringAt(11.4,12.8),ringAt(11.4,11.4),ringAt(8.6,11),ringAt(8.6,12.4)],false); p.hard=false;
+        for(let i=0;i<3;i++) p.box(ink,X+s*3+5*sin(i*tau/3+.4),10.4,5*cos(i*tau/3+.4),2.4,.8,10,0,i*tau/3+.4,.14);
+        p.profile([silver,iron],X+s*3,0,10,[[8,2.4],[12,2.2],[13.4,.8]]);
+        p.beam(iron,[s*7,-7,2],[s*10,-13,4],1.1,1.1,8); p.box(ink,s*10,-13.4,3,2.2,1.6,13);
+      }
+      p.beam(ink,[0,0,14],[0,0,18],5.4,4.8,18); p.beam(mint,[0,0,18],[0,0,18.6],3.4,2.8,18);
+      p.beam(silver,[4,9,-5],[6,20,-7],.8,.5,8); p.box(red,6.1,20.8,-7,2.2,2.2,2.2);
+      return;
+    }
     p.patch(mint,0,0,14.5,16,5);
   });
   r.dress(a.left,p=>{

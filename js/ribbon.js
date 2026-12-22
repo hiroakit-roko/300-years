@@ -1,6 +1,6 @@
 // Hina's ribbon on a town child. Same +Z forward, hip and scale as life2.
 import * as THREE from 'three';
-import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figShoe, shifted } from './figure.js';
 
@@ -50,6 +50,7 @@ class Part {
 
   // Y sections [height, half width, half depth, forward shift, lateral shift].
   profile(c,x,z,n,sections,caps=true) {
+    if(!this.hard) [c,n,sections]=roundSec(c,n,sections);
     this.loft(c,sections.map(([y,w,d=w,dz=0,dx=0])=>w===0 ? [[x+dx,y,z+dz]] :
       Array.from({length:n},(_,i)=>{
         const a=tau*(i+.5)/n;
@@ -131,6 +132,17 @@ function face(p) {
     const a=tau*(i+.5)/8;
     return [w*sin(a),cos(a)>.5 ? Math.max(y,17):y,d*cos(a)-1];
   });
+  if(HI) {   /* 毛束の流れるおかっぱ。前髪は眉の上でそろえ、毛先は少し内へ */
+    const n=56, H=[-2.5,1,5,10,15,19,22.5,25.4,27.2], W=[12.4,14.2,15,15.3,15.1,14.2,12.2,8.6,3.2], D=[13.2,15,16,16.4,16.2,15.2,13,9.2,3.4];
+    const rows=H.map((y,k)=>Array.from({length:n},(_,i)=>{
+      const a=tau*(i+.5)/n, f=cos(a), front=Math.max(0,Math.min(1,(f-.42)/.16)), cut=16.6+.7*sin(i*2.1)+.5*sin(i*.9), tipY=k?0:1.1*sin(i*1.7);
+      const Y=Math.max(y+tipY,front*cut-(1-front)*9), t=Math.max(0,(Y-H[0])/29.7), r=1+.022*sin(i*tau*14/n+k*.35)*(1-t*t)+.008*sin(i*3.1);
+      let w=W[k], d=D[k]; if(Y>y+1.5) { const j=H.findIndex(v=>v>=Y), m=(Y-H[j-1])/(H[j]-H[j-1]); w=W[j-1]+(W[j]-W[j-1])*m; d=D[j-1]+(D[j]-D[j-1])*m; }
+      return [w*r*sin(a),Y,d*r*f-1];
+    }));
+    const c=[hair,0x2a2032,0x443449,hair,0x3b2c3f,0x2e2335];
+    p.hard=true; p.loft((k,i)=>c[(i*5)%6],rows,'end'); p.hard=false; return;
+  }
   p.loft(hair,[ring(-1,13,15),ring(9,15,16),ring(20,14,16),ring(26,8,9)],'end');
 }
 
@@ -185,7 +197,7 @@ function clothes(p,era,{dress,trim}) {
   } else if(era===2 || era===3) {
     p.profile(trim,0,0,6,[[40,25,18,1],[49,26,16],[54,13,11]],false);
     p.face(white,[-10,49,15],[0,32,16],[10,49,15]);
-    if(era===2) p.diamond(gold,0,37,17,7,10);
+    if(era===2) p.diamond(gold,0,37,HI ? 19:17,7,10);
     else for(const s of sides) p.beam(trim,[s*7,32,16],[-s*6,17,15],2,2,4,false);
   } else if(era===4) {
     p.face(white,[-13,hem+4,21.5],[13,hem+4,21.5],[8,10,14.5],[-8,10,14.5]);
@@ -241,8 +253,8 @@ function build(era) {
     });
     const arm=s<0 ? 'armL':'armR', wrist=s<0 ? 'wristL':'wristR';
     joint(arm,'body',25*s,46,0,p=>{
-      p.profile([sleeve,era===3 ? white:sleeve],0,0,5,
-        [[-34,7],[-9,era===3 ? 13:10],[6,8,8,0,-s*3]]);
+      p.profile([sleeve,era===3 ? white:sleeve,era===3 ? white:sleeve],0,0,5,
+        [[-34,7],[-9,era===3 ? 13:10],[6,8,8,0,-s*3],...(HI ? [[10.5,4.5,5,0,-s*5]]:[])]);
     });
     joint(wrist,arm,0,-31,0,p=>{
       const long=era===2 || era===4 || era===7;
