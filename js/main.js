@@ -671,7 +671,7 @@ function renderBar() {
   const homes = cat === 'house' ? `<div id="homes" class="${S.homeCount(s) >= S.homeCap(s) ? 'full' : ''}" data-tip="x:建っている家の数 / この時代の上限。時代が進むと上限が増える。人口を増やすには、家を選んで ⬆ 改築で質を上げる">🏘️${S.homeCount(s)}/${S.homeCap(s)}</div>` : '';
   setHTML($('#builds'), work + homes + list.map((d) => {
     const cost = S.costOf(s, d.id), built = d.unique && s.st.counts[d.id];
-    return `<button class="b${tool === d.id ? ' on' : ''}${built ? ' built' : !S.canAfford(s, cost) || S.workNeed(s, d.id) > s.st.free || (d.housing && !d.fixed && S.homeCount(s) >= S.homeCap(s)) ? ' na' : ''}" data-b="${d.id}"><span class="ic">${d.icon}</span><span class="nm">${d.name}</span><span class="cost">${built ? '✔' : costHTML(cost) + workHTML(S.workNeed(s, d.id))}</span></button>`;
+    return `<button class="b${tool === d.id ? ' on' : ''}${built ? ' built' : !S.canAfford(s, cost) || S.workNeed(s, d.id) > Math.max(0, s.st.free) || (d.housing && !d.fixed && S.homeCount(s) >= S.homeCap(s)) ? ' na' : ''}" data-b="${d.id}"><span class="ic">${d.icon}</span><span class="nm">${d.name}</span><span class="cost">${built ? '✔' : costHTML(cost) + workHTML(S.workNeed(s, d.id))}</span></button>`;
   }).join(''));
   for (const t of document.querySelectorAll('#tools .tool')) t.classList.toggle('on', tool === t.dataset.tool);
   $('#tools small').innerHTML = costHTML(S.PLANT_COST);
@@ -1317,10 +1317,10 @@ document.addEventListener('click', (e) => {
   }
   if (d.diff) { meta.diff = +d.diff; writeJSON(META, meta); sfx.click(); return renderTitle(); }
   if (d.tut) { meta.tut = d.tut === '1'; writeJSON(META, meta); sfx.click(); return renderTitle(); }
-  if (t.id === 'btnStart') { sfx.era(); /* タイトルでは何も選ばせない：指導者は最初の1人、難しさは普通。チュートリアルは初回だけ（スキップできる） */
+  if (t.id === 'btnStart') { sfx.begin(); /* タイトルでは何も選ばせない：指導者は最初の1人、難しさは普通。チュートリアルは初回だけ（スキップできる） */
     const ns = S.newGame({ leader: 'chief', diff: 1 }); if (meta.tut) ns.tut = { i: 0 }; meta.tut = false; writeJSON(META, meta); ns.intro = 0; return startGame(ns); }
   if (d.coach) { sfx.click(); if (d.coach === 'skip') s.tut = null; else tutNext(); renderCoach(); return save(); }
-  if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.click(); startGame(sv); } return; }
+  if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.begin(0.55); startGame(sv); } return; }
   if (t.id === 'btnFull' || t.id === 'btnFullT') { sfx.click(); return toggleFull(); }
   if (t.id === 'btnSound' || t.id === 'btnSoundT') { meta.sound = !meta.sound; writeJSON(META, meta); music.setOn(meta.sound); sfx.setOn(meta.sound); voice.setOn(meta.sound); for (const q of ['#btnSound', '#btnSoundT']) $(q).textContent = meta.sound ? '🔊' : '🔇'; return; }
   if (!s) return;

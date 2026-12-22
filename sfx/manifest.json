@@ -1796,5 +1796,22 @@
   "rmsDb": -10.6,
   "note": "a generator spools up as the first electric lights come on",
   "gain": 0.45
+ },
+ "game_start": {
+  "files": [
+   "game_start.m4a"
+  ],
+  "sec": 10.5,
+  "lumina": [
+   "heavy-metal-door-slam",
+   "deep-industrial-blast",
+   "single-blast-through-a-cave-mouth",
+   "distant-rolling-thunder",
+   "distant-blast-roll"
+  ],
+  "note": "great bell and slam, low strings and distant choir swell, second toll (tools/sfx/game_start.py)",
+  "peakDb": -1.0,
+  "rmsDb": -13.4,
+  "gain": 0.85
  }
 }

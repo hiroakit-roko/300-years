@@ -331,13 +331,16 @@ export function inventSet(ids, era) {
   const sp = motes(170, [26, 13, 14], '#ffd98a', 0.13, 1.3); sp.position.z = -8; scene.add(sp);
   o.update = (t, dt) => { o.sky.userData.u.time.value = t; sp.userData.step(t, dt, 0.7, 0.3); o.models.forEach((g, i) => { const q = max(0, min(1, (t - 0.5 - i * 0.45) / 1.5)), e = 1 - (1 - q) ** 3; g.scale.set(0.9 + 0.1 * e, max(0.001, e + 0.05 * sin(q * PI)), 0.9 + 0.1 * e); g.visible = q > 0; const r = g.userData.ring; r.scale.setScalar(0.4 + q * 1.3); r.material.opacity = 1 - q; const u = g.userData.m.userData; for (const s of u.spin || []) s.obj.rotation[s.axis] += s.speed * dt; u.animate?.(t, 1); }); o.folk.forEach((a, i) => { const u = a.userData; if (!u.rig) return u.animate?.(t + i, false); awe(a, t, dt, i); }); }; return o;
 }
+/** いまの腕の形から、f が決める形へ、関節ごとに k だけ移す（上げ下げの途中で手が跳んだり、裏返ったりしない） */
+export const blend = (H, side, k, f) => { const J = ['arm', 'fore', 'hand'].map((n) => H.userData.rig[n + side]), q0 = J.map((j) => j.quaternion.clone()); f(); J.forEach((j, i) => j.quaternion.copy(q0[i].slerp(j.quaternion, k))); };
 /** 新しい建物を見上げて喜ぶ人々。手を叩く・指さす・両手を挙げる・腕を組んで眺める */
 function awe(a, t, dt, i) {
-  const u = a.userData, W = a.position, r = a.rotation.y, h = u.height / 1.72, up3 = THREE.Object3D.DEFAULT_UP, wd = (x, y, z) => V(x, y, z).applyAxisAngle(up3, r), at = (x, y, z) => wd(x * h, y * h, z * h).add(W), k = sm(1.2 + i * 0.25, 2.2 + i * 0.25, t), m = i % 4; Object.assign(u.face, { smile: 0.4 + 0.5 * k, open: 0.3 * k * (0.5 + 0.5 * sin(t * 1.3 + i)), brow: 0.5 * k, lookY: 0.3 }); u.pose('stand');
+  const u = a.userData, W = a.position, r = a.rotation.y, h = u.height / 1.72, up3 = THREE.Object3D.DEFAULT_UP, wd = (x, y, z) => V(x, y, z).applyAxisAngle(up3, r), at = (x, y, z) => wd(x * h, y * h, z * h).add(W), k = sm(1.2 + i * 0.25, 2.4 + i * 0.25, t), m = i % 4; Object.assign(u.face, { smile: 0.4 + 0.5 * k, open: 0.3 * k * (0.5 + 0.5 * sin(t * 1.3 + i)), brow: 0.5 * k, lookY: 0.3 }); u.pose('stand');
   u.update(t + i * 1.7, dt, (R) => { R.head.rotation.x = -0.18 * k; R.head.rotation.y = 0.18 * sin(t * 0.5 + i * 2);
-    if (m === 0) { const c = 0.045 + 0.05 * abs(sin(t * 5 + i)); for (const [n, q] of [['L', 1], ['R', -1]]) { u.reach(n, at(q * lerp(0.24, c, k), lerp(0.8, 1.22, k), lerp(0.08, 0.3, k)), V(q, -0.8, 0), { f: wd(-q * 0.25, lerp(-1, 0.8, k), 0.7), p: wd(-q, 0, 0.1) }); u.grip('L', 'flat', k); u.grip('R', 'flat', k); } }
-    else if (m === 1) { u.reach('R', at(lerp(-0.26, -0.3, k), lerp(0.8, 1.5, k), lerp(0.08, 0.46, k)), V(-1, -0.8, 0), { f: wd(0.05, lerp(-1, 0.45, k), lerp(0.1, 1, k)), p: wd(lerp(1, 0.2, k), -k, 0.2) }); u.grip('R', 'point', k); }
-    else if (m === 2) { const b = 0.05 * abs(sin(t * 4 + i)) * k; R.root.position.y += b; for (const [n, q] of [['L', 1], ['R', -1]]) { u.reach(n, at(q * lerp(0.26, 0.34, k), lerp(0.8, 1.82, k) + b, lerp(0.08, 0.12, k)), V(q, -0.6, 0.1), { f: wd(q * 0.2, lerp(-1, 1, k), 0.05), p: wd(-q * lerp(1, 0.3, k), 0, k) }); u.grip(n, 'open', k); } }
+    if (m < 3 && k <= 0) return;
+    if (m === 0) { const c = 0.045 + 0.05 * abs(sin(t * 5 + i)); for (const [n, q] of [['L', 1], ['R', -1]]) { blend(a, n, k, () => u.reach(n, at(q * c, 1.22, 0.3), V(q * 0.7, -1, -0.1), { f: wd(-q * 0.25, 0.8, 0.7), p: wd(-q, 0, 0.1) })); u.grip(n, 'flat', k); } }
+    else if (m === 1) { blend(a, 'R', k, () => u.reach('R', at(-0.3, 1.5, 0.46), V(-0.6, -1, 0), { f: wd(0.05, 0.45, 1), p: wd(0.2, -1, 0.2) })); u.grip('R', 'point', k); }
+    else if (m === 2) { const b = 0.05 * abs(sin(t * 4 + i)) * k; R.root.position.y += b; for (const [n, q] of [['L', 1], ['R', -1]]) { blend(a, n, k, () => u.reach(n, at(q * 0.34, 1.82 + b, 0.12), V(q, -0.6, 0.1), { f: wd(q * 0.2, 1, 0.05), p: wd(-q * 0.3, 0, 1) })); u.grip(n, 'open', k); } }
     else { u.reach('R', at(0.0, 1.2, 0.17), V(-1, -0.7, 0.1), { f: wd(1, 0.25, 0.1), p: wd(0.1, 0, -1) }); u.grip('R', 'flat'); } });
 }
 export function ashSet(renderer, era) {

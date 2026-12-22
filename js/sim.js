@@ -268,6 +268,8 @@ const NOISY = { quarry: 1 };
 /** +1: 住みやすくする施設（文化・市場・井戸など） / -1: 煙や騒音を出す施設 */
 export const auraOf = (def) => (def.pollution > 0 || NOISY[def.id] ? -1 : def.happy > 0 || def.id === 'market' || def.id === 'well' ? 1 : 0);
 const isHome = (def) => !!def.housing && !def.fixed;
+/** 家の建設現場。住む人が自分たちで建てるので、働き手を取らず、人手不足でも遅れない */
+const homeSite = (b) => b.id === 'site' && !!B[b.of] && isHome(B[b.of]);
 /** 風：地図ごとに向きが決まっている。煙は風下へ WIND_LEN マス流れ、森（木が残るマス）と山で止まる */
 export const WIND_LEN = 5;
 const WINDS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -682,7 +684,7 @@ export function recalc(s) {
   s.work ||= {};
   const need = {}, wrc = {}, out = {};
   jobs = 0;
-  for (const b of s.b) if (b && B[b.id].workers) need[B[b.id].cat] = (need[B[b.id].cat] || 0) + B[b.id].workers;
+  for (const b of s.b) if (b && B[b.id].workers && !homeSite(b)) need[B[b.id].cat] = (need[B[b.id].cat] || 0) + B[b.id].workers;
   const army = (s.units || []).filter((u) => u.type !== 'hero').length;   // 兵も働き手を1人ずつ使う
   let free = Math.max(0, s.pop - army);
   for (const c of WORK_ORDER) {
@@ -844,7 +846,7 @@ export function canPlace(s, id, x, y) {
   if (def.housing && !def.fixed && homeCount(s) >= homeCap(s)) return { ok: false, why: 'homecap' };
   const si = siteInfo(s, def, x, y);
   if (!si.ok) return { ok: false, why: 'need', m: si.m };
-  if (workNeed(s, id) > s.st.free) return { ok: false, why: 'work', m: si.m };
+  { const w = workNeed(s, id); if (w > 0 && w > s.st.free) return { ok: false, why: 'work', m: si.m }; }   /* 家など働き手の要らない建物は、人手が足りなくても建てられる（人を増やす道をふさがない） */
   if (!canAfford(s, costOf(s, id))) return { ok: false, why: 'cost', m: si.m };
   return { ok: true, m: si.m };
 }
@@ -904,7 +906,7 @@ function buildStep(s) {
     if (!b || b.id !== 'site') continue;
     if (b.wait) continue;
     if (b.walk > 0) { b.walk -= 1; continue; }
-    b.t += rate;
+    b.t += homeSite(b) ? 1 : rate;
     if (b.t >= b.need) {
       s.b[i] = { id: b.of }; done = true;
       (s.built ||= []).push([i, b.of]);
@@ -951,7 +953,7 @@ export function upgradeInfo(s, x, y) {
   const cost = costOf(s, to);
   const work = workNeed(s, to, b.id);
   const full = capsOf(s, to).find((c) => c.n >= c.cap && !capsOf(s, b.id).some((q) => q.name === c.name)) || null;   /* 同じ枠の中の改築は数が増えない */
-  return { to, cost, work, full, noWork: work > s.st.free, ok: !full && canAfford(s, cost) && work <= s.st.free };
+  return { to, cost, work, full, noWork: work > 0 && work > s.st.free, ok: !full && canAfford(s, cost) && (work <= 0 || work <= s.st.free) };
 }
 export function upgrade(s, x, y) {
   const u = upgradeInfo(s, x, y);

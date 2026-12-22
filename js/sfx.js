@@ -17,7 +17,7 @@ const ready = fetch(new URL('manifest.json', BASE)).then((r) => r.json()).then((
 
 function decodeAll() {
   ready.then(() => {
-    for (const [f, p] of raw) p.then((ab) => { if (ab && !bufs.has(f)) ctx.decodeAudioData(ab.slice(0)).then((b) => bufs.set(f, b)).catch(() => {}); });
+    for (const [f, p] of [...raw].sort((a, b) => (b[0] === 'game_start.m4a') - (a[0] === 'game_start.m4a'))) p.then((ab) => { if (ab && !bufs.has(f)) ctx.decodeAudioData(ab.slice(0)).then((b) => bufs.set(f, b)).catch(() => {}); });
   });
 }
 function init() {
@@ -104,6 +104,8 @@ const S = {
 
   // ---- 時代・出来事 ----
   era: P('era', { vol: 1, rev: 0.3, jit: 0 }),
+  /** 物語の始まり：大鐘と一撃、低弦と遠い声のふくらみ（10秒） */
+  begin(vol = 1, wait = 0) { if (!on || !init()) return; if (play('game_start', { vol, jit: 0 }) || wait > 25) return; setTimeout(() => S.begin(vol, wait + 1), 80); },   /* 最初のクリックでは音の準備がまだなので、できるまで（2秒まで）待つ */
   crisis(win) { play(win ? 'crisis_ok' : 'crisis_start', { vol: 0.9, rev: 0.3, jit: 0 }); },
   festival: P('festival', { vol: 0.85, rev: 0.2, jit: 0 }),
   /** 行列の囃子を1小節（1.6秒）。near は 0〜1、brass なら楽隊 */

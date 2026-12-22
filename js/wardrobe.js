@@ -173,10 +173,14 @@ export function createHuman(who, o = {}) {
     /* 肘の曲がる面に上腕の向きを合わせ、ひねれを防ぐ */
     const ay = el.clone().normalize().negate(), fv = dir.clone().multiplyScalar(d).sub(el).normalize(), az = fv.clone().addScaledVector(ay, -fv.dot(ay)); if (az.lengthSq() > 1e-4) { az.normalize(); const ax = ay.clone().cross(az); up.quaternion.setFromRotationMatrix(M4.makeBasis(ax, ay, az)); } else up.quaternion.setFromUnitVectors(dn, el.normalize());
     fo.quaternion.setFromUnitVectors(dn, fv.applyQuaternion(q2.copy(up.quaternion).invert()).normalize()); if (H) ha.quaternion.copy(q2.copy(up.quaternion).multiply(fo.quaternion).invert()).multiply(cq).multiply(H); else if (ori) ha.rotation.set(...ori); };
+  /* 姿勢の切り替わりで腕・脚・腰が1コマで跳んだら、その差を覚えて溶かす（腕 0.28 秒、脚と腰 0.45 秒）。跳ばないかぎり、何も変えない（持ち物とずれない）。場面が変わったら（時刻が戻る・飛ぶ）、すぐ新しい姿勢にする */
+  const EJ = ['armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'spine', 'thighL', 'kneeL', 'thighR', 'kneeR', 'footL', 'footR'].filter((n) => rig[n]).map((n, i) => ({ s: i < 6 ? 0.28 : 0.45, j: rig[n], tg: new THREE.Quaternion(), out: new THREE.Quaternion(), off: new THREE.Quaternion(), k: 0, v: 0 })); const RP = { tg: V(), out: V(), off: V(), k: 0 }; let eT = null;
+  const ease = (t, dt) => { const cutTo = eT === null || t < eT || t - eT > 0.15; eT = t; for (const e of EJ) { const q = e.j.quaternion, a = cutTo ? 0 : q.angleTo(e.tg); if (cutTo) e.k = 0; else if (a > 0.05 && a > 2.5 * e.v + 0.02) { e.off.copy(e.out).multiply(q1.copy(q).invert()); e.k = 1; e.v = Math.max(e.v, a * 0.4); } else e.v = a; e.tg.copy(q); if (e.k > 0) { const s = e.k * e.k * (3 - 2 * e.k); q.premultiply(q2.identity().slerp(e.off, s)); e.k = Math.max(0, e.k - dt / e.s); } e.out.copy(q); }
+    const p = rig.root.position; if (cutTo) RP.k = 0; else if (p.distanceTo(RP.tg) > 0.06) { RP.off.copy(RP.out).sub(p); RP.k = 1; } RP.tg.copy(p); if (RP.k > 0) { p.addScaledVector(RP.off, RP.k * RP.k * (3 - 2 * RP.k)); RP.k = Math.max(0, RP.k - dt / 0.45); } RP.out.copy(p); };
   let cur = 'stand', arg; const f0 = h.face; out.userData = { rig, face: f0, who, human: c, grip: K.grip, pose: (n, a) => { cur = n; arg = a; }, reach, P, height: S.h,
     /** 胸の表面の点（世界座標）。x=左右, dy=胸の関節からの高さ */
     touch: (() => { const m = {}; return (x, dy, off = 0.03) => { const k = x.toFixed(3) + dy.toFixed(3), a = c.J.chest.p, z = (m[k] ??= frontZ(c, a.y + dy * c.s, x * c.s)); return rig.chest.localToWorld(V(x * c.s, a.y + dy * c.s, z + off * c.s).sub(a)); }; })(),
-    update(t, dt, after) { K.grip('L'); K.grip('R'); P[cur](t, arg); after?.(rig, t); h.update(t, dt); } };
+    update(t, dt, after) { K.grip('L'); K.grip('R'); P[cur](t, arg); after?.(rig, t); ease(t, dt); h.update(t, dt); } };
   out.userData.update(0, 0); return out;
 }
 /** 発明の場面などの、時代ごとの町の人 */
