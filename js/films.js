@@ -134,9 +134,14 @@ export function eraFilm(e, year) {
 }
 
 // ---------- 発明 ----------
-export function inventFilm(id) {
+export function inventPlan(id) {
   const era = TECHS[id].era; let ids = Object.entries(B).filter(([, d]) => d.tech === id && !d.part && !d.bridge && !d.levee && !d.canal && !d.claim).sort(([, a], [, b]) => (b.cat === 'wonder') - (a.cat === 'wonder') || (a.cat === 'army') - (b.cat === 'army')).map(([k]) => k); if (!ids.length) ids = id === 'lifesupport' ? ['rocket'] : ['lab'];
-  return [{ sc: 'invent', set: once(() => Sets.inventSet(ids, era)), dur: 34, hold: true, fade: [0.9, 0], fadeIn: WARM, cam: (o, t) => { const h = o.tallest, a = -0.12 + 0.16 * sin(t * 0.07), n = Math.max(1, o.models.length), R = 6.4 + n * 1.3 + max(0, h - 6) * 0.75, wide = innerWidth > innerHeight ? 1.7 : 3.4; return { p: [[-1.0 + sin(a) * R, 1.75 + min(1.2, t * 0.04), 0.4 + cos(a) * (R * 0.62)]], l: [[0.7, 0.1 + h * 0.2 - wide, -7]], fov: [46], shake: 0.3 }; }, look: { bloom: 0.5, vignette: 0.4, exposure: [1.25, 1.1, 1.1, 1.25, 1.35, 1.5, 1.7, 1.8][era] }, enter: (o) => { sfx.filmBoom(0.35); },
+  return { ids, era };
+}
+/** made=先に用意してある舞台（prep.js）。なければ、その場で作る */
+export function inventFilm(id, made = null) {
+  const { ids, era } = inventPlan(id);
+  return [{ sc: 'invent', set: once(() => made || Sets.inventSet(ids, era)), dur: 34, hold: true, fade: [0.9, 0], fadeIn: WARM, cam: (o, t) => { const h = o.tallest, a = -0.12 + 0.16 * sin(t * 0.07), n = Math.max(1, o.models.length), R = 6.4 + n * 1.3 + max(0, h - 6) * 0.75, wide = innerWidth > innerHeight ? 1.7 : 3.4; return { p: [[-1.0 + sin(a) * R, 1.75 + min(1.2, t * 0.04), 0.4 + cos(a) * (R * 0.62)]], l: [[0.7, 0.1 + h * 0.2 - wide, -7]], fov: [46], shake: 0.3 }; }, look: { bloom: 0.5, vignette: 0.4, exposure: [1.25, 1.1, 1.1, 1.25, 1.35, 1.5, 1.7, 1.8][era] }, enter: (o) => { sfx.filmBoom(0.35); },
     act: (o, t, dt) => { const H = o.hero; H.userData.pose('stand'); const g = sm(0.6, 1.6, t), talk = voice.narr && !voice.narr.paused ? 1 : 0; face(H, { smile: 0.4, open: talk * 0.4 * max(0, sin(t * 9) * sin(t * 3.7 + 1)), brow: 0.25 * sin(t * 0.8), lookX: 0.2 }); H.rotation.y = 0.35; H.userData.update(t, dt, (r) => { const m = o.models[0].position; if (g > 0) blend(H, 'L', g, () => hand(H, 'L', V(H.position.x + 0.6, 1.2 + 0.02 * sin(t * 1.4), H.position.z + 0.12), V(0.6, -1, -0.3), V(1, 0.16, -0.12), V(0, 0.62, 0.75), 'palm', g)); if (r.spine) r.spine.rotation.y = 0.1 * g; r.head.rotation.y = 0.12 + 0.12 * sin(t * 0.6); }); o.update(t, dt); } }];
 }
 

@@ -5,7 +5,7 @@ import { rnd, shape, skeleton, cut, skinMat, garb } from './human.js';
 import { prepare, makeHead, glc, shell, drape, furry, fixed, round3, belt, strand, tone, Cloth, beardAt } from './people.js';
 import { makePoses } from './poses.js';
 
-const { sin, cos, PI, exp, abs, min, max, hypot, sqrt, round, sign, acos, atan2 } = Math, TAU = PI * 2;
+const { floor, sin, cos, PI, exp, abs, min, max, hypot, sqrt, round, sign, acos, atan2 } = Math, TAU = PI * 2;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), sm = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t, Cl = (c) => new THREE.Color(c);
 const metal = (c, r = 0.35) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.85, roughness: r });
 
@@ -75,8 +75,13 @@ function neckR(c) { if (c.nR) return c.nR; const y0 = J(c, 'neck').y + 0.03 * c.
 /** 襟：首のまわりの帯。前で割れる */
 /** 首まわりの体の面までの距離（首の軸から。a は正面が 0）。近くの頂点を重みづけして平均する */
 function neckS(c, y, a) {
-  const s = c.s, n = J(c, 'neck'), cz = neckR(c).z; if (!c.nV) { const B = c.B, o = (c.nV = []); for (let v = 0; v < B.tp.n; v++) { const x = B.r[v * 3], q = B.r[v * 3 + 1], z = B.r[v * 3 + 2] - cz; if (B.g.arm[v] > 0.1 || abs(q - n.y) > 0.14 * s) continue; o.push([atan2(x, z), q, hypot(x, z)]); } }
-  let r = 0, w = 1e-9; for (const [b, q, d] of c.nV) { let e = abs(a - b) % TAU; if (e > PI) e = TAU - e; if (e > 0.7) continue; const k = exp(-((e / 0.17) ** 2) - (((q - y) / (0.009 * s)) ** 2)); r += d * k; w += k; } return r / w;
+  const s = c.s, n = J(c, 'neck'), cz = neckR(c).z, NA = 9, h = 0.02 * s, y0 = n.y - 0.14 * s, NY = 15, KA = -1 / 0.0289, KY = -1 / (0.009 * s) ** 2;
+  /* 向き9×高さ15の升に分けておき、近くの升だけ見る（重みが e^-12 より小さい頂点は飛ばす） */
+  if (!c.nV) { const B = c.B; c.nV = Array.from({ length: NA * NY }, () => []); c.nM = new Map(); for (let v = 0; v < B.tp.n; v++) { const x = B.r[v * 3], q = B.r[v * 3 + 1], z = B.r[v * 3 + 2] - cz; if (B.g.arm[v] > 0.1 || abs(q - n.y) > 0.14 * s) continue; const b = atan2(x, z); c.nV[min(NY - 1, floor((q - y0) / h)) * NA + floor((b / TAU + 1) % 1 * NA) % NA].push(b, q, hypot(x, z)); } }
+  const key = y * 4096 + a, had = c.nM.get(key); if (had !== undefined) return had;
+  const ia = floor(((a / TAU) % 1 + 1) % 1 * NA), iy = floor((y - y0) / h); let r = 0, w = 1e-9;
+  for (let j = max(0, iy - 2); j <= min(NY - 1, iy + 2); j++) for (let i = -1; i <= 1; i++) { const L = c.nV[j * NA + (ia + i + NA) % NA]; for (let v = 0; v < L.length; v += 3) { let e = abs(a - L[v]) % TAU; if (e > PI) e = TAU - e; if (e > 0.7) continue; const g = L[v + 1] - y, k = exp(e * e * KA + g * g * KY); r += L[v + 2] * k; w += k; } }
+  c.nM.set(key, r / w); return r / w;
 }
 /** 襟：首に沿う台襟と、折り返した羽根。前は中央で合い、羽根の先は左右へ開いてとがる */
 function collar(c, K, { col, w = 0.03, gap = 0.12, stand = 0.026, off = 0.007, lay = 0.022, type = T.cotton }) {   /* lay：羽根が載る服の厚み */
@@ -131,18 +136,25 @@ const OUTFIT = {
     const by = J(c, 'kneeL').y - 0.075 * s, bt = shell(c, K, { type: T.hide, fold: 0.003, f: (p, g) => (g.arm > 0.5 ? -1 : by - p.y + 0.01 * s * sin(p.x * 120 / s + p.z * 80 / s)), ease: (p) => 0.012 + 0.006 * sm(0.08 * s, 0.2 * s, p.y), color: (p, C) => C.copy(hide).multiplyScalar(0.9) }); furry(c, K, bt, { color: colF, n: 5200, len: 0.028, w: 0.008, where: (p) => (p.y > 0.05 * s ? 1 : 0.0) }); c.lift = 0.012 * s;
   },
   /** 航：シャツ・ネクタイ・ズボン・革靴・白衣 */
-  doctor(c, K, o) {
+  *doctor(c, K, o) {
     const s = c.s, worn = o.worn || 0, white = Cl('#f0ede5').lerp(Cl('#b39b76'), worn * 0.5), sh = o.shirt || '#7fa6c4', nk = J(c, 'neck').y, wa = J(c, 'spine').y + 0.05 * s;
     top(c, K, { col: sh, ease: 0.007, sleeve: 0.985, neck: -0.018, hem: J(c, 'hips').y, show: o.coat === false ? null : (p, g) => max(g.arm > 0.5 ? J(c, 'handL').y + 0.1 * s - p.y : -1, g.arm < 0.3 && p.z > 0 ? min(0.1 * s - abs(p.x), p.y - (wa - 0.012 * s)) : -1, g.arm < 0.3 ? p.y - (nk - 0.035 * s) : -1) }); collar(c, K, { col: Cl(sh).lerp(Cl('#fff'), 0.25), w: 0.044, gap: 0.05, off: 0.004, lay: o.coat === false ? 0.018 : 0.032 });
+    yield;
     panel(c, K, [[-0.011, 0.011, nk + 0.014 * s, 0.004], [-0.015, 0.015, nk - 0.002 * s, 0.012], [-0.017, 0.017, nk - 0.022 * s, 0.014], [-0.0115, 0.0115, nk - 0.036 * s, 0.01], [-0.016, 0.016, nk - 0.09 * s, 0.006], [-0.024, 0.024, nk - 0.2 * s, 0.004], [-0.034, 0.034, nk - 0.33 * s, 0.012], [-0.038, 0.038, nk - 0.4 * s, 0.017], [-0.002, 0.002, nk - 0.45 * s, 0.017]], { col: '#1f6f70', off: 0.012, th: 0.004 });
-    { const pt = pants(c, K, { col: '#39404f', to: 0.028, wide: 0.007, top: o.coat === false ? 0.034 : 0.056, dirt: worn * 0.5 }); if (pt?.isMesh && o.coat !== false) pt.material = behind(pt.material, bindY(c, K, pt, J(c, 'hips').y - 0.03 * s), 9, 0.035); } belt(c, K, { y: wa, h: 0.032, off: 0.014, color: '#3a261a', arc: o.coat === false ? 9 : 0.75 }); shoes(c, K, { col: '#35251c', lace: '#1a120d' });
+    yield;
+    { const pt = pants(c, K, { col: '#39404f', to: 0.028, wide: 0.007, top: o.coat === false ? 0.034 : 0.056, dirt: worn * 0.5 }); if (pt?.isMesh && o.coat !== false) pt.material = behind(pt.material, bindY(c, K, pt, J(c, 'hips').y - 0.03 * s), 9, 0.035); } yield; belt(c, K, { y: wa, h: 0.032, off: 0.014, color: '#3a261a', arc: o.coat === false ? 9 : 0.75 }); shoes(c, K, { col: '#35251c', lace: '#1a120d' });
     if (o.coat === false) { buttons(c, K, [0.1, 0.18, 0.26, 0.34].map((d) => nk - d * s), 0.013, '#f4f4f0'); return; }
+    yield;
     const dk = white.clone().multiplyScalar(0.88), hem = J(c, 'hips').y + 0.0 * s, up = top(c, K, { ease: 0.016, sleeve: 0.93, neck: 0.012, hem, open: 0.034, wide: 0.007, bell: 0.013, slim: 0.009, fold: 0.0045, color: (p, C) => C.copy(white).lerp(Cl('#8a6f4c'), worn * 0.25 * sm(0, 0.3, sin(p.x * 23) * sin(p.y * 17) * sin(p.z * 19 + 1))) });
+    yield;
     const tl = drape(c, K, { y0: J(c, 'spine').y + 0.075 * s, y1: J(c, 'kneeL').y + 0.02 * s, open: 0.2, ease: 0.024, flare: 1.24, folds: 7, deep: 0.012, color: (a, u) => white.clone().multiplyScalar(1 - (0.05 + 0.2 * worn) * u ** 3), hem: worn ? (a) => 0.01 * worn * sin(a * 31) : null, waist: true });
     if (up?.isMesh) up.material = behind(up.material, bindY(c, K, up, J(c, 'spine').y + 0.07 * s), 0.26 * s, 0.03, 0.012);   /* 腰から下は裾の布を必ず上に。食い込んで波形の継ぎ目になるのを防ぐ */
     /* 下襟と胸ポケット */
+    yield;
     for (const k of [-1, 1]) { const L = [[0.04, 0.062, nk + 0.004 * s], [0.032, 0.08, nk - 0.03 * s], [0.028, 0.092, nk - 0.075 * s], [0.03, 0.074, nk - 0.082 * s], [0.031, 0.082, nk - 0.1 * s], [0.03, 0.062, nk - 0.2 * s], [0.031, 0.045, nk - 0.27 * s], [0.032, 0.035, nk - 0.31 * s]]; panel(c, K, L.map(([a, b, y]) => (k > 0 ? [a, b, y, 0.004] : [-b, -a, y, 0.004])), { col: dk, off: 0.022, th: 0.004, nx: 8 }); }
+    yield;
     const py = nk - 0.15 * s; panel(c, K, [[0.066, 0.132, py, 0.002], [0.066, 0.132, py - 0.012 * s, 0.002], [0.066, 0.132, py - 0.07 * s, 0.002], [0.072, 0.126, py - 0.08 * s, 0.001]], { col: dk, off: 0.026, th: 0.002 }); { const g = new THREE.Group(), z = frontZ(c, py, 0.1 * s) + 0.03 * s; for (const [x, cc] of [[0.09, '#c8a24a'], [0.106, '#27456b']]) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.0038 * s, 0.05 * s, 4, 10), metal(cc)); m.position.set(x * s, py + 0.006 * s, z).sub(J(c, 'chest')); g.add(m); } K.rig.chest.add(g); }
+    yield;
     tails(c, K, tl); c.coat = tl;
   },
   /** 美咲：ニットとジーンズ */
@@ -189,15 +201,18 @@ function brim(c, K, col) { const { M, X } = c.head, cl = new Cloth(), Jn = [c.jx
 
 // ---------- 組み立て ----------
 /** o：body（体）, outfit（衣装）, look（顔の上書き）, era・worn・coat・age・glasses・lod（脇役は 1） */
-export function createHuman(who, o = {}) {
-  const F = { ...FACE[who], ...o.look }, age = o.age || 0, S = shape(who, o.H || F.H, who === 'wataru' && age ? 'wataru_old' : null, min(1, age * 0.92)), K = skeleton(S), c = prepare(S), rig = K.rig, g = K.g, far = !!o.lod; if (far) { c.lod = 1; c.furK = 0.62; }
-  c.skinM = skinMat(); c.clothM = garb(); const h = makeHead(c, K, { flush: 0.55, irisK: 0.5, shut: 1, smile: 0.08, dens: (far ? 0.42 : 1) * (HI ? 1 : 0.35), ...F, paint: o.paint, beard: o.beard });
-  if (o.glasses) specs(c, K); const n0 = g.children.length; OUTFIT[o.outfit](c, K, o); if (o.hat) c.hat?.();
+const run = (g) => { let r; do r = g.next(); while (!r.done); return r.value; };
+export const createHuman = (who, o) => run(humanSteps(who, o));
+/** createHuman を細切れに進める。呼ぶ側が next() のたびに画面を1コマ描ける */
+export function* humanSteps(who, o = {}) {
+  const F = { ...FACE[who], ...o.look }, age = o.age || 0, S = shape(who, o.H || F.H, who === 'wataru' && age ? 'wataru_old' : null, min(1, age * 0.92)), K = skeleton(S); yield; const c = prepare(S), rig = K.rig, g = K.g, far = !!o.lod; if (far) { c.lod = 1; c.furK = 0.62; }
+  yield; c.skinM = skinMat(); c.clothM = garb(); const h = yield* makeHead(c, K, { flush: 0.55, irisK: 0.5, shut: 1, smile: 0.08, dens: (far ? 0.42 : 1) * (HI ? 1 : 0.35), ...F, paint: o.paint, beard: o.beard });
+  if (o.glasses) specs(c, K); const n0 = g.children.length; yield; { const w = OUTFIT[o.outfit](c, K, o); if (w?.next) yield* w; } yield; if (o.hat) c.hat?.();
   { const B = c.B, cv = c.covers || [], s = c.s, p = V(), hidden = (v) => { p.set(B.r[v * 3], B.r[v * 3 + 1], B.r[v * 3 + 2]); const q = { arm: B.g.arm[v], leg: B.g.leg[v], head: B.g.head[v] }; return cv.some((f) => f(p, q, v) > 0.02 * s); }, base = Cl(F.skin), red = Cl(F.blush), nail = base.clone().lerp(Cl('#ffe0d6'), 0.5) , keep = new Uint8Array(B.tp.n); for (let v = 0; v < B.tp.n; v++) keep[v] = hidden(v) ? 0 : 1;
     const bm = K.bind(cut(B.tp, B.pos, B.nor, (v) => keep[v], (v, C) => { C.copy(base); const q = B.tp.mk; C.lerp(nail, sm(0.3, 0.7, q[v * 6 + 1] + q[v * 6 + 2])); const si = B.tp.si[v * 4]; if (c.jx.f11L <= si && si <= c.jx.f53R) C.lerp(red, 0.16 * (1 - q[v * 6 + 1])); }, { any: (v) => !c.isHead(v) }), c.skinM);
     /* スカートの中の脚は、奥行きの判定だけ奥へ。大きく踏み出しても、布を突き抜けて見えない（裾より下はそのまま） */
     if (c.skirt) for (const m of [bm, ...g.children.filter((q) => q.userData.under)]) m.material = behind(m.material, bindY(c, K, m, c.skirt[0]), 0.3 * s, 0.05, 0.04, bindY(c, K, m, c.skirt[1])); }
-  if (c.lift) g.position.y = c.lift; const out = new THREE.Group(); out.add(g);
+  yield; if (c.lift) g.position.y = c.lift; const out = new THREE.Group(); out.add(g);
   /* 頭だけ隠す（本人の目線の場面） */
   const hp = [...h.parts, c.hairM, h.Hd].filter(Boolean); rig.H = { getWorldPosition: (v) => h.Hd.localToWorld(v.copy(c.E.L).setX(0).sub(c.J.head.p)), get visible() { return hp[0].visible; }, set visible(v) { for (const m of hp) m.visible = v; for (const q of rig.head.children) if (!q.isBone) q.visible = v; } }; rig.coat = { br: new THREE.Group(), bl: new THREE.Group(), bc: new THREE.Group() };
   const hy = c.J.thighL.p.y + 0.02, shin = c.J.kneeL.p.y - c.J.footL.p.y, P = makePoses({ rig, hy, shin: c.J.kneeL.p.y, A: age * 0.8, seat: 0.09 * c.s, low: 0.11 * c.s }), l1 = c.J.armL.p.y - c.J.foreL.p.y, l2 = c.J.foreL.p.y - c.J.handL.p.y, palm = 0.075 * c.s, dn = V(0, -1, 0);

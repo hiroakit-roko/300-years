@@ -6,6 +6,7 @@ import * as Bt from './battle.js';
 import * as Fog from './fog.js';
 import { Cinema } from './cinema.js';
 import { loadHumans } from './human.js';
+import { Prep } from './prep.js';
 import { introFilm, eraFilm, inventFilm, winFilm, timeFilm, loseFilm, titleFilm } from './films.js';
 import * as Dz from './disaster.js';
 /* 置くときの印：🌊 洪水で浸かる／🏜️ 干ばつで枯れる／🤒 井戸がなく病がうつる／🛣️ 道の効き目／📉 恐慌で止まる（道で遠い）／♨️ 火のそばで吹雪でも凍らない */
@@ -57,7 +58,7 @@ const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); 
 
 const meta = Object.assign({ lp: 0, unlocked: ['chief'], best: 0, runs: 0, wins: 0, leader: 'chief', diff: 1, sound: true, tut: true }, readJSON(META) || {});
 const view = new View($('#view'));
-const cin = new Cinema(view);   /* 映画（導入・時代の変わり目・発明・結末・タイトルの空撮） */
+const cin = new Cinema(view), prep = new Prep(view, cin); view.prep = prep;   /* 映画（導入・時代の変わり目・発明・結末・タイトルの空撮） */
 /* 名所が建った：粉と音 */
 /* 荷を下ろしたとき：カメラの近くなら、その荷の音（間をあける） */
 let haulAt = 0;
@@ -693,9 +694,10 @@ function flashHint(el, txt) {
   clearTimeout(flashHint.t); flashHint.t = setTimeout(() => { h.hidden = true; }, 2200);
 }
 /* 研究が終わった：音、発明の窓、時代が進んでいればお祝い */
-let labEra = -1;
+let labEra = -1, labHold = 0;
 function labDone() {
   if (!s.labDone || !s.labDone.length) { labEra = s.era; return; }
+  { const id = s.labDone.at(-1); if (prep.waiting(id) && labHold < 3) { labHold += 1 / 60; return; } } labHold = 0;   /* 場面の用意があと少しなら、できるまで待つ（盤面は動いたまま） */
   const ids = s.labDone.splice(0), up = labEra >= 0 && s.era > labEra; labEra = s.era;
   sfx.tech(); view.sync(s); renderAll(); save();
   showLore(ids[ids.length - 1], up ? () => { $('#tech').hidden = true; celebrateEra(); } : null);
@@ -999,7 +1001,7 @@ function showLore(id, after) {
   const got = [...unl.map((d) => `<span class="chip">🔓 ${d.icon} ${d.name}</span>`), ...fx.map((w) => `<span class="chip">${w}</span>`)].join('');
   /* 後ろに 3D の場面（新しい建物が立ち上がる）。窓は下に寄せて、場面を隠さない */
   setHTML($('#loreBox'), `<div class="lcap"><div class="lring"><span>${t.icon}</span></div><div class="lttl"><div class="lera"><b>発明</b>${ERAS[t.era].icon} ${ERAS[t.era].name}</div><h2>${t.name}</h2></div><div class="lwhen">${L.when}</div></div><div class="lbody"><p class="ltext">${L.text}</p>${L.use ? `<p class="ltext luse">${L.use}</p>` : ''}${got ? `<div class="lgot">${got}</div>` : ''}<div class="lrow"><button class="cta" data-lore="ok">▶</button></div></div>`);
-  hushWorld(); cin.play(inventFilm(id), { quiet: true, bars: 0 });
+  hushWorld(); cin.play(inventFilm(id, prep.take(id)), { quiet: true, bars: 0 });
   $('#lore').hidden = false;
   /* 発明の音と絵の出るところを先に聞かせてから、朗読を始める（朗読が始まるとほかの音は小さくなる） */
   if (voice.narrating) voice.narrate(id); else setTimeout(() => voice.narrate(id), 1400);
@@ -1733,6 +1735,7 @@ function frame(now) {
   if (now - last < (!cin.active && (!$('#modal').hidden || !$('#tech').hidden) ? 30 : 12.5)) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (s && !s.over) { const id = s.labDone?.at(-1) || s.lab?.id; if (id) prep.want(id); prep.step(!$('#tech').hidden || !$('#modal').hidden, !!s.labDone?.length); } else prep.drop();
   if (cin.active) return cin.update(dt);   /* 映画のあいだは、盤面を描かず、時間も進めない */
   if (s) {
     /* 選択待ちが残っているのに窓が出ていなければ、出す */

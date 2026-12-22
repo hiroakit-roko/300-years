@@ -18,9 +18,9 @@ import { eraKind } from './buildview.js';
 import { BUILDINGS as B } from './data.js';
 import { forest, flowers, hearth, tree, tuftGeo, grassMat, rockGeo, rockMat } from './nature.js';
 import * as Pr from './props.js';
-import { Shape, createPerson, photoHands } from './cast.js';
+import { Shape, createPerson, wataruArgs, photoHands } from './cast.js';
 import { ready } from './human.js';
-import { createHuman, tribe, FOLK } from './wardrobe.js';
+import { createHuman, humanSteps, tribe, FOLK } from './wardrobe.js';
 import { leap, poseLeap } from './leap.js';
 const createWar = (id) => createWar3(id) || createWar1(id);
 
@@ -323,13 +323,22 @@ export function disposeSet(o) { o.scene.traverse((m) => { if (m.isInstancedMesh)
 
 // ================= 発明の場面・滅びの跡 =================
 /** 発明：新しく建てられるようになった建物が、光の中でせり上がる */
-export function inventSet(ids, era) {
+/** 発明の場面に立つ人（航と町の人）。時代ごとに一度だけ作り、次の発明でも使い回す */
+const CASTS = new Map();
+function* castOf(era) {
+  if (CASTS.has(era)) return CASTS.get(era); const people = ready();
+  let hero; if (people) hero = yield* humanSteps(...wataruArgs({ era, worn: era ? 0.25 + 0.08 * era : 0.15 })); else hero = createPerson('wataru', { era, worn: era ? 0.25 + 0.08 * era : 0.15 }); yield;
+  const who = TOWN[era].a.filter((a) => ['caveman', 'hunter_p', 'villager_ancient', 'farmer', 'merchant', 'monk', 'noble', 'worker', 'citizen', 'businessman', 'scientist', 'astronaut', 'child'].includes(a)), folk = [];
+  for (let i = 0; i < 7; i++) { const id = i === 5 ? 'child' : who[i % who.length], hm = people && FOLK[id]; let a; if (hm) a = yield* humanSteps(...hm(i, era)); else { a = createActor2(id) || createActor3(id) || createActor(id); a.scale.setScalar(10.9 * (id === 'child' ? 0.95 : 1)); } a.position.set(-7 + i * 2.5 + hash(i), 0, -4.4 - hash(i, 1) * 1.6); a.rotation.y = PI + (hash(i, 2) - 0.5); folk.push(a); yield; }
+  const c = { hero, folk }; if (people) { CASTS.delete(era); if (CASTS.size > 1) { const [k, old] = CASTS.entries().next().value; CASTS.delete(k); for (const a of [old.hero, ...old.folk]) if (!a.parent) a.traverse((m) => m.geometry?.dispose()); } CASTS.set(era, c); } return c;
+}
+export const inventSet = (ids, era) => { const g = inventSteps(ids, era); let r; do r = g.next(); while (!r.done); return r.value; };
+export function* inventSteps(ids, era) {
   const o = base({ span: 20 }), { scene } = o; scene.fog = new THREE.Fog('#c5dde6', 40, 170); o.sky = makeSky(400); scene.add(o.sky); o.sun.target.position.set(0, 0, -8); setMood(o, ['dawn', 'gold', 'day', 'gold', 'smog', 'dusk', 'night', 'space'][era], undefined, 0, 60); const K = 10.9;
   const hAt = (x, z) => 9 * sm(34, 90, hypot(x, z + 8)) * fbm(x * 0.03 + 3, z * 0.03, 4) * 1.6; { const g = new THREE.PlaneGeometry(260, 260, 90, 90).rotateX(-PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, hAt(p.getX(i), p.getZ(i)) - 0.02); g.computeVertexNormals(); mesh(g, detail(std(GROUND[era], { roughness: 1 }), { type: T.turf }), 0, 0, 0, scene); }
-  scene.add(grass(46000, (i) => { const r = 30 * Math.sqrt(hash(i, 1)), a = hash(i, 2) * TAU; return [cos(a) * r, sin(a) * r - 4]; }, hAt, { h: 0.2, w: 1, blades: 5, a: '#5d8f34', b: GROUND[era], keep: (x, z) => (z < -3.2 && hypot(x, z + 10) < 8 + ids.length * 3 ? 0 : 0.55 + 0.45 * sm(1.0, 2.6, hypot(x + 1, z))) })); { const f = new THREE.PointLight('#ffe2bc', 30 + era * 6, 30, 1.5); f.position.set(-5, 6, 4); scene.add(f); } const L = []; for (let i = 0; i < 60; i++) { const a = hash(i, 3) * TAU, r = 27 + 40 * hash(i, 4); L.push([cos(a) * r, sin(a) * r - 10, 1 + hash(i, 5) * 0.8]); } scene.add(treeSet(L.filter(([x, z]) => z < 4), hAt, 1.1));
-  o.models = ids.slice(0, 3).map((id, i, all) => { const g = new THREE.Group(), m = id === 'rocket' ? createRocket() : makeModel(id, era); g.add(m); m.scale.setScalar(m.scale.x * K); g.position.set(all.length === 1 ? 2.6 : (i - (all.length - 1) / 2) * 12.5 + 2, 0, -11 - (i % 2) * 2); scene.add(g); const bb = new THREE.Box3().setFromObject(g), rg = mesh(new THREE.TorusGeometry(5.6, 0.07, 8, 70).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: C('#ffd27a').multiplyScalar(2), transparent: true }), g.position.x, 0.1, g.position.z, scene, false); g.userData = { h: max(2, bb.max.y), ring: rg, m }; return g; });
-  o.tallest = max(...o.models.map((g) => g.userData.h)); const hero = createPerson('wataru', { era, worn: era ? 0.25 + 0.08 * era : 0.15 }); hero.position.set(-2.1, 0, -0.4); hero.rotation.y = 0.55; scene.add(hero); o.hero = hero;
-  const who = TOWN[era].a.filter((a) => ['caveman', 'hunter_p', 'villager_ancient', 'farmer', 'merchant', 'monk', 'noble', 'worker', 'citizen', 'businessman', 'scientist', 'astronaut', 'child'].includes(a)); o.folk = Array.from({ length: 7 }, (_, i) => { const id = i === 5 ? 'child' : who[i % who.length], hm = ready() && FOLK[id], a = hm ? createHuman(...hm(i, era)) : createActor2(id) || createActor3(id) || createActor(id); if (!hm) a.scale.setScalar(K * (id === 'child' ? 0.95 : 1)); a.position.set(-7 + i * 2.5 + hash(i), 0, -4.4 - hash(i, 1) * 1.6); a.rotation.y = PI + (hash(i, 2) - 0.5); scene.add(a); return a; });
+  yield; scene.add(grass(46000, (i) => { const r = 30 * Math.sqrt(hash(i, 1)), a = hash(i, 2) * TAU; return [cos(a) * r, sin(a) * r - 4]; }, hAt, { h: 0.2, w: 1, blades: 5, a: '#5d8f34', b: GROUND[era], keep: (x, z) => (z < -3.2 && hypot(x, z + 10) < 8 + ids.length * 3 ? 0 : 0.55 + 0.45 * sm(1.0, 2.6, hypot(x + 1, z))) })); yield; { const f = new THREE.PointLight('#ffe2bc', 30 + era * 6, 30, 1.5); f.position.set(-5, 6, 4); scene.add(f); } const L = []; for (let i = 0; i < 60; i++) { const a = hash(i, 3) * TAU, r = 27 + 40 * hash(i, 4); L.push([cos(a) * r, sin(a) * r - 10, 1 + hash(i, 5) * 0.8]); } scene.add(treeSet(L.filter(([x, z]) => z < 4), hAt, 1.1));
+  yield; o.models = []; for (const [i, id] of ids.slice(0, 3).entries()) { const all = ids.slice(0, 3), g = new THREE.Group(), m = id === 'rocket' ? createRocket() : makeModel(id, era); g.add(m); m.scale.setScalar(m.scale.x * K); g.position.set(all.length === 1 ? 2.6 : (i - (all.length - 1) / 2) * 12.5 + 2, 0, -11 - (i % 2) * 2); scene.add(g); const bb = new THREE.Box3().setFromObject(g), rg = mesh(new THREE.TorusGeometry(5.6, 0.07, 8, 70).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: C('#ffd27a').multiplyScalar(2), transparent: true }), g.position.x, 0.1, g.position.z, scene, false); g.userData = { h: max(2, bb.max.y), ring: rg, m }; o.models.push(g); yield; }
+  o.tallest = max(...o.models.map((g) => g.userData.h)); const { hero, folk } = yield* castOf(era); hero.position.set(-2.1, 0, -0.4); hero.rotation.y = 0.55; scene.add(hero, ...folk); o.hero = hero; o.folk = folk;
   const sp = motes(170, [26, 13, 14], '#ffd98a', 0.13, 1.3); sp.position.z = -8; scene.add(sp);
   o.update = (t, dt) => { o.sky.userData.u.time.value = t; sp.userData.step(t, dt, 0.7, 0.3); o.models.forEach((g, i) => { const q = max(0, min(1, (t - 0.5 - i * 0.45) / 1.5)), e = 1 - (1 - q) ** 3; g.scale.set(0.9 + 0.1 * e, max(0.001, e + 0.05 * sin(q * PI)), 0.9 + 0.1 * e); g.visible = q > 0; const r = g.userData.ring; r.scale.setScalar(0.4 + q * 1.3); r.material.opacity = 1 - q; const u = g.userData.m.userData; for (const s of u.spin || []) s.obj.rotation[s.axis] += s.speed * dt; u.animate?.(t, 1); }); o.folk.forEach((a, i) => { const u = a.userData; if (!u.rig) return u.animate?.(t + i, false); awe(a, t, dt, i); }); }; return o;
 }
