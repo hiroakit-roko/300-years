@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { trim } from './models.js';
 import { fineLoft, kindAttr, tint } from './refine.js';
-import { thatchRect, hash } from './relics.js';
+import { thatchRect, hash, boulder } from './relics.js';
 import { HI, crafted, flameify, createFlame, roundRings, crease } from './detail.js';
 import { rope as cord, shade as tone } from './fine.js';
 import { orb } from './season.js';
@@ -522,6 +522,7 @@ function dirt(p) {
   road(p,0xb1895d);
   for (const [x,z,r] of [[-429,-316,27],[-387,-287,14],[139,-448,22],[168,-419,13],
     [447,59,31],[405,87,18],[-59,441,19],[-395,377,24],[416,315,16],[-449,61,16]]) {
+    if(HI) { boulder({positions:p.positions,face:(c,q)=>p.face(c,q.map(v=>v.map(e=>e*4)))},0xa29586,x/4,3.75,z/4,r*.24,r*.155,0xb6a794); continue; }
     p.loft(0x958475,[ring(x,17,z,r,5),ring(x+3,17+r*.53,z,r*.6,5)],0xc5b19a,null);
   }
 }

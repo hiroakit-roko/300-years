@@ -5,7 +5,7 @@ import { bevelBox, shade, rope } from './fine.js';
 import { figHead, figHair, figHand, figShoe } from './figure.js';
 import { createActor2 } from './life2.js';
 import { hide, cowSpots, wingBase, birdHead } from './kit.js';
-import { dress, tyre, cartWheel, strakes } from './livery.js';
+import { dress, tyre, cartWheel, strakes, dense, glide, foil } from './livery.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, coal=0x383540, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -57,6 +57,8 @@ class Part {
 
   // Y sections [height, half width, half depth, forward shift, lateral shift].
   profile(c,x,z,n,sections,caps=true) {
+    if(this.sleek && HI) { const [S,K]=dense(sections,4), q=c; n=36; sections=S; c=(k,i)=>Array.isArray(q)?q[Math.floor(k/K)]:q; }
+    else
     if(!this.hard) [c,n,sections]=roundSec(c,n,sections);
     this.loft(c,sections.map(([y,w,d=w,dz=0,dx=0])=>w===0 ? [[x+dx,y,z+dz]] :
       Array.from({length:n},(_,i)=>{
@@ -67,6 +69,10 @@ class Part {
 
   // Z sections [depth, half width, half height, rise].
   barrel(c,x,y,n,sections,caps=true) {
+    if(this.sleek && HI) {   // 断面は真円、前後もなめらかな曲線でつなぐ
+      const [S,K]=dense(sections,5), M=4, N=n*M, q=c, col=(k,i)=>typeof q==='function'?q(k,i):Array.isArray(q)?q[k]:q;
+      this.loft((k,i)=>col(Math.floor(k/K),Math.floor(i/M)),S.map(([z,w,h=w,dy=0])=>Array.from({length:N},(_,i)=>{ const a=tau*(i/M+.5)/n; return [x+w*cos(a),y+dy+h*sin(a),z]; })),caps); return;
+    }
     this.loft(c,sections.map(([z,w,h=w,dy=0])=>w===0 ? [[x,y+dy,z]] :
       bore(x,y+dy,z,1,n).map(([u,v])=>[x+(u-x)*w,y+dy+(v-y-dy)*h,z])),caps);
   }
@@ -376,7 +382,11 @@ function runningGear(part,b,z,w,r,c,name) {
       const a=arch(i,r+5,w+5), d=arch(i+1,r+5,w+5);
       b.face(c,a,d,arch(i+1,r+10,w+3),arch(i,r+10,w+3));
       b.face(iron,a,d,arch(i+1,r+5,w-13),arch(i,r+5,w-13));
+      if(HI) {   // 泥よけと車体の間の三角のすき間をふさぐ
+        const e=arch(i,r+5,w), f=arch(i+1,r+5,w), Y=2*r+9; b.face(c,e,f,[s*w,Y,f[2]],[s*w,Y,e[2]]); b.face(c,e,f,d,a);
+      }
     }
+    if(HI) for(const f of sides) { const q=[[s*(w-.3),r-1,z+f*(r+4)],[s*(w-.3),r-1,z+f*(r+13)],[s*(w-.3),2*r+9,z+f*(r+13)],[s*(w-.3),2*r+9,z+f*(r+4)]]; b.face(c,...q); }
   }
   if(HI) tyre(p,w,r);
 }
@@ -418,7 +428,7 @@ function road(part,id,v) {
       b.face(c,[f*w,r,s*start],[f*w,r,s*(l-3)],[f*w,2*r+5,s*(l-3)],[f*w,2*r+5,s*start]);
       if(HI) { const X=f*(car?35:bus?44:46), Y=car?59:bus?67:66, h0=b.hard, R=car?10:11; b.hard=true;   // 灯りのまわりの、丸いくぼみの枠
         rope(b,shade(c,.62),Array.from({length:29},(_,i)=>[X+R*cos(i/28*tau),Y+R*sin(i/28*tau),s*(l+(bus?1:0))]),2.6,8); b.hard=h0;
-        if(steam) b.box(s>0?bone:red,f*(w-22),r+26,s*(l-1),24,12,7);
+        if(steam) { const L=[[l-2,R-.6],[l+1.4,R*.8],[l+3.2,R*.46],[l+4,.6]].map(([z,q])=>[s*z,q]); b.barrel(s>0?bone:red,X,Y,20,s>0?L:L.reverse()); }
       } else b.box(s>0?bone:red,f*(w-22),r+(car?32:26),s*(l-1),24,12,7);
     }
   }
@@ -490,12 +500,12 @@ function hover(part,id,v) {
   const p=part('chassis',0,0,0,'root',metal), c=paint[v];
   const S=[[-128,35,11],[-91,61,23],[-37,67,31],[64,55,24],[119,42,14],[132,22,6]], G=[[-91,33,5],[-49,46,32],[-23,46,38],[30,44,34],[88,29,7]];
   if(HI) {   // なめらかな胴と風防。二つが交わる線にゴムのふち
-    const at=(L,z)=>{ let i=1; while(i<L.length-1&&z>L[i][0]) i++; const a=L[i-1], b=L[i], t=(z-a[0])/(b[0]-a[0]); return [a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]; };
+    const at=(L,z)=>glide(L,z).slice(1); p.sleek=true;
     const tube=(L,y,col,n)=>{ const Z=[]; for(let i=1;i<L.length;i++) for(let k=0;k<6;k++) Z.push(L[i-1][0]+(L[i][0]-L[i-1][0])*k/6); Z.push(L.at(-1)[0]);
       p.loft((k,i)=>col((Z[k]+Z[k+1])/2,(i+1)/n*tau),Z.map(z=>{ const [w,h]=at(L,z); return bore(0,y,z,1,n).map(([u,v])=>[u*w,y+(v-y)*h,z]); })); };
     tube(S,64,(z,a)=>Math.sin(a)<-.12?(z<-91?iron:ink):c,56); tube(G,75,(z)=>z<-62?iron:z<30?0x3c6f8c:glass,56);
     const h0=p.hard; p.hard=true; const edge=s=>{ const L=[]; for(let i=0;i<=44;i++) { const z=-88+i*3.9, [wg,hg]=at(G,z), [w,h]=at(S,z), f=a=>(wg*cos(a)/w)**2+((11+hg*sin(a))/h)**2-1; let lo=-.4, hi=PI/2; if(f(hi)<=0) { L.push([0,75+hg,z]); continue; } if(f(lo)>0) continue; for(let k=0;k<22;k++) { const m=(lo+hi)/2; if(f(m)>0) hi=m; else lo=m; } L.push([s*wg*cos(lo),75+hg*sin(lo)+.3,z]); } return L; };
-    for(const s of sides) { const L=edge(s); if(L.length>3) { rope(p,0x171a21,L,2.1,8); rope(p,silver,L.map(q=>[q[0]+s*2.2,q[1]-.6,q[2]]),.8,6); } }
+    for(const s of sides) { const L=edge(s).filter(q=>q[0]===0||Math.abs(q[0])>10); if(L.length>3) { rope(p,0x171a21,L,2.1,8); rope(p,silver,L.map(q=>[q[0]+s*2.2,q[1]-.6,q[2]]),.8,6); } }
     p.hard=h0;
   } else {
   p.barrel((k,i)=>i>=5?(k===0?iron:ink):c,0,64,10,S);
@@ -506,7 +516,8 @@ function hover(part,id,v) {
       [[-118,15,14,6],[-60,20,18],[76,14,12,-4],[112,0,0,4]]);
     p.barrel([cyan,iron,steel],s*48,62,8,[[-142,12],[-135,16],[-121,21],[-97,19]]);
     p.beam(silver,[s*45,82,-49],[s*45,85,31],3,2,4);
-    p.beam(white,[s*11,66,132],[s*38,68,121],4,4,5);
+    if(HI) rope(p,white,[[s*8,66.6,131.6],[s*17,66.4,131.4],[s*25,66,128.4],[s*32,65.6,124.6],[s*38,65.2,120]],t=>2.6-1.2*t,10);
+    else p.beam(white,[s*11,66,132],[s*38,68,121],4,4,5);
     p.beam(iron,[s*30,49,61],[s*54,50,64],9,9,5);
   }
   return (r,t,moving)=>{
@@ -614,8 +625,11 @@ function paddler(part,b,c,v) {
   b.box(honey,0,24,-30,68,7,32);
   b.profile([navy,c,c,c],0,-31,7,[[25,16,14],[38,17,14],[54,16,13,1],[72,23,14,6],[80,10,9,9]]);
   for(const s of sides) {
+    if(HI) { const h0=b.hard; b.hard=true; rope(b,navy,[[s*8,32,-34],[s*11,34,-18],[s*13.4,35,-2],[s*14,33,8],[s*13.8,27.5,14],[s*13.6,23,17.4]],t=>11-3.2*t,16); rope(b,leather,[[s*13.8,28,13.6],[s*13.6,20,19.6],[s*13,10,27]],t=>7.4-1.2*t,16); b.hard=h0; }
+    else {
     b.beam(navy,[s*10,32,-28],[s*14,33,9],11,9,5);
     b.beam(leather,[s*14,33,9],[s*13,10,27],8,6,5);
+    }
   }
   const skin=skins[v];
   if(HI) {
@@ -648,6 +662,12 @@ function paddler(part,b,c,v) {
       for(let i=0;i<h.positions.length;i+=3) { h.positions[i]+=grip[0]; h.positions[i+1]+=grip[1]; h.positions[i+2]+=35; }
       a.positions.push(...h.positions); a.colors.push(...h.colors);
     } else a.profile(skin,grip[0],35,5,[[grip[1]-6,4],[grip[1],7],[grip[1]+6,4]]);
+  }
+  if(HI) {   // 丸い柄と、薄く平たい水かき
+    rope(a,wood,[[-9,19.3,35],[-3,14,35],[30,-15.2,35],[74,-54.2,35]],t=>3.4-.5*t,12); rope(a,oak,[[-11,21,35],[-7,17.6,35]],4.4,12);
+    const h0=a.hard, D=[.748,-.663], U=[.663,.748], S=[[0,3,2.6],[8,6.4,2],[18,9.6,1.5],[30,10.8,1.2],[40,10,1.1],[46,7,.9],[48.5,2.4,.5]]; a.hard=true;
+    a.loft(k=>k>=18?honey:bone,dense(S,5)[0].map(([d,w,h])=>Array.from({length:24},(_,i)=>{ const e=i/24*tau, q=w*cos(e); return [60+D[0]*d+U[0]*q,-41.8+D[1]*d+U[1]*q,35+h*sin(e)]; })));
+    a.hard=h0; return;
   }
   a.beam(wood,[-3,14,35],[67,-48,35],4,3,5);
   a.beam(bone,[60,-41,35],[86,-66,35],5,11,5);
@@ -777,8 +797,20 @@ function boat(part,id,v) {
       b.beam(steel,[s*35,38,91],[s*12,51,yacht?163:139],2,2,4);
     }
     if(fishing) {
+      if(HI) {   // 屋根に載せた浮き玉と、板と鉄輪の樽
+        b.sleek=true; b.profile([red,white,white,red],0,-103,8,[[74,3],[79,13],[86,16],[93,13],[98,4]]); b.sleek=false;
+        const h0=b.hard; b.hard=true; const N=14, R=y=>13+3.4*(1-((y-48.5)/17.5)**2);
+        for(const s of sides) { const at=(a,y,d=0)=>[s*27+(R(y)+d)*sin(a),y,68+(R(y)+d)*cos(a)];
+          for(let i=0;i<N;i++) for(let j=0;j<8;j++) { const y0=31+35*j/8, y1=31+35*(j+1)/8, c0=shade(bronze,.82+.36*((i*7%5)/4)); for(let q=0;q<3;q++) { const a=(i+q/3)/N*tau, d=(i+(q+1)/3-(q===2?.05:0))/N*tau; b.face(c0,at(a,y0),at(d,y0),at(d,y1),at(a,y1)); } }
+          for(const y of [35,42.5,54.5,62]) rope(b,iron,Array.from({length:33},(_,i)=>at(i/32*tau,y,.2)),1.1,6);
+          b.profile([oak,shade(bronze,.8)],s*27,68,24,[[31,12.6],[63,11.6],[63.6,11.5]],'start'); for(let i=-2;i<=2;i++) rope(b,shade(bronze,.5),[[s*27+i*4.4,63.9,68-Math.sqrt(11.4**2-(i*4.4)**2)],[s*27+i*4.4,63.9,68+Math.sqrt(11.4**2-(i*4.4)**2)]],.35,4);
+          rope(b,shade(bronze,1.05),Array.from({length:33},(_,i)=>{ const a=i/32*tau; return [s*27+12.4*sin(a),65.8,68+12.4*cos(a)]; }),1.1,6); }
+        for(const s of sides) for(let i=0;i<24;i++) b.face(shade(bronze,.95),...[[0,0],[11.6,i],[11.6,i+1]].map(([r,k])=>[s*27+r*sin(k/24*tau),63.7,68+r*cos(k/24*tau)]));
+        b.hard=h0;
+      } else {
       b.profile([oak,wood,honey],0,-103,8,[[75,12],[85,18],[95,17],[100,11]]);
       for(const s of sides) b.profile(bronze,s*27,68,7,[[31,13],[52,16],[66,13]]);
+      }
     }
   } else {
     hull(b,349,95,72,navy,steel);
@@ -885,13 +917,33 @@ function balloon(part,id,v) {
   };
 }
 
+// 胴の丸みに沿って貼る窓。Q は [前後, 角度] の四隅
+function pane(p,c,S,dy,Q,up=.7,n=8) {
+  const at=(u,v)=>{ const m=(k)=>(Q[0][k]*(1-u)+Q[1][k]*u)*(1-v)+(Q[3][k]*(1-u)+Q[2][k]*u)*v, z=m(0), a=m(1), [,w,h,d]=glide(S,z); return [(w+up)*cos(a),dy+(d||0)+(h+up)*sin(a),z]; };
+  for(let i=0;i<n;i++) for(let j=0;j<n;j++) p.face(c,at(i/n,j/n),at((i+1)/n,j/n),at((i+1)/n,(j+1)/n),at(i/n,(j+1)/n));
+}
+
 // Tail surfaces in the YZ plane, with a thin folded leading edge.
 function fin(p,c,w,outline) {
+  if(HI) {   // 角を丸めた輪郭と、薄くなっていく縁
+    let L=outline, area=0; L.forEach(([a,b],i)=>{ const [d,e]=L[(i+1)%L.length]; area+=a*e-b*d; }); if(area>0) L=[...L].reverse();
+    for(let q=0;q<3;q++) L=L.flatMap((a,i)=>{ const b=L[(i+1)%L.length], k=q?.25:.14; return [[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k],[b[0]+(a[0]-b[0])*k,b[1]+(a[1]-b[1])*k]]; });
+    const m=[0,1].map(k=>L.reduce((t,q)=>t+q[k],0)/L.length), J=8;
+    p.loft(c,Array.from({length:J+1},(_,j)=>{ const x=-cos(j/J*PI), d=9*(1-Math.sqrt(1-x*x)); return L.map(([y,z])=>{ const l=Math.hypot(y-m[0],z-m[1])||1, u=1-d/l; return [x*w,m[0]+(y-m[0])*u,m[1]+(z-m[1])*u]; }); })); return;
+  }
   p.loft(c,sides.map(s=>outline.map(([y,z])=>[s*w,y,z])));
 }
 
 // Cambered wings. Stations are [span, rise, trailing edge, leading edge, thickness].
 function wing(p,s,c,rows) {
+  if(HI) {   // 翼型の断面と、丸い翼端
+    const M=14, F=Array.from({length:M+1},(_,i)=>(1-cos(i/M*PI))/2), n=rows.length-1, e=rows[n], T=[...rows];
+    for(const q of [.35,.65,.87,1]) { const v=Math.sqrt(1-q*q*.985), d=(e[3]-e[2])/2, m=(e[3]+e[2])/2; T.push([e[0]+q*Math.min(e[4]*.6,d*.16),e[1],m-d*(.86+.14*v),m+d*(.86+.14*v),e[4]*v]); }
+    const N=2*M, at=typeof c==='function'?c:(k)=>Array.isArray(c)?c[k]:c;
+    p.loft((k,i)=>{ const f=s<0?(i===N-1?N-1:N-2-i):i; return at(Math.min(k,n-1),f<M?0:3); },T.map(([x,y,a,b,h])=>{
+      const R=[...F.map(f=>[f,.62]),...F.slice(1,-1).reverse().map(f=>[f,-.4])].map(([f,g])=>[s*x,y+g*h*foil(f),a+(b-a)*f]);
+      return s<0?R.reverse():R; })); return;
+  }
   // The port rib runs the other way round, so mirror its face colours too.
   if(s<0 && typeof c==='function') { const f=c; c=(k,i)=>f(k,i>3?i:3-i); }
   p.loft(c,rows.map(([x,y,a,b,h])=>{
@@ -902,7 +954,18 @@ function wing(p,s,c,rows) {
 }
 
 // Twisted blades, with the chord widening outboard of the spinner.
+// 細い羽根。S は [根元からの距離, 弦の半分, 前後のずれ, ねじれ]、at(距離, 弦方向, 厚み方向) で場所を決める
+function blade(p,S,thick,color,at) {
+  const [L,K]=dense(S,4), M=8; p.loft((k)=>color(L[k][0]),L.map(([d,w,o,tw],j)=>Array.from({length:M*2},(_,i)=>{
+    const a=i/M*PI, u=w*cos(a), v=thick*(1-.55*j/L.length)*sin(a)*(.75+.25*cos(a)); return at(d,o+u*cos(tw)-v*sin(tw),u*sin(tw)+v*cos(tw)); })),'end');
+}
+
 function propeller(p,r,c,tip) {
+  if(HI) {
+    p.sleek=true;
+    for(const s of sides) blade(p,[[3,4,0,.95],[.25*r,7,1,.75],[.6*r,11,3,.5],[.84*r,9.4,1,.36],[.95*r,6.4,-1,.3],[r,1.6,-3,.28]],3.2,d=>d>=.835*r?tip:c,(d,u,v)=>[s*u,s*d,v-2]);
+    p.barrel([iron,bronze,bronze],0,0,8,[[-16,15],[4,15],[13,9.5],[19,1.5]]); return;
+  }
   for(const s of sides) {
     const blade=(y,w,x)=>[[s*(x-w),s*y,-3],[s*(x+w),s*y,3],[s*(x+w),s*y,0],[s*(x-w),s*y,-6]];
     p.loft([c,c,tip],[blade(3,4,0),blade(.6*r,11,3),blade(.84*r,9,1),blade(r,4,-3)],'end');
@@ -912,8 +975,10 @@ function propeller(p,r,c,tip) {
 
 function airship(part,id,v) {
   const b=part('gondola'), c=paint[v];
+  b.sleek=true;
   b.barrel((k,i)=>k===0||k>=7?c:i%3?white:0xbccacd,0,145,14,
     [[-296,12],[-240,54],[-169,89],[-90,105],[36,111],[128,105],[205,84],[254,55],[279,20]]);
+  if(HI) b.barrel(c,0,145,14,[[279,20],[281.6,14],[283,3]]);
   shell(b,[iron,c,glass,c],[[3,20,-54,57],[13,32,-68,73],[23,36,-72,82],
     [45,37,-74,81],[62,35,-71,74]],9);
   for(const s of sides) {
@@ -921,7 +986,7 @@ function airship(part,id,v) {
     wing(b,s,[silver,c],[[0,145,-288,-145,14],[79,145,-292,-208,11],[111,145,-298,-248,7]]);
     fin(b,c,6,[[145,-283],[145,-137],[145+109*s,-231],[145+118*s,-298]]);
     b.beam(iron,[s*22,30,-53],[s*87,36,-69],6,5,5);
-    b.barrel(c,s*87,36,6,[[-79,8],[-60,14],[-40,4]]);
+    b.barrel(c,s*87,36,6,[[-79,8],[-60,14],[-46,10],[-36,2]]);
     propeller(part(s<0?'propL':'propR',s*87,36,-89,'root',metal),34,oak,gold);
   }
   return (r,t,moving)=>{
@@ -939,7 +1004,7 @@ function bank(r,t,moving) {
 }
 
 function biplane(part,id,v) {
-  const b=part('plane'), c=paint[v];
+  const b=part('plane'), c=paint[v]; b.sleek=true;
   b.barrel([c,c,c,iron,coal],0,90,9,[[-218,10,13,4],[-145,21,23],[-29,39,39],
     [115,49,48],[163,45,44],[172,39,39]]);
   fin(b,c,6,[[91,-212],[91,-125],[148,-168],[161,-197],[142,-215]]);
@@ -952,15 +1017,16 @@ function biplane(part,id,v) {
     wing(b,s,bone,[[0,95,-211,-136,10],[79,95,-206,-151,9],[99,95,-192,-169,6]]);
     for(const y of [68,185]) {
       const z=y===68?-9:6;
-      wing(b,s,[c,bone,c,c],[[0,y,-13+z,94+z,15],[215,y,-13+z,94+z,14],
+      if(HI) wing(b,s,(k)=>k===1?bone:c,[[0,y,-13+z,94+z,15],[215,y,-13+z,94+z,14],[242,y,-13+z,94+z,14],...Array.from({length:9},(_,i)=>{ const a=(i+1)/9*1.36; return [242+41*sin(a),y,40.5+z-53.5*cos(a),40.5+z+53.5*cos(a),14*(.35+.65*cos(a))]; })]);
+      else wing(b,s,[c,bone,c,c],[[0,y,-13+z,94+z,15],[215,y,-13+z,94+z,14],
         [242,y,-13+z,94+z,14],[265,y,-8+z,88+z,12],[282,y,13+z,67+z,7]]);
     }
     for(const z of [0,72]) {
-      b.beam(oak,[s*206,70,z-7],[s*218,185,z+9],6,5,4,false);
-      b.beam(iron,[s*33,100,z],[s*71,183,z+5],5,5,4,false);
+      b.beam(oak,[s*206,70,z-7],[s*218,185,z+9],5,4.4,8,false);
+      b.beam(iron,[s*33,100,z],[s*71,183,z+5],4.4,4.4,8,false);
       b.beam(steel,[s*206,70,z-7],[s*71,183,z+5],1.6,1.6,3,false);
     }
-    for(const z of [7,104]) b.beam(iron,[s*23,67,z],[s*53,27,67],6,5,4,false);
+    for(const z of [7,104]) b.beam(iron,[s*23,67,z],[s*53,27,67],5,4.4,8,false);
     b.beam(ink,[s*46,26,67],[s*62,26,67],25,25,10);
     b.beam(steel,[s*62,26,67],[s*66,26,67],14,10,6,'end');
   }
@@ -973,7 +1039,9 @@ function biplane(part,id,v) {
 }
 
 function plane(part,id,v) {
-  const jet=id==='airliner', b=part('plane',0,0,0,'root',metal), c=paint[v];
+  const jet=id==='airliner', b=part('plane',0,0,0,'root',metal), c=paint[v]; b.sleek=true;
+  const J=[[-307,10,11,28],[-248,25,24,16],[-174,42,40,3],[-111,45,45,0],[177,45,45,0],[230,42,40,0],[269,30,29,-3],[298,14,15,-8],[303,4,6,-8]];
+  const U=[[-194,25,25,4],[-150,40,38,4],[-68,45,41,0],[80,44,40,0],[129,42,44,3],[165,37,36,0],[199,23,20,-9],[218,9,10,-11]];
   if(jet) {
     b.barrel((k,i)=>k===0?c:i>=6&&i<11?steel:(i===5||i===11)&&k<5?c:white,0,66,12,
       [[-307,10,11,28],[-248,25,24,16],[-174,42,40,3],[-111,45,45],
@@ -989,11 +1057,15 @@ function plane(part,id,v) {
   }
   for(const s of sides) {
     if(jet) {
+      if(HI) { const q=(z,a)=>[z,s>0?a:PI-a];
+        for(const Q of [[q(231,.24),q(255,.18),q(254,.62),q(236,.66)],[q(257,.18),q(272,.42),q(268,.85),q(256,.64)],[q(273.5,.5),q(278,1.46),q(268,1.5),q(269,.9)]]) pane(b,glass,J,66,Q); }
+      else {
       // Follow the facets of the nose from the side windows up to the centre post.
       b.face(glass,[s*40,77,230],[s*33,74,256],[s*24,90,256],[s*31,95,230]);
       b.face(glass,[s*24,90,256],[s*22,84,269],[s*9,92,269],[s*10,98,256]);
       b.face(glass,[s*10,98,256],[s*9,92,269],[s*2,92,269],[s*2,98,256]);
       b.face(glass,[s*24,90,256],[s*10,98,256],[s*26,91,249]);
+      }
       for(let i=-5;i<=6;i++) {
         const z=i*26;
         b.face(glass,[s*44,74,z-6],[s*44,74,z+6],[s*41,85,z+6],[s*41,85,z-6]);
@@ -1001,18 +1073,24 @@ function plane(part,id,v) {
       wing(b,s,[silver,silver,steel],[[27,54,-64,94,20],[111,55,-87,43,16],
         [259,65,-119,-52,11],[305,71,-128,-84,8]]);
       wing(b,s,c,[[2,90,-248,-163,14],[119,101,-284,-247,9],[128,104,-282,-261,5]]);
-      b.face(c,[s*304,69,-127],[s*304,69,-85],[s*310,108,-119],[s*310,110,-134]);
+      if(HI) b.loft(c,[-1.6,-1,1,1.6].map((o,j)=>{ const i=j%3?0:2.2; return [[304,67,-127+i],[304,67,-85-i],[306.5,82,-96-i],[310,107,-118-i],[310.5,111-i*.5,-126],[310.5,110,-134+i],[307,88,-131+i]].map(([x,y,z])=>[s*(x+o),y,z]); }));
+      else b.face(c,[s*304,69,-127],[s*304,69,-85],[s*310,108,-119],[s*310,110,-134]);
       b.beam(iron,[s*129,58,-29],[s*133,36,5],12,10,5);
       // Rolled intake lip around a dark fan and a projecting centre cone.
-      b.barrel([iron,c,c,silver,ink],s*133,35,10,
+      if(HI) { b.barrel([iron,c,c,c],s*133,35,10,[[-37,18],[-18,23],[13,31],[38,33.4],[55,33]],'start');
+        b.barrel(silver,s*133,35,10,[[55,33],[60,32.2],[63,30],[63.4,28.6],[62,26.6],[56,25.4]],false); b.barrel(ink,s*133,35,10,[[56,25.4],[50,24.6],[49.5,3]],false);
+        b.barrel(iron,s*133,35,8,[[-37,12],[-46,9],[-56,2]]); }
+      else b.barrel([iron,c,c,silver,ink],s*133,35,10,
         [[-37,18],[-18,23],[13,31],[55,33],[63,29],[56,24]]);
       b.barrel(steel,s*133,35,6,[[56,8],[66,0]],false);
     } else {
+      if(HI) { const q=(z,a)=>[z,s>0?a:PI-a]; for(const Q of [[q(132,.42),q(160,.34),q(164,.8),q(136,.98)],[q(163,.34),q(177,.55),q(178,.98),q(166.5,.8)],[q(178.5,1.04),q(182,1.5),q(169,1.52),q(167.5,.88)]]) pane(b,ink,U,67,Q); }
+      else {
       b.face(ink,[s*41,83,129],[s*36,79,165],[s*23,97,165],[s*26,107,129]);
       b.face(ink,[s*23,97,165],[s*17,88,181],[s*2,94,181],[s*2,105,165]);
+      }
       wing(b,s,(k,i)=>i===0||i===1?white:ink,[[22,46,-169,140,29],[77,46,-170,33,24],
         [166,46,-172,-73,19],[205,46,-169,-116,12]]);
-      b.beam(c,[s*152,58,-154],[s*170,54,-108],9,9,4);
       b.barrel([cyan,ink,steel,iron,coal],s*38,66,9,
         [[-213,22],[-220,30],[-212,36],[-185,26],[-151,24],[-121,20]]);
     }
@@ -1025,6 +1103,11 @@ function plane(part,id,v) {
 function rotor(p,r,count,w,tip,tail=false) {
   for(let i=0;i<count;i++) {
     const a=tau*i/count;
+    if(HI) {
+      blade(p,[[0,3.4,0,.16],[.12*r,3.6,0,.16],[.24*r,w*.9,0,.15],[.4*r,w,0,.13],[.9*r,w*.8,3,.07],[.975*r,w*.62,5,.05],[r,w*.25,6,.05]],Math.max(1.6,w*.24),d=>d<.2*r?iron:d>=.895*r?tip:ink,
+        (d,u,v)=>{ const x=d*cos(a)-u*sin(a), z=d*sin(a)+u*cos(a), y=v-r*.012*(d/r)**2; return tail?[y,x,z]:[x,y,z]; });
+      continue;
+    }
     const rib=(d,chord,sweep)=>{
       const point=(u,y)=>{
         const x=d*cos(a)-u*sin(a), z=d*sin(a)+u*cos(a);
@@ -1037,10 +1120,12 @@ function rotor(p,r,count,w,tip,tail=false) {
 }
 
 function helicopter(part,id,v) {
-  const b=part('cabin',0,0,0,'root',metal), c=paint[v];
+  const b=part('cabin',0,0,0,'root',metal), c=paint[v]; b.sleek=true;
+  const H=[[-94,19,22,7],[-58,49,46,0],[-19,70,61,0],[27,74,65,0],[79,67,55,0],[117,48,39,-4],[138,19,17,-9]];
   b.barrel((k,i)=>i>=6?iron:k>=3&&i<5?glass:c,0,95,10,
     [[-94,19,22,7],[-58,49,46],[-19,70,61],[27,74,65],[79,67,55],
       [117,48,39,-4],[138,19,17,-9]]);
+  if(HI) b.barrel((k,i)=>i>=6?iron:glass,0,95,10,[[138,19,17,-9],[143,11,10,-10],[145,2,2,-10]]);
   b.barrel([iron,c,steel],0,148,8,[[-83,17,15],[-49,36,27],[24,37,25],[47,23,10]]);
   b.barrel([c,white,c],0,102,8,[[-252,10,12,35],[-198,16,17,27],[-177,18,18,23],[-58,32,34]]);
   fin(b,c,6,[[119,-249],[125,-196],[205,-238],[213,-267]]);
@@ -1049,19 +1134,26 @@ function helicopter(part,id,v) {
     b.beam(iron,[s*56,7,-71],[s*56,7,97],7,7,5,'start');
     b.beam(iron,[s*56,7,96],[s*56,21,120],7,5,5,'end');
     for(const z of [-36,66]) b.beam(iron,[s*56,8,z],[s*34,57,z],6,6,5,false);
-    b.face(glass,[s*68,98,-15],[s*73,98,25],[s*57,135,25],[s*54,133,-15]);
+    if(HI) { const q=(z,a)=>[z,s>0?a:PI-a]; pane(b,glass,H,95,[q(-11,.04),q(23,.04),q(23,.7),q(-11,.66)]); }
+    else b.face(glass,[s*68,98,-15],[s*73,98,25],[s*57,135,25],[s*54,133,-15]);
+    if(HI) for(const [col,z] of [[silver,27],[c,79]]) rope(b,col,Array.from({length:17},(_,i)=>{ const a=i/16*PI/2, [,w,h,d]=glide(H,z); return [s*(w+1)*cos(a),95+d+(h+1)*sin(a),z]; }),2.6,8);
+    else {
     b.beam(silver,[s*72,96,27],[s*72,116,27],4,4,4);
     b.beam(silver,[s*72,116,27],[s*44,148,27],4,4,4);
     b.beam(c,[s*65,96,79],[s*65,112,79],5,5,4);
     b.beam(c,[s*65,112,79],[s*39,140,79],5,4,4,false);
     b.beam(c,[s*39,140,79],[0,150,79],4,4,4,false);
+    }
     b.beam(ink,[s*25,154,-32],[s*25,161,-83],11,13,6,'end');
   }
   b.beam(iron,[0,153,0],[0,198,0],10,8,6);
+  if(HI) rope(b,c,Array.from({length:19},(_,i)=>{ const z=27+i*6, [,,h,d]=glide(H,z); return [0,96+d+h,z]; }),2.6,8);
+  else {
   b.beam(c,[0,160,27],[0,150,79],4,4,4,false);
   b.beam(c,[0,150,79],[0,130,117],4,4,4,false);
+  }
   b.beam(steel,[0,154,-227],[21,154,-227],8,8,5);
-  const main=part('main',0,196,0,'root',metal), tail=part('tailRotor',21,154,-227,'root',metal);
+  const main=part('main',0,196,0,'root',metal), tail=part('tailRotor',21,154,-227,'root',metal); main.sleek=true;
   rotor(main,238,4,11,bone);
   main.profile([iron,c],0,0,8,[[-7,13],[4,18],[11,10]]);
   rotor(tail,48,4,5,red,true);
@@ -1077,14 +1169,14 @@ function helicopter(part,id,v) {
 }
 
 function drone(part,id,v) {
-  const b=part('cabin',0,0,0,'root',metal), c=paint[v];
+  const b=part('cabin',0,0,0,'root',metal), c=paint[v]; b.sleek=true;
   b.profile([ink,iron,c,silver],0,0,9,[[11,18,27],[19,30,38],[31,34,41],[41,26,32],[46,15,21]]);
   b.barrel([iron,ink,steel,glass,cyan],0,14,8,[[4,10],[15,17,15],[32,16,14],[39,12],[45,10],[48,7]]);
   for(let i=0;i<4;i++) {
     const x=i%2?64:-64, z=i<2?64:-64, lamp=z>0?cyan:red;
     b.beam(iron,[x*.28,27,z*.28],[x,38,z],10,7,6,false);
     b.profile([ink,lamp,iron],x,z,7,[[24,8],[31,12],[37,12],[47,10]]);
-    const p=part('rotor'+i,x,51,z,'root',metal);
+    const p=part('rotor'+i,x,51,z,'root',metal); p.sleek=true;
     rotor(p,52,2,6,lamp);
     p.profile(steel,0,0,6,[[-5,8],[4,7],[7,4]]);
   }

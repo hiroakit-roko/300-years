@@ -5,6 +5,7 @@ import { fineLoft, kindAttr, tint } from './refine.js';
 import { HI, crafted, flameify, roundRings, crease } from './detail.js';
 import { sheet, hem } from './flag.js';
 import { rope as cord, shade as tone } from './fine.js';
+import { dense } from './livery.js';
 const fine = p => ({hard:true,face:(c,...v) => p.face(c,v)});
 
 export const LODGES = {
@@ -685,9 +686,14 @@ function future(p,part) {
 
   // Twin ducted fans and a pair of pincer jaws.
   const d=part('drone');
+  if (HI) {
+    const S=dense([[-46,14],[-42,35],[-17,65],[14,64],[36,44],[47,24],[51,3]],5)[0];
+    d.loft(S.slice(1).map(([y],k) => { const m=(y+S[k][0])/2; return m<-17?navy:m<14?gold:m<44?white:orange; }),S.map(([y,r]) => ring(0,y,0,r,40)),orange,steel);
+  } else {
   d.loft([navy,gold,white],[[-42,35],[-17,65],[14,64],[41,39]]
     .map(([y,r]) => ring(0,y,0,r,8)),white,steel);
   d.face(orange,ring(0,42,0,27,8));
+  }
   d.box(glass,0,0,55,65,24,18);
   d.front(lemon,0,-5,65,39,10);
   for (const s of signs) {
@@ -695,8 +701,15 @@ function future(p,part) {
     d.box(steel,s*53,4,0,45,17,32);
     d.loft([teal,white,navy],[[0,52],[25,52],[25,37],[0,37]]
       .map(([y,r]) => ring(x,y,0,r,8)),glass,steel);
-    d.box(gold,x,14,0,64,7,16);
-    d.rod(orange,[s*26,-29,0],[s*43,-64,0],12);
-    d.rod(silver,[s*43,-64,0],[s*19,-90,0],9,4,silver);
+    if (HI) {   // 三枚のねじれた羽根と、丸い軸
+      const M=6, N=6;
+      for (let i=0; i<3; i++) {
+        const a=i*2*PI/3+.4;
+        d.loft(gold,Array.from({length:N+1},(_,k) => { const t=k/N, r=5+30*t, c=5+4*sin(t*PI*.8), w=.75-.4*t; return Array.from({length:M*2},(_,j) => { const e=-j/M*PI, u=c*cos(e), v=1.3*sin(e), h=u*cos(w)-v*sin(w); return [x+r*cos(a)-h*sin(a),14+u*sin(w)+v*cos(w),r*sin(a)+h*cos(a)]; }); }),gold,gold);
+      }
+      d.loft([steel,steel,silver,silver],[[2,8],[14,8],[19,6.5],[22,3.5],[23,.6]].map(([y,r]) => ring(x,y,0,r,20)),silver);
+    } else d.box(gold,x,14,0,64,7,16);
+    d.rod(orange,[s*26,-29,0],[s*43,-64,0],HI?8:12,HI?16:4,orange);
+    d.rod(silver,[s*43,-64,0],[s*19,-90,0],HI?6.5:9,HI?16:4,silver);
   }
 }

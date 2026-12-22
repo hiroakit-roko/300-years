@@ -387,9 +387,10 @@ function station(p,light) {
     p.box(jade,-286,627,v,31,54,32);
     p.box(jade,53,530,v+40,31,54,32);
     const cable = [];
-    for (let i=0; i<=6; i++) {
-      const u = i/6;
-      cable.push(axle(-286+339*u,643-95*u-85*sin(PI*u),v+40*u,7,4));
+    const N = HI ? 14 : 6;
+    for (let i=0; i<=N; i++) {
+      const u = i/N;
+      cable.push(axle(-286+339*u,643-95*u-85*sin(PI*u),v+40*u,HI?4.5:7,HI?10:4));
     }
     p.loft(iron,cable);
   }

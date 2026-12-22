@@ -583,6 +583,12 @@ function lanterns(r,v) {
     r.dress(a.head,p=>p.profile(red,0,-1,8,[[16,15,17],[21,15,17]],false));
     const hand=i?a.right:a.left, free=i?a.left:a.right;
     r.dress(hand,p=>{
+      if(HI) {   // 丸い竹竿。節があり、先で横木を縄で縛る
+        rope(p,wood,[[0,-26,0],[0,20,0],[0,70,0],[0,121,0]],t=>3.7-.7*t,12); rope(p,wood,[[-s*9,114,0],[s*20,115.4,0],[s*51,114,0]],t=>3-.6*t,12);
+        for(const y of [-16,14,42,70,96]) rope(p,oak,[[0,y,0],[0,y+1.6,0]],4,12);
+        for(let i=-2;i<=2;i++) rope(p,bone,Array.from({length:13},(_,j)=>{ const a=j/12*tau; return [4.2*cos(a),114+i*1.7,4.6*sin(a)]; }),.9,5);
+        return;
+      }
       p.beam(wood,[0,-24,0],[0,116,0],3.8);
       p.beam(wood,[0,114,0],[s*51,114,0],3.8);
     });
@@ -592,7 +598,10 @@ function lanterns(r,v) {
       p.profile([ink,red,orange,0xffb439,lemon,0xffa021,red,ink],0,0,10,
         [[-91,13],[-84,14],[-76,25],[-65,32],[-54,35],[-43,33],[-32,28],[-24,15],[-17,14]]);
       p.profile([red,gold],0,0,6,[[-114,7],[-96,3],[-90,5]]);
-      for(const d of sides) {
+      if(HI) {   // 竹ひごの輪。紙がひごの間で少しへこむ
+        const S=[[-84,14],[-76,25],[-65,32],[-54,35],[-43,33],[-32,28],[-24,15]], R=y=>{ let i=1; while(i<6&&y>S[i][0]) i++; const [a,u]=S[i-1],[b,v]=S[i]; return u+(v-u)*(y-a)/(b-a); };
+        for(let j=0;j<11;j++) { const y=-79+j*4.9; rope(p,0xb8431f,Array.from({length:37},(_,i)=>{ const a=i/36*tau; return [R(y)*.995*sin(a),y,R(y)*.995*cos(a)]; }),.75,5); }
+      } else for(const d of sides) {
         p.profile(0xc33f22,0,0,10,[[-55+d*11,33.6],[-53+d*11,33.6]],false);
       }
     });
@@ -624,8 +633,11 @@ function bassDrum(r,a,trim) {
     }
   });
   r.dress(a.left,p=>{
+    if(HI) rope(p,honey,[[0,0,-9],[2,0,8],[5,0,28],[10,0,37],[20,0,39],[32,0,39]],2.5,12);
+    else {
     p.beam(honey,[0,0,-8],[6,0,39],3.6);
     p.beam(gold,[6,0,39],[32,0,39],3.6);
+    }
     p.profile(trim,32,39,7,[[-10,0],[-5,9.5],[5,9.5],[10,0]]);
   });
   a.right.position.set(44,6,41);

@@ -126,8 +126,19 @@ function hanging(x,y,z,bottom) {
   return p;
 }
 
+const plain = p => ({ face:(c,...v) => p.face(c,v) });
+
 function winch(p,y,z,end) {
   p.loft(bark,[-355,end].map(x => axle(x,y,z,30,6)),pine,pine);
+  if (HI) {   // 胴に巻いた一本の縄。両脇は木のつば
+    for (const x of [-104,6]) p.loft(timber,[x,x+13].map(u => axle(u,y,z,47,6)),oak,oak);
+    const T = 8, N = 26*T, from = p.positions.length/3;
+    cord(plain(p),(i,j) => (i+j*2)%5 ? rope : 0xd9a95f,Array.from({length:N+1},(_,i) => {
+      const a = i/26*2*PI; return [-86+i/N*88,y+36*sin(a),z+36*cos(a)];
+    }),6.1,8);
+    (p.kinds ||= []).push([from,p.positions.length/3,17]);
+    return;
+  }
   p.loft([timber,rope,timber],[-104,-91,6,19].map(x => axle(x,y,z,44,6)),oak,oak);
 }
 
@@ -148,6 +159,7 @@ function masonry(p,rough) {
       for (let j=4; j<=6; j++) rows[j][i][1] += 10*cos(Math.floor(i/F)*2);
     }
   }
+  const start = p.positions.length/3, crown = [];
   for (let i=0; i<n; i++) {
     const k = (i+1)%n;
     const m = Math.floor(i/F), low = colors[m%5], high = colors[(m*3+1)%5], cap = caps[m%4];
@@ -155,8 +167,16 @@ function masonry(p,rough) {
       : [low,0x746960,high,0x857967,cap,cap,0x857967];
     for (let j=0; j<shades.length; j++) {
       const a = rows[j], b = rows[j+1];
+      const at = p.positions.length/3;
       p.face(shades[j],[a[i],a[k],b[k],b[i]]);
+      if (j>2) crown.push([at,p.positions.length/3,14]);
     }
+  }
+  if (HI) {   // 縁は一つずつ切った石。継ぎ目は溝の影で描く
+    (p.kinds ||= []).push([start,p.positions.length/3,2],...crown);
+    const from = p.positions.length/3;
+    for (let i=0; i<n; i+=F) cord(plain(p),0x57504a,rows.slice(3,7).map(r => r[i]),2,6);
+    p.kinds.push([from,p.positions.length/3,17]);
   }
   p.face(water,rows.at(-1));
   wet(p,0,profile.at(-1)[0]+2,0,rough ? 200 : 211);
