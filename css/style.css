@@ -851,3 +851,8 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 5px; border: 1px solid
 @media (max-height: 560px) and (min-width: 721px) { #btnTech { height: 84px; } #btnTech .ti { font-size: 25px; bottom: 30px; } }
 @media (prefers-reduced-motion: reduce) { #btnTech .art.on, #btnTech.ready, #btnTech.ready .sheen::after, #techBadge { animation: none; } }
 #card { z-index: 13; }
+/* 読み込みが済むまでは黒一色（空のボタンの枠や、題の空撮が始まる前の盤面を見せない） */
+body:not(.air) #title { background: #04060a; }
+body:not(.ready) #title > * { display: none; }
+body:not(.ready) #title::after { content: '読み込み中'; color: #fff8; font-size: 14px; letter-spacing: 0.3em; text-indent: 0.3em; animation: loadin 0.6s 1.2s both; }
+@keyframes loadin { from { opacity: 0; } }

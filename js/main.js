@@ -1822,7 +1822,7 @@ const openGate = () => { music.unlock(); if (!document.body.classList.contains('
 for (const k of ['pointerup', 'click', 'keydown']) addEventListener(k, openGate);
 renderTitle();
 /* 人体の形を読み終えてからタイトルの空撮を始める。遅い回線では先に始める */
-Promise.race([loadHumans().catch((e) => console.warn('people.bin', e)), new Promise((r) => setTimeout(r, 6000))]).then(() => { if (!s) playTitle(); });
+Promise.race([loadHumans().catch((e) => console.warn('people.bin', e)), new Promise((r) => setTimeout(r, 6000))]).then(() => { if (!s) playTitle(); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('air'))); });
 requestAnimationFrame(frame);
 setTimeout(() => { if (!s) view.renderer.compileAsync(view.scene, view.camera).catch(() => {}); }, 2500);   /* 盤面の絵の準備を、タイトルのあいだに済ませる */
 
@@ -1848,6 +1848,7 @@ function fullSync() {
 }
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, fullSync);
 fullSync();
+document.body.classList.add('ready');   /* ここまで済んでから、題字とボタンを見せる */
 
 // デバッグ用フック
 /* 鉱脈の印：置こうとしている建物に効くもの、開拓地を選んだときは全部、青銅のあとは鉄がとれるまで鉄の山 */
