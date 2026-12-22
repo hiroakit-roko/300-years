@@ -27,25 +27,40 @@ function apply() {
   if (!id) return;
   const a = el(id);
   if (a.dataset.bad) return;
-  a.play().then(() => { if (cur === id) fade(a, VOL); else { clearInterval(a._iv); a.volume = 0; a.pause(); } }).catch((e) => {
+  a.play().then(() => { if (cur === id) fade(a, war && !film ? 0 : music.low?.voice ? VOL * 0.4 : VOL); else { clearInterval(a._iv); a.volume = 0; a.pause(); } }).catch((e) => {
     /* ブラウザに自動再生を断られた：次の操作で鳴らし直せるように、鳴っていないことにしておく */
     if (e.name !== 'NotAllowedError' || cur !== id) return;
     cur = null; if (!blocked) { blocked = true; music.onblock?.(); }
   });
 }
+/* 戦いの曲（audio/civ-battle-*.m4a）。前奏のあと loop の区間を切れ目なく繰り返す。old は産業より前の時代、無ければ new を使う */
+const WAR = { old: { from: 0, to: 0 }, new: { from: 18.46, to: 93.0 } }, WVOL = 0.5;
+let ctx = null, war = null, warOn = false, warEra = 0, film = false, stopT = 0; const bufs = {};
+const load = (k) => (bufs[k] ||= fetch(`audio/civ-battle-${k}.m4a`).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).catch(() => null));
+const warGain = () => (film ? 0 : music.low?.voice ? WVOL * 0.35 : WVOL);
+function warSet(sec = 0.6) { if (war) { const g = war.g.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(warGain(), t + sec); } const a = cur && els[cur]; if (a && !a.dataset.bad && !a.paused) fade(a, war && !film ? 0 : music.low?.voice ? VOL * 0.4 : VOL); }
+async function warStart() {
+  clearTimeout(stopT); if (war || !on) return warSet();
+  try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') await ctx.resume(); } catch { return; }
+  let k = warEra >= 4 || !WAR.old.to ? 'new' : 'old', b = await load(k); if (!b && k === 'old') b = await load(k = 'new');
+  if (!b || war || !warOn || !on) return;
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = WAR[k].from; s.loopEnd = Math.min(WAR[k].to, b.duration); g.gain.value = 0; s.connect(g).connect(ctx.destination); s.start(); war = { s, g }; warSet(1.2);
+}
+function warStop(sec = 3) { clearTimeout(stopT); const w = war; war = null; if (!w) return; const g = w.g.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + sec); w.s.stop(t + sec + 0.05); warSet(); }
 export const music = {
   /** ユーザー操作のタイミングで呼ぶ（自動再生制限の解除） */
   unlock() { if (blocked) { blocked = false; apply(); } },
   /** 自動再生を断られたときに呼ばれる */
   onblock: null,
-  setOn(v) { on = v; apply(); },
+  setOn(v) { on = v; apply(); if (!v) warStop(0.3); else if (warOn) warStart(); },
   /** 映画の場面で曲を指定する（null で無音） */
-  cue(id) { want = id; apply(); },
-  title() { want = 'title'; apply(); },
-  era(i) { want = ERA_TRACK[i] || 'dawn'; apply(); },
-  /** 侵攻中は音量を落として、太鼓と戦いの音を立たせる */
-  /* 侵攻と朗読は別々に覚える：片方が終わっても、もう片方が続いていれば小さいまま */
-  battle(v, why = 'war') { (this.low ||= {})[why] = !!v; const lo = this.low.war || this.low.voice; const a = cur && els[cur]; if (a && !a.dataset.bad && !a.paused) fade(a, lo ? VOL * 0.4 : VOL); },
+  cue(id) { film = true; want = id; apply(); warSet(); },
+  title() { film = false; warOn = false; warStop(0.5); want = 'title'; apply(); },
+  era(i) { film = false; warEra = i; want = ERA_TRACK[i] || 'dawn'; apply(); warSet(); },
+  /** 侵攻中は戦いの曲へ替える。終わっても4秒は続け、すぐ次が来たら途切れさせない。朗読中（why='voice'）は小さくする */
+  battle(v, why = 'war') { (this.low ||= {})[why] = !!v; if (why === 'war') { warOn = !!v; if (v) warStart(); else { clearTimeout(stopT); stopT = setTimeout(() => warStop(), 4000); } } else warSet(); },
+  /** 確認用 */
+  state: () => ({ cur, vol: cur && els[cur] ? +els[cur].volume.toFixed(2) : null, war: !!war, gain: war ? +war.g.gain.value.toFixed(2) : 0, len: war ? +war.s.buffer.duration.toFixed(1) : 0, ctx: ctx?.state || null }),
   TRACKS,
 };
-document.addEventListener('visibilitychange', () => { const a = cur && els[cur]; if (a) document.hidden ? a.pause() : on && a.play().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { const a = cur && els[cur]; if (a) document.hidden ? a.pause() : on && a.play().catch(() => {}); if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });

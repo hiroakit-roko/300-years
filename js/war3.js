@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { HI, organic, crease, detail, crafted, flameify, roundRings } from './detail.js';
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
+import { cavalry } from './cavalry.js';
 import { figFace, figHead, figHair, figBeard, figHand } from './figure.js';
 
 export const WAR3 = {
@@ -177,7 +178,7 @@ function build(id) {
   const bind=make(part,id);
   if(HI) Fine.refine(id,name=>joints.find(j=>j.name===name)?.shape);
   if(ROUGH.has(id)) for(const j of joints) if(j.material===cloth && !j.name.startsWith('cloth') && j.name!=='tail') j.material=rough;
-  if(make===beast) for(const j of joints) if(j.material===cloth && !['rider','swordArm'].includes(j.name)) j.material=hide;
+  if(make===beast) for(const j of joints) if(j.material===cloth && !['rider','swordArm','sabre','rhead'].includes(j.name)) j.material=hide;
   return {bind,shadow:make!==shot,joints:joints.map(({shape,...joint})=>({...joint,geo:shape.finish()}))};
 }
 
@@ -704,7 +705,12 @@ function beast(part,id) {
   const horse=id==='horseman', h=horse?97:51, coat=horse?0x88472b:0x656678;
   const back=part('back',0,h), tail=part('tail',0,horse?32:22,horse?-70:-49,'back');
   const head=part('head',0,horse?84:35,horse?91:48,'back');
-  if(horse) {
+  const fine=horse && HI;
+  if(fine) {
+    back.metal=metal;
+    cavalry(part,back,head,tail);
+    headwear(part('rhead',0,56,2,'rider'),'raider_spear',tan,red);
+  } else if(horse) {
     back.barrel(coat,0,16,8,[[-83,13,18,5],[-65,37,36,4],[-38,39,34],[2,40,38,-4],
       [42,42,40,-1],[66,32,36,4],[79,13,21,11]]);
     back.profile(coat,0,45,7,[[9,38,34],[47,29,32,19],[79,21,27,37],[100,17,17,51]]);
@@ -742,7 +748,7 @@ function beast(part,id) {
   }
   // A stifle ahead of the hind hock, and a straighter front cannon bone.
   const knee=horse?47:25, spread=horse?26:17, length=horse?55:37;
-  for(let i=0;i<4;i++) {
+  if(!fine) for(let i=0;i<4;i++) {
     const s=i%2?1:-1, front=i<2, z=front?length:-length;
     const upper=part('leg'+i,s*spread,0,z,'back'), lower=part('foot'+i,0,knee-h,0,'leg'+i);
     const r=horse?10:7;

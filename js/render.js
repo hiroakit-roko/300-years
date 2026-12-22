@@ -55,7 +55,7 @@ export class View {
     this.canvas = canvas;
     const lowEnd = matchMedia('(pointer: coarse)').matches;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false /* 輪郭は js/post.js の側でなめらかにする */, powerPreference: 'high-performance' });
-    this.prMax = Math.min(devicePixelRatio, lowEnd ? 1.5 : 2);
+    this.prMax = 9; this.lowEnd = lowEnd; this.gfx = 'auto';
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -100,8 +100,11 @@ export class View {
 
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
-    /* 画素の総数に上限を置く：高精細の大きな画面でも、描く量を約 330 万画素までに抑える（見た目の差はほとんどない） */
-    this.renderer.setPixelRatio(Math.min(this.prMax, Math.max(Math.min(1, this.prMax), Math.sqrt(3.3e6 / (w * h)))));
+    /* 描く細かさ。auto は約 700 万画素を上限に、重ければ下限（画面の細かさの 0.65 倍）までの間で動く。hi は画面と同じ細かさのまま。lite は約 330 万画素 */
+    const D = Math.min(devicePixelRatio, 2), cap = Math.sqrt((this.gfx === 'lite' ? 3.3e6 : 7e6) / (w * h));
+    this.prFloor = this.gfx === 'hi' ? D : this.gfx === 'lite' ? 0.7 : this.lowEnd ? Math.min(1, D) : Math.max(1, D * 0.65);
+    this.prCap = this.gfx === 'hi' ? D : Math.min(D, this.lowEnd ? 1.5 : 2, Math.max(this.prFloor, cap));
+    this.renderer.setPixelRatio(Math.max(Math.min(this.prMax, this.prCap), Math.min(this.prFloor, this.prCap)));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -1116,7 +1119,9 @@ export class View {
   }
 
   // ---------- 毎フレーム ----------
-  /** 描画が追いつかないとき（2秒の平均で 40fps を割る）、解像度を 0.25 ずつ下げる。下限は 1。上げ直しはしない */
+  /** 画質：auto / hi / lite */
+  setGfx(v) { this.gfx = v; this.prMax = 9; this.lite = false; this.shadowGap = 2; this.paceTry = null; this.paceUp = 0; this.paceT = this.paceN = 0; this.resize(); }
+  /** 描画が追いつかないとき（2秒の平均で 40fps を割る）：影 → 光のにじみ → 細かさ の順に軽くする。細かさを下げても速くならなければ元へ戻し、余裕ができたら上げ直す */
   #pace(dt) {
     const now = performance.now(), real = (now - (this.paceAt || now)) / 1000; this.paceAt = now;
     if (this.sun) { const S = this.sun.shadow; this.shadowGap ||= 2; const gap = Math.max(this.shadowGap, (this.lod?.iL || 0) > 1 ? 3 : 2); if (S.autoUpdate) { S.autoUpdate = false; this.shadowN = -1; } if (++this.shadowN % gap === 0) S.needsUpdate = true; }   /* 影は2コマに1度（引いて見ているときは3コマに1度）。太陽と影の行列も同じときに変わるので、ずれて見えない */
@@ -1125,10 +1130,12 @@ export class View {
     if (this.paceT < 2) return;
     const ms = (this.paceT / this.paceN) * 1000; this.paceT = 0; this.paceN = 0;
     const pr = this.renderer.getPixelRatio();
-    if (ms > 25 && pr > 1) { this.prMax = Math.max(1, pr - 0.25); this.resize(); }
-    else if (ms > 25 && this.sun && this.shadowGap < 4) this.shadowGap = 4;   /* 影は4コマに1度だけ描き直す */
-    else if (ms > 25 && this.post && !this.lite) this.lite = true;   /* それでも追いつかなければ、光のにじみをやめる */
-    else if (ms > 30 && pr > 0.7) { this.prMax = Math.max(0.7, pr - 0.15); this.resize(); }
+    const T = this.paceTry; this.paceTry = null;
+    if (T && ms > T.ms * 0.93) { this.prMax = T.pr; this.paceKeep = this.time + 60; this.resize(); return; }   /* 下げても速くならなかった：重さの原因は細かさではないので、元に戻して1分は触らない */
+    if (ms > 25 && this.sun && this.shadowGap < 4) this.shadowGap = 4;   /* 影は4コマに1度だけ描き直す */
+    else if (ms > 28 && pr > this.prFloor + 0.01 && this.time > (this.paceKeep || 0)) { this.paceTry = { ms, pr }; this.prMax = Math.max(this.prFloor, pr - 0.25); this.resize(); }
+    else if (ms > 33 && this.post && !this.lite && this.gfx !== 'hi') this.lite = true;   /* それでも追いつかなければ、光のにじみをやめる */
+    if (ms < 21 && (pr < this.prCap - 0.01 || this.lite)) { if ((this.paceOk = (this.paceOk || 0) + 1) >= 4) { this.paceOk = 0; if (this.lite) this.lite = false; else if ((this.paceUp || 0) < 3) { this.paceUp = (this.paceUp || 0) + 1; this.prMax = Math.min(this.prCap, pr + 0.25); this.resize(); } } } else this.paceOk = 0;
   }
   /** 遠くの物は、軽い形に差し替える（js/lod.js） */
   #lod() {

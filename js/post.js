@@ -33,11 +33,11 @@ const FINAL = {
   uniforms: {
     tColor: { value: null }, time: { value: 0 }, exposure: { value: 1 }, vignette: { value: 0.3 }, grain: { value: 0.03 }, aberration: { value: 0 },
     saturation: { value: 1 }, contrast: { value: 1 }, lift: { value: new THREE.Color(0, 0, 0) }, tint: { value: new THREE.Color(1, 1, 1) },
-    fade: { value: 0 }, fadeColor: { value: new THREE.Color(0, 0, 0) }, bars: { value: 0 }, aspect: { value: 1.78 }, radial: { value: 0 },
+    fade: { value: 0 }, fadeColor: { value: new THREE.Color(0, 0, 0) }, bars: { value: 0 }, aspect: { value: 1.78 }, radial: { value: 0 }, texel: { value: new THREE.Vector2() }, sharp: { value: 0 },
   },
   vertexShader: VERT,
   fragmentShader: `
-    varying vec2 vUv; uniform sampler2D tColor; uniform float time, exposure, vignette, grain, aberration, saturation, contrast, fade, bars, aspect, radial; uniform vec3 lift, tint, fadeColor;
+    varying vec2 vUv; uniform sampler2D tColor; uniform float time, exposure, vignette, grain, aberration, saturation, contrast, fade, bars, aspect, radial, sharp; uniform vec2 texel; uniform vec3 lift, tint, fadeColor;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     vec3 aces(vec3 v){   /* three.js の ACESFilmicToneMapping と同じ式 */
       const mat3 A = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
@@ -48,6 +48,10 @@ const FINAL = {
       vec2 q = vUv - 0.5; vec3 c;
       if (radial > 0.001) { c = vec3(0.0); for (int i = 0; i < 12; i++) c += texture2D(tColor, 0.5 + q * (1.0 - radial * float(i) / 12.0)).rgb; c /= 12.0; }
       else c = texture2D(tColor, vUv).rgb;
+      if (sharp > 0.001 && radial <= 0.001) {   /* 画面より粗く描いたとき、引き伸ばしで眠くなるぶんだけ輪郭を立てる。隣より明るく・暗くはしすぎない */
+        vec3 a = texture2D(tColor, vUv + vec2(texel.x, 0.0)).rgb, b = texture2D(tColor, vUv - vec2(texel.x, 0.0)).rgb, d = texture2D(tColor, vUv + vec2(0.0, texel.y)).rgb, e = texture2D(tColor, vUv - vec2(0.0, texel.y)).rgb;
+        a /= 1.0 + a; b /= 1.0 + b; d /= 1.0 + d; e /= 1.0 + e; vec3 m = c / (1.0 + c), lo = min(m, min(min(a, b), min(d, e))), hi = max(m, max(max(a, b), max(d, e)));
+        m = clamp(m + (m - (a + b + d + e) * 0.25) * sharp, lo * 0.94, min(hi * 1.05, vec3(0.985))); c = m / (1.0 - m); }
       if (aberration > 0.0001) { c.r = texture2D(tColor, 0.5 + q * (1.0 - aberration)).r; c.b = texture2D(tColor, 0.5 + q * (1.0 + aberration)).b; }
       c = srgb(aces(c * exposure * tint));
       c = (c - 0.5) * contrast + 0.5;
@@ -85,7 +89,7 @@ export class Post {
     if (!this.bloom) this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.4, 0.6, 1);
     this.bloom.setSize(w >> 1, h >> 1);   /* にじみは半分の細かさで足りる */
     this.dof.uniforms.texel.value.set(1 / w, 1 / h); this.dof.uniforms.maxR.value = Math.max(6, h / 64);
-    this.fin.uniforms.aspect.value = w / h;
+    this.fin.uniforms.aspect.value = w / h; this.fin.uniforms.texel.value.set(1 / w, 1 / h); this.fin.uniforms.sharp.value = Math.min(0.9, 0.12 + 1.1 * Math.max(0, 1 - this.r.getPixelRatio() / Math.min(2, devicePixelRatio)));
   }
   render(scene, camera, look = LOOK, time = 0) {
     this.#fit();

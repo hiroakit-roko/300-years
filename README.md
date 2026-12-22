@@ -33,7 +33,7 @@
 
 ## 効果音
 
-`sfx/` の効果音は [Lumina SFX](https://github.com/LuminaBench/lumina-sfx) で書き出したもの（音源の一覧は `sfx/manifest.json`）。敵の拠点の3Dモデルは `js/camps.js`。
+`sfx/` の効果音は [Lumina SFX](https://github.com/LuminaBench/lumina-sfx) で書き出したもの（音源の一覧は `sfx/manifest.json`）。素材はすべて Lumina の録音で、波形を計算で作った音は使わない。節目・知らせ・敵襲・映画の音は `tools/sfx/lumina.py`、うなりと熾火の輪は `tools/sfx/lumina_loops.py` が、録音の音程と長さを変えて重ねて作る（調はニ長調）。戦いの曲は Suno（`audio/civ-battle-new.m4a`、ループ点は `tools/sfx/battle_loop.py`）。導入の声は `tools/voice/intro.py` が台詞ごとに切り分け、響き・音量・字幕の時刻をそろえる。画質はメニュー（自動／高画質／軽い、`view.setGfx`）。敵の拠点の3Dモデルは `js/camps.js`。
 
 ## 守りの仕組み（タワーディフェンス）
 

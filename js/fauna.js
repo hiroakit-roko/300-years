@@ -73,4 +73,4 @@ export const groom = (id, g, c, knees, r, v) => {
   /* 膝：曲げてもすき間が出ないように、関節を丸くつなぐ */
   if (id !== 'chicken' && id !== 'mammoth') for (let i = 0; i < 4; i++) orb(via(g('foot' + i)), id === 'sheep' ? 0x383540 : c, 0, 0, 0, r * 1.06, r * 1.15, r * 1.2, 12, 8);
   G[id]?.(g, c, { k: knees, r }, v); };
-export { skin, via, orb, lock, plume, curve, shade, hash, plain };
+export { skin, via, orb, lock, plume, curve, shade, hash, plain, eye, ear, nostrils, mouth };

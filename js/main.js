@@ -347,8 +347,12 @@ function raidArrow() {
   if (!r || !s.foes.length) { el.hidden = true; return; }
   // 領土に入った敵がいればその敵を、いなければ集落にいちばん近い敵を指す（出てくる前の砦は指さない）
   const f = s.foes.find((q) => S.inTerr(s, Math.floor(q.x), Math.floor(q.y))) || s.foes.reduce((a, q) => (Math.hypot(q.x - s.cx, q.y - s.cy) < Math.hypot(a.x - s.cx, a.y - s.cy) ? q : a));
-  const p = view.project(f ? f.x - 0.5 : r.x, f ? f.y - 0.5 : r.y, 0.3), m = innerWidth < 720 ? 84 : 46;
-  const inside = p.z < 1 && p.x > m && p.y > m + 40 && p.x < innerWidth - m && p.y < innerHeight - m - 60;
+  edgeAt(el, f ? f.x - 0.5 : r.x, f ? f.y - 0.5 : r.y);
+}
+/** 画面の外にある地点の方角を、画面の端の印で示す。画面の中なら隠す */
+function edgeAt(el, wx, wy, spin = true) {
+  const p = view.project(wx, wy, 0.3), m = innerWidth < 720 ? 84 : 46;
+  const inside = p.z < 1 && p.x > (spin ? m : 74) && p.y > m + 40 && p.x < innerWidth - m && p.y < innerHeight - m - 60;
   el.hidden = inside;
   if (inside) return;
   const cx = innerWidth / 2, cy = innerHeight / 2;
@@ -363,7 +367,16 @@ function raidArrow() {
   for (const q of ['#alerts', '#coach']) { const e = $(q); if (!e || e.hidden) continue; const a = e.getBoundingClientRect(), pad = 30;   /* 知らせの帯と、案内の吹き出しには重ねない */
     if (a.height > 4 && ax > a.left - pad && ax < a.right + pad && ay > a.top - pad && ay < a.bottom + pad) ay = a.top > innerHeight / 2 ? a.top - pad : a.bottom + pad; }
   el.style.left = ax + 'px'; el.style.top = ay + 'px';
-  el.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dy, dx)}rad)`;
+  const ang = Math.atan2(dy, dx); if (spin) el.style.transform = `translate(-50%, -50%) rotate(${ang}rad)`; else { el.style.transform = 'translate(-50%, -50%)'; el.style.setProperty('--a', ang + 'rad'); }
+}
+/** 航や兵が画面の外にいるとき、その方角を端の札で示す。押すとそこへ動く */
+function unitArrows() {
+  const off = !s || s.over || $('#hud').hidden, h = !off && s.units.find((u) => u.type === 'hero' && !u.down), el = $('#heroArrow'), e2 = $('#armyArrow');
+  if (h) edgeAt(el, h.x - 0.5, h.y - 0.5, false); else el.hidden = true;
+  const A = off ? [] : Bt.army(s).filter((u) => !u.down && (!h || Math.hypot(u.x - h.x, u.y - h.y) > 5)); if (!A.length) { e2.hidden = true; return; }
+  const on = A.some((u) => { const p = view.project(u.x - 0.5, u.y - 0.5, 0.3); return p.z < 1 && p.x > 0 && p.y > 0 && p.x < innerWidth && p.y < innerHeight; }); if (on) { e2.hidden = true; return; }
+  const c = $('#unit') && A.find((u) => selU.includes(u.uid)) || A[0]; e2.dataset.uid = c.uid; edgeAt(e2, c.x - 0.5, c.y - 0.5, false);
+  if (!e2.hidden && !el.hidden) { const a = el.getBoundingClientRect(), b = e2.getBoundingClientRect(); if (Math.hypot(a.left - b.left, a.top - b.top) < 50) e2.style.top = parseFloat(el.style.top) + (a.top > innerHeight / 2 ? -56 : 56) + 'px'; }
 }
 /** 初めての出来事で、主人公の独白を一度だけ出す */
 function tell(key) {
@@ -580,17 +593,17 @@ function warEvents() {
     else if (e.t === 'raze') { razed = true; if (!B[e.id]?.road && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }
     else if (e.t === 'alarm') { view.popIcon(e.i, '🚨'); sfx.bad(); voice.say('army_alarm'); }
-    else if (e.t === 'wave') { sfx.horn(); setTimeout(() => voice.say('army_raid'), 900); if (e.boss) sfx.play('drums', { vol: 0.7, rev: 0.4 }); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); }
+    else if (e.t === 'wave') { sfx.raid(e.boss ? 'horde' : 'start'); setTimeout(() => voice.say('army_raid'), 1500); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); }
     else if (e.t === 'fortUp') { sfx.campSpawn(); view.burst(e.x, e.y, 14, '#ff6a5a'); }
-    else if (e.t === 'gates') { tell('horde'); sfx.warn(); sfx.play('firebell', { vol: 0.7, rev: 0.4 }); setTimeout(() => sfx.play('drums', { vol: 0.55, rate: 0.9, rev: 0.4 }), 500); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 5, 2); }
-    else if (e.t === 'horde') { if (e.ship) tell('shipraid'); sfx.horn(); sfx.play('drums', { vol: 0.85, rev: 0.45 }); setTimeout(() => sfx.play('drums', { vol: 0.7, rate: 1.08, rev: 0.45 }), 1900); setTimeout(() => sfx.horn(), 700); view.shake?.(0.5); for (const g of e.gates) view.burst(g.x, g.y, 30, '#ff3b3b'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 6, 3); }
+    else if (e.t === 'gates') { tell('horde'); sfx.raid('far'); for (const g of e.gates) view.burst(g.x, g.y, 14, '#ff5a4a'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 5, 2); }
+    else if (e.t === 'horde') { if (e.ship) tell('shipraid'); sfx.raid('horde'); setTimeout(() => view.shake?.(0.5), 1620); for (const g of e.gates) view.burst(g.x, g.y, 30, '#ff3b3b'); view.direct({ x: e.gates[0].x + 0.5, z: e.gates[0].y + 0.5 }, 7, 6, 3); }
     else if (e.t === 'exploreEnd') { S.log(s, '🧭', e.why === 'hurt' ? '傷ついたので探索をやめて戻る' : '歩いて行ける場所はすべて見た', e.why === 'hurt' ? 'bad' : 'good'); renderArmy(); }
     else if (e.t === 'muster') { view.burst(e.x, e.y, 10, '#9fd0ff'); if (e.first) { tell('garrison'); sfx.play('train') || sfx.select(); } else { sfx.play('train', { vol: 0.5 }) || sfx.select(); S.log(s, UNITS[e.type].icon, `${UNITS[e.type].name}が小屋から戻った`, 'good'); } renderArmy(); if (sel) renderInfo(); }
     else if (e.t === 'ruin') { if (!sfx.play('discover', { vol: 0.6, rev: 0.25 })) sfx.good(); view.burst(e.x, e.y, 16, '#ffe9a8'); view.sync(s); renderAll(); showPending(); }
     else if (e.t === 'cache') { if (!sfx.play('discover', { vol: 0.6, rev: 0.25 })) sfx.good(); view.burst(Math.floor(e.x), Math.floor(e.y), 20, '#ffe08a'); pings.push({ x: e.x, y: e.y, at: performance.now(), c: '#ffe08a' }); tell('cache'); renderTop(); }
     else if (e.t === 'campDown') { sfx.campDown(); view.shake(0.7); view.fireworks(4); view.stage.celebrate(20); tell('raid'); for (const w of [0, 200, 420]) setTimeout(() => view.burst(e.x, e.y, 16, '#ffb14a'), w); }
-    else if (e.t === 'start') { sfx.warn(); music.battle?.(true); }
-    else if (e.t === 'end') music.battle?.(false);
+    else if (e.t === 'start') music.battle?.(true);
+    else if (e.t === 'end') { music.battle?.(false); if (!s.over) sfx.raid('win'); }
     else if (e.t === 'down') { sfx.bad(); tell('down'); voice.say('hero_down'); }
     else if (e.t === 'up') { sfx.revive(); for (const w of [0, 250]) setTimeout(() => view.burst(e.x - 0.5, e.y - 0.5, 10, '#9dffb0'), w); }
     // 眺めるモード：予告は旗へ、開戦したら先頭の敵を追う
@@ -714,10 +727,58 @@ function renderTally() {
   } else {
     const o = S.incomeOf(s), etc = { tax: ['👥', '住民の税'], eat: ['👥', '住民の食事'], keep: ['🛠️', '維持費'] };
     for (const r in RES) { const e = o[r]; if (!e) continue;
-      h += `<div class="th res"><span>${RES[r].icon} ${RES[r].name}</span>${s.full?.[r] ? '<em>満杯</em>' : ''}<b class="${e.net < -0.005 ? 'down' : 'up'}">${sgn(e.net)}/秒</b></div>` + e.src.map(([k, n, v]) => (etc[k] ? `<div class="tr"><span class="ic">${etc[k][0]}</span><span class="nm">${etc[k][1]}</span><b class="${v < 0 ? 'down' : 'up'}">${sgn(v)}</b></div>` : k.startsWith('use:') ? row(k.slice(4), n, v) : row(k, n, v, v < 0.005 ? 'idle' : ''))).join(''); }
+      h += `<div class="th res" data-res="${r}"><span>${RES[r].icon} ${RES[r].name}</span>${s.full?.[r] ? '<em>満杯</em>' : ''}<b class="${e.net < -0.005 ? 'down' : 'up'}">${sgn(e.net)}/秒</b></div>` + e.src.map(([k, n, v]) => (etc[k] ? `<div class="tr" data-etc="${k}"><span class="ic">${etc[k][0]}</span><span class="nm">${etc[k][1]}</span><b class="${v < 0 ? 'down' : 'up'}">${sgn(v)}</b></div>` : k.startsWith('use:') ? row(k.slice(4), n, v) : row(k, n, v, v < 0.005 ? 'idle' : ''))).join(''); }
   }
   setHTML($('#tallyList'), h || '<p class="none">まだ何もない</p>');
+  tallyTip();
 }
+/** 一覧にマウスを重ねると出る内訳。建物＝何を生み、何を使うか ／ 資源＝どの建物から入り、何に出ていくか */
+let tipOn = null;
+function tallyTip() {
+  const el = $('#tallyTip'), row = tipOn && tally.open && $('#tallyList').querySelector(tipOn);
+  if (!row || !s) { el.hidden = true; return; }
+  const d = row.dataset, sg = (v) => (v < 0 ? '−' : '+') + fmtRate(Math.abs(v)), amt = (v, u = '/秒') => `<b class="${v < 0 ? 'down' : 'up'}">${sg(v)}${u}</b>`;
+  const line = (ic, nm, val, sub = '', w = null) => `<div class="tl"><span class="ic">${ic}</span><span class="nm">${nm}${sub ? `<small>${sub}</small>` : ''}</span>${val}${w == null ? '' : `<i style="width:${Math.max(2, Math.round(w * 100))}%"></i>`}</div>`;
+  let h = '';
+  if (d.res) {
+    const r = d.res, e = S.incomeOf(s)[r]; if (!e) { el.hidden = true; return; }
+    const name = { tax: ['👥', '住民の税'], eat: ['👥', '住民の食事'], keep: ['🛠️', '塔・倉庫・兵の維持費'] }, inn = e.src.filter((q) => q[2] > 0.0005), out = e.src.filter((q) => q[2] < -0.0005).reverse(), idle = e.src.filter((q) => Math.abs(q[2]) <= 0.0005 && !name[q[0]]), sum = (a) => a.reduce((x, q) => x + q[2], 0);
+    const list = (a) => { const T = sum(a) || 1; return a.map(([k, n, v]) => { const id = k.replace('use:', ''), q = name[k] || [B[id].icon, B[id].name + (n > 1 ? ` ×${n}` : '')]; return line(q[0], q[1], amt(v), `${Math.round(v / T * 100)}%${n > 1 ? `・1軒 ${sg(v / n)}` : ''}`, v / T); }).join(''); };
+    h = `<div class="tt">${RES[r].icon} ${RES[r].name}<em>${fmt(s.res[r])}${r === 'know' ? '' : ` / ${fmt(s.st.store)}`}</em></div>`;
+    h += `<div class="ts"><span>入ってくる</span>${amt(sum(inn))}</div>${inn.length ? list(inn) : '<p>いま生んでいる建物はない</p>'}`;
+    if (out.length) h += `<div class="ts"><span>出ていく</span>${amt(sum(out))}</div>${list(out)}`;
+    h += `<div class="ts net"><span>差し引き</span>${amt(e.net)}</div>`;
+    if (s.full?.[r]) h += '<p class="warn">倉庫が満杯。上限を超えた分は捨てられている</p>';
+    if (idle.length) h += `<p class="warn">止まっている：${idle.map(([k]) => B[k.replace('use:', '')].icon + B[k.replace('use:', '')].name).join('、')}</p>`;
+  } else if (d.etc) {
+    const T = { tax: ['👥 住民の税', `人口 ${Math.floor(s.pop)} 人から集まる。人が増えるほど増える`], eat: ['👥 住民の食事', `人口 ${Math.floor(s.pop)} 人が食べる。1人あたり毎秒 0.15`], keep: ['🛠️ 維持費', '塔・倉庫・兵を保つための支払い'] }[d.etc]; h = `<div class="tt">${T[0]}</div><p>${T[1]}</p>`;
+  } else {
+    const id = d.goto, def = B[id], wip = row.classList.contains('wip');
+    if (wip) { const L = s.b.filter((b) => b && b.id === 'site' && b.of === id).map((b) => S.siteInfoOf(b)); h = `<div class="tt">${def.icon} ${def.name}<em>建設中 ×${L.length}</em></div>` + L.slice(0, 6).map((q) => line('🔨', q.wait ? '順番待ち' : q.walking ? '職人が向かっている' : `${Math.round(q.p * 100)}%`, `<b>⏳${q.left}秒</b>`)).join(''); }
+    else {
+      const L = s.b.filter((b) => b && !b.part && b.id === id), n = L.length || 1, make = {}, use = {}; let eff = 0, happy = 0, defs = 0, home = 0;
+      for (const b of L) { const o = S.outputOf(s, b); for (const r in o) make[r] = (make[r] || 0) + o[r]; for (const r in def.cons || {}) use[r] = (use[r] || 0) - def.cons[r] * (b.eff || 0); eff += b.eff ?? 1; if (def.happy) happy += def.happy * b.eff * (b.aud ? b.aud.mult : 1); if (def.defense) defs += def.defense * b.eff; if (def.housing) home += def.housing * (def.fixed ? 1 : b.m); }
+      const each = (v) => (n > 1 ? `1軒 ${sg(v / n)}` : ''), works = def.workers || def.need != null || def.power < 0 || def.cons;
+      h = `<div class="tt">${def.icon} ${def.name}<em>×${L.length}</em></div>`;
+      const a = Object.keys(make).map((r) => line(RES[r].icon, RES[r].name, amt(make[r]), each(make[r]))).join(''), c = Object.keys(use).map((r) => line(RES[r].icon, RES[r].name, amt(use[r]), each(use[r]))).join('');
+      if (a) h += `<div class="ts"><span>生んでいる</span></div>${a}`;
+      if (c) h += `<div class="ts"><span>使っている</span></div>${c}`;
+      let x = ''; const one = (v) => String(Math.round(v * 10) / 10);
+      if (home) x += line('🏠', '住める人数', `<b>${Math.round(home)}人</b>`); if (happy) x += line('😊', '幸福', `<b class="${happy < 0 ? 'down' : 'up'}">${happy < 0 ? '−' : '+'}${one(Math.abs(happy))}</b>`); if (defs) x += line('🛡️', '防御', `<b class="up">+${one(defs)}</b>`);
+      if (def.power) x += line('⚡', '電力', `<b class="${def.power < 0 ? 'down' : 'up'}">${def.power < 0 ? '−' : '+'}${Math.abs(def.power) * n}</b>`); if (def.store) x += line('📦', '倉庫の上限', `<b class="up">+${fmt(def.store * n)}</b>`); if (def.workers) x += line('👷', '働き手の枠', `<b>${def.workers * n}人</b>`); if (def.tw) x += line('🎯', '敵を撃つ', '');
+      if (x) h += `<div class="ts"><span>${a || c ? 'ほかの効き目' : '効き目'}</span></div>${x}`;
+      if (!a && !c && !x) h += '<p>資源は生まない</p>';
+      if (works) h += `<div class="ts net"><span>稼働</span><b class="${eff / n < 0.5 ? 'down' : 'up'}">${Math.round(eff / n * 100)}%</b></div>`;
+    }
+  }
+  setHTML(el, h); el.hidden = false;
+  const p = $('#tally').getBoundingClientRect(), q = row.getBoundingClientRect(), w = el.offsetWidth, t = el.offsetHeight;
+  el.style.left = Math.max(6, p.left - w - 8) + 'px'; el.style.top = Math.max(6, Math.min(innerHeight - t - 6, innerWidth <= 720 ? p.top - t - 6 : q.top - 8)) + 'px';
+}
+{ const L = $('#tallyList'), key = (e) => { const t = e.target.closest?.('[data-goto],[data-res],[data-etc]'); if (!t) return null; const d = t.dataset; return d.res ? `[data-res="${d.res}"]` : d.etc ? `[data-etc="${d.etc}"]` : `[data-goto="${d.goto}"]${t.classList.contains('wip') ? '.wip' : ':not(.wip)'}`; }, set = (k) => { if (k !== tipOn) { tipOn = k; tallyTip(); } };
+  L.addEventListener('pointerover', (e) => set(key(e))); L.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') set(null); }); L.addEventListener('scroll', () => tallyTip(), { passive: true });
+  L.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) set(key(e)); }); L.addEventListener('focusout', () => set(null));
+  addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#tallyList')) set(null); }); }
 $('#tally').addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t || !s) return; const d = t.dataset;
   if (d.tally) { tally.open = !(tally.open && tally.tab === d.tally && innerWidth <= 720); tally.tab = d.tally; $('#tallyList').scrollTop = 0; }
@@ -936,7 +997,7 @@ function showResult(end, win, sc, prevBest) {
     <div class="score">${fmt(sc.total)}<small>🏆 ${fmt(meta.best)}</small></div>
     <div class="lp">⭐ +${sc.lp}</div>
     <div class="opts"><button class="opt" data-end="1">↻</button></div>`;
-  if (win) sfx.era();
+  if (win) sfx.victory();
 }
 
 function showMenu() {
@@ -944,7 +1005,8 @@ function showMenu() {
   $('#modalBox').dataset.key = 'menu';
   $('#modalBox').innerHTML = `<div class="mh"><b>#${s.seed}</b><span>${LEADERS[s.leader].icon} ${DIFFS[s.diff].icon}</span></div>
     ${matchMedia('(pointer: coarse)').matches ? '<div class="keys"><span>👆 ドラッグ ✥</span><span>✌️ つまむ 🔍</span><span>✌️ ひねる ⟳</span><span>⚔️ボタン → 地面をタップ / 敵をタップ</span></div>' : '<div class="keys"><span>🖱️ 画面の端 / WASD ✥</span><span>🖱️ 左ドラッグ ⚔️を囲む</span><span>🖱️ 右クリック ⚔️を動かす / 敵を攻撃</span><span>🗺️ 地図を右クリック ⚔️を動かす</span><span>🖱️ 右ドラッグ ⟳</span><span>🖱️ ホイール 🔍</span><span>␣ ⏸</span></div>'}
-    <div class="opts"><button class="opt" data-menu="resume">▶</button><button class="opt danger" data-menu="quit">🏳️</button></div>`;
+    <div class="opts"><button class="opt" data-menu="resume">▶</button><button class="opt danger" data-menu="quit">🏳️</button></div>
+    <div class="gfx"><span>画質</span>${[['auto', '自動'], ['hi', '高画質'], ['lite', '軽い']].map(([k, n]) => `<button class="${(meta.gfx || 'auto') === k ? 'on' : ''}" data-gfx="${k}">${n}</button>`).join('')}<small>${{ auto: '重いときだけ少し粗くし、軽くなれば戻す', hi: 'いつも画面と同じ細かさで描く', lite: '粗くして、動きを優先する' }[meta.gfx || 'auto']}</small></div>`;
 }
 
 // ---------- タイトル ----------
@@ -1031,7 +1093,7 @@ function startGame(state) {
   view.setState(s);
   view.setGhost(null); view.showSites([]); view.setHover(null); view.setShip(S.shipFrac(s));
   $('#title').hidden = true; $('#hud').hidden = false;
-  music.era(s.era);
+  music.era(s.era); music.battle(!!s.raid?.live);
   if (STORY.era[s.era] && s.intro == null) { const er = s.era; setTimeout(() => { if (s && s.era === er && !cin.active) voice.tell('story_era_' + er); }, 1600); }
   if (s.intro == null) cin.lift();
   setSpeed(1);
@@ -1361,12 +1423,13 @@ document.addEventListener('click', (e) => {
   if (t.id === 'btnEra') {
     if (s.era < ERAS.length - 1) {
       sfx.click(); openTech();   /* 時代は技術のポイントで自動的に進む。押すと技術ツリーを開く */
-    } else if (S.launch(s)) { sfx.era(); after(true); } else sfx.bad();
+    } else if (S.launch(s)) { sfx.era(7); after(true); } else sfx.bad();
     return;
   }
   if (d.opt) { if (S.choose(s, +d.opt)) { sfx.click(); view.sync(s); renderAll(); if (eraFlow === s && s.pend[0]?.type !== 'gov') { $('#modal').hidden = true; eraParty(); } toasts(); showPending(); save(); } else sfx.bad(); return; }
   if (d.end) return toTitle();
   if (t.id === 'btnMenu') return showMenu();
+  if (t.id === 'heroArrow' || t.id === 'armyArrow') { const u = t.id === 'heroArrow' ? s.units.find((q) => q.type === 'hero') : s.units.find((q) => q.uid == t.dataset.uid); if (u) view.focus(u.x, u.y); return sfx.click(); }
   if (t.id === 'raidArrow') { const f = s.foes.find((q) => S.inTerr(s, Math.floor(q.x), Math.floor(q.y))) || s.foes.reduce((a, q) => (!a || Math.hypot(q.x - s.cx, q.y - s.cy) < Math.hypot(a.x - s.cx, a.y - s.cy) ? q : a), null); if (f) view.focus(f.x, f.y); return sfx.click(); }   /* 出ている敵へ。出る前の砦は映さない */
   if (t.id === 'raid') { const f = s.foes.find((q) => S.inTerr(s, Math.floor(q.x), Math.floor(q.y))) || s.foes.reduce((a, q) => (!a || Math.hypot(q.x - s.cx, q.y - s.cy) < Math.hypot(a.x - s.cx, a.y - s.cy) ? q : a), null); if (f) view.focus(f.x, f.y); return sfx.click(); }
   if (d.one) return selectUnits([+d.one]);
@@ -1381,6 +1444,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'btnHeat') { sfx.click(); heatOn = !heatOn; t.classList.toggle('on', heatOn); heatAt = 0; if (!heatOn) view.showHeat(null); return; }
   if (t.id === 'btnCine') { sfx.click(); return setCine(!document.body.classList.contains('cine')); }
+  if (d.gfx) { meta.gfx = d.gfx; writeJSON(META, meta); view.setGfx(d.gfx); sfx.click(); return showMenu(); }
   if (d.menu === 'resume') { $('#modal').hidden = true; return; }
   if (d.menu === 'quit') { s.over = s.over || 'lose'; return showEnd(); }
   if (d.act && sel) {
@@ -1638,12 +1702,12 @@ function frame(now) {
     }
   }
   view.update(dt, s && !s.over && $('#modal').hidden ? speed : 0.3);
-  raidArrow();
+  raidArrow(); unitArrows();
   drawMini(performance.now());
   drawHeat(performance.now());
   if (s && s.raid?.live && !s.over && speed > 0 && $('#modal').hidden) {
     const now = performance.now();
-    if (now > drumAt) { drumAt = now + 2000; sfx.drums(); if (s.b.some((b) => b && b.hp != null)) sfx.crackle(); }
+    if (now > drumAt) { drumAt = now + 2000; if (s.b.some((b) => b && b.hp != null)) sfx.crackle(); }
   }
   syncSlabs(); slabVisit();
   // 夕焼けのうちに、鳥の群れがねぐらへ帰る（暗くなる前に渡りきる）
@@ -1709,6 +1773,7 @@ function frame(now) {
 view.setState(S.newGame({ seed: 20261216 }));
 if (!location.search.includes('plain')) applyRealism(view);   /* 見た目の仕上げ（Astra 作 js/realism.js）。?plain を付けると掛けない（見比べ用） */
 $('#btnSound').textContent = $('#btnSoundT').textContent = meta.sound ? '🔊' : '🔇';
+if (meta.gfx) view.setGfx(meta.gfx);
 music.setOn(meta.sound); sfx.setOn(meta.sound); voice.setOn(meta.sound); voice.init();
 /* 自動再生を断られたら、タイトルは「押すと開く」姿で待つ。最初の一押しで曲が始まり、題字とボタンが現れる */
 music.onblock = () => { if (!s) document.body.classList.add('gate'); };

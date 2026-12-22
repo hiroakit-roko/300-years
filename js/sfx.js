@@ -1,7 +1,7 @@
 // 効果音と環境音。音は sfx/ の録音・設計音（Lumina SFX で書き出したもの）を鳴らす。
 // 風・雨・夜・火・街の「地の音」も録音のループ。人のざわめきだけは録音の素材が無いので WebAudio で作る。
 const BASE = new URL('../sfx/', import.meta.url);
-let ctx = null, out = null, wet = null, noiseBuf = null, on = true;
+let ctx = null, out = null, wet = null, on = true;
 let amb = null;
 let man = null;                 // manifest.json：{ key: { files, sec, gain } }
 const raw = new Map();          // file -> Promise<ArrayBuffer>
@@ -34,9 +34,6 @@ function init() {
     const conv = ctx.createConvolver(); conv.buffer = ir;
     wet = ctx.createGain(); wet.gain.value = 0.25;
     wet.connect(conv).connect(out);
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const nd = noiseBuf.getChannelData(0);
-    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     decodeAll();
     return true;
   } catch { return false; }
@@ -75,14 +72,14 @@ const S = {
   // ---- 操作 ----
   click: P('click', { vol: 0.55, gap: 0.03, jit: 0.08 }),
   bad: P('bad', { vol: 0.7, gap: 0.12 }),
-  good: P('good', { vol: 0.7 }),
+  good: P('good', { jit: 0.02 }),
   coin: P('coin', { vol: 0.6, gap: 0.08 }),
-  quest: P('quest', { vol: 0.8 }),
-  tech: P('tech', { vol: 0.85, rev: 0.25 }),
-  upgrade: P('upgrade', { vol: 0.8 }),
+  quest: P('quest', { jit: 0 }),
+  tech: P('tech', { jit: 0 }),
+  upgrade: P('upgrade', { jit: 0 }),
   story: P('story', { vol: 0.6, rev: 0.3 }),
-  memory: P('memory', { vol: 0.65, rev: 0.45, jit: 0 }),
-  warn: P('warn', { vol: 0.75, gap: 0.5 }),
+  memory: P('memory', { vol: 0.9, jit: 0, gap: 1 }),
+  warn: P('warn', { vol: 0.9, gap: 0.8, jit: 0 }),
   select: P('unit_select', { vol: 0.6, gap: 0.05 }),
   move: P('unit_move', { vol: 0.6, gap: 0.08 }),
   train: P('train', { vol: 0.8 }),
@@ -90,7 +87,7 @@ const S = {
   // ---- 建てる・壊す ----
   /** 建てた音。分野で素材を変える */
   build(cat) {
-    if (cat === 'wonder') { play('build_stone', { vol: 0.8 }); play('build_wonder', { vol: 0.9, at: 0.15, rev: 0.35, jit: 0 }); return; }
+    if (cat === 'wonder') { play('build_stone', { vol: 0.8 }); play('build_wonder', { at: 0.15, jit: 0 }); return; }
     if (cat === 'road') return void play('road', { vol: 0.55, gap: 0.04, jit: 0.1 });
     play(cat === 'material' || cat === 'infra' || cat === 'economy' ? 'build_stone' : 'build_wood', { vol: 0.8, gap: 0.05 });
     if (cat === 'economy') play('coin', { vol: 0.35, at: 0.25 });
@@ -103,10 +100,12 @@ const S = {
   demolish: P('demolish', { vol: 0.8, gap: 0.15 }),
 
   // ---- 時代・出来事 ----
-  era: P('era', { vol: 1, rev: 0.3, jit: 0 }),
+  /** 時代の進化。2.6 秒目が頂点。0〜3 太鼓と角笛 / 4・5 金管と鐘 / 6・7 合唱と光 */
+  era(e = 0) { play(e < 4 ? 'era_old' : e < 6 ? 'era_mid' : 'era_new', { jit: 0 }); },
+  victory: P('victory', { jit: 0, gap: 8 }),
   /** 物語の始まり：大鐘と一撃、低弦と遠い声のふくらみ（10秒） */
   begin(vol = 1, wait = 0) { if (!on || !init()) return; if (play('game_start', { vol, jit: 0 }) || wait > 25) return; setTimeout(() => S.begin(vol, wait + 1), 80); },   /* 最初のクリックでは音の準備がまだなので、できるまで（2秒まで）待つ */
-  crisis(win) { play(win ? 'crisis_ok' : 'crisis_start', { vol: 0.9, rev: 0.3, jit: 0 }); },
+  crisis(win) { play(win ? 'crisis_ok' : 'crisis_start', { jit: 0 }); },
   festival: P('festival', { vol: 0.85, rev: 0.2, jit: 0 }),
   /** 行列の囃子を1小節（1.6秒）。near は 0〜1、brass なら楽隊 */
   hayashi(near = 1, brass = false) { play(brass ? 'hayashi_brass' : 'hayashi', { vol: 0.2 + 0.6 * near, rev: 0.25 * (1 - near), jit: 0, lp: near < 0.3 ? 2500 : 0 }); },
@@ -129,10 +128,10 @@ const S = {
   firework() { play('firework', { vol: 0.7, rev: 0.4, pan: Math.random() * 1.2 - 0.6, jit: 0.1 }); },
   launch: P('launch', { vol: 1, rev: 0.3, jit: 0 }),
   caravan: P('caravan', { vol: 0.6, rev: 0.15 }),
-  rainbow: P('rainbow', { vol: 0.6, rev: 0.4 }),
+  rainbow: P('rainbow', { vol: 0.9, jit: 0 }),
   dawn: P('dawn', { vol: 0.55, rev: 0.2 }),
   /** 日暮れの合図：太鼓 → 鐘 → 時計台 */
-  dusk(era = 0) { play(era < 2 ? 'dusk_drum' : era < 5 ? 'dusk_bell' : 'dusk_clock', { vol: 0.6, rev: 0.4, jit: 0 }); },
+  dusk(era = 0) { play(era < 2 ? 'dusk_drum' : era < 5 ? 'dusk_bell' : 'dusk_clock', { vol: era < 2 ? 0.6 : 0.9, rev: era < 2 ? 0.4 : 0, jit: 0 }); },
   /** 石板への立ち寄り：小さな鈴。near（0〜1）で音量 */
   visit(near = 1) { if (near > 0.05) play('visit', { vol: 0.5 * near, rev: 0.4 }); },
   season() { play('season', { vol: 0.6, rev: 0.3 }); },
@@ -148,13 +147,15 @@ const S = {
 
   // ---- 戦い ----
   horn: P('horn', { vol: 0.6, rev: 0.45, gap: 6, jit: 0.03 }),
+  /** 敵襲。start＝太鼓と角笛の合図 / horde＝大侵攻・隊長 / win＝撃退 / far＝遠くで聞こえる予兆 */
+  raid(k) { if (k === 'far') play('raid_start', { vol: 0.5, rate: 0.84, rev: 0.6, lp: 1100, gap: 8, jit: 0 }); else play('raid_' + k, { vol: k === 'win' ? 0.8 : 1, rev: 0.1, gap: k === 'win' ? 12 : 6, jit: 0 }); },
   drums: P('drums', { vol: 0.5, rev: 0.2, jit: 0 }),
   /* 災害 */
   disStart(k) { ({ tornado: () => play('tornado_warn', { vol: 0.95, rev: 0.4 }), quake: () => play('quake_hit', { vol: 0.6, rev: 0.3 }), flood: () => play('flood_surge', { vol: 0.95, rev: 0.3 }), meteor: () => play('meteor_fall', { vol: 1, rev: 0.35 }), plague: () => { play('plague_bell', { vol: 0.9, rev: 0.55 }); play('crows', { vol: 0.6, at: 0.7, rev: 0.4 }); }, drought: () => play('dry_wind', { vol: 0.9, rev: 0.3 }), blizzard: () => play('tornado_warn', { vol: 0.8, rate: 1.25, rev: 0.4 }) })[k]?.(); },
   disHit(k, big) { ({ tornado: () => play('collapse', { vol: 0.8, rev: 0.25, gap: 0.35 }), quake: () => { play('quake_hit', { vol: big ? 1 : 0.6, rev: 0.35 }); play('crack', { vol: 0.9, at: 0.25, rev: 0.3 }); if (big) play('collapse', { vol: 0.7, at: 0.6, rev: 0.3 }); }, meteor: () => play('meteor_hit', { vol: 1, rev: 0.45 }), plague: () => play('crows', { vol: 0.5, rev: 0.4, gap: 2 }) })[k]?.(); },
   disEnd(k) { if (k === 'plague') play('plague_bell', { vol: 0.5, rate: 1.3, rev: 0.5 }); play('disaster_over', { vol: 0.8, rev: 0.3 }); },
-  campSpawn: P('camp_spawn', { vol: 0.9, rev: 0.4, jit: 0 }),
-  campDown() { play('camp_destroyed', { vol: 1, rev: 0.3, jit: 0 }); play('crow_far', { vol: 0.5, at: 1.6, rev: 0.5 }); },
+  campSpawn: P('camp_spawn', { jit: 0, gap: 2 }),
+  campDown() { play('camp_destroyed', { jit: 0 }); play('crow_far', { vol: 0.5, at: 1.6, rev: 0.5 }); },
   wolfPack: P('wolf_pack', { vol: 0.7, rev: 0.6, at: 0.9 }),
   /** 攻撃の音。kind: melee / arrow / bolt / bullet / ball / rocket / laser、bld なら建物を叩く音 */
   shot(kind, bld) {
@@ -187,25 +188,13 @@ function bed(key) {
   if (m.loop) { src.loopStart = m.loop[0]; src.loopEnd = m.loop[1]; }
   g.gain.value = 0;
   src.connect(g).connect(out); src.start(0, m.loop ? m.loop[0] : 0);
-  return { g, k: m.gain ?? 1 };
+  return { g, src, k: m.gain ?? 1 };
 }
 const BEDS = ['amb_wind', 'amb_winter', 'amb_rain', 'amb_night', 'amb_fire', 'amb_canal', 'amb_city', 'amb_market', 'amb_tornado', 'amb_quake', 'amb_flood', 'amb_blizzard', 'amb_drought'];
 function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, near = 0, canal = 0, rain = false, fire = false, dis = {}, camps = 0 } = {}) {
   if (!ok()) return;
   if (!amb) {
-    // 人のざわめき（録音の素材が無いので、声の帯域のノイズを話す速さで揺らして作る）
-    const babble = () => {
-      const master = ctx.createGain(); master.gain.value = 0; master.connect(out);
-      [[430, 3, 3.1, 1], [1050, 3, 4.3, 0.8], [2100, 3.5, 5.7, 0.5]].forEach(([f, q, rate, lv], i) => {
-        const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(), lfo2 = ctx.createOscillator(), lg2 = ctx.createGain();
-        s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = 0.9 + i * 0.13; fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q;
-        g.gain.value = 0.5 * lv; lfo.frequency.value = rate; lg.gain.value = 0.32 * lv; lfo2.frequency.value = rate * 0.37; lg2.gain.value = 0.18 * lv;
-        lfo.connect(lg).connect(g.gain); lfo2.connect(lg2).connect(g.gain);
-        s.connect(fl).connect(g).connect(master); s.start(); lfo.start(); lfo2.start();
-      });
-      return master;
-    };
-    amb = { crowd: babble(), beds: {}, lv: {}, next: 0, life: 0, heard: {} };
+    amb = { beds: {}, lv: {}, next: 0, life: 0, heard: {} };
   }
   for (const k of BEDS) if (!amb.beds[k]) amb.beds[k] = bed(k);   // 復号が済んだものから鳴らし始める
   const t = ctx.currentTime, urban = Math.max(0, (era - 3) / 4), winter = season === 3;
@@ -218,12 +207,11 @@ function setAmbient({ era = 0, night = 0, active = true, season = 1, pop = 0, ne
     amb_fire: fire ? 0.55 * (0.4 + 0.6 * near) : 0,
     amb_canal: 0.5 * canal,   /* きれいな水の流れる水路に寄るほど大きく */
     amb_city: 0.5 * urban,
-    amb_market: 0.5 * folk,
+    amb_market: 0.65 * folk,
     /* 災害：近いほど大きい（0〜1 を受け取る） */
     amb_tornado: 0.85 * (dis.tornado || 0), amb_quake: 0.9 * (dis.quake || 0), amb_flood: 0.7 * (dis.flood || 0), amb_blizzard: 0.75 * (dis.blizzard || 0), amb_drought: 0.5 * (dis.drought || 0),
   };
   for (const k of BEDS) { const b = amb.beds[k], v = active ? want[k] : 0; amb.lv[k] = v; if (b) b.g.gain.setTargetAtTime(v * b.k, t, 0.9); }
-  amb.crowd.gain.setTargetAtTime(active ? 0.16 * folk : 0, t, 0.5);
   if (active && near > 0.45 && pop >= 8 && night < 0.3 && t > amb.life) {
     amb.life = t + 5 + Math.random() * 9;
     const r = Math.random();
@@ -244,7 +232,7 @@ export const sfx = Object.fromEntries(Object.entries(S).map(([k, f]) => [k, guar
 sfx.ambient = setAmbient;
 // 自然の音を単独で鳴らす（確認用）
 sfx.nature = Object.fromEntries(Object.entries({ chirp, cricket, cicada, gust, suzu, bark, hammer, rooster, chime, honk, bikebell, blip }).map(([k, f]) => [k, guard(f)]));
-sfx.ambState = () => (amb ? { crowd: amb.crowd.gain.value, wind: amb.lv.amb_wind ?? 0, beds: { ...amb.lv }, playing: BEDS.filter((k) => amb.beds[k]), heard: { ...amb.heard } } : null);
+sfx.ambState = () => (amb ? { crowd: amb.lv.amb_market ?? 0, wind: amb.lv.amb_wind ?? 0, beds: { ...amb.lv }, playing: BEDS.filter((k) => amb.beds[k]), heard: { ...amb.heard } } : null);
 let ducked = false;
 const level = () => (on ? (ducked ? 0.28 : 0.9) : 0);
 sfx.setOn = (v) => { on = v; if (out) out.gain.setTargetAtTime(level(), ctx.currentTime, 0.05); };
@@ -257,12 +245,13 @@ sfx.play = (key, o) => ok() && play(key, o);
 const film = {};
 /** 地の音を鳴らす／止める。film.bed('amb_wind', 0.5)、音量 0 で止まる */
 sfx.filmBed = (key, vol = 0.5, sec = 1.2) => { if (!ok()) return; let b = film[key]; if (!b) { if (!vol) return; b = bed(key); if (!b) return; film[key] = b; } b.g.gain.setTargetAtTime(vol * b.k, ctx.currentTime, sec / 3); };
-/** 機械のうなり。k で高さと強さが上がる。null で止める */
-sfx.filmDrone = (k) => { if (!ok()) return; const t = ctx.currentTime; let d = film.drone; if (k == null) { if (d) { d.g.gain.setTargetAtTime(0, t, 0.25); d.o.forEach((o) => o.stop(t + 1.6)); film.drone = null; } return; }
-  if (!d) { const g = ctx.createGain(), f = ctx.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 300; f.connect(g).connect(out); const w = ctx.createGain(); w.gain.value = 0.4; g.connect(w).connect(wet); d = film.drone = { g, f, o: [41, 41.4, 61.7, 82.6].map((h, i) => { const o = ctx.createOscillator(); o.type = i < 2 ? 'sawtooth' : 'triangle'; o.frequency.value = h; o.connect(f); o.start(); o.h = h; return o; }) }; }
-  d.g.gain.setTargetAtTime(0.05 + 0.13 * k, t, 0.3); d.f.frequency.setTargetAtTime(220 + 2600 * k * k, t, 0.3); d.o.forEach((o) => o.frequency.setTargetAtTime(o.h * (1 + k * 1.5), t, 0.5)); };
-sfx.filmRiser = (sec = 3, vol = 0.3) => { if (!ok()) return; const t = ctx.currentTime, n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseBuf; n.loop = true; f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(180, t); f.frequency.exponentialRampToValueAtTime(5200, t + sec); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + sec * 0.96); g.gain.linearRampToValueAtTime(0, t + sec + 0.05); n.connect(f).connect(g).connect(out); g.connect(wet); n.start(t); n.stop(t + sec + 0.1); };
-sfx.filmBoom = (vol = 0.8) => { if (!ok()) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.1); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 2.2); o.connect(g).connect(out); g.connect(wet); o.start(t); o.stop(t + 2.3); const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain(); n.buffer = noiseBuf; nf.type = 'lowpass'; nf.frequency.setValueAtTime(2400, t); nf.frequency.exponentialRampToValueAtTime(90, t + 0.9); ng.gain.setValueAtTime(vol * 0.5, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 1.2); n.connect(nf).connect(ng).connect(out); ng.connect(wet); n.start(t); n.stop(t + 1.3); };
+/** 低いうなり（機内の唸りを沈めた録音の輪）。k で強さと高さが上がる。null で止める */
+sfx.filmDrone = (k) => { if (!ok()) return; const t = ctx.currentTime; let d = film.drone; if (k == null) { if (d) { d.g.gain.setTargetAtTime(0, t, 0.35); d.src.stop(t + 2.4); film.drone = null; } return; }
+  if (!d) { d = bed('film_drone'); if (!d) return; film.drone = d; }
+  d.g.gain.setTargetAtTime(0.25 + 0.75 * k, t, 0.4); d.src.playbackRate.setTargetAtTime(0.9 + 0.45 * k, t, 0.6); };
+/** せり上がり。sec 秒後に頂点 */
+sfx.filmRiser = (sec = 3, vol = 0.3) => { if (ok()) play('film_rise', { vol: Math.min(1, vol * 3), rate: 6.4 / sec, jit: 0 }); };
+sfx.filmBoom = (vol = 0.8) => { if (ok()) play('film_boom', { vol, jit: 0 }); };
 /** ピアノのような一音。思い出の場面で */
-sfx.filmNote = (hz, vol = 0.12, at = 0) => { if (!ok()) return; const t = ctx.currentTime + at; [1, 2, 3.01].forEach((m, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = hz * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol / (1 + i * 2.2), t + 0.012); g.gain.exponentialRampToValueAtTime(0.0004, t + 2.8 / (1 + i * 0.6)); o.connect(g).connect(out); g.connect(wet); o.start(t); o.stop(t + 3); }); };
+sfx.filmNote = (hz, vol = 0.12, at = 0) => { if (ok()) play('film_note', { vol: Math.min(1, vol * 5), rate: hz / 440, at, jit: 0 }); };
 sfx.filmStop = () => { sfx.filmDrone(null); for (const k in film) if (k !== 'drone' && film[k]) film[k].g.gain.setTargetAtTime(0, ctx.currentTime, 0.4); };

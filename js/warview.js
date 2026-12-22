@@ -60,6 +60,18 @@ class Bar {
   dispose(parent) { parent.remove(this.bg, this.fg); }
 }
 
+/* 頭上の目印：動かせる味方の上に、吹き出し形の札を浮かべる。引いても寄っても画面上の大きさは同じ。航は金、兵は青。選ぶと白く縁取って大きくなる */
+const pinMats = new Map();
+function pinMat(icon, hero, on) {
+  const key = icon + hero + on; let m = pinMats.get(key); if (m) return m;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 160; const g = c.getContext('2d'), r = 50, cx = 64, cy = 60;
+  const drop = (k) => { g.beginPath(); g.arc(cx, cy, r + k, Math.PI * 0.8, Math.PI * 0.2); g.lineTo(cx, cy + 86 + k * 1.3); g.closePath(); };
+  g.shadowColor = '#000a'; g.shadowBlur = 10; g.shadowOffsetY = 3; drop(on ? 9 : 5); g.fillStyle = on ? '#ffffff' : '#10141c'; g.fill(); g.shadowColor = 'transparent';
+  const f = g.createLinearGradient(0, 8, 0, 146); if (hero) { f.addColorStop(0, '#ffc93c'); f.addColorStop(1, '#e88a00'); } else { f.addColorStop(0, '#7cc6ff'); f.addColorStop(1, '#1f6fd0'); } drop(0); g.fillStyle = f; g.fill();
+  g.beginPath(); g.arc(cx, cy, 36, 0, 7); g.fillStyle = hero ? '#fff8e2' : '#eaf5ff'; g.fill();
+  g.font = '54px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#223'; g.fillText(icon, cx, cy + 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; m = new THREE.SpriteMaterial({ map: t, color: '#cccccc', transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false, fog: false }); pinMats.set(key, m); return m;
+}
 const SCORCH_GEO = new THREE.CircleGeometry(0.46, 20);
 export class WarView {
   constructor(scene, view) {
@@ -101,19 +113,18 @@ export class WarView {
       obj = new THREE.Group();
       const era = this.era || 0, walk = createHeroWalk3(era) || actor('scientist'), pose = (createHeroScene3(era) || createHeroScene2() || createScene('hero'));
       walk.scale.setScalar(1.15); pose.scale.setScalar(1.05);
-      const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), new THREE.MeshBasicMaterial({ color: '#ffd166' }));
-      mark.position.y = 0.3;
       // 家族を思う姿：夜は写真、昼に長く立ち止まると石板の絵か、遠くを眺める
       const keep = { photo: heroKeep('hero_photo', era), sketch: heroKeep('hero_sketch', era), wave: heroKeep('hero_wave', era) };
       for (const k of Object.values(keep)) { k.scale.setScalar(1.05); k.visible = false; }
-      obj.add(walk, pose, mark, ...Object.values(keep));
-      obj.userData = { walk, pose, mark, keep, still: 0, esc: [], escType: null, era };
+      obj.add(walk, pose, ...Object.values(keep));
+      obj.userData = { walk, pose, keep, still: 0, esc: [], escType: null, era };
     } else obj = createWar(o.type);
     const sc = SC * (BIG[o.type] ? BIG[o.type] / 1.3 : 1);
     obj.scale.setScalar(sc);
     this.g.add(obj);
     const base = new THREE.Mesh(BASE_GEO, BASE_MAT[foe ? 'foe' : o.type === 'hero' ? 'hero' : 'unit']); base.renderOrder = 2; this.g.add(base);
-    return { obj, base, type: o.type, foe, sc, bar: new Bar(this.g, foe ? '#ff5a5a' : o.type === 'hero' ? '#ffd166' : '#6fd08c'), rot: o.a || 0 };
+    let pin = null; if (!foe) { pin = new THREE.Sprite(pinMat('・', false, false)); pin.center.set(0.5, 0); pin.renderOrder = o.type === 'hero' ? 9 : 8; this.g.add(pin); }
+    return { obj, base, pin, type: o.type, foe, sc, bar: new Bar(this.g, foe ? '#ff5a5a' : o.type === 'hero' ? '#ffd166' : '#6fd08c'), rot: o.a || 0 };
   }
   #corpses(dt) {
     const list = this.corpses; if (!list || !list.length) return;
@@ -134,7 +145,7 @@ export class WarView {
     for (const o of list) {
       let e = this.ents.get(o.uid);
       /* 時代が進んだら、主人公を年を重ねた姿に作り替える */
-      if (e && (e.type !== o.type || (o.type === 'hero' && e.obj.userData.era !== (this.era || 0)))) { this.g.remove(e.obj, e.base); e.bar.dispose(this.g); e = null; }
+      if (e && (e.type !== o.type || (o.type === 'hero' && e.obj.userData.era !== (this.era || 0)))) { this.g.remove(e.obj, e.base); if (e.pin) this.g.remove(e.pin); e.bar.dispose(this.g); e = null; }
       if (!e) { e = this.#make(o, foe); e.born = this.t; this.ents.set(o.uid, e); }
       seen.add(o.uid);
       const obj = e.obj, x = o.x + ox, z = o.y + oz;
@@ -177,7 +188,6 @@ export class WarView {
         this.heroPose = moving ? 'walk' : show === u.pose ? 'note' : Object.keys(u.keep).find((k) => u.keep[k] === show);
         this.heroObj = obj;
         (moving ? u.walk : show).userData.animate(this.t, true);
-        u.mark.position.y = 0.3 + Math.sin(this.t * 3) * 0.02; u.mark.rotation.y = this.t * 2;
         e.lay = (e.lay || 0) + ((o.down ? 1 : 0) - (e.lay || 0)) * Math.min(1, dt * (o.down ? 6 : 3));
         obj.rotation.x = -(Math.PI / 2) * e.lay * e.lay;
         obj.position.y = 0.04 * e.lay;
@@ -188,8 +198,10 @@ export class WarView {
       if (inView && act === 'walk' && !FOES[o.type]?.fly && dt > 0) { e.dustIn = (e.dustIn ?? Math.random() * 0.3) - dt; if (e.dustIn <= 0) { e.dustIn = 0.16; this.#puff(x - Math.sin(e.rot) * 0.1, z - Math.cos(e.rot) * 0.1, BIG[o.type] ? 1.7 : 1); } }
       obj.visible = inView; if (!inView) e.base.visible = false;
       const max = foe ? o.max : unitMaxHp(s, o), k = o.hp / max;
-      const top = ((foe ? (FOES[o.type].fly ? 0.5 : 0.3) : 0.32) * e.sc + (BIG[o.type] ? 0.25 : 0)) * zf;
+      const top = ((foe ? (FOES[o.type].fly ? 0.5 : 0.3) : o.type === 'hero' ? 0.3 : 0.25) * e.sc + (BIG[o.type] ? 0.25 : 0)) * zf;
       e.bar.set(x, top, z, k, !o.down && (k < 0.999 || (sel && sel.includes(o.uid))));
+      if (e.pin) { const hero = o.type === 'hero', on = !!(sel && sel.includes(o.uid)); e.pin.visible = !o.down && !this.quiet;
+        if (e.pin.visible) { e.pin.material = pinMat(hero ? '🧑‍🔬' : UNITS[o.type]?.icon || '⚔️', hero, on); const h = this.pinK * (hero ? 60 : 38) * (on ? 1.18 : 1); e.pin.scale.set(h * 0.8, h, 1); e.pin.position.set(x, top + 0.07 + (hero || on ? 0.025 * (1 + Math.sin(this.t * 3.2 + o.uid)) : 0), z); if (hero) e.base.scale.multiplyScalar(1.12 + 0.1 * Math.sin(this.t * 3.2)); } }
     }
   }
   /** 画面上の地点（タイル座標）に近い味方を返す */
@@ -291,7 +303,7 @@ export class WarView {
   update(dt, sp, s, ox, oz, sel) {
     if (!s || !s.units) return;
     this.t += dt;
-    { const v = this.view, d = v.camera.position.distanceTo(v.controls.target); this.zf = Math.max(1, Math.min(1.7, d / 11)); }
+    { const v = this.view, d = v.camera.position.distanceTo(v.controls.target); this.zf = Math.max(1, Math.min(1.7, d / 11)); this.pinK = 2 * Math.tan(v.camera.fov * Math.PI / 360) / Math.max(1, v.canvas.clientHeight || innerHeight); const c = document.body.classList; this.quiet = c.contains('cine') || c.contains('filming') || c.contains('filmhold'); }
     { const m = this.view.camera.matrixWorld.elements; Bar.rx = m[0]; Bar.ry = m[1]; Bar.rz = m[2]; }
     this.#corpses(dt);
     this.era = s.era || 0;
@@ -316,7 +328,7 @@ export class WarView {
     this.#syncList(s.units, false, s, ox, oz, dt, sel, seen);
     this.#syncList(s.foes, true, s, ox, oz, dt, null, seen);
     for (const [uid, e] of this.ents) if (!seen.has(uid)) {
-      this.g.remove(e.base); e.bar.dispose(this.g); this.ents.delete(uid);
+      this.g.remove(e.base); if (e.pin) this.g.remove(e.pin); e.bar.dispose(this.g); this.ents.delete(uid);
       if (e.obj.visible && this.t > 1) { (this.corpses ||= []).push({ obj: e.obj, t: 0, sc: e.obj.scale.x, side: uid % 2 ? 1 : -1, fly: e.foe && !!FOES[e.type]?.fly }); if (this.corpses.length > 40) this.g.remove(this.corpses.shift().obj); }
       else this.g.remove(e.obj);
     }

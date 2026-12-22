@@ -6,12 +6,14 @@ import { Post, LOOK } from './post.js';
 import { disposeSet, quality, lerp } from './sets.js';
 import { sfx } from './sfx.js';
 import { voice } from './voice.js';
+import { LINES } from './lines.js';
 
 const V = (a) => new THREE.Vector3(...a), io = (k) => k * k * (3 - 2 * k), EASE = { io, lin: (k) => k, out: (k) => 1 - (1 - k) ** 3, in: (k) => k * k };
 const el = (cls, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
 /** 通り道の点の列から、なめらかな位置を求める */
 const path = (P, k) => { if (P.length === 1) return V(P[0]); if (P.length === 2) return V(P[0]).lerp(V(P[1]), k); return new THREE.CatmullRomCurve3(P.map(V), false, 'centripetal').getPoint(Math.max(0, Math.min(1, k))); };
 
+const REST = 0.9;   /* 言い終えてから、字幕が残る秒数 */
 export class Cinema {
   constructor(view) {
     this.view = view; this.r = view.renderer; const low = matchMedia('(pointer: coarse)').matches; if (low) quality.grass = 0.4;
@@ -26,7 +28,7 @@ export class Cinema {
     this.ui.hidden = quiet; document.body.classList.toggle('filming', !quiet); document.body.classList.add('cin'); this.snow = this.view.snowU.value; this.view.snowU.value = 0; this.#cut(0);
   }
   #cut(i) {
-    const S = this.shots[i]; if (!S) return this.#end(); this.i = i; this.S = S; this.t = 0; this.cue = 0; this.subK = -1; this.cues = (S.cues || []).slice().sort((a, b) => a[0] - b[0]);
+    const S = this.shots[i]; if (!S) return this.#end(); this.i = i; this.S = S; this.t = 0; this.cue = 0; this.subK = -1; this.sayK = 0; this.talk = null; this.cues = (S.cues || []).slice().sort((a, b) => a[0] - b[0]);
     const was = this.o; this.o = S.set(); (this.ease ||= new Ease()).reset(this.o.scene); if (was && was !== this.o && !was.shared && !this.shots.slice(i).some((q) => q.sc && q.sc === was.sc)) disposeSet(was);
     this.sub.textContent = ''; this.sub.classList.remove('on'); if (!S.holdCard) { this.card.className = 'fcard'; this.card.innerHTML = ''; } this.count.textContent = ''; S.enter?.(this.o, this);
   }
@@ -41,14 +43,27 @@ export class Cinema {
   title(big, small = '', cls = '') { if (document.body.classList.contains('filmhold')) return;   /* 結果の札が出たあとは重ねない */ this.card.innerHTML = `${small ? `<small>${small}</small>` : ''}<b>${big}</b>`; this.card.className = 'fcard'; void this.card.offsetWidth; this.card.className = 'fcard on ' + cls; }
   untitle() { this.card.classList.remove('on'); }
   year(txt) { if (this.count.textContent !== txt) this.count.textContent = txt; }
-  #pace(dt) { if (document.hidden || dt >= 0.1 || this.t < 1) { this.pT = this.pN = 0; return; } this.pT = (this.pT || 0) + dt; this.pN = (this.pN || 0) + 1; if (this.pT < 1.5) return; const ms = this.pT / this.pN * 1000; this.pT = this.pN = 0; const pr = this.r.getPixelRatio(); if (ms > 24 && pr > 0.75) { this.view.prMax = Math.max(0.75, pr - 0.25); this.view.resize(); } else if (ms > 30 && quality.grass > 0.2) { quality.grass *= 0.6; this.o?.scene?.traverse((m) => { if (m.userData.grass) m.count = Math.round(m.count * 0.6); if (m.isPointLight) m.castShadow = false; }); } }
+  #talking(S) { return !!S.say && (this.sayK < S.say.length || !!this.talk && !this.talk.done); }
+  /** 台詞：声の再生位置に字幕を合わせる（映像が重くて遅れても、ずれない）。言い終えてから REST 秒は字幕を残す */
+  #speak(S, dt) {
+    let q = this.talk;
+    if (q && !q.done) {
+      if (q.a && voice.line === q.a) { q.wait += dt; if (q.a.currentTime > 0) q.e = Math.max(q.e, q.a.currentTime); else if (q.wait > 2.5) { q.a = null; q.e = 0; } } else q.e += dt;
+      let n = 0; q.sub.forEach(([a], j) => { if (q.e >= a - 0.06) n = j; }); if (n !== q.n) { q.n = n; this.#caption(q.sub[n][1]); }
+      if (q.e >= q.len + REST) { q.done = true; this.sub.classList.remove('on'); }
+    }
+    const next = S.say[this.sayK];
+    if (next && this.t >= next[0] && (!q || q.done || q.e >= q.len + 0.3)) { const [len, sub] = LINES[next[1]]; this.sayK++; this.talk = q = { len, sub, e: 0, wait: 0, n: -1, a: null, done: false }; if (voice.tell('story_in_' + next[1])) q.a = voice.line; q.n = 0; this.#caption(sub[0][1]); }
+  }
+  #caption(txt) { this.sub.classList.remove('on'); this.sub.innerHTML = txt; void this.sub.offsetWidth; this.sub.classList.add('on'); }
+  #pace(dt) { if (document.hidden || dt >= 0.1 || this.t < 1) { this.pT = this.pN = 0; return; } this.pT = (this.pT || 0) + dt; this.pN = (this.pN || 0) + 1; if (this.pT < 1.5) return; const ms = this.pT / this.pN * 1000; this.pT = this.pN = 0; const pr = this.r.getPixelRatio(); const lo = Math.min(this.view.prFloor, this.view.prCap); if (ms > 27 && pr > lo + 0.01) { this.view.prMax = Math.max(lo, pr - 0.25); this.view.resize(); } else if (ms > 30 && quality.grass > 0.2) { quality.grass *= 0.6; this.o?.scene?.traverse((m) => { if (m.userData.grass) m.count = Math.round(m.count * 0.6); if (m.isPointLight) m.castShadow = false; }); } }
   update(dt) {
     if (!this.shots) return; this.#pace(dt); dt = Math.min(dt, 0.05); this.time += dt; this.t += dt; let S = this.S;
-    if (!S.hold && this.t >= S.dur) { this.#cut(this.i + 1); if (!this.shots) return; S = this.S; }
+    if (!S.hold && this.t >= S.dur && !this.#talking(S)) { this.#cut(this.i + 1); if (!this.shots) return; S = this.S; }
     const t = this.t, k = Math.min(1, t / S.dur), o = this.o;
     if (S.hold && this.onHold && t > (this.hurry ? 1.2 : S.dur * 0.85)) { const f = this.onHold; this.onHold = null; this.untitle(); this.sub.classList.remove('on'); document.body.classList.remove('filming'); document.body.classList.add('filmhold'); f(); }
     while (this.cue < this.cues.length && this.cues[this.cue][0] <= t) this.cues[this.cue++][1](o, this);
-    if (S.sub) { let n = -1; S.sub.forEach(([a], j) => { if (t >= a) n = j; }); if (n !== this.subK) { this.subK = n; const q = S.sub[n]; this.sub.classList.remove('on'); if (q && q[1]) { this.sub.innerHTML = q[1]; void this.sub.offsetWidth; this.sub.classList.add('on'); } } }
+    if (S.say) this.#speak(S, dt); else if (S.sub) { let n = -1; S.sub.forEach(([a], j) => { if (t >= a) n = j; }); if (n !== this.subK) { this.subK = n; const q = S.sub[n]; this.sub.classList.remove('on'); if (q && q[1]) { this.sub.innerHTML = q[1]; void this.sub.offsetWidth; this.sub.classList.add('on'); } } }
     S.act?.(o, t, dt, k, this); this.ease.step(dt);
     const C = this.cam, c = typeof S.cam === 'function' ? S.cam(o, t, k) : S.cam, e = (EASE[c.ease || 'io'])(k), p = path(c.p, e), l = path(c.l, e), h = (c.shake ?? 0.35) * 0.012 * p.distanceTo(l) * 0.35;
     p.x += Math.sin(this.time * 0.9) * h + Math.sin(this.time * 2.3) * h * 0.3; p.y += Math.cos(this.time * 1.1) * h * 0.8 + Math.sin(this.time * 1.9 + 2) * h * 0.3; if (this.jolt > 0.001) { const j = this.jolt * p.distanceTo(l) * 0.03; p.x += (Math.random() - 0.5) * j; p.y += (Math.random() - 0.5) * j; this.jolt *= Math.exp(-dt * (S.joltDecay ?? 2.5)); }
@@ -60,3 +75,5 @@ export class Cinema {
     this.post.render(o.scene, C, L, this.time);
   }
 }
+/* 別の画面へ移ったら声も止め、戻ったら続きから */
+document.addEventListener('visibilitychange', () => { const a = voice.line; if (!a || !document.body.classList.contains('filming')) return; if (document.hidden) a.pause(); else a.play().catch(() => {}); });
