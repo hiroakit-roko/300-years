@@ -1,7 +1,7 @@
 // Ambient miniatures. +Z forward, 1000 units per tile. The caller owns the outer transform.
 import * as THREE from 'three';
 import { curve } from './curve.js';
-import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
+import { HI, organic, crease, sole, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, shade, rope } from './fine.js';
 import { figHead, figHair, figHand, figShoe } from './figure.js';
 import { kindAttr } from './refine.js';
@@ -110,6 +110,7 @@ class Part {
 
   finish() {
     if(!this.positions.length) return null;
+    sole(this);
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
     crease(g,50);

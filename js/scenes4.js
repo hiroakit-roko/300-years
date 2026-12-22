@@ -1,7 +1,7 @@
 // Street life in the academic, market and industrial districts.
 // As in scenes2.js, +Z faces the action and 1000 model units span a tile.
 import * as THREE from 'three';
-import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameify, roundSec } from './detail.js';
+import { HI, organic, organicBands, crease, sole, crafted, detail, roundRings, flameify, roundSec } from './detail.js';
 import { bevelBox, rope, shade } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 import { bun } from './kit.js';
@@ -128,6 +128,7 @@ class Part {
 
   finish() {
     if(!this.positions.length) return null;
+    sole(this);
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
     crease(g,48);
@@ -241,7 +242,7 @@ class Cast {
 
   finish() {
     if(this.shape) {
-      const geo=digits(this.shape.finish(),this.shape);
+      const geo=digits((sole(this.shape,this.indices),this.shape.finish()),this.shape);
       const weights=this.hems.weigh(this.shape.positions,this.indices);
       geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(this.indices,4));
       geo.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));

@@ -11,7 +11,7 @@ const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, navy=0x233d6c, leather=0x432e28, white=0xfff5dd, gold=0xf4b842;
 const silver=0xe1e7ef, snow=0xfffdf6, oak=0x613627, honey=0xd69a55, teal=0x168f87;
 const bronze=0xbb7639, brass=0xffcf63, iron=0x435065, sky=0x92d7e5, wine=0x902f48;
-const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
+const cloth = detail(new THREE.MeshStandardMaterial({side:THREE.DoubleSide,vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const crystal=new THREE.MeshPhysicalMaterial({color:0xe8f7ff,transparent:true,opacity:.2,roughness:.04,metalness:0,clearcoat:1,depthWrite:false});
 const childScale=.72, spacing=94;
 const pairs=new Map(), gifts=new Map(), bouquets=new Map();

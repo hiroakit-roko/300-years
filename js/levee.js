@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { trim } from './models.js';
 import { fineLoft, kindAttr, dress } from './refine.js';
-import { organic, organicBands, crease, crafted, detail, roundRings, HI } from './detail.js';
+import { organic, organicBands, crease, sole, crafted, detail, roundRings, HI } from './detail.js';
 import { bag } from './flag.js';
 import { rope as cord, shade as tone } from './fine.js';
 const fine = p => ({hard:true,face:(c,...v) => p.face(c,v)});
@@ -72,6 +72,7 @@ class Part {
   }
 
   geometry() {
+    sole(this);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));

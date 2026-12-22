@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { fineLoft, kindAttr } from './refine.js';
 import { crateTrim } from './relics.js';
 import { stoneLayer, brickLayer, sack as flourSack, openBasket, fish as hangFish } from './farmbits.js';
-import { HI, crafted, flameify, roundRings, crease } from './detail.js';
+import { HI, crafted, flameify, roundRings, crease, sole } from './detail.js';
 import { sheet, hem, log } from './flag.js';
 import { lathe } from './gift.js';
 import { rope, shade } from './fine.js';
@@ -68,6 +68,7 @@ class Part {
   }
 
   geometry() {
+    sole(this);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     crease(g);

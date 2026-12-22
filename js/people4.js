@@ -1,6 +1,6 @@
 // Travelling work crews and festival processions. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
-import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
+import { HI, organic, crease, sole, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, rope, shade } from './fine.js';
 import { orb } from './season.js';
 import { floatBody, pennant, shako, hornwork, lacing, torso, sash } from './revel.js';
@@ -114,6 +114,7 @@ class Part {
 
   finish() {
     if(!this.positions.length) return null;
+    sole(this);
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
     crease(g,50);
@@ -203,7 +204,7 @@ class Cast {
 
   finish(builder) {
     if(this.shape) {
-      const geo=digits(this.shape.finish(),this.shape);
+      const geo=digits((sole(this.shape,this.indices),this.shape.finish()),this.shape);
       const weights=this.hems.weigh(this.shape.positions,this.indices);
       geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(this.indices,4));
       geo.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));

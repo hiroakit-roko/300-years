@@ -1,6 +1,6 @@
 // Dimensions in thousandths of a tile. The open side faces +Z.
 import * as THREE from 'three';
-import { crafted, crease, HI, flameify } from './detail.js';
+import { crafted, crease, sole, HI, flameify } from './detail.js';
 import { fineLoft, kindAttr } from './refine.js';
 import * as R from './relics.js';
 import { bevelBox, rope as cord, shade } from './fine.js';
@@ -80,6 +80,7 @@ class Part {
   }
 
   geometry() {
+    sole(this);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));

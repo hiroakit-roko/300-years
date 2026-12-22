@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { trim } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
 import { gear as cog, anvilTrim, rope as cord, via, orb, blossom } from './relics.js';
-import { HI, detail, crafted, flameify, roundRings, crease } from './detail.js';
+import { HI, detail, crafted, flameify, roundRings, crease, sole } from './detail.js';
 
 export const LANDMARKS = {
   landmark_know:  {name:'学びの碑'},
@@ -65,6 +65,7 @@ class Part {
   }
 
   geometry() {
+    sole(this);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));

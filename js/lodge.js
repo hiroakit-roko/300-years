@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { trim } from './models.js';
 import { fineLoft, kindAttr, tint } from './refine.js';
-import { HI, crafted, flameify, roundRings, crease } from './detail.js';
+import { HI, crafted, flameify, roundRings, crease, sole } from './detail.js';
 import { sheet, hem } from './flag.js';
 import { rope as cord, shade as tone } from './fine.js';
 import { dense } from './livery.js';
@@ -94,6 +94,7 @@ class Part {
   }
 
   geometry() {
+    sole(this);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));

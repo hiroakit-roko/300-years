@@ -1,7 +1,7 @@
 // Workers at a stopped workplace. As in porter.js, +Z faces out of the door
 // and 1000 model units make one tile.
 import * as THREE from 'three';
-import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
+import { HI, organic, crease, sole, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, rope, shade } from './fine.js';
 import { orb } from './season.js';
 import { boulder } from './relics.js';
@@ -27,6 +27,7 @@ class Figure {
   color=new THREE.Color();
 
   joint(name,parent='root',x=0,y=0,z=0) {
+    if(this.joints.length) sole(this,null,this.joints.at(-1).start);
     this.joints.push({name,parent,x,y,z,start:this.positions.length/3});
   }
 
@@ -90,6 +91,7 @@ class Figure {
   }
 
   finish() {
+    sole(this,null,this.joints.at(-1)?.start??0);
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
     crease(g,50);

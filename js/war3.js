@@ -4,7 +4,7 @@ import * as Arms from './arms.js';
 import { dart, missile, tracer } from './relics.js';
 import * as THREE from 'three';
 import {swing,hop,load,pulse,kickOf} from './swing.js';
-import { HI, organic, crease, detail, crafted, flameify, roundRings, roundSec } from './detail.js';
+import { HI, organic, crease, sole, detail, crafted, flameify, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
 import { skirt, swayHem, capeMorph, swayCape, digits, flex } from './soft.js';
@@ -149,6 +149,7 @@ class Part {
 
   finish() {
     if(!this.positions.length) return null;
+    sole(this);
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
     crease(g,50);

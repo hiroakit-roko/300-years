@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { trim } from './models.js';
 import { fineLoft, kindAttr, pool } from './refine.js';
-import { HI, crafted, roundRings, crease } from './detail.js';
+import { HI, crafted, roundRings, crease, sole } from './detail.js';
 import { rope as cord } from './fine.js';
 
 const builders = { well_wood: wood, well_stone: stone, well_hydrant: hydrant };
@@ -64,6 +64,7 @@ class Part {
   }
 
   geometry() {
+    sole(this);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
