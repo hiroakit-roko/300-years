@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, shade } from './fine.js';
-import { hide, cowSpots } from './kit.js';
+import { hide, cowSpots, wingBase, birdHead } from './kit.js';
 import { dress, tyre, cartWheel, strakes } from './livery.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
@@ -694,23 +694,25 @@ function bird(part0,id,v) {
   b.barrel((k,i)=>i>=3?(eagle?oak:bone):c,0,12,6,
     [[-24,3,3],[-10,9,7],[4,10,9],[15,6,6,2],[20,3,4,4]]);
   b.barrel(crown,0,17,6,[[10,5,5],[17,8,8],[24,7,7],[28,4,4,-1]]);
-  b.beam(gold,[0,16,25],[0,15,eagle?36:39],5,eagle?2.7:0,5,false);
-  if(eagle) b.beam(gold,[0,15,35],[0,11,37],3,0,4,false);
+  if(HI) birdHead(b,eagle);
+  else b.beam(gold,[0,16,25],[0,15,eagle?36:39],5,eagle?2.7:0,5,false);
+  if(eagle && !HI) b.beam(gold,[0,15,35],[0,11,37],3,0,4,false);
   for(const s of sides) {
-    b.beam(ink,[s*5,19,22],[s*8,19,23],2.5,0,5,false);
+    if(!HI) b.beam(ink,[s*5,19,22],[s*8,19,23],2.5,0,5,false);
     const plume=eagle?white:dark;
-    b.face(plume,[0,12,-14],[s*5,13,-13],[s*11,13,-32],[0,11,-29]);
-    b.face(plume,[s*5,13,-13],[s*7,12,-12],[s*13,12,-30],[s*11,13,-32]);
+    if(!HI) b.face(plume,[0,12,-14],[s*5,13,-13],[s*11,13,-32],[0,11,-29]);
+    if(!HI) b.face(plume,[s*5,13,-13],[s*7,12,-12],[s*13,12,-30],[s*11,13,-32]);
     const p=part(s<0?'wingL':'wingR',s*6,15,0);
+    if(HI) wingBase(p,s,c,dark,eagle);
     const rows=[[0,0,-11,9],[15,2,-14,13],[30,4,-9,15],[42,1,-7,10],[eagle?48:54,0,-6,eagle?7:-4]];
-    for(let j=1;j<rows.length;j++) {
+    if(!HI) for(let j=1;j<rows.length;j++) {
       const rib=([x,y,a,d])=>[[s*x,y-2,a],[s*x,y+1,.37*a+.63*d],[s*x,y,d]];
       const a=rib(rows[j-1]), d=rib(rows[j]);
       p.face(j>2?dark:c,a[0],d[0],d[1],a[1]);
       p.face(j===4?dark:c,a[1],d[1],d[2],a[2]);
       p.face(j>2?ink:dark,a[0],d[0],[s*(rows[j][0]-6),rows[j][1]-3,rows[j][2]-4]);
     }
-    if(eagle) for(let i=0;i<6;i++) {
+    if(eagle && !HI) for(let i=0;i<6;i++) {
       const z=3*i-8, x=62-.83*(i-3)**2;
       p.face(i%2?ink:coal,[s*39,0,z-3],[s*x,2,z*2-5],[s*x,2,z*2-.5],[s*43,1,z+3]);
       p.face(ink,[s*x,2,z*2-5],[s*(x+1),2,z*2-3],[s*x,2,z*2-.5]);
@@ -759,6 +761,8 @@ function fin(p,c,w,outline) {
 
 // Cambered wings. Stations are [span, rise, trailing edge, leading edge, thickness].
 function wing(p,s,c,rows) {
+  // The port rib runs the other way round, so mirror its face colours too.
+  if(s<0 && typeof c==='function') { const f=c; c=(k,i)=>f(k,i>3?i:3-i); }
   p.loft(c,rows.map(([x,y,a,b,h])=>{
     const rib=[[y,a],[y+h*.62,a+(b-a)*.62],[y+h*.25,b],[y-h*.4,b-4],[y-h*.4,a+4]]
       .map(([v,z])=>[s*x,v,z]);

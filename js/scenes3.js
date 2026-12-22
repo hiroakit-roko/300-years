@@ -6,7 +6,7 @@ import { bevelBox } from './fine.js';
 import { pool } from './refine.js';
 import * as Sea from './season.js';
 import { figFace, figSmile, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
-import { bun, awning, fanRibs } from './kit.js';
+import { bun, awning, fanRibs, wildflowers, cowlick, pumpTrim } from './kit.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 import { muffler, stream, drape } from './garb.js';
 import { shade, rope } from './fine.js';
@@ -349,7 +349,7 @@ function person(r,name,x,z,yaw,i,options={}) {
     // In the bucket line the hem covers the extra thigh section.
     r.dress(thigh,p=>p.profile(navy,0,0,5,crowd?
       [[-length-4,7,8],[4,10,10]]:[[-length-4,7,8],[-14,8.4,9],[4,8.4,9.4]],false));
-    r.dress(shin,p=>{ p.profile(navy,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); figCuff(p,navy,-length-1,7.3,1.1); });
+    r.dress(shin,p=>{ p.profile(navy,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(HI) Sea.orb(p,navy,0,.4,0,8.5,8.8,9.4,18,12); figCuff(p,navy,-length-1,7.3,1.1); });
     r.dress(foot,p=>{ p.profile(leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); figShoe(p,leather); });
     solve.push(limb(thigh,shin,foot,length,s*.16,sit?1:.18,1));
     thighs.push(thigh);
@@ -859,7 +859,7 @@ function snowman(r,v) {
     p.ball(snow,0,139,-25,48,46,46,10);
     if(HI) {   // 首に二重に巻いた毛糸のえり巻き
       const h0=p.hard; p.hard=true;
-      for(let k=0;k<3;k++) rope(p,(i,j)=>shade(red,.86+.14*((i+j)%2)),Array.from({length:49},(_,i)=>{ const a=i/48*tau; return [47*sin(a),94+k*5+sin(a*3+k),-25+47*cos(a)]; }),5,9);
+      for(let k=0;k<3;k++) rope(p,(i,j)=>shade(red,.86+.14*((i+j)%2)),Array.from({length:51},(_,i)=>{ const a=(i-1)/48*tau; return [47*sin(a),94+k*5+sin(a*3+k),-25+47*cos(a)]; }),5,9);
       for(const s of sides) drape(p,shade(red,s>0?1:.9),t=>{ const y=93-(44+s*6)*t, x=20+s*6+(8+s*5)*t; return [x,y,-21+60*Math.sqrt(Math.max(.05,1-((y-54)/54)**2-(x/65)**2))]; },[7,10],1,16);
       p.hard=h0;
     } else {
@@ -892,6 +892,7 @@ function snowman(r,v) {
   const ball=r.joint(frame,'snowball',0,33.5,65);
   r.dress(ball,p=>{
     p.ball(snow,0,0,0,33,33,33,9);
+    if(HI) { Sea.orb(p,(i,k)=>(i*7+k*3)%5?snow:0xeaf2fa,0,0,0,34.5,34.5,34.5,44,26,(a,v)=>.965+.02*sin(3*a+4*v)+.016*sin(7*a-5*v+1)*cos(v)+.012*sin(13*a+9*v)*cos(v)); return; }
     for(let i=0;i<5;i++) p.gem(ice,11*sin(i*4),27*sin(i*1.26),27*cos(i*1.26),6);
   });
   a.act(t=>{
@@ -1059,6 +1060,7 @@ function brigade(r,v) {
     const y=level(3,release)+12*cos(tilt), z=first+3*pitch+radius(3,release)+12*sin(tilt);
     const arc=530-49*j, rise=155-y, run=545-z;
     const burst=r.prop('splash'+j,p=>{
+      if(HI) { for(let i=0;i<26;i++) { const k=(i*.618+j*.3)%1, r=2.2+9*(1-k)**2; Sea.drop(p,[sky,water,foam][(i+j)%3],46*sin(i*2.4+j)*k,30*cos(i*1.7+j)*k,34*cos(i*2.4+j)*k,r); } return; }
       for(let i=0;i<4;i++) p.gem([sky,water,foam][(i+j)%3],26*(i-1.5),17*cos(i*4+j),20*sin(3*i+j),14-i,21-i);
       if(j===1) p.gem(sky,0,4,0,22,32);
     });
@@ -1095,6 +1097,7 @@ function pump(r,v) {
     }
     // Brass pressure chamber and the pivot for the transverse rocker.
     p.profile([brass,gold,brass,bone],0,-49,8,[[94,30],[106,30],[151,24],[161,26],[176,9]]);
+    if(HI) pumpTrim(p);
     p.box(brass,0,105,14,33,35,30);
   });
   cart.position.z=base;
@@ -1317,6 +1320,7 @@ function visitor(r,name,x,z,v,options) {
   scarf(r,a,options.trim??visitors[v].trim);
   if(options.child) r.dress(a.head,p=>{
     const hair=visitors[v].hair;
+    if(HI) return cowlick(p,hair);
     p.beam(hair,[2,24,0],[-6,32,-5],5,1);
     p.beam(hair,[2,24,0],[8,30,-2],4,1);
   });
@@ -1325,6 +1329,7 @@ function visitor(r,name,x,z,v,options) {
 
 // Cupped daisies face up even after the stems have been laid down.
 function daisies(p) {
+  if (HI) return wildflowers(p,[[-15,-5,38,11,white],[13,-7,42,10,0xffda42],[-3,-4,55,12,0xfffdf1],[3,-5,30,7.5,0xf29ab8],[-21,-6,24,6.5,0xb8a2f0]]);
   for (const [x,y,z,r,color] of [[-15,-5,38,11,white],[13,-7,42,10,0xffda42],[-3,-4,55,12,0xfffdf1]]) {
     p.beam(0x559245,[-x*.2,-9.9,-11],[x,y,z],2.3,1.7,3);
     const point = (a,k,h) => [x+r*k*cos(a),y+.36*r*k*sin(a)+h,z-.93*r*k*sin(a)+.39*h];

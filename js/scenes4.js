@@ -5,6 +5,7 @@ import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameif
 import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 import { bun } from './kit.js';
+import { orb } from './season.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 import { muffler } from './garb.js';
 
@@ -347,7 +348,7 @@ function person(r,name,x,z,yaw,i,options={}) {
     const foot=r.joint(base,'boot',s*(sit?24:13),10,sit?(child?50:54)-s*5:-s*7);
     const length=child?29:34;
     r.dress(thigh,p=>p.profile(navy,0,0,5,[[-length-4,7,8],[4,10,10]],false));
-    r.dress(shin,p=>{ p.profile(navy,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); figCuff(p,navy,-length-1,7.3,1.1); });
+    r.dress(shin,p=>{ p.profile(navy,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(HI) orb(p,navy,0,.4,0,8.5,8.8,9.4,18,12); figCuff(p,navy,-length-1,7.3,1.1); });
     r.dress(foot,p=>{ p.profile(leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); figShoe(p,leather); });
     solve.push(limb(thigh,shin,foot,length,s*.16,sit?1:.18,1));
     thighs.push(thigh);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
-import { bun, awning, lantern, lanternCap, pennant } from './kit.js';
+import { bun, awning, lantern, lanternCap, pennant, creel, hamper } from './kit.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 import { muffler, stream } from './garb.js';
 import { shade } from './fine.js';
@@ -322,7 +322,7 @@ function person(r,name,x,z,yaw,i,options={}) {
     // In the five-person dances the hem covers the extra thigh section.
     r.dress(thigh,p=>p.profile(pants,0,0,5,crowd?
       [[-length-4,7,8],[4,10,10]]:[[-length-4,7,8],[-14,8.4,9],[4,8.4,9.4]],false));
-    r.dress(shin,p=>{ p.profile(pants,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(!bare) figCuff(p,pants,-length-1,8,1.1); });
+    r.dress(shin,p=>{ p.profile(pants,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(HI) orb(p,pants,0,.4,0,8.5,8.8,9.4,18,12); if(!bare) figCuff(p,pants,-length-1,8,1.1); });
     r.dress(foot,p=>{ p.profile(bare?oak:leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); figShoe(p,bare?oak:leather); });
     solve.push(limb(thigh,shin,foot,length,s*.16,sit?1:.18,1));
     thighs.push(thigh);
@@ -884,6 +884,7 @@ function basket(p,x,y,z) {
 function fishing(r,v) {
   const a=person(r,'fisher',-25,-67,0,v,{sit:true,style:'straw'});
   r.prop('catch',p=>{
+    if(HI) return creel(p,76,-61);
     basket(p,76,0,-61);
     p.profile([steel,ice,steel],66,-61,7,[[32,7],[45,13,7],[55,10,6,1,-4],[62,4,3,1,-6]]);
     p.profile(blue,60,-60,5,[[60,3],[72,12,4,0,-3]]);
@@ -898,7 +899,7 @@ function fishing(r,v) {
   });
   const line=r.joint(a.base,'line'), bobber=r.joint(a.base,'float');
   r.dress(line,p=>p.box(bone,0,-.5,0,1.6,1,1.6));
-  r.dress(bobber,p=>p.profile([red,white,red],0,0,7,[[0,3],[9,8],[17,6],[24,2]]));
+  r.dress(bobber,p=>HI ? (orb(p,(i,k)=>k<4?white:k===4?ink:red,0,10,0,7.6,9.4,7.6,20,10),orb(p,red,0,20,0,2,5,2,10,8)):p.profile([red,white,red],0,0,7,[[0,3],[9,8],[17,6],[24,2]]));
   const delta=new THREE.Vector3();
   a.act(t=>{
     const u=t%6, back=pulse(u,1.4,3.28,.68), cast=pulse(u,2.82,4.5,.42);
@@ -936,7 +937,7 @@ function picnic(r,v) {
       }
       for(let i=-6;i<=6;i++) p.beam(white,[s*151,3,i*17],[s*159,2,i*17+2],2.5,1,3);
     }
-    basket(p,-97,5,50);
+    if(HI) hamper(p,-97,50); else basket(p,-97,5,50);
     p.profile(white,2,37,10,[[4,29],[9,32],[10,29],[7,26]]);
     for(const s of sides) fruit(p,2+13*s,19,38,s>0?red:orange);
     p.barrel(honey,-35,16,7,[[15,5],[24,12],[55,12],[62,6]]);
@@ -961,9 +962,9 @@ function picnic(r,v) {
   });
   mom.act(t=>{
     const sip=pulse(t%8,3,6.35,1.16);
-    mom.body.rotation.y=.34*sin(t*1.7);
+    mom.body.rotation.y=.1*sin(t*1.7);
     mom.head.rotation.x=.14-.28*sip;
-    cup.position.set(0,14+42*sip,35-7*sip);
+    cup.position.set(0,31+25*sip,33-5*sip);
     cup.rotation.x=-.62*sip;
     mom.left.position.set(-12,cup.position.y-3,cup.position.z);
     mom.right.position.set(17,cup.position.y,cup.position.z);

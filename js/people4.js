@@ -304,7 +304,7 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
     const thigh=r.joint(base,'hip',s*10,hip), shin=r.joint(base,'knee');
     const foot=r.joint(base,'boot',s*13,10,-s*7);
     r.dress(thigh,p=>p.profile(pants,0,0,5,[[-length-4,7,8],[4,10,10]],false));
-    r.dress(shin,p=>{ p.profile(pants,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(robot) { if(HI) bellows(p,2,7.6,8.4); } else if(!wild) figCuff(p,pants,-length-1,7.6,1.1); });
+    r.dress(shin,p=>{ p.profile(pants,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(HI && !robot) orb(p,pants,0,.4,0,8.5,8.8,9.4,18,12); if(robot) { if(HI) bellows(p,2,7.6,8.4); } else if(!wild) figCuff(p,pants,-length-1,7.6,1.1); });
     r.dress(foot,p=>{ p.profile(boots,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); if(!robot) figShoe(p,boots); else if(HI) { p.box(ink,0,-9,3.6,16,2.6,26); p.box(teal,0,-5,15,9,3.4,4); } });
     solve.push(limb(thigh,shin,foot,length,s*.16,.18,1));
     thighs.push(thigh);

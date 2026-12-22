@@ -9,7 +9,7 @@ import * as Fine from './fine.js';
 import { skirt, swayHem, capeMorph, swayCape, digits, flex } from './soft.js';
 import { shieldBack, pelt } from './garb.js';
 import { orb } from './season.js';
-import { brimmed, steelHat, pack } from './kit.js';
+import { brimmed, steelHat, pack, endGrain, powerCell } from './kit.js';
 import { cavalry } from './cavalry.js';
 import { sheet, hem, closed } from './flag.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figLimb, figShoe } from './figure.js';
@@ -1039,6 +1039,7 @@ function ram(part) {
   log.barrel([wood,iron,wood,iron,wood,iron,ink,iron],0,0,8,
     [[-193,41],[-146,44],[-120,44],[133,41],[161,44],[190,42],[215,46],[239,33],[247,21]]);
   log.diamond(red,0,0,248,29,32);
+  if(HI) { endGrain(log,0,0,-194,40.5); for(const f of sides) endGrain(cart,0,275,f*193,14.4,f,0xb8564a); }
   return (r,data)=>{
     data.animate=(t,state,a)=>{
       const move=gait(r,t,state==='walk',10);
@@ -1298,6 +1299,7 @@ function walker(part,id) {
     lower.plate([ink,paint],0,-68,22,83,42,118);
     wheel(lower,s,32,0,3,6,[iron,steel],[[0,23],[11,23],[16,14]]);
     chest.beam(iron,[s*61,21,-80],[s*61,147,-70],29,32,6);
+    if(HI) powerCell(chest,s,paint,signal);
     chest.profile([paint,trim,paint],s*136,0,7,[[65,41,51],[111,55,71],[134,51,69],[155,33,45]]);
     if(enemy) chest.beam(iron,[s*139,137,0],[s*183,216,-28],29,0,6);
     lights.barrel(signal,s*43,92,5,[[72,21,9],[86,18,6]]);
