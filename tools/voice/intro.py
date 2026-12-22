@@ -3,23 +3,23 @@
 # dependencies=["numpy<2","scipy","faster-whisper"]
 # ///
 """導入の声を、台詞ごとのファイル（voice/story_in_*.m4a）と字幕の時刻（js/lines.js）にする。リポジトリの一番上で動かす。
-  uv run tools/voice/intro.py            いまある録音から（響きと音量を基準へ合わせる）
-  uv run tools/voice/intro.py take.wav   通しで録った1本から（intro.mjs で作る。こちらなら声がすべて同じ）"""
+  uv run tools/voice/intro.py
+航の声は、全部の台詞を1回の生成で通しで録った1本（tools/voice/intro_take.m4a、gemini-3.8-flash-tts の Charon）から切り出す。1本なので声の質と調子がそろう。録り直すときは、台詞も必ず通しで1本に録り、L の秒数を直す"""
 import numpy as np,subprocess,sys,json,re,os,tempfile,warnings;warnings.filterwarnings('ignore')
 from scipy.io import wavfile
 from scipy.signal import resample_poly,firwin2,fftconvolve
 SR=24000;T=tempfile.mkdtemp()
-# 名前, 字幕（読点ごとに切り替える）, いまの録音の出どころ（ファイル, 始まり, 終わり。秒）
-L=[('wake',['……ここは、どこだ。'],('intro_0',0,3.6)),('who',['2031年、研究所の事故――。','私は物理学者の朝比奈 航（わたる）。'],('intro_0',3.72,11.2)),('plain',['気がつくと、','一万年前の草原に立っていた。'],('intro_0',11.68,None)),
-('nail',['時空の裂け目を抜けた影響で、','細胞の時計が遅れている。'],('meet_8',0,4.7)),('calc',['計算したところ、','いまの老化の速さなら、','あと300年は生きられる。'],('intro_1',0,5.95)),
-('ship',['二人のいる時代へ帰るには、','時を越える船が要る。'],('intro_2',4.95,None)),
-('around',['朝。気がつくと、囲まれていた。','……言葉は、通じない。'],('meet_0',0,None)),('hand',['胸に手を当てて、','名乗ってみる。'],('meet_1',0,None)),('wataru',['「ワ、タ、ル」'],('meet_2',0,None)),
-('lens',['ポケットに、虫眼鏡があった。','太陽の光を、一点に集める。'],('meet_4',0,None)),('fire',['……火が、ついた。'],('meet_5',0,None)),('awe',['彼らには、不思議な力に見えたらしい。'],('meet_6',0,None)),
-('know',['私の知識を使って、','文明を加速することができれば、','あるいは……。'],('intro_3',0,5.1)),('wait',['待っていてくれ。','必ず、帰る。'],('intro_3',5.5,None))]
+# 名前, 字幕（読点ごとに切り替える）, 通しの録音の中の位置（始まり, 終わり。秒）
+L=[('wake',['……ここは、どこだ。'],(0.15,1.92)),('who',['2031年、研究所の事故――。','私は物理学者の朝比奈 航（わたる）。'],(3.81,11.55)),('plain',['気がつくと、','一万年前の草原に立っていた。'],(13.54,17.2)),
+('nail',['時空の裂け目を抜けた影響で、','細胞の時計が遅れている。'],(18.83,23.07)),('calc',['計算したところ、','いまの老化の速さなら、','あと300年は生きられる。'],(23.88,29.56)),
+('ship',['二人のいる時代へ帰るには、','時を越える船が要る。'],(31.15,34.7)),
+('around',['朝。気がつくと、囲まれていた。','……言葉は、通じない。'],(36.27,40.6)),('hand',['胸に手を当てて、','名乗ってみる。'],(41.95,44.43)),('wataru',['「ワ、タ、ル」'],(46.02,47.5)),
+('ember',['彼らの火は、絶えていた。','自分たちでは、おこせないらしい。'],(49.07,53.1)),('lens',['ポケットに、虫眼鏡があった。','太陽の光を、一点に集める。'],(54.6,59.57)),('fire',['……火が、ついた。'],(60.26,61.67)),('awe',['彼らには、不思議な力に見えたらしい。'],(62.85,65.67)),
+('know',['私の知識を使って、','文明を加速することができれば、','あるいは……。'],(67.22,71.5)),('wait',['待っていてくれ。','必ず、帰る。'],(73.38,76.2))]
 CHILD=('child',['「……ワ、タ、ル？」'],('meet_3',0,None))
 def rd(n):
     f=f'{T}/{n}.wav'
-    if not os.path.exists(f): subprocess.run(['afconvert','-f','WAVE','-d',f'LEI16@{SR}',f'voice/story_{n}.m4a',f],check=True)
+    if not os.path.exists(f): subprocess.run(['afconvert','-f','WAVE','-d',f'LEI16@{SR}','tools/voice/intro_take.m4a' if n=='take' else f'voice/story_{n}.m4a',f],check=True)
     x=wavfile.read(f)[1].astype(float)/32768
     if not n.startswith('meet'): return x
     # meet_* は末尾の約0.3秒前に、声より大きい雑音（ザッ）が焼き込まれている。そこから後ろを捨てる
@@ -33,19 +33,10 @@ def runs(x,th=.012,gap=.16):
         if o and t-o[-1][1]<gap:o[-1][1]=t
         else:o.append([t,t])
     return [r for r in o if r[1]-r[0]>.05]
-def spec(x):
-    F=np.lib.stride_tricks.sliding_window_view(x,1024)[::256]*np.hanning(1024);e=(F**2).sum(1);P=(np.abs(np.fft.rfft(F[e>np.percentile(e,45)]))**2).mean(0);d=10*np.log10(P/P.sum()+1e-12);f=np.fft.rfftfreq(1024,1/SR);g=np.geomspace(90,11500,40);return g,np.array([d[(f>q/1.22)&(f<q*1.22)].mean() if ((f>q/1.22)&(f<q*1.22)).any() else d[np.argmin(abs(f-q))] for q in g])
-if len(sys.argv)>1:   # 通しの1本：長い間で切る
-    sr,x=wavfile.read(sys.argv[1]);x=x.astype(float)/32768;R=runs(x,gap=1.05)
-    if len(R)!=len(L): sys.exit(f'切り分けが合わない：{len(R)} / {len(L)} '+str([(round(a,1),round(b,1)) for a,b in R]))
-    X=[x[max(0,int((a-.08)*SR)):int((b+.25)*SR)] for a,b in R];eq=False
-else: X=[rd(s[0])[int(s[1]*SR):int(s[2]*SR) if s[2] else None] for _,_,s in L];eq=True
-ref=spec(np.r_[tuple(rd(f'intro_{i}') for i in range(4))])[1]
+X=[rd('take')[int(a*SR):int(b*SR)] for _,_,(a,b) in L]
 from faster_whisper import WhisperModel
 W=WhisperModel('small',compute_type='int8');out={};alpha=re.compile(r'[、。…「」？\s―（）]')
 for (n,sub,s),x in [*zip(L,X),(CHILD,rd(CHILD[2][0]))]:
-    if eq and n!='child':
-        g,d=spec(x);c=np.clip(np.convolve(np.pad((ref-d),2,'edge'),np.ones(5)/5,'valid')*.8,-7,7);x=fftconvolve(x,firwin2(511,np.r_[0,g,SR/2],10**(np.r_[c[0],c,c[-1]]/20),fs=SR),'same')
     r=runs(x);x=x[max(0,int((r[0][0]-.05)*SR)):int((r[-1][1]+.22)*SR)];e=rms(x);x=x*.118/np.sqrt((e[e>.03]**2).mean());p=np.abs(x).max();x=np.tanh(x/.9)*.9 if p>.9 else x
     k=int(.04*SR);x[:k//3]*=np.linspace(0,1,k//3);x[-k:]*=np.linspace(1,0,k);r=runs(x);D=len(x)/SR
     # 字幕の切り替え：文字数で見当をつけ、いちばん近い息つぎの切れ目へ
