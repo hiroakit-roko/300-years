@@ -1,7 +1,7 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
 import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, RAID, WAVES, WAVE_KEY, BOSS, FORT, GATE, BOUNTY, MEND, CENTER_GUN, FOE_AIM, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP, WILD } from './data.js';
 import { byRoad, decked, ROAD } from './roads.js';
-import { recalc, log, terrR, inTerr, canAfford, season, windOf, explore as exploreRuin } from './sim.js';
+import { recalc, log, terrR, inTerr, canAfford, season, windOf, ironHit, explore as exploreRuin } from './sim.js';
 
 const rnd = Math.random;
 const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -46,7 +46,7 @@ export function vet(s, type) {
 }
 export const unitMaxHp = (s, u) => (u.type === 'hero' ? UNITS.hero.hp : UNITS[u.type].hp);
 /** 兵の攻撃力（古い時代の兵の鍛え直しを含む） */
-export const unitDmg = (s, type) => UNITS[type].dmg * vet(s, type);
+export const unitDmg = (s, type) => UNITS[type].dmg * vet(s, type) * ironHit(s, type);
 let centerHp = 900;   /* 集落の耐久は難しさで変わる（init と step で合わせる） */
 export const bldMaxHp = (def) => (def.fixed && !def.part ? centerHp : def.hp || 150);
 const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.MOUNTAIN && (s.terrain[y * s.w + x] !== T.WATER || !!(s.b[y * s.w + x] && B[s.b[y * s.w + x].id].bridge) || decked(s, y * s.w + x));
@@ -520,7 +520,7 @@ export function hurtUnit(s, u, dmg) {
   u.hp -= dmg;
   if (u.hp > 0) return dmg;
   if (u.type === 'hero') { u.down = 40; u.hp = 0; u.path = null; events.push({ t: 'down', x: u.x, y: u.y }); log(s, '🧑‍🔬', '航が倒れた。しばらくすると集落で起き上がる', 'bad'); }
-  else { u.dead = true; events.push({ t: 'die', x: u.x, y: u.y, foe: false }); const hb = u.home != null && s.b[u.home]; if (hb && B[hb.id].gar) hb.rt = Math.round(GAR_RESPAWN * (restNear(s, u.home % s.w, (u.home / s.w) | 0) ? 0.5 : 1)); }
+  else { u.dead = true; events.push({ t: 'die', x: u.x, y: u.y, foe: false }); const hb = u.home != null && s.b[u.home]; if (hb && B[hb.id].gar) hb.rt = hb.rt0 = Math.round(GAR_RESPAWN * (restNear(s, u.home % s.w, (u.home / s.w) | 0) ? 0.5 : 1)); }
   return dmg;
 }
 function hurtFoe(s, f, dmg, shot) {
@@ -757,7 +757,7 @@ export function step(s, dt) {
 
   // 主人公と兵
   for (const u of s.units) {
-    const def = u.type === 'hero' ? bandDef(s) : vet(s, u.type) === 1 ? UNITS[u.type] : { ...UNITS[u.type], dmg: unitDmg(s, u.type) }, max = unitMaxHp(s, u);
+    const def = u.type === 'hero' ? bandDef(s) : vet(s, u.type) * ironHit(s, u.type) === 1 ? UNITS[u.type] : { ...UNITS[u.type], dmg: unitDmg(s, u.type) }, max = unitMaxHp(s, u);
     if (u.down) { u.down -= dt; if (u.down <= 0) { u.down = 0; u.hp = max * 0.5; u.x = s.cx + 0.5; u.y = s.cy + 1.45; events.push({ t: 'up', x: u.x, y: u.y }); } continue; }
     if (u.sore > 0) u.sore -= dt; else if (calm && u.hp < max) u.hp = Math.min(max, u.hp + max * 0.03 * dt);
     /* 衛生兵：まわりの傷ついた味方を治す */

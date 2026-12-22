@@ -5,6 +5,8 @@ import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASONS, SEASON_TICKS
 import { glassify, HI } from './detail.js';
 /** 季節ごとの葉の色：広葉樹、桜（春だけ花、夏は葉桜） */
 const LEAF_TINT = [[1.1, 1.15, 0.8], [1, 1, 1], [2.3, 0.85, 0.4], [1.35, 1.15, 1.2]], BLOOM_TINT = [[1, 0.8, 0.87], [0.3, 0.46, 0.2], [0.85, 0.3, 0.12], [0.55, 0.46, 0.42]];
+import { buildMountains } from './mountains.js';
+import { ReviveView, VeinView } from './badges.js';
 import { WIND, leafMat, treeGeo, barkMat } from './nature.js';
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
 const MUD = new THREE.Color(0.36, 0.27, 0.13);   /* 濁った水の色 */
@@ -161,13 +163,13 @@ export class View {
   tileH(s, x, y) {
     x = Math.max(0, Math.min(s.w - 1, x)); y = Math.max(0, Math.min(s.h - 1, y));
     const t = s.terrain[y * s.w + x];
-    if (t !== T.WATER && t !== T.MOUNTAIN) return 0;
+    if (t !== T.WATER) return 0;   /* 山の起伏は js/mountains.js が別に描く。ここでは平らな下地だけ */
     let n = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const nx = Math.max(0, Math.min(s.w - 1, x + dx)), ny = Math.max(0, Math.min(s.h - 1, y + dy));
       if (s.terrain[ny * s.w + nx] === t) n++;
     }
-    return t === T.WATER ? -0.3 - 0.05 * n : 0.3 + 0.1 * n + h2(x, y) * 0.45;
+    return -0.3 - 0.05 * n;
   }
 
   // ---------- 状態からシーンを構築 ----------
@@ -178,7 +180,7 @@ export class View {
     for (const m of this.models.values()) this.bgroup.remove(m.g);
     this.models.clear();
     if (this.marks) { for (const m of this.marks.values()) this.scene.remove(m.g); this.marks.clear(); }
-    this.ambient.reset(); this.stage.reset(); this.haul.reset(); this.war.reset(); this.dis.clear(); this.build.clear(); this.cachev.clear(); this.road.clear(); this.road.ver = null;
+    this.ambient.reset(); this.stage.reset(); this.haul.reset(); this.war.reset(); this.revive.clear(); this.dis.clear(); this.build.clear(); this.cachev.clear(); this.road.clear(); this.road.ver = null;
     this.terrU.value.set(s.cx + 0.5 + this.ox, s.cy + 0.5 + this.oz, terrR(s));
     this.claimR = [];
     this.#buildTerrain(s);
@@ -199,17 +201,13 @@ export class View {
     const cl = (v, m) => Math.max(0, Math.min(m - 1, v));
     const TH = (x, y) => heights[cl(y, h) * w + cl(x, w)];
     const TT = (x, y) => s.terrain[cl(y, h) * w + cl(x, w)];
-    const edgeH = (x, y) => (TT(x, y) === T.MOUNTAIN ? TH(x, y) * 0.55 : TH(x, y));
-    const cGrassA = C('#6f9f4a'), cGrassB = C('#86b257'), cForest = C('#4c7a3a'), cFert = C('#a9c44f'), cSand = C('#cdbd8c'), cDeep = C('#2f5266');
-    const cRock = C('#8a8272'), cRock2 = C('#6e6a60'), cSnow = C('#f4f6f8'), cMoss = C('#6f8a4c');
+    const cGrassA = C('#6f9f4a'), cGrassB = C('#86b257'), cForest = C('#4c7a3a'), cFert = C('#a9c44f'), cSand = C('#cdbd8c'), cDeep = C('#2f5266'), cMoss = C('#6f8a4c');
     const tmp = new THREE.Color();
     const tileCol = (x, y, hh, out) => {
       const i = cl(y, h) * w + cl(x, w), t = s.terrain[i], r = h2(x, y);
       if (t === T.WATER) out.copy(cSand).lerp(cDeep, Math.min(1, -hh * 1.9));
-      else if (t === T.MOUNTAIN) {
-        out.copy(cMoss).lerp(cRock, Math.min(1, hh * 2.4)).lerp(cRock2, r * 0.5);
-        if (hh > 1.15) out.lerp(cSnow, Math.min(1, (hh - 1.15) * 3.5));
-      } else if (s.feat[i] === FEAT.FERTILE) out.copy(cFert).lerp(cGrassB, r * 0.3);
+      else if (t === T.MOUNTAIN) out.copy(cGrassA).lerp(cMoss, 0.5);
+      else if (s.feat[i] === FEAT.FERTILE) out.copy(cFert).lerp(cGrassB, r * 0.3);
       else if (t === T.FOREST) out.copy(cForest).lerp(cGrassA, r * 0.35);
       else out.copy(cGrassA).lerp(cGrassB, r);
       return out;
@@ -220,14 +218,9 @@ export class View {
       const xs = rx === 0 ? [tx - 1, tx] : [tx], ys = ry === 0 ? [ty - 1, ty] : [ty];
       let hh = 0, n = 0, water = false, land = false;
       acc.setRGB(0, 0, 0);
-      const edge = rx === 0 || ry === 0;
       for (const yy of ys) for (const xx of xs) {
         const t = TT(xx, yy);
-        let v;
-        if (edge) v = edgeH(xx, yy);
-        else if (t === T.MOUNTAIN) v = TH(xx, yy) * (rx === 2 && ry === 2 ? 1 : rx === 2 || ry === 2 ? 0.85 : 0.72) + (h2(i, j) - 0.5) * 0.16;
-        else v = TH(xx, yy);
-        hh += v; n++;
+        hh += TH(xx, yy); n++;
         if (t === T.WATER) water = true; else land = true;
       }
       hh /= n;
@@ -286,7 +279,8 @@ export class View {
     if (this.decor) { this.world.remove(this.decor); this.decor.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); }
     const d = (this.decor = new THREE.Group());
     this.world.add(d);
-    const trees = [], wheat = [], ores = [];
+    const trees = [], wheat = [];
+    const mt = (this.mount = buildMountains(s, this.ox, this.oz, (m) => this.#terrify(m))); d.add(mt.group); this.veins.set(mt.spots, this.ox, this.oz);
     this.ruinObjs = [];
     for (let i = 0; i < s.w * s.h; i++) {
       const x = i % s.w, y = (i / s.w) | 0, wx = x + 0.5 + this.ox, wz = y + 0.5 + this.oz;
@@ -295,7 +289,7 @@ export class View {
         for (let k = 0; k < n; k++) trees.push([wx + (h2(x * 3 + k, y * 5) - 0.5) * 0.86, wz + (h2(x * 7, y * 3 + k) - 0.5) * 0.86, 0.55 + h2(x + k * 11, y + k) * 0.6, h2(x + k, y * 13 + k)]);
       } else if (s.feat[i] === FEAT.FERTILE && !s.b[i]) {
         for (let k = 0; k < 7; k++) wheat.push([wx + (h2(x * 5 + k, y) - 0.5) * 0.8, wz + (h2(x, y * 5 + k) - 0.5) * 0.8]);
-      } else if (s.feat[i] === FEAT.ORE) ores.push([wx, wz, this.heights[i], h2(x, y)]);
+      }
       if (s.feat[i] === FEAT.RUINS) {
         const g = createRuins();
         g.position.set(wx, 0, wz);
@@ -310,6 +304,7 @@ export class View {
     }
     /* 道の上の木と麦は取りのける */
     { const net = roads(s), W = s.w, off = (r) => (t) => { const x = t[0] - this.ox, y = t[1] - this.oz, i = Math.floor(y) * W + Math.floor(x); if (!(net.near[i] < 1.3)) return true; for (const e of net.edges) for (let k = 0; k < e.pts.length; k += 2) if (Math.abs(e.pts[k][0] - x) < r && Math.hypot(e.pts[k][0] - x, e.pts[k][1] - y) < r) return false; return true; }, keep = (L, r) => { const f = L.filter(off(r)); L.length = 0; L.push(...f); }; keep(trees, 0.44); keep(wheat, 0.36); }
+    for (const t of mt.pines) trees.push(t);   /* 山の斜面の松（5 番目は高さ） */
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
     const yAxis = new THREE.Vector3(0, 1, 0);
     // 針葉樹と広葉樹
@@ -321,10 +316,9 @@ export class View {
       leaf: this.#terrify(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true })),
       leaf2: this.#terrify(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true })),
       wheat: this.#terrify(new THREE.MeshStandardMaterial({ color: '#e3c95a', roughness: 0.9 })),
-      ore: this.#terrify(new THREE.MeshStandardMaterial({ color: '#f2b544', roughness: 0.25, metalness: 0.9, emissive: '#7a4a00', emissiveIntensity: 0.5, flatShading: true })),
     };
     if (HI && !this.treeMats.bark) { const M = this.treeMats; M.bark = this.#terrify(barkMat()); M.leaf = this.#terrify(leafMat('needle', 0.8)); M.leaf2 = this.#terrify(leafMat('broad', 0.8)); M.leaf3 = this.#terrify(leafMat('bloom', 0.8)); M.leaf3.color.setRGB(1, 0.8, 0.87); }
-    const coni = trees.filter((t) => t[3] < 0.55), leaf = trees.filter((t) => t[3] >= 0.55);
+    const coni = trees.filter((t) => t[4] != null || t[3] < 0.55), leaf = trees.filter((t) => t[4] == null && t[3] >= 0.55);
     const mk = (geo, mat, list, fn) => {
       if (!list.length) return null;
       const im = new THREE.InstancedMesh(geo, mat, list.length);
@@ -337,13 +331,13 @@ export class View {
     };
     const place = (t, k, im, tint) => {
       q.setFromAxisAngle(yAxis, t[3] * 40);
-      m4.compose(v.set(t[0], 0, t[1]), q, sc.set(t[2], t[2] * (0.9 + t[3] * 0.4), t[2]));
+      m4.compose(v.set(t[0], t[4] || 0, t[1]), q, sc.set(t[2], t[2] * (0.9 + t[3] * 0.4), t[2]));
       im.setMatrixAt(k, m4);
       if (tint) im.setColorAt(k, col.setHSL(tint[0] + (t[3] - 0.5) * 0.05, tint[1], tint[2] + (h2(k, 3) - 0.5) * 0.08));
     };
     if (HI) {
       // 幹から枝を伸ばし、葉の房を付けた木。樹形を混ぜて並べる
-      const KS = 0.158, grown = (kind, list, mat, tint) => { const G = treeGeo(kind, 2), put = (t, k, im, c) => { place([t[0], t[1], t[2] * KS, t[3]], k, im, c); }; for (const [g, m, c] of [[G.wood, this.treeMats.bark, null], [G.leaf, mat, tint]]) { const im = mk(g, m, list, (t, k, i) => put(t, k, i, c)); if (im) im.onBeforeRender = () => { WIND.value = (performance.now() / 1000) % 3000; }; } };
+      const KS = 0.158, grown = (kind, list, mat, tint) => { const G = treeGeo(kind, 2), put = (t, k, im, c) => { place([t[0], t[1], t[2] * KS, t[3], t[4]], k, im, c); }; for (const [g, m, c] of [[G.wood, this.treeMats.bark, null], [G.leaf, mat, tint]]) { const im = mk(g, m, list, (t, k, i) => put(t, k, i, c)); if (im) im.onBeforeRender = () => { WIND.value = (performance.now() / 1000) % 3000; }; } };
       grown('pine', coni, this.treeMats.leaf, [0.36, 0.4, 0.25]);
       ['oak', 'tall', 'cherry'].forEach((kd, j) => grown(kd, leaf.filter((t) => Math.floor(t[3] * 997) % 3 === j), j < 2 ? this.treeMats.leaf2 : this.treeMats.leaf3, j < 2 ? [0.25, 0.5, 0.36] : [0.95, 0.3, 0.9]));
     } else {
@@ -352,11 +346,6 @@ export class View {
     mk(leafG, this.treeMats.leaf2, leaf, (t, k, im) => place(t, k, im, [0.27, 0.5, 0.33]));
     }
     mk(new THREE.ConeGeometry(0.025, 0.2, 4).translate(0, 0.1, 0), this.treeMats.wheat, wheat, (t, k, im) => { m4.makeTranslation(t[0], 0, t[1]); im.setMatrixAt(k, m4); });
-    mk(new THREE.OctahedronGeometry(0.16, 0), this.treeMats.ore, ores.flatMap((o) => [0, 1, 2].map((k) => [o[0] + (h2(k, o[3] * 99) - 0.5) * 0.5, o[1] + (h2(o[3] * 77, k) - 0.5) * 0.5, o[2] * (0.75 + k * 0.1), o[3] + k])), (t, k, im) => {
-      q.setFromAxisAngle(yAxis, t[3] * 9);
-      m4.compose(v.set(t[0], t[2], t[1]), q, sc.setScalar(0.7 + h2(k, 5) * 0.6));
-      im.setMatrixAt(k, m4);
-    });
   }
 
   #icon(emoji) {
@@ -580,6 +569,7 @@ export class View {
     this.stage.blocked = this.haul.piles;
     this.stage.onCome = (a, who) => this.direct(a, who === 'elder' ? 4.5 : 4, who === 'elder' ? 18 : 9, 2);   /* 眺めるモード：長老やリボンの子が来たら映す */   /* 積み荷のあるマスには情景を出さない */
     this.war = new WarView(this.scene, this);
+    this.revive = new ReviveView(this.scene); this.veins = new VeinView(this.scene);
     this.dis = new DisasterView(this.scene);
     this.build = new BuildView(this.scene);
     this.fogv = new Fog.FogView(this.scene);
@@ -1443,6 +1433,8 @@ export class View {
     if (this.s) { this.fogT = (this.fogT || 0) - dt; if (this.fogT <= 0) { this.fogT = 0.15; Fog.update(this.s); } this.fogv.update(dt, this.s, this.ox, this.oz); }
     this.cachev.update(dt, this.s, this.ox, this.oz);
     this.war.update(dt, sp, this.s, this.ox, this.oz, this.selUnits);
+    this.revive.update(sp > 0 ? dt : Math.min(dt, 0.0001), this.s, this.ox, this.oz, this.camera, (i) => { const m = this.models.get(i); if (!m) return 1; if (m.top == null) { const bx = new THREE.Box3().setFromObject(m.g); m.top = Math.min(m.id === 'center' ? 2.4 : 1.9, Math.max(0.5, bx.max.y)); } return m.top; });
+    this.veins.update(dt, this.s, this.camera);
     this.dis.update(dt * (sp > 0 ? 1 : 0), this.s, this.ox, this.oz);
     { const dg = []; for (const d of (this.s && this.s.dis) || []) { if (d.k === 'tornado' && d.t > d.warn - 2) dg.push([d.x, d.y, 3.2]); else if (d.k === 'meteor' && !d.hit) dg.push([d.x + 0.5, d.y + 0.5, 3]); else if (d.k === 'quake' && d.t < 5) dg.push([d.x + 0.5, d.y + 0.5, d.r * 0.5]); } this.ambient.dangers = dg.length ? dg : null; if (dg.length) { const sh = []; this.s.b.forEach((b, i) => { if (b && B[b.id].shelter) sh.push([(i % this.s.w) + 0.5, ((i / this.s.w) | 0) + 0.5]); }); this.ambient.shelters = sh.length ? sh : null; } }
     this.alarm = (this.alarm || 0) + ((this.ambient.dangers ? 1 : 0) - (this.alarm || 0)) * Math.min(1, dt * 3);

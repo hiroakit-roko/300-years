@@ -40,7 +40,7 @@ function variegateGround(map) {
 
 /** 初回の view.setState() 直後、最初の描画前に一度だけ呼ぶ。 */
 export function applyRealism(view) {
-  const { sun, hemi, terrMat, waterMat, treeMats } = view;
+  const { sun, hemi, terrMat, waterMat } = view;
 
   // 影の浮きを抑える。解像度が低いときは自己影の縞を避けるため余裕を残す。
   const shadow = sun.shadow;
@@ -60,7 +60,4 @@ export function applyRealism(view) {
   waterMat.roughness = 0.2;
   waterMat.opacity = 0.68;
 
-  // 鉱脈は鏡面反射に偏らせず、日陰でも金色が読めるようにする。
-  treeMats.ore.metalness = 0.65;
-  treeMats.ore.roughness = 0.34;
 }

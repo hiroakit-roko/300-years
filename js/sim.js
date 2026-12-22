@@ -2,7 +2,7 @@
 import { network, roads, isRoad, ROAD } from './roads.js';
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY,
-  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, RULES, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS , ERA_PTS, TECH_RES, CAPS } from './data.js';
+  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, RULES, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS , ERA_PTS, TECH_RES, CAPS, VEIN, IRON } from './data.js';
 
 const rnd = Math.random;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -138,6 +138,7 @@ function genMap(seed) {
     for (const i of ring) { if (fert < 6 && terrain[i] === T.GRASS) { feat[i] = FEAT.FERTILE; fert++; } else if (ore < 2 && terrain[i] === T.MOUNTAIN) { feat[i] = FEAT.ORE; ore++; } }
     for (const i of ring) { if (ore >= 2) break; if (terrain[i] === T.GRASS && feat[i] === 0) { terrain[i] = T.MOUNTAIN; hgt[i] = 1.1; feat[i] = FEAT.ORE; ore++; } }
   }
+  layVeins({ w, h, terrain, feat, hgt, cx, cy, gates }, seed);
   let ruins = 0, guard = 0;
   while (ruins < 9 && guard++ < 4000) {
     const i = Math.floor(r() * n), x = i % w, y = (i / w) | 0, d = Math.hypot(x - cx, y - cy);
@@ -192,6 +193,36 @@ export function fxChips(f) {
 }
 export function costChips(cost) {
   return Object.keys(cost).map((k) => ({ k, icon: RES[k].icon, n: cost[k] }));
+}
+
+/**
+ * 鉱脈の種類を決め、鉄の山を 2 か所、はじめの領土のすぐ外（最初の開拓地ひとつで届くところ）に必ず置く。
+ * o.b があれば（古いセーブ）、建物のあるマスは山に変えない
+ */
+export function layVeins(o, seed) {
+  const { w, h, terrain, feat, hgt, cx, cy } = o, r = mulberry((seed ^ 0x5eed17) >>> 0), n = w * h, D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  const dist = (x, y) => Math.hypot(x - cx, y - cy), inMap = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1, sites = (o.gates || []).flatMap((g) => [[g.x, g.y], ...(g.alts || [])]), clearOf = (x, y, d) => sites.every(([a, b]) => Math.hypot(a - x, b - y) > d);
+  /* 山地ごとに同じ鉱脈がかたまるよう、5 マス四方の区画で種類を決める */
+  const kinds = [FEAT.ORE, FEAT.GOLD, FEAT.CRYSTAL, FEAT.COAL], plot = new Map(), kindAt = (x, y) => { const k = Math.floor(x / 5) + ',' + Math.floor(y / 5); if (!plot.has(k)) { const v = r(); plot.set(k, dist(x, y) > 14 && v < 0.2 ? FEAT.IRON : kinds[Math.floor(r() * 4)]); } return plot.get(k); };
+  for (let i = 0; i < n; i++) if (feat[i] === FEAT.ORE && terrain[i] === T.MOUNTAIN) feat[i] = kindAt(i % w, (i / w) | 0);
+  const flood = () => { const seen = new Uint8Array(n), q = [cy * w + cx]; seen[q[0]] = 1; for (let k = 0; k < q.length; k++) { const x = q[k] % w, y = (q[k] / w) | 0; for (const [dx, dy] of D8.slice(0, 4)) { const nx = x + dx, ny = y + dy, j = ny * w + nx; if (nx < 0 || ny < 0 || nx >= w || ny >= h || seen[j] || terrain[j] === T.WATER || terrain[j] === T.MOUNTAIN) continue; seen[j] = 1; q.push(j); } } return seen; };
+  const land = (x, y) => inMap(x, y) && (terrain[y * w + x] === T.GRASS || terrain[y * w + x] === T.FOREST) && feat[y * w + x] !== FEAT.RUINS;
+  /* 開拓地を、はじめに建てられる範囲のどこかに置けば、鉱脈のとなりの空き地が領土に入るか */
+  const inReach = (x, y, ok) => D8.some(([dx, dy]) => { const ax = x + dx, ay = y + dy; if (!land(ax, ay) || !ok[ay * w + ax] || !clearOf(ax, ay, 2.01)) return false; for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) { const px = ax + a, py = ay + b; if (Math.hypot(a, b) <= 4 && land(px, py) && ok[py * w + px] && dist(px, py) <= TERR_R + CLAIM_REACH && clearOf(px, py, 2.01)) return true; } return false; });
+  const got = []; let ok = flood();
+  for (const far of [9, 6, 3]) {
+    if (got.length >= 2) break; const c = [];
+    for (let i = 0; i < n; i++) { const x = i % w, y = (i / w) | 0, d = dist(x, y); if (d < 7.6 || d > 10 || !inMap(x, y) || x === cx || y === cy || !clearOf(x, y, 3.2) || (o.b && o.b[i])) continue; if (terrain[i] !== T.MOUNTAIN && !land(x, y)) continue; c.push([r() + (terrain[i] === T.MOUNTAIN ? 1.2 : 0) - (feat[i] === FEAT.FERTILE ? 0.6 : 0) - Math.max(0, d - 9) * 0.5, x, y]); }
+    for (const [, x, y] of c.sort((a, b) => b[0] - a[0])) {
+      if (got.length >= 2) break; if (got.some(([a, b]) => Math.hypot(a - x, b - y) < far)) continue;
+      const undo = [], put = (px, py, f) => { const j = py * w + px; undo.push([j, terrain[j], feat[j], hgt ? hgt[j] : 0]); terrain[j] = T.MOUNTAIN; if (hgt) hgt[j] = 1.1; feat[j] = f; };
+      put(x, y, FEAT.IRON); let more = 2;
+      for (const [dx, dy] of D8.slice(0, 4).sort(() => r() - 0.5)) { const px = x + dx, py = y + dy; if (more <= 0) break; if (dist(px, py) < 7.6 || !inMap(px, py) || px === cx || py === cy || !clearOf(px, py, 3.2) || (o.b && o.b[py * w + px])) continue; if (terrain[py * w + px] === T.MOUNTAIN || land(px, py)) { put(px, py, more === 2 ? FEAT.IRON : terrain[py * w + px] === T.MOUNTAIN ? feat[py * w + px] : 0); more--; } }
+      const now = flood(), open = (o.gates || []).every((g) => !ok[g.y * w + g.x] || now[g.y * w + g.x]) && sites.every(([a, b]) => !ok[b * w + a] || now[b * w + a]);
+      if (open && inReach(x, y, now)) { got.push([x, y]); ok = now; } else for (const [j, t, f, q] of undo.reverse()) { terrain[j] = t; feat[j] = f; if (hgt) hgt[j] = q; }
+    }
+  }
+  return got;
 }
 
 // ---------- ゲーム開始 ----------
@@ -514,7 +545,7 @@ export function crowdOf(s, def, x, y) {
   return { n, mult: Math.max(CROWD.min, CROWD.per ** n) };
 }
 export function siteInfo(s, def, x, y) {
-  let need = 0, bonus = 0, ore = 0, nF = 0, nM = 0, nW = 0, nB = 0, nC = 0, nCw = 0;
+  let need = 0, bonus = 0, vein = 0, iron = 0, dig = null, nF = 0, nM = 0, nW = 0, nB = 0, nC = 0, nCw = 0;
   eachAdj(s, x, y, (i) => {
     const t = s.terrain[i], nb = s.b[i];
     if (t === T.FOREST && !nb) nF++; else if (t === T.MOUNTAIN) nM++; else if (t === T.WATER && !nb) nW++;
@@ -525,11 +556,11 @@ export function siteInfo(s, def, x, y) {
       const a = def.adj;
       if (a.t != null ? t === a.t && !nb : nb && (a.b ? nb.id === a.b : B[nb.id].cat === a.cat)) bonus++;
     }
-    if (def.id === 'quarry' && s.feat[i] === FEAT.ORE) ore++;
+    { const v = VEIN[s.feat[i]]; if (v && v.for.includes(def.id)) { vein = vein === FEAT.IRON ? vein : s.feat[i]; if (def.id === 'quarry') { if (s.feat[i] === FEAT.IRON) iron = 1; if (v.dig) dig = v.dig; } } }
   });
   let m = 1;
   if (def.adj) m += Math.min(def.adj.max, def.adj.per * bonus) * (s.fx ? s.fx.adj : 1);
-  if (ore) m += FRONTIER;                                                                                   /* 鉱脈のとなりの石切り場 */
+  if (vein) m += FRONTIER;   /* 鉱脈のとなり（いくつ接していても 1 回だけ） */
   if ((def.id === 'farm' || def.id === 'gatherer') && s.feat[y * s.w + x] === FEAT.FERTILE) m += FRONTIER;   /* 肥えた土地の畑・採集場 */
   m = isHome(def) ? auraMult(s, def, x, y) : Math.max(0.2, m + auraMult(s, def, x, y) - 1);
   if (nC && isHome(def)) m *= 1 + CANAL_HOME;   /* 水の流れる水路に面した家は、住める人数が増える */
@@ -566,7 +597,7 @@ export function siteInfo(s, def, x, y) {
   const h = heroOf(s);
   const led = !!h && def.prod && Math.hypot(h.x - x - 0.5, h.y - y - 0.5) <= 1.6;
   if (led) m *= 1.1;
-  return { ok: def.need == null || need > 0 || (def.id === 'quarry' && ore > 0), m, rd, rdd, led, dist, street, shade, view, head, calm, supply };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
+  return { ok: def.need == null || need > 0 || (def.id === 'quarry' && vein > 0), m, vein, iron, dig, rd, rdd, led, dist, street, shade, view, head, calm, supply };   /* 採石場は鉱脈のとなりなら山がなくても建つ */
 }
 
 /** 水路：水辺（か、水の来ている水路）にとなり合う水路に水が流れる。b.wet を付け直す */
@@ -640,7 +671,7 @@ export function recalc(s) {
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
     if (inTerr(s, i % s.w, (i / s.w) | 0) || (b.of && B[b.of].claim && nearTerr(s, i % s.w, (i / s.w) | 0))) delete b.out; else b.out = 1;   /* 開拓地の敷地は、領土の少し外でも止めない */
-    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street; if (si.shade) b.shade = 1; else delete b.shade; if (si.view) b.view = si.view; else delete b.view; if (si.head) b.head = 1; else delete b.head; if (si.calm) b.calm = si.calm; else delete b.calm; if (si.supply) b.supply = si.supply; else delete b.supply;
+    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street; if (si.shade) b.shade = 1; else delete b.shade; if (si.view) b.view = si.view; else delete b.view; if (si.head) b.head = 1; else delete b.head; if (si.calm) b.calm = si.calm; else delete b.calm; if (si.supply) b.supply = si.supply; else delete b.supply; if (si.vein) b.vein = si.vein; else delete b.vein; if (si.iron) b.iron = 1; else delete b.iron; if (si.dig) b.dig = si.dig; else delete b.dig;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
     if (def.power < 0) { if (wired(s, i % s.w, (i / s.w) | 0)) { delete b.nowire; powerD -= def.power; } else b.nowire = 1; }
@@ -664,7 +695,7 @@ export function recalc(s) {
   for (const b of s.b) {
     if (!b) continue;
     const def = B[b.id];
-    if (def.power > 0 && b.ok) powerS += def.power * wOf(def) * fx.power * multOf(fx, def) * (b.cr ?? 1);
+    if (def.power > 0 && b.ok) powerS += def.power * wOf(def) * fx.power * multOf(fx, def) * (b.cr ?? 1) * (b.vein ? 1 + FRONTIER : 1);
   }
   const pr = powerD ? Math.min(1, powerS / powerD) : 1;
   let amenity = 0, defense = 0, poll = 0, hospitals = 0;
@@ -693,6 +724,7 @@ export function recalc(s) {
   let linked = 0; const roadN = roads(s).tiles.length;
   for (const b of s.b) if (b && b.rd) linked++;
   const flow = 1;   /* 混雑は廃止：道の効き目は距離で決まる（roadBonus） */
+  const iron = s.b.reduce((n, b) => n + (b && b.iron && b.eff > 0.2 ? 1 : 0), 0);   /* 鉄の産地：鉄の山のとなりで動いている石切り場 */
   let store = STORE_BASE[s.era], ucap = 0;
   const keep = {};
   for (const b of s.b) {
@@ -703,7 +735,7 @@ export function recalc(s) {
     for (const r in def.keep || {}) keep[r] = (keep[r] || 0) + def.keep[r];
   }
   for (const u of s.units || []) for (const r in UNITS[u.type].keep || {}) keep[r] = (keep[r] || 0) + UNITS[u.type].keep[r];
-  s.st = { army, free: Math.floor(s.pop) - army - jobs, flow, roadN, linked, store, ucap, keep, housing, jobs, powerS: Math.round(powerS), powerD, wr, wrc, need, pr, amenity, defense, poll, happy, hospitals, counts };
+  s.st = { iron, army, free: Math.floor(s.pop) - army - jobs, flow, roadN, linked, store, ucap, keep, housing, jobs, powerS: Math.round(powerS), powerD, wr, wrc, need, pr, amenity, defense, poll, happy, hospitals, counts };
   return s.st;
 }
 const multOf = (fx, def) => (fx.mult[def.id] || 1) * (fx.mult['cat:' + def.cat] || 1);
@@ -740,16 +772,21 @@ export function outputOf(s, b) {
   const hm = 0.85 + 0.3 * (s.st.happy / 100);   /* tick と同じ式 */
   const m = b.eff * b.m * multOf(s.fx, def) * s.fx.all * hm;
   for (const r in def.prod) out[r] = def.prod[r] * m * (s.fx.res[r] || 1) * modOf(s, r);
+  for (const r in b.dig || {}) out[r] = (out[r] || 0) + b.dig[r] * m * (s.fx.res[r] || 1) * modOf(s, r);   /* 金の山のとなりの石切り場 */
   return out;
 }
 
 // ---------- コスト ----------
+/** 鉄がなくて割高になっているか（鉄道ができると、よそから運べるので割高は消える） */
+export const ironDear = (s, id) => IRON.need.includes(id) && !(s.st?.iron > 0) && !s.techs[IRON.free];
+/** 鉄の産地があるときの、鉄の武器を持つ兵の攻撃の倍率 */
+export const ironHit = (s, type) => (s.st?.iron > 0 && IRON.arms.includes(type) ? IRON.hit : 1);
 export function costOf(s, id) {
   const def = B[id], out = {};
   /* def.more：同じ建物を建てるたびに高くなる（井戸：水を引くほど遠くなる） */
   const have = def.more ? s.b.reduce((n, b) => n + (b && (b.id === id || (b.id === 'site' && b.of === id)) ? 1 : 0), 0) : 0;
   const m = s.fx.cost * (def.cat === 'wonder' ? s.fx.wonder : 1) * (def.more ? Math.pow(def.more, have) : 1);
-  for (const k in def.cost) out[k] = Math.max(1, Math.round(def.cost[k] * m));
+  for (const k in def.cost) out[k] = Math.max(1, Math.round(def.cost[k] * m * (k === 'stone' && ironDear(s, id) ? IRON.dear : 1)));
   return out;
 }
 /** 土地柄：水辺の多い土地は航海が、山の多い土地は鉄が、15% 安く研究できる（地図ごとに最短の道が変わる） */
@@ -861,6 +898,7 @@ export function rushSite(s, x, y) {
 }
 /** 古いセーブ：手で敷いた道をなくし、木を返す（道は開拓地どうしを自動で結ぶようになった） */
 export function migrate(s) {
+  if (!s.feat.includes(FEAT.IRON)) { layVeins(s, s.seed || 1); s.mapVer = (s.mapVer || 0) + 1; if (s.techs.bronze) spotIron(s); }   /* 鉄の山がなかったころのセーブ */
   let n = 0;
   for (let i = 0; i < s.b.length; i++) if (s.b[i] && (s.b[i].id === 'road' || s.b[i].of === 'road')) { s.b[i] = null; n++; }
   if (n) { s.res.wood += n * 2; log(s, '🛣️', `道は、開拓地どうしを自動で結ぶようになった。手で敷いた道のぶん 🪵木材+${n * 2}`, 'good'); }
@@ -965,7 +1003,14 @@ function finishTech(s, id) {
   s.techs[id] = 1;
   log(s, TECHS[id].icon, `「${TECHS[id].name}」を研究した 🔬時代ポイント+${TECHS[id].pts}`, 'tech');
   recalc(s);
+  if (id === 'bronze') spotIron(s);
   while (advance(s)) { /* ポイントがそろえば、時代は自動で進む */ }
+}
+/** いちばん近い鉄の山のありかを知らせ、地図に出す */
+export function spotIron(s) {
+  let best = null, bd = 1e9; for (let i = 0; i < s.feat.length; i++) { if (s.feat[i] !== FEAT.IRON || s.terrain[i] !== T.MOUNTAIN) continue; const x = i % s.w, y = (i / s.w) | 0, d = Math.hypot(x - s.cx, y - s.cy); if (d <= 11 && s.seen) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (x + a >= 0 && y + b >= 0 && x + a < s.w && y + b < s.h) s.seen[(y + b) * s.w + x + a] = 1; if (d < bd) { bd = d; best = [x, y]; } }
+  if (!best) return; const a = Math.atan2(best[1] - s.cy, best[0] - s.cx), dir = ['東', '南東', '南', '南西', '西', '北西', '北', '北東'][(Math.round(a / (Math.PI / 4)) + 8) % 8];
+  s.ironAt = best; log(s, '🔩', `${dir}の${Math.round(bd)}マス先に鉄の山がある。🚩開拓地と⛏️石切り場で掘れる。鉄がないと、中世の兵舎と塔の資材が1.5倍かかる`, 'good');
 }
 /** 予約できるか：前提が、研究済みか・研究中か・先に予約ずみ */
 export const canQueue = (s, id) => !s.techs[id] && !['run', 'wait'].includes(techState(s, id)) && (TECHS[id].req || []).every((r) => s.techs[r] || ['run', 'wait'].includes(techState(s, r)));
@@ -1370,6 +1415,7 @@ export function tick(s) {
     if (def.cons) { cons.push(b); for (const r in def.cons) demand[r] = (demand[r] || 0) + def.cons[r] * b.e0; continue; }
     const m = b.e0 * b.m * multOf(fx, def) * fx.all * hm;
     for (const r in def.prod) s.res[r] += def.prod[r] * m * (fx.res[r] || 1) * modOf(s, r);
+    for (const r in b.dig || {}) s.res[r] += b.dig[r] * m * (fx.res[r] || 1) * modOf(s, r);
   }
   if (fx.tax) s.res.gold += s.pop * 0.004 * (fx.res.gold || 1);
   const ratio = {};

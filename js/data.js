@@ -10,7 +10,17 @@ export const RES_KEYS = Object.keys(RES);
 
 export const TERRAIN = { GRASS: 0, FOREST: 1, WATER: 2, MOUNTAIN: 3 };
 export const TERRAIN_ICON = ['🌿', '🌲', '🌊', '⛰️'];
-export const FEAT = { NONE: 0, FERTILE: 1, ORE: 2, RUINS: 3 };
+export const FEAT = { NONE: 0, FERTILE: 1, ORE: 2, RUINS: 3, IRON: 4, GOLD: 5, CRYSTAL: 6, COAL: 7 };
+/** 鉱脈：山のマスに眠る資源。となりの石切り場は産出 +20%。種類ごとに、となりに置くと +20% になる建物と、石切り場が掘り出すものが違う（重ならない） */
+export const VEIN = {
+  [FEAT.ORE]: { name: '良石の山', icon: '🔶', for: ['quarry'], tip: 'となりの石切り場の産出 +20%' },
+  [FEAT.IRON]: { name: '鉄の山', icon: '🔩', for: ['quarry'], color: '#e0703c', tip: 'となりに石切り場を置くと鉄がとれる。鉄がないと、中世と近世の兵舎・城・石の塔・砲台に要る資材が 1.5 倍。あると、鉄の武器を持つ兵の攻撃 +20%' },
+  [FEAT.GOLD]: { name: '金の山', icon: '🟡', for: ['quarry', 'market', 'bank'], color: '#ffd23c', dig: { gold: 0.3 }, tip: 'となりの石切り場は、資材 +20% に加えて金も掘る（毎秒 0.3）。となりの市場・銀行も +20%' },
+  [FEAT.CRYSTAL]: { name: '水晶の山', icon: '🔮', for: ['quarry', 'campfire', 'temple', 'university', 'lab'], color: '#b79cff', tip: 'となりの焚き火・神殿・大学・研究所の知識 +20%。石切り場も +20%' },
+  [FEAT.COAL]: { name: '石炭の山', icon: '⚫', for: ['quarry', 'factory', 'coalplant'], color: '#8d8a94', tip: 'となりの工場の産出と、火力発電所の電力 +20%。石切り場も +20%' },
+};
+/** 鉄：産地（鉄の山のとなりで動いている石切り場）がないと need の建物の資材が dear 倍。free の技術（鉄道）で運べるようになると割高は消える。産地があれば arms の兵の攻撃が hit 倍 */
+export const IRON = { need: ['hut_sword', 'castle', 'hut_crossbow', 'hut_musket', 'hut_cannon', 'stonetower', 'cannontower'], dear: 1.5, free: 'steam', arms: ['swordsman', 'knight', 'crossbow', 'musketeer', 'cannon'], hit: 1.2 };
 
 export const MAP_W = 44;
 export const MAP_H = 30;
@@ -378,7 +388,7 @@ export const BUILDINGS = {
   canal: { name: '水路', icon: '💧', cat: 'logi', era: 1, tech: 'farming', cost: { stone: 6, wood: 4 }, canal: true, hp: 120, tip: '水辺からつなげて引くと水が流れる。水の流れる水路から 2 マス以内の畑・採集場は干ばつで枯れず、となりの農場は水辺のとなりと同じだけ収穫が増える。水辺につながっていない水路は乾いたまま。' },
   well: { name: '井戸', icon: '⛲', cat: 'logi', era: 0, tech: 'sanitation', cost: { wood: 8, stone: 12 }, well: true, tip: 'まわり2マスの建物を火事と病から守る。火が移ってこなくなり、出火してもすぐ消える。近くの家は住みやすくなる。数に上限があるので、守りたい場所を選んで置く。', hp: 120 },
   bridge: { name: '橋', icon: '🌉', cat: 'logi', era: 0, cost: { wood: 14 }, hp: 9999, bridge: true, water: true, tip: '水の上を渡れるようにする。開拓地を結ぶ道も、橋があればそこを通る。ただし敵も渡ってくる。' },
-  outpost: { name: '開拓地', icon: '🚩', cat: 'logi', era: 0, tech: 'bronze', cost: { food: 30, wood: 40, stone: 15 }, workers: 2, hp: 220, claim: 4, keep: { food: 0.2 }, gun: { r: 2.2, dmg: 4, cd: 1.5, shot: 'arrow' }, tip: 'まわり4マスを領土に加え、いちばん近い開拓地（最初は集落）と道が自動で結ばれる。道の近くでは味方が1.6倍速く歩ける（敵は速くならない）。領土の縁の2マス外まで建てられる。領土を広げる手段は開拓地だけ。近づいた地上の敵を自分で撃つ（弱い）。外には肥えた土地（畑・採集場 +20%）と鉱脈（石切り場 +20%）がある。ただし敵は開拓地と外の建物を先に襲うので、広げるほど守る場所が増える。壊されると、その先の領土と建物は止まる。時代+1か所まで。' },
+  outpost: { name: '開拓地', icon: '🚩', cat: 'logi', era: 0, tech: 'bronze', cost: { food: 30, wood: 40, stone: 15 }, workers: 2, hp: 220, claim: 4, keep: { food: 0.2 }, gun: { r: 2.2, dmg: 4, cd: 1.5, shot: 'arrow' }, tip: 'まわり4マスを領土に加え、いちばん近い開拓地（最初は集落）と道が自動で結ばれる。道の近くでは味方が1.6倍速く歩ける（敵は速くならない）。領土の縁の2マス外まで建てられる。領土を広げる手段は開拓地だけ。近づいた地上の敵を自分で撃つ（弱い）。外には肥えた土地（畑・採集場 +20%）と、🔩 鉄・🟡 金・🔮 水晶・⚫ 石炭の山がある。鉄の山は、最初の開拓地で届くところに必ずある。ただし敵は開拓地と外の建物を先に襲うので、広げるほど守る場所が増える。壊されると、その先の領土と建物は止まる。時代+1か所まで。' },
   levee: { name: '堤防', icon: '🧱', cat: 'logi', era: 0, cost: { wood: 12, stone: 6 }, levee: true, hp: 180, tip: 'となりの8マスを洪水から守る。水辺に沿って並べると、内側を広く守れる。堤防そのものは水に浸からない。' },
   shelter: { name: '避難所', icon: '⛑️', cat: 'logi', era: 0, tech: 'fire', cost: { wood: 30, stone: 20 }, workers: 1, shelter: 3, hp: 200, tip: 'まわり3マスの家は、竜巻・地震・隕石で人を失わない（建物は壊れる）。災害のとき、近くの人はここへ走る。' },
   lodge: { name: '職人小屋', icon: '🛠️', cat: 'logi', era: 0, tech: 'writing', cost: { wood: 45, stone: 15 }, workers: 2, lodge: 1, hp: 180, tip: '職人の組が1つ増え、同時に建てられる数が1つ増える。職人はここからも出るので、建てたい場所の近くに置くと早く着く。' },

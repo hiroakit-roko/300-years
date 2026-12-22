@@ -1,6 +1,6 @@
 // UIとゲームループ
 import * as S from './sim.js';
-import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS, WILD } from './data.js';
+import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS, WILD, VEIN, IRON } from './data.js';
 import { network, roads, isRoad } from './roads.js';
 import * as Bt from './battle.js';
 import * as Fog from './fog.js';
@@ -130,7 +130,8 @@ function defChips(def) {
     out.push(`${ic}×n +${Math.round(a.per * 100)}%|となり（まわり 8 マス）の ${ic} 1 つごとに効率 +${Math.round(a.per * 100)}%`);
   }
   if (def.id === 'farm' || def.id === 'gatherer') out.push('🌼+20%|肥えた土地（花畑）の上に置くと産出 +20%。肥えた土地は、はじめの領土の外にある');
-  if (def.id === 'quarry') out.push('🔶+20%|鉱脈のある山のとなりに置くと産出 +20%。鉱脈は、はじめの領土の外にある');
+  { const v = Object.values(VEIN).filter((q) => q.for.includes(def.id)); if (v.length) out.push(`${v.map((q) => q.icon).join('')}+20%|${v.map((q) => q.name).join('・')}のとなりに置くと +20%（重ならない）。鉱脈は、はじめの領土の外にある${def.id === 'quarry' ? '。鉄の山なら鉄もとれ、金の山なら金も掘る' : ''}`); }
+  if (IRON.need.includes(def.id)) out.push(S.ironDear(s, def.id) ? '🔩✖ 🪨×1.5|鉄がないので資材が 1.5 倍かかる。鉄の山のとなりに石切り場を置くと元の値段になる' : s.st?.iron > 0 ? `🔩✔${IRON.arms.includes(def.gar) ? ' ⚔️+20%' : ''}|鉄がとれている。資材は元の値段${IRON.arms.includes(def.gar) ? 'で、この兵の攻撃は +20%' : ''}` : '🔩🛤️|鉄道で鉄を運べるので、資材は元の値段');
   out.push(...fxK(def.fx));
   /* 弱い災害：青い枠のマスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
   if (!def.bridge && !def.site && def.cost) out.push(`⏳${S.buildTime(s, def.id)}|建てるのにかかる秒数（職人が歩く時間は別）`);   /* 建てるのにかかる秒数（職人が歩く時間は別） */
@@ -317,6 +318,7 @@ function drawMini(now) {
   g.globalAlpha = 1;
   const dot = (x, y, c, r) => { g.fillStyle = c; g.beginPath(); g.arc(x * k, y * k, r, 0, 6.3); g.fill(); };
   for (const o of s.wild || []) if (Fog.visible(s, o.x, o.y)) dot(o.x, o.y, '#e9d3a0', 2);   /* 野の動物 */
+  if (s.techs.bronze) for (const q of view.veins.list) if (q.f === FEAT.IRON && s.seen?.[q.y * s.w + q.x]) dot(q.x + 0.5, q.y + 0.5, '#ff8a4a', 3);   /* 鉄の山 */
   for (const u of s.units || []) if (!u.down) dot(u.x, u.y, u.type === 'hero' ? '#ffd166' : '#5dff8a', u.type === 'hero' ? 4.5 : 3.5);
   for (const f of s.foes || []) if (Fog.visible(s, f.x, f.y)) dot(f.x, f.y, '#ff4040', 3.5);
   if (Math.floor(now / 300) % 2) for (let i = 0; i < s.b.length; i++) if (s.b[i]?.fire) dot((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, '#ffb020', 4);
@@ -673,16 +675,36 @@ function labDone() {
   sfx.tech(); view.sync(s); renderAll(); save();
   showLore(ids[ids.length - 1], up ? () => { $('#tech').hidden = true; celebrateEra(); } : null);
 }
+/* 左下の研究ボタン：研究中の技術か、いま研究できる技術（何秒かごとに入れ替わる）か、次の目標の絵を映す */
+const labUI = { art: '', face: 0, turn: 0, n: 0, s: null, at: 0, had: null };
+function labArt(id) { if (labUI.art === id) return; labUI.art = id; const L = $('#btnTech').querySelectorAll('.art'), nx = L[(labUI.face ^= 1)], im = new Image(); im.onload = () => { if (labUI.art !== id) return; nx.style.backgroundImage = `url(img/tech/${id}.jpg)`; L[labUI.face].classList.add('on'); L[labUI.face ^ 1].classList.remove('on'); }; im.src = `img/tech/${id}.jpg`; }
+function renderLab() {
+  const b = $('#btnTech'), ready = Object.keys(TECHS).filter((id) => S.techState(s, id) === 'ok' && s.res.know >= S.techCost(s, id) && S.canAfford(s, S.techRes(s, id))), open = Object.keys(TECHS).filter((id) => S.techState(s, id) === 'ok').sort((x, y) => S.techCost(s, x) - S.techCost(s, y)), run = s.lab, all = Object.keys(TECHS).every((id) => s.techs[id]);
+  const st = run ? 'run' : ready.length ? 'ready' : all ? 'full' : 'wait';
+  if (performance.now() - labUI.turn > 4500) { labUI.turn = performance.now(); labUI.n++; }
+  const id = run ? run.id : ready.length ? ready[labUI.n % ready.length] : open[0], t = TECHS[id], left = run ? Math.max(1, Math.ceil(run.dur - run.t)) : 0;
+  b.className = st; b.dataset.tip = id ? 'tech:' + id : ''; labArt(id || 'fusion');
+  const k = run ? run.t / run.dur : st === 'wait' && t ? Math.min(1, s.res.know / S.techCost(s, id)) : 1; b.style.setProperty('--k', k.toFixed(3));
+  const short = st === 'wait' && t && s.res.know >= S.techCost(s, id) ? costHTML(S.techRes(s, id)) : t ? `💡 ${fmt(Math.min(s.res.know, S.techCost(s, id)))} / ${fmt(S.techCost(s, id))}` : '';
+  setHTML(b.querySelector('.st'), st === 'run' ? `研究中<em>あと ${left}秒</em>${s.labQ?.length ? `<em>予約 ${s.labQ.length}</em>` : ''}` : st === 'ready' ? '新しい技術が研究できる' : all ? 'すべて研究した' : '次の技術まで');
+  setHTML(b.querySelector('.nx'), t ? `<span>${t.icon} ${t.name}</span>${st === 'wait' ? `<small>${short}</small>` : ''}` : '');
+  $('#techBadge').hidden = !ready.length || !!run; $('#techBadge').textContent = ready.length;
+  /* 研究できるようになった瞬間：音と、ボタンの上に名前つきの知らせ */
+  if (labUI.s !== s) { labUI.s = s; labUI.had = new Set(ready); }
+  const fresh = ready.filter((x) => !labUI.had.has(x)); for (const x of ready) labUI.had.add(x); for (const x of [...labUI.had]) if (s.techs[x]) labUI.had.delete(x);
+  if (fresh.length && !run && $('#tech').hidden) { const el = $('#labNews'); setHTML(el, `<b>研究できる</b>${fresh.slice(0, 3).map((x) => `<span>${TECHS[x].icon} ${TECHS[x].name}</span>`).join('')}`); el.hidden = false; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); b.classList.add('pop'); clearTimeout(labUI.at); labUI.at = setTimeout(() => { el.hidden = true; }, 6500); sfx.play('discover', { vol: 0.5, rev: 0.25, gap: 4 }); }
+  if (run || !$('#tech').hidden) $('#labNews').hidden = true;
+}
 function renderSide() {
-  { const b = $('#btnTech'); if (b) { b.classList.toggle('busy', !!s.lab); b.style.setProperty('--lab', s.lab ? Math.round((s.lab.t / s.lab.dur) * 100) + '%' : '0%'); } }
-  const n = Object.keys(TECHS).filter((id) => S.techState(s, id) === 'ok' && s.res.know >= S.techCost(s, id) && S.canAfford(s, S.techRes(s, id))).length;
-  $('#techBadge').hidden = !n;
-  $('#techBadge').textContent = n;
+  renderLab();
   const a = S.advanceInfo(s) || S.launchInfo(s), btn = $('#btnEra');
-  const icon = s.era < ERAS.length - 1 ? ERAS[s.era + 1].icon : SHIP.icon;
   btn.classList.toggle('ready', a.ok); btn.dataset.tip = 'eraBtn';
-  const ship = a.stage == null ? '' : `${shipWhy()}<div class="pips">${SHIP.stages.map((ic, i) => `<i class="${i < a.stage || (i === a.stage && a.prog >= 1) ? 'done' : i === a.stage && a.building ? 'now' : ''}">${ic}</i>`).join('')}</div>${a.building ? `<div class="eff"><i style="width:${Math.round(a.prog * 100)}%"></i></div>` : ''}`;
-  setHTML(btn, `<span>${icon}</span>${ship}<div class="checks"${a.building || a.stage >= SHIP.stages.length ? ' hidden' : ''}>${a.checks.map((c) => `<em class="${c.ok ? 'ok' : ''}">${c.icon} ${c.need === 1 && c.have <= 1 ? (c.ok ? '✔' : '✖') : `${fmt(c.have)}/${fmt(c.need)}`}</em>`).join('')}</div>`);
+  if (s.era < ERAS.length - 1) { const c = a.checks[0]; setHTML(btn, `<span class="ln"><i style="width:${Math.min(100, (c.have / c.need) * 100)}%"></i></span><span class="lb">次の時代まで</span><span class="er">${ERAS[s.era + 1].icon} ${ERAS[s.era + 1].name}</span><b>${c.have}<small>/${c.need}</small></b>`); btn.classList.remove('ship'); }
+  else {
+    btn.classList.add('ship');
+    const ship = a.stage == null ? '' : `${shipWhy()}<div class="pips">${SHIP.stages.map((ic, i) => `<i class="${i < a.stage || (i === a.stage && a.prog >= 1) ? 'done' : i === a.stage && a.building ? 'now' : ''}">${ic}</i>`).join('')}</div>${a.building ? `<div class="eff"><i style="width:${Math.round(a.prog * 100)}%"></i></div>` : ''}`;
+    setHTML(btn, `<span>${SHIP.icon}</span>${ship}<div class="checks"${a.building || a.stage >= SHIP.stages.length ? ' hidden' : ''}>${a.checks.map((c) => `<em class="${c.ok ? 'ok' : ''}">${c.icon} ${c.need === 1 && c.have <= 1 ? (c.ok ? '✔' : '✖') : `${fmt(c.have)}/${fmt(c.need)}`}</em>`).join('')}</div>`);
+  }
   const q = S.questInfo(s), qe = $('#quest');
   qe.hidden = !q;
   if (q) { qe.dataset.tool = q.tool || ''; setHTML(qe, `<span class="qi">📜</span><span class="qt">${q.icon} ${fmt(Math.min(q.have, q.need))}/${fmt(q.need)}</span><span class="qr">${q.reward.join(' ')}</span>`); }
@@ -739,6 +761,7 @@ function renderTally() {
     for (const c in CATS) { const ids = Object.keys(B).filter((k) => B[k].cat === c && n[k]); if (!ids.length) continue; h += `<div class="th"><span>${CATS[c].icon} ${CATS[c].name}</span><b>${ids.reduce((a, k) => a + n[k], 0)}</b></div>` + ids.sort((a, b) => n[b] - n[a]).map((k) => row(k, n[k])).join(''); }
     const w = Object.keys(wip); if (w.length) h += `<div class="th"><span>🔨 建設中</span><b>${w.reduce((a, k) => a + wip[k], 0)}</b></div>` + w.map((k) => row(k, wip[k], null, 'wip')).join('');
   } else {
+    if (s.techs.bronze || s.st.iron) h += `<div class="th iron"><span>🔩 鉄</span><b class="${s.st.iron ? 'up' : 'down'}">${s.st.iron ? `産地 ${s.st.iron}` : 'とれない'}</b></div>`;
     const o = S.incomeOf(s), etc = { tax: ['👥', '住民の税'], eat: ['👥', '住民の食事'], keep: ['🛠️', '維持費'] };
     for (const r in RES) { const e = o[r]; if (!e) continue;
       h += `<div class="th res" data-res="${r}"><span>${RES[r].icon} ${RES[r].name}</span>${s.full?.[r] ? '<em>満杯</em>' : ''}<b class="${e.net < -0.005 ? 'down' : 'up'}">${sgn(e.net)}/秒</b></div>` + e.src.map(([k, n, v]) => (etc[k] ? `<div class="tr" data-etc="${k}"><span class="ic">${etc[k][0]}</span><span class="nm">${etc[k][1]}</span><b class="${v < 0 ? 'down' : 'up'}">${sgn(v)}</b></div>` : k.startsWith('use:') ? row(k.slice(4), n, v) : row(k, n, v, v < 0.005 ? 'idle' : ''))).join(''); }
@@ -1058,7 +1081,7 @@ const TUT = [
   { text: '🏠 から「テント」を選び、光っているマスをクリックして建てよう。職人が集落から歩いて来て建てるので、遠いほど時間がかかる。住居の数が人口の上限になる。', go: buildStep('house', 'tent'), count: 'tent' },
   { text: '次は食料。🍖 から「採集場」を建てよう。食料が尽きると人が減っていく。金色のマスは産出ボーナス付き。', go: buildStep('food', 'gatherer'), count: 'gatherer' },
   { text: '時間の進む速さはここで変えられる。▶▶ を押してみよう（Space キーで一時停止）。', go: () => '#speed [data-sp="3"]', done: () => speed >= 3 },
-  { text: '💡知識が貯まったら 🔬 を開いて技術を研究しよう。まずは「石器」。研究には少し時間がかかる（開いているあいだは時間が止まるので、✕ で閉じて待つ）。終わると新しい建物が解放される。', go: () => ($('#tech').hidden ? '#btnTech' : S.techState(s, 'tools') === 'run' ? '#tech [data-close]' : '#tree [data-tech="tools"]'), done: () => !!s.techs.tools },
+  { text: '💡知識が貯まったら、左下の「研究」を押して技術を研究しよう。まずは「石器」。研究には少し時間がかかる（開いているあいだは時間が止まるので、✕ で閉じて待つ）。終わると新しい建物が解放される。', go: () => ($('#tech').hidden ? '#btnTech' : S.techState(s, 'tools') === 'run' ? '#tech [data-close]' : '#tree [data-tech="tools"]'), done: () => !!s.techs.tools },
   { text: '解放された「伐採所」を建てよう。森の隣にしか置けない。木材はほとんどの建設に使う。', go: () => (!$('#tech').hidden ? '#tech [data-close]' : buildStep('material', 'woodcutter')()), count: 'woodcutter' },
   { text: '左上の札は迫っている災厄。札の時間が 0:00 になると集落じゅうが吹雪に覆われ、建物がほとんど働かなくなる。食料を蓄え、🔥 焚き火を建物のそばに置いて備えよう。', go: () => '#crisis' },
   { text: 'ここが次の時代までの進み具合。技術を研究すると、その技術の時代ポイント（🔬 2〜4点）がたまり、そろうと自動で次の時代へ進む。どの技術から取るかで、進む速さと守りの固さが変わる。進むたびに国家の体制を選ぶ。', go: () => '#btnEra' },
@@ -1068,7 +1091,7 @@ const TUT = [
   { text: 'これが主人公の航（わたる）。押して選び、地面をクリック（右クリックでも可）で歩かせよう。' + (matchMedia('(pointer: coarse)').matches ? '⚔️ を押すと兵をまとめて選べる。' : '兵は左ドラッグで囲んでまとめて選べる。') + '航はいつも部族の護衛を連れていて、一緒に戦う。見えるのは領土と部隊のまわりだけで、歩かせると黒い場所が晴れていく。', go: () => '#army [data-unit="hero"]', done: () => s.units.some((u) => u.type === 'hero' && u.path && u.path.length) },
   { text: '東西南北それぞれの遠くに 🏴 敵の砦があり、1分ごとに2か所以上から同時に敵が出る。左上の ⚔️ の札に、次の波の番号・残り秒・来る敵の種類が出る（どの方角から来るかは、出てくるまで分からない）。🛡️ の見張り台や柵で守り、⚔️ から兵の小屋を建てよう。小屋1つに兵が1体つき、倒れても小屋から戻る。兵を選んで砦を' + (matchMedia('(pointer: coarse)').matches ? 'タップ' : '右クリック') + 'すると攻め、壊すとその方角の次の2波は敵が半分になる。', go: () => (cat !== 'army' ? '#cats [data-cat="army"]' : null) },
   { text: '🚩 開拓地を建てると、いちばん近い開拓地（最初は集落）と 🛣️ 道が自動で結ばれる。道の近くでは味方が速く歩け、集落のまわりと道のそばの建物は産出・収容が増える（最大+20%）。資源には上限があり、あふれた分は捨てられるので、使い切るか貯蔵庫を建てよう。数字にカーソルを合わせると説明が出る。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
-  { text: '災害は置き場所で被害が変わる。青い枠のマスは洪水で浸かる（🧱 堤防のとなりは浸からない）。井戸の届かない家は疫病がうつる。森は竜巻を弱める。🚩 開拓地を端に建てると領土が広がる。領土は時代が進んでも広がらない。外には肥えた土地と鉱脈があって実入りが増えるが、敵は開拓地と外の建物を先に襲う。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
+  { text: '災害は置き場所で被害が変わる。青い枠のマスは洪水で浸かる（🧱 堤防のとなりは浸からない）。井戸の届かない家は疫病がうつる。森は竜巻を弱める。🚩 開拓地を端に建てると領土が広がる。領土は時代が進んでも広がらない。外には肥えた土地と、🔩鉄・🟡金・🔮水晶・⚫石炭の山がある。とくに鉄は中世の兵舎と塔に欠かせないので、早めに押さえたい。ただし敵は開拓地と外の建物を先に襲う。', go: () => (cat !== 'logi' ? '#cats [data-cat="logi"]' : null) },
   { text: '建物をクリックすると改築や撤去ができる。塔・兵の小屋・壁には時代ごとの数の上限があるので、どの方角を厚くするかを選ぶ。集落の耐久が 0 になると終わり。300年のうちに 🚀 時空ロケットを組み立てれば帰れる。', go: () => null, last: true },
 ];
 function tutNext() {
@@ -1077,8 +1100,8 @@ function tutNext() {
 }
 // 上の帯（資源・人口）の下端を CSS に渡す：行が増えても、左の列や通知が下に重ならないようにする
 // （左の列は上の帯に押されて位置だけ変わることもあるので、両方をまとめて測り直す）
-const layoutVars = () => { const st = document.body.style, mb = $('#menu').getBoundingClientRect(), bb = $('#builds').getBoundingClientRect(); if (mb.height) { st.setProperty('--menuB', Math.round(innerHeight - mb.top) + 'px'); st.setProperty('--barB', Math.round(innerHeight - (bb.height ? bb.top : mb.top)) + 'px'); } st.setProperty('--topB', Math.round($('#top').getBoundingClientRect().bottom + 8) + 'px'); requestAnimationFrame(() => st.setProperty('--sideB', Math.round($('#side').getBoundingClientRect().bottom + 8) + 'px')); };
-{ const ro = new ResizeObserver(layoutVars); ro.observe($('#top')); ro.observe($('#side')); ro.observe($('#builds')); ro.observe($('#menu')); addEventListener('resize', layoutVars); }
+const layoutVars = () => { const st = document.body.style, mb = $('#menu').getBoundingClientRect(), bb = $('#builds').getBoundingClientRect(); if (mb.height) { st.setProperty('--menuB', Math.round(innerHeight - mb.top) + 'px'); st.setProperty('--barB', Math.round(innerHeight - (bb.height ? bb.top : mb.top)) + 'px'); } st.setProperty('--topB', Math.round($('#top').getBoundingClientRect().bottom + 8) + 'px'); { const a = $('#alerts').getBoundingClientRect(); st.setProperty('--alertB', Math.round(a.height ? a.bottom + 6 : $('#top').getBoundingClientRect().bottom + 8) + 'px'); st.setProperty('--labH', Math.round($('#lab').getBoundingClientRect().height + 8) + 'px'); } requestAnimationFrame(() => st.setProperty('--sideB', Math.round($('#side').getBoundingClientRect().bottom + 8) + 'px')); };
+{ const ro = new ResizeObserver(layoutVars); ro.observe($('#top')); ro.observe($('#side')); ro.observe($('#builds')); ro.observe($('#alerts')); ro.observe($('#lab')); ro.observe($('#menu')); addEventListener('resize', layoutVars); }
 // 物語や選択の画面が開閉したら、チュートリアルの吹き出しをすぐ出し直す（画面の上に重ねない）
 new MutationObserver(() => { if (s) renderCoach(); }).observe($('#modal'), { attributes: true, attributeFilter: ['hidden'] });
 function renderCoach() {
@@ -1271,7 +1294,8 @@ function onHover(x, y, px, py) {
     else if (c.ok) { if (Math.abs(c.m - 1) > 0.001) T(`×${c.m.toFixed(2)}`, 'この場所での効率。地形・となりの建物・道などを掛け合わせた倍率で、産出や住める人数に掛かる'); if (au.some((q) => q.d > 0)) T(`▲${au.filter((q) => q.d > 0).length}`, 'ここに置くと、まわりの建物（緑の輪）の効率が上がる。数字はその軒数'); if (au.some((q) => q.d < 0)) T(`▼${au.filter((q) => q.d < 0).length}`, 'ここに置くと、まわりの建物（赤い輪）の効率が下がる。数字はその軒数'); }
     else txt = whyText(c, tool);
     if (d.claim && (c.ok || c.why === 'cost')) { const e = network(s, [x, y]).edges.find((q) => q.to[0] === x && q.to[1] === y); if (e) { view.showNewRoad(e.pts); T('🛣️', 'ここに建てると、点線のように道が自動で通る。道の近くでは味方が 1.6 倍速く歩ける'); } }
-    if (c.ok && d.claim) { let land = 0, fert = 0, ore = 0; for (let yy = y - d.claim; yy <= y + d.claim; yy++) for (let xx = x - d.claim; xx <= x + d.claim; xx++) { if (xx < 0 || yy < 0 || xx >= s.w || yy >= s.h || Math.hypot(xx - x, yy - y) > d.claim + 0.01 || S.inTerr(s, xx, yy)) continue; land++; const ft = s.feat[yy * s.w + xx]; if (ft === FEAT.FERTILE) fert++; else if (ft === FEAT.ORE) ore++; } T(`🚩+${land}`, '新しく領土になるマスの数'); if (fert) T(`🌼${fert}`, '広がる領土にある、肥えた土地の数（畑・採集場 +20%）'); if (ore) T(`🔶${ore}`, '広がる領土にある、鉱脈の数（となりの石切り場 +20%）'); T('⚠️', '敵は開拓地と外の建物を先に襲う。壊されると、その先の領土と建物が止まる'); }
+    if (c.ok && d.claim) { let land = 0, fert = 0; const ore = {}; for (let yy = y - d.claim; yy <= y + d.claim; yy++) for (let xx = x - d.claim; xx <= x + d.claim; xx++) { if (xx < 0 || yy < 0 || xx >= s.w || yy >= s.h || Math.hypot(xx - x, yy - y) > d.claim + 0.01 || S.inTerr(s, xx, yy)) continue; land++; const ft = s.feat[yy * s.w + xx]; if (ft === FEAT.FERTILE) fert++; else if (VEIN[ft]) ore[ft] = (ore[ft] || 0) + 1; } T(`🚩+${land}`, '新しく領土になるマスの数'); if (fert) T(`🌼${fert}`, '広がる領土にある、肥えた土地の数（畑・採集場 +20%）'); for (const f in ore) T(`${VEIN[f].icon}${ore[f]}`, `${VEIN[f].name}が領土に入る。${VEIN[f].tip}`); T('⚠️', '敵は開拓地と外の建物を先に襲う。壊されると、その先の領土と建物が止まる'); }
+    if (c.ok || c.why === 'cost') { const si = S.siteInfo(s, d, x, y); if (si.vein) T(`${VEIN[si.vein].icon}+20%`, si.iron ? '鉄の山のとなり。資材 +20%、さらに鉄がとれる：中世の兵舎・城・塔が元の値段になり、鉄の武器の攻撃 +20%' : `${VEIN[si.vein].name}のとなり。産出 +20%${si.dig ? '、さらに金も掘る' : ''}`); }
     if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) T(`🔥${fr}`, '火事の危うさ。となり合う建物の数で、多いほど火が燃え移りやすい'); else if (!d.well && !d.bridge && !d.wall && !d.tw && Bt.watered(s, x, y)) T('💧', '井戸のそば。火が燃え移らず、疫病もうつらない'); }
     /* 災害に弱い場所：水辺から2マスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
     if (c.ok && !d.bridge) { const dp = S.dispatch(s, tool, x, y); view.showCrewLine(dp.from, x, y); T(`⏳${Math.ceil(dp.walk + S.buildTime(s, tool))}${dp.road ? '🛣️' : ''}${S.crewBusy(s) >= S.crewCap(s) ? '💤' : ''}`, '建つまでの秒数（職人が集落から歩く時間を含む）' + (dp.road ? '。🛣️ 集落か道のそばなので職人が速い' : '') + (S.crewBusy(s) >= S.crewCap(s) ? '。💤 職人の手がふさがっていて順番待ちになる' : '')); }   /* 建つまでの秒数。道でつながっていれば職人が速い */
@@ -1292,7 +1316,8 @@ function onHover(x, y, px, py) {
     view.setHover(x, y, 'sel');
     if (!s.b[i]) T('🏺', '遺跡。航や兵がここまで歩くと調べて、資源や遺物が見つかる（領土の中なら、押すだけで調べる）');
     tip.className = 'ok';
-  } else view.setHover(null);
+  } else if (VEIN[s.feat[i]] && Fog.seen(s, x, y)) { const v = VEIN[s.feat[i]]; view.setHover(x, y, 'sel'); T(`${v.icon} ${v.name}`, v.tip); tip.className = 'ok'; }
+  else view.setHover(null);
   txt = txt.trim(); tip.hidden = !txt;
   if (txt) { if (tips.length) tip.innerHTML = tips.map(([c, t]) => `<div class="tpl"><b>${c}</b><span>${t}</span></div>`).join(''); else tip.textContent = txt; tip.classList.toggle('list', tips.length > 0); tip.style.left = Math.min(px + 16, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = Math.max(8, Math.min(py + 14, innerHeight - tip.offsetHeight - 8)) + 'px'; }
 }
@@ -1825,6 +1850,8 @@ for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEve
 fullSync();
 
 // デバッグ用フック
+/* 鉱脈の印：置こうとしている建物に効くもの、開拓地を選んだときは全部、青銅のあとは鉄がとれるまで鉄の山 */
+view.veins.want = (f) => { if (!s) return false; const d = B[tool]; if (d) return !!d.claim || VEIN[f].for.includes(d.id); return f === FEAT.IRON && !!s.techs.bronze && !(s.st?.iron > 0); };
 window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, nearSlab: (x, y) => nearSlab(x, y), get hover() { return lastHov; }, get visitN() { return visitN; }, get dayCues() { return dayCues; }, set cueAt(v) { cueAt = v; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame, cin, showEnd, showLore, celebrateEra, music };
 
 /* 下のカード（建物の説明・選んだ建物）の上端を CSS へ渡す：スマホ幅で危機の帯が重ならないように */

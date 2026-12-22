@@ -52,11 +52,16 @@
   <div id="tallyTip" role="tooltip" hidden></div>
 
   <aside id="side">
-    <button id="btnTech" class="big"><span>🔬</span><i id="techBadge" hidden></i></button>
-    <button id="btnEra" class="big next"></button>
     <button id="quest" hidden></button>
     <div id="perks"></div>
   </aside>
+
+  <!-- 左下：研究。背景は次に研究できる技術の絵。その下に次の時代までの進み具合 -->
+  <section id="lab" aria-label="研究">
+    <div id="labNews" role="status" hidden></div>
+    <button id="btnTech"><i class="art"></i><i class="art"></i><i class="veil"></i><i class="sheen"></i><i class="fr"></i><span class="st"></span><b class="ti">研究</b><span class="nx"></span><i class="pg"><i></i></i><i id="techBadge" hidden></i></button>
+    <button id="btnEra" class="next"></button>
+  </section>
 
   <div id="info" hidden></div>
   <div id="tip" hidden></div>
