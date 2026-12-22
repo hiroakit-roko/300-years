@@ -22,7 +22,7 @@ export class Cinema {
   get active() { return !!this.shots; }
   /** film: [{ set, dur, cam, act, look, cues, sub, fade }]。quiet なら字幕と操作を出さない（タイトルや窓の背景） */
   play(film, { done = null, onHold = null, quiet = false, bars = 0.105 } = {}) {
-    this.stop(true); this.shots = film; this.done = done; this.quiet = quiet; this.barsTo = bars; this.bars = quiet ? bars : this.bars || 0; this.i = -1; this.onHold = onHold; this.jolt = 0; this.time = 0; this.boardPR = this.r.getPixelRatio(); if (this.pr) this.r.setPixelRatio(this.pr);
+    this.stop(true); this.shots = film; this.done = done; this.quiet = quiet; this.barsTo = bars; this.bars = quiet ? bars : this.bars || 0; this.i = -1; this.onHold = onHold; this.jolt = 0; this.time = 0; this.boardPR = this.view.prMax; if (this.pr) { this.view.prMax = this.pr; this.view.resize(); }
     this.ui.hidden = quiet; document.body.classList.toggle('filming', !quiet); document.body.classList.add('cin'); this.snow = this.view.snowU.value; this.view.snowU.value = 0; this.#cut(0);
   }
   #cut(i) {
@@ -34,14 +34,14 @@ export class Cinema {
   next() { if (!this.shots) return; const S = this.S; if (S.hold) return; voice.hush(); let j = this.i + 1; while (this.shots[j] && !this.shots[j].ch) j++; if (!this.shots[j]) return this.skip(); this.#cut(j); }
   skip() { if (!this.shots) return; voice.hush(); const h = this.shots.findIndex((q, j) => q.hold && j >= this.i); if (h >= 0) { if (h !== this.i) { this.#cut(h); this.hurry = true; } return; } this.#end(); }
   #end() { const d = this.done; this.stop(); d?.(); }
-  stop(next = false) { if (!this.shots) return; if (this.o && !this.o.shared) disposeSet(this.o); this.o = null; this.shots = null; this.S = null; this.done = null; this.onHold = null; this.hurry = false; this.ui.hidden = true; document.body.classList.remove('filmhold'); this.pr = this.r.getPixelRatio(); this.r.setPixelRatio(this.boardPR); this.view.snowU.value = this.snow || 0; document.body.classList.remove('filming'); if (!next) { document.body.classList.remove('cin'); this.bars = 0; } sfx.filmStop?.(); this.view.camera.aspect = 0; this.view.resize(); }
+  stop(next = false) { if (!this.shots) return; if (this.o && !this.o.shared) disposeSet(this.o); this.o = null; this.shots = null; this.S = null; this.done = null; this.onHold = null; this.hurry = false; this.ui.hidden = true; document.body.classList.remove('filmhold'); this.pr = this.view.prMax; this.view.prMax = this.boardPR; this.view.snowU.value = this.snow || 0; document.body.classList.remove('filming'); if (!next) { document.body.classList.remove('cin'); this.bars = 0; } sfx.filmStop?.(); this.view.camera.aspect = 0; this.view.resize(); }
   /** 黒から盤面へ、ゆっくり明ける */
   lift(sec = 1.1) { const d = el('fveil'); d.style.animationDuration = sec + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), sec * 1000); }
   /** 題字。big：大きな文字、small：添える文字 */
   title(big, small = '', cls = '') { if (document.body.classList.contains('filmhold')) return;   /* 結果の札が出たあとは重ねない */ this.card.innerHTML = `${small ? `<small>${small}</small>` : ''}<b>${big}</b>`; this.card.className = 'fcard'; void this.card.offsetWidth; this.card.className = 'fcard on ' + cls; }
   untitle() { this.card.classList.remove('on'); }
   year(txt) { if (this.count.textContent !== txt) this.count.textContent = txt; }
-  #pace(dt) { if (document.hidden || dt >= 0.1 || this.t < 1) { this.pT = this.pN = 0; return; } this.pT = (this.pT || 0) + dt; this.pN = (this.pN || 0) + 1; if (this.pT < 1.5) return; const ms = this.pT / this.pN * 1000; this.pT = this.pN = 0; const pr = this.r.getPixelRatio(); if (ms > 24 && pr > 0.75) { this.r.setPixelRatio(Math.max(0.75, pr - 0.25)); this.view.resize(); } else if (ms > 30 && quality.grass > 0.2) { quality.grass *= 0.6; this.o?.scene?.traverse((m) => { if (m.userData.grass) m.count = Math.round(m.count * 0.6); if (m.isPointLight) m.castShadow = false; }); } }
+  #pace(dt) { if (document.hidden || dt >= 0.1 || this.t < 1) { this.pT = this.pN = 0; return; } this.pT = (this.pT || 0) + dt; this.pN = (this.pN || 0) + 1; if (this.pT < 1.5) return; const ms = this.pT / this.pN * 1000; this.pT = this.pN = 0; const pr = this.r.getPixelRatio(); if (ms > 24 && pr > 0.75) { this.view.prMax = Math.max(0.75, pr - 0.25); this.view.resize(); } else if (ms > 30 && quality.grass > 0.2) { quality.grass *= 0.6; this.o?.scene?.traverse((m) => { if (m.userData.grass) m.count = Math.round(m.count * 0.6); if (m.isPointLight) m.castShadow = false; }); } }
   update(dt) {
     if (!this.shots) return; this.#pace(dt); dt = Math.min(dt, 0.05); this.time += dt; this.t += dt; let S = this.S;
     if (!S.hold && this.t >= S.dur) { this.#cut(this.i + 1); if (!this.shots) return; S = this.S; }

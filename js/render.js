@@ -25,6 +25,7 @@ import { BuildView, eraKind } from './buildview.js';
 import { CacheView } from './cacheview.js';
 import { createShelter } from './shelter.js';
 import { createLodge } from './lodge.js';
+import { Lod } from './lod.js';
 import { createTownhall } from './townhall.js';
 import { createGarrison } from './garrison.js';
 import { createLevee } from './levee.js';
@@ -53,8 +54,8 @@ export class View {
   constructor(canvas) {
     this.canvas = canvas;
     const lowEnd = matchMedia('(pointer: coarse)').matches;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowEnd, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, lowEnd ? 1.5 : 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false /* 輪郭は js/post.js の側でなめらかにする */, powerPreference: 'high-performance' });
+    this.prMax = Math.min(devicePixelRatio, lowEnd ? 1.5 : 2);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -99,6 +100,8 @@ export class View {
 
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
+    /* 画素の総数に上限を置く：高精細の大きな画面でも、描く量を約 330 万画素までに抑える（見た目の差はほとんどない） */
+    this.renderer.setPixelRatio(Math.min(this.prMax, Math.max(Math.min(1, this.prMax), Math.sqrt(3.3e6 / (w * h)))));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -1116,25 +1119,31 @@ export class View {
   /** 描画が追いつかないとき（2秒の平均で 40fps を割る）、解像度を 0.25 ずつ下げる。下限は 1。上げ直しはしない */
   #pace(dt) {
     const now = performance.now(), real = (now - (this.paceAt || now)) / 1000; this.paceAt = now;
-    if (this.sun) { const S = this.sun.shadow; this.shadowGap ||= 2; if (S.autoUpdate) { S.autoUpdate = false; this.shadowN = -1; } if (++this.shadowN % this.shadowGap === 0) S.needsUpdate = true; }   /* 影は2コマに1度。太陽と影の行列も同じときに変わるので、ずれて見えない */
+    if (this.sun) { const S = this.sun.shadow; this.shadowGap ||= 2; const gap = Math.max(this.shadowGap, (this.lod?.iL || 0) > 1 ? 3 : 2); if (S.autoUpdate) { S.autoUpdate = false; this.shadowN = -1; } if (++this.shadowN % gap === 0) S.needsUpdate = true; }   /* 影は2コマに1度（引いて見ているときは3コマに1度）。太陽と影の行列も同じときに変わるので、ずれて見えない */
     if (document.hidden || real >= 0.6 || this.time < 6) { this.paceT = 0; this.paceN = 0; return; }
     this.paceT = (this.paceT || 0) + real; this.paceN = (this.paceN || 0) + 1;
     if (this.paceT < 2) return;
     const ms = (this.paceT / this.paceN) * 1000; this.paceT = 0; this.paceN = 0;
     const pr = this.renderer.getPixelRatio();
-    if (ms > 25 && pr > 1) { this.renderer.setPixelRatio(Math.max(1, pr - 0.25)); this.resize(); }
+    if (ms > 25 && pr > 1) { this.prMax = Math.max(1, pr - 0.25); this.resize(); }
     else if (ms > 25 && this.sun && this.shadowGap < 4) this.shadowGap = 4;   /* 影は4コマに1度だけ描き直す */
-    else if (ms > 25 && this.post) this.post = null;   /* それでも追いつかなければ、光の仕上げをやめる */
-    else if (ms > 30 && pr > 0.7) { this.renderer.setPixelRatio(Math.max(0.7, pr - 0.15)); this.resize(); }
+    else if (ms > 25 && this.post && !this.lite) this.lite = true;   /* それでも追いつかなければ、光のにじみをやめる */
+    else if (ms > 30 && pr > 0.7) { this.prMax = Math.max(0.7, pr - 0.15); this.resize(); }
+  }
+  /** 遠くの物は、軽い形に差し替える（js/lod.js） */
+  #lod() {
+    const L = (this.lod ||= new Lod(this.camera)), R = (this.lodR ||= []), I = (this.lodI ||= []);
+    if ((this.lodN = (this.lodN || 0) + 1) % 20 === 1) { R.length = 0; I.length = 0; R.push(...this.bgroup.children, ...(this.ambient?.g?.children || []), ...(this.war?.g?.children || []), ...(this.ruinObjs || [])); this.decor?.traverse((o) => { if (o.isInstancedMesh) I.push(o); }); }
+    L.update(R, I, this.controls.target);
   }
   /** 盤面を描く。post があれば、灯りのにじみ・色の調子・周辺の落ちを付ける（眺めるモードでは、映しているもの以外をぼかす） */
   #draw() {
     if (!this.post) return this.renderer.render(this.scene, this.camera);
     const n = this.night || 0, c = !!this.cine;
-    this.post.render(this.scene, this.camera, { bloom: 0.3 + 0.5 * n, bloomT: 1 - 0.1 * n, vignette: 0.2 + 0.14 * n + (c ? 0.12 : 0), grain: 0, saturation: 0.95 - 0.1 * n, contrast: 1.03, exposure: 1.22 - 0.2 * n, tint: [1.035 - 0.17 * n, 1 - 0.05 * n, 0.955 + 0.2 * n], aperture: c ? 0.4 : 0, focus: this.camera.position.distanceTo(this.controls.target) }, this.time);
+    this.post.render(this.scene, this.camera, { bloom: this.lite ? 0 : 0.3 + 0.5 * n, bloomT: 1 - 0.1 * n, vignette: 0.2 + 0.14 * n + (c ? 0.12 : 0), grain: 0, saturation: 0.95 - 0.1 * n, contrast: 1.03, exposure: 1.22 - 0.2 * n, tint: [1.035 - 0.17 * n, 1 - 0.05 * n, 0.955 + 0.2 * n], aperture: c ? 0.4 : 0, focus: this.camera.position.distanceTo(this.controls.target) }, this.time);
   }
   update(dt, speed) {
-    this.time += dt; this.#pace(dt);
+    this.time += dt; this.#pace(dt); this.#lod();
     const t = this.time, s = this.s;
     if (this.cine && s) this.#cinema(dt);
     if (s) this.#flow(); this.#motes(dt);

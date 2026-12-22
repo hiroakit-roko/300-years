@@ -79,10 +79,11 @@ export class Post {
     this.size.copy(s);
     this.a?.depthTexture.dispose(); this.a?.dispose(); this.b?.dispose();
     const w = Math.max(2, s.x), h = Math.max(2, s.y), o = { type: THREE.HalfFloatType, depthBuffer: false };
-    this.a = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.samples, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
+    /* 画素の細かい画面では、輪郭の処理は2倍で足りる */
+    this.a = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.r.getPixelRatio() >= 1.4 ? Math.min(2, this.samples) : this.samples, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
     this.b = new THREE.WebGLRenderTarget(w, h, o);
     if (!this.bloom) this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.4, 0.6, 1);
-    this.bloom.setSize(w, h);
+    this.bloom.setSize(w >> 1, h >> 1);   /* にじみは半分の細かさで足りる */
     this.dof.uniforms.texel.value.set(1 / w, 1 / h); this.dof.uniforms.maxR.value = Math.max(6, h / 64);
     this.fin.uniforms.aspect.value = w / h;
   }

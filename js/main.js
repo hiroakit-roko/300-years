@@ -1574,6 +1574,8 @@ document.documentElement.addEventListener('pointerleave', (e) => { edge = e.poin
 addEventListener('blur', () => { edge = null; });
 function frame(now) {
   requestAnimationFrame(frame);   // 先に次の予約を入れ、途中で例外が出ても進行が止まらないようにする
+  /* 120Hz などの画面でも、描くのは毎秒およそ60回まで。窓を開いて止まっているあいだは、後ろの盤面を30回に落とす */
+  if (now - last < (!cin.active && (!$('#modal').hidden || !$('#tech').hidden) ? 30 : 12.5)) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (cin.active) return cin.update(dt);   /* 映画のあいだは、盤面を描かず、時間も進めない */
