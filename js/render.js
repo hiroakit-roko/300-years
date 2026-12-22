@@ -1116,14 +1116,14 @@ export class View {
   /** 描画が追いつかないとき（2秒の平均で 40fps を割る）、解像度を 0.25 ずつ下げる。下限は 1。上げ直しはしない */
   #pace(dt) {
     const now = performance.now(), real = (now - (this.paceAt || now)) / 1000; this.paceAt = now;
-    if (this.sun && !this.sun.shadow.autoUpdate && ++this.shadowN % 4 === 0) this.sun.shadow.needsUpdate = true;
+    if (this.sun) { const S = this.sun.shadow; this.shadowGap ||= 2; if (S.autoUpdate) { S.autoUpdate = false; this.shadowN = -1; } if (++this.shadowN % this.shadowGap === 0) S.needsUpdate = true; }   /* 影は2コマに1度。太陽と影の行列も同じときに変わるので、ずれて見えない */
     if (document.hidden || real >= 0.6 || this.time < 6) { this.paceT = 0; this.paceN = 0; return; }
     this.paceT = (this.paceT || 0) + real; this.paceN = (this.paceN || 0) + 1;
     if (this.paceT < 2) return;
     const ms = (this.paceT / this.paceN) * 1000; this.paceT = 0; this.paceN = 0;
     const pr = this.renderer.getPixelRatio();
     if (ms > 25 && pr > 1) { this.renderer.setPixelRatio(Math.max(1, pr - 0.25)); this.resize(); }
-    else if (ms > 25 && this.sun?.shadow.autoUpdate) { this.shadowN = 0; this.sun.shadow.autoUpdate = false; }   /* 影は4コマに1度だけ描き直す */
+    else if (ms > 25 && this.sun && this.shadowGap < 4) this.shadowGap = 4;   /* 影は4コマに1度だけ描き直す */
     else if (ms > 25 && this.post) this.post = null;   /* それでも追いつかなければ、光の仕上げをやめる */
     else if (ms > 30 && pr > 0.7) { this.renderer.setPixelRatio(Math.max(0.7, pr - 0.15)); this.resize(); }
   }

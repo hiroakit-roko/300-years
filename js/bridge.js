@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. Spans repeat along X.
 import * as THREE from 'three';
+import { trim } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
 import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
@@ -76,7 +77,7 @@ export function createBridge(id) {
   const {geometry,material} = cache.get(key);
   const mesh = new THREE.Mesh(geometry,material);
   mesh.castShadow = mesh.receiveShadow = true;
-  return new THREE.Group().add(mesh);
+  return trim(key,new THREE.Group().add(mesh));
 }
 
 function wood(p) {

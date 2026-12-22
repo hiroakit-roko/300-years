@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The open side faces +Z.
 import * as THREE from 'three';
+import { trim } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
 import { crafted, roundRings, crease } from './detail.js';
 
@@ -100,7 +101,7 @@ export function createWell(id) {
     const lift = add(bucket);
     group.userData.animate = t => { lift.position.y = .027*sin(t*1.15); };
   }
-  return group;
+  return key==='well_hydrant' || key==='well_stone' ? trim(key,group) : group;
 }
 
 // Short reflections break up the dark water even at tile scale.

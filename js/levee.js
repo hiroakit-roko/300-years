@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The sluices face +Z.
 import * as THREE from 'three';
+import { trim } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
 import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
@@ -125,7 +126,7 @@ export function createLevee(id) {
     };
   }
   group.userData.animate(0);
-  return group;
+  return key==='levee_earth' ? trim(key,group) : group;
 }
 
 // Each arm ends in the same closed section, even across a change of era.

@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The street side faces +Z.
 import * as THREE from 'three';
+import { trim } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
 import { gear as cog, anvilTrim, rope as cord, via, orb, blossom } from './relics.js';
 import { HI, detail, crafted, flameify, roundRings, crease } from './detail.js';
@@ -104,6 +105,7 @@ export function createLandmark(id) {
     root.scale.setScalar(.001*(1+u*u*(3*life*life-1)));
     animate(moving,t);
   };
+  trim(key,root,1000);
   group.userData.animate(0,1);
   model.height ??= new THREE.Box3().setFromObject(group,true).max.y;
   group.userData.height = model.height;

@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The loading yards face +Z.
 import * as THREE from 'three';
+import { trim } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
 import { thatchRect, hash } from './relics.js';
 import { HI, crafted, flameify, roundRings, crease } from './detail.js';
@@ -119,7 +120,7 @@ export function createExtra(id) {
       group.userData.animate(0);
     }
   }
-  return group;
+  return ['depot','vault','gate','warehouse','road_dirt','road_stone','road_asphalt'].includes(key) ? trim(key,group) : group;
 }
 
 function storehouse(p) {

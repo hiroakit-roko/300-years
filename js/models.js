@@ -2,6 +2,7 @@
 // Every model fits one tile: x,z in [-0.46, 0.46], base at y = 0, front faces +Z.
 import * as THREE from 'three';
 import { detail, createFlame, glassify, HI, T } from './detail.js';
+import { annex } from './annex.js';
 import { leafMat, treeGeo, shrubGeo, frondGeo, wheatGeo, tuftGeo } from './nature.js';
 
 const TAU = Math.PI * 2;
@@ -217,7 +218,7 @@ function mergeParts(parts) {
   }
   const out = [];
   for (const [k, list] of byKind) {
-    let nv = 0, ni = 0;
+    let nv = 0, ni = 0, lite = -1; list.sort((a, b) => !!a.fine - !!b.fine);   // 細部は最後にまとめ、遠いときは描かない
     const preps = [];
     for (const p of list) {
       let g = p.geo;
@@ -235,6 +236,7 @@ function mergeParts(parts) {
     const I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     let vo = 0, io = 0;
     for (const { g, p } of preps) {
+      if (p.fine && lite < 0) lite = io;
       const pos = g.attributes.position, nor = g.attributes.normal, idx = g.index;
       _nm.getNormalMatrix(p.m);
       const flip = p.m.determinant() < 0;
@@ -253,9 +255,10 @@ function mergeParts(parts) {
       }
       const n = idx ? idx.count : pos.count;
       for (let t = 0; t < n; t += 3) {
-        const a = idx ? idx.getX(t) : t;
+        let a = idx ? idx.getX(t) : t;
         let b = idx ? idx.getX(t + 1) : t + 1;
         let c = idx ? idx.getX(t + 2) : t + 2;
+        if (!idx && t % 2) { const q = t - 3, sm = (i, j) => { for (let k = 0; k < 3; k++) if (pos.array[i * 3 + k] !== pos.array[j * 3 + k] || nor.array[i * 3 + k] !== nor.array[j * 3 + k] || (gc && gc.array[i * 3 + k] !== gc.array[j * 3 + k])) return false; return true; }; if (sm(t, q)) a = q; if (sm(b, q + 2)) b = q + 2; }   /* 四角の2枚めは、1枚めの頂点を使い回す（頂点の計算が3分の2になる） */
         if (flip) { const s = b; b = c; c = s; }
         I[io++] = vo + a; I[io++] = vo + b; I[io++] = vo + c;
       }
@@ -270,7 +273,7 @@ function mergeParts(parts) {
     geo.setIndex(new THREE.BufferAttribute(I, 1));
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
-    out.push({ geo, k });
+    out.push({ geo, k, lite });
   }
   return out;
 }
@@ -3038,17 +3041,25 @@ function blueprint(key, fn) {
   let bp = CACHE.get(key);
   if (!bp) {
     const b = new Builder(hashStr(key));
-    fn(b);
+    fn(b); if (HI) { const n = b.parts.length; annex(key, b, C); for (let i = n; i < b.parts.length; i++) b.parts[i].fine = true; }
     bp = b.finish();
     CACHE.set(key, bp);
   }
   return bp;
 }
 
+/** 1マスが画面で FINE_PX より小さく映るときは、細部（まとめた面の後ろの部分）を描かない */
+const FINE_PX = 46, _at = new THREE.Vector3(), _sz = new THREE.Vector2();
+function fineRange(mesh, geo, lite) {
+  const near = (r, cam) => { const e = mesh.matrixWorld.elements, h = r.getSize(_sz).y, d = _at.set(e[12], e[13], e[14]).distanceTo(cam.position), s = Math.hypot(e[0], e[1], e[2]); return cam.isPerspectiveCamera ? s * h / (2 * Math.tan(cam.fov * Math.PI / 360) * Math.max(0.01, d)) : Infinity; };
+  mesh.onBeforeRender = (r, _s, cam) => { geo.setDrawRange(0, near(r, cam) < FINE_PX ? lite : Infinity); };
+  mesh.onBeforeShadow = (r, _o, cam) => { geo.setDrawRange(0, near(r, cam) < FINE_PX * 3 ? lite : Infinity); };   // 影は、寄ったときだけ細部まで
+}
 function mkMesh(m) {
   const mesh = new THREE.Mesh(m.geo, MATS[m.k] || MATS.matte);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+  if (m.lite >= 0) fineRange(mesh, m.geo, m.lite);
   return mesh;
 }
 
@@ -3090,6 +3101,9 @@ export function createBuildingModel(id) {
   }
   return instantiate(blueprint('_fallback', fallback), String(id));
 }
+
+/** 別ファイルの模型に重ねる細部だけの組（annex.js）。スマホでは何も足さない */
+export function trim(id, g, scale = 1) { if (!HI) return g; const t = instantiate(blueprint('+' + id, (b) => annex(id, b, C)), 'trim'); t.scale.setScalar(scale); g.add(t); return g; }
 
 export function createRuins() {
   return instantiate(blueprint('_ruins', buildRuins), 'ruins');
