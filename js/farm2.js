@@ -86,6 +86,7 @@ function yard(p) {
     p.box(0xaf7241,s*294,62,425,280,18,14);
   }
 
+  if (HI) for (const s of sides) for (let i=0; i<11; i++) p.box([0xa9603a,0x93502d,0xb46a40][i%3],-249+s*127.5,96,-391+i*18.2,3,146,16.4);   /* 横壁の縦板 */
   // Board-and-batten gable with a braced door and a dark loft vent.
   const x = -249, z = -300;
   p.box(0x9c542e,x,96,z,252,148,202);
@@ -156,11 +157,26 @@ function surfaces(rows,x,z,winter) {
   p.loft(0x66432b,rect(381,20,118,82,543),bank);
   p.loft(winter ? ice : 0x765033,bank,rect(381,winter ? 32 : 24,118,53,510),
     winter ? 0xc4e8f5 : 0x3295af);
+  if (HI) {   /* 冬も同じ数の面を置く（雪景色へは頂点ごとに変形するため） */   /* 水路：流れる水と、岸の石と草 */
+    const from=p.positions.length/3; const mix=(a,b,t)=>[16,8,0].reduce((v,q)=>v|(Math.round(((a>>q)&255)*(1-t)+((b>>q)&255)*t)<<q),0);
+    for (let i=0; i<48; i++) for (let j=0; j<6; j++) { const w=.5+.5*Math.sin(i*.55+2.2*Math.sin(j*1.3+i*.13)), e=Math.abs(j-2.5)/2.5; p.face(winter ? mix(ice,0xe2f4fb,w) : mix(mix(0x1f7496,0x4aa6c2,.25+.5*w),0x7a7a5c,e>.9 ? .35 : 0),rect(381+(j-2.5)*58/6,winter ? 34 : 26,118+(i-23.5)*516/48,58/6,516/48)); }
+    (p.kinds ||= []).push([from,p.positions.length/3,26]);
+    for (let i=0; i<26; i++) { const s=i%2 ? 1 : -1, z=118-248+i*19.6, r=6+4*Math.abs(Math.sin(i*5.3)), X=381+s*(33+4*Math.sin(i*2.7)); p.loft([0x8f8a80,0xa39d90,0x7d786f][i%3],ring(X,26,z,r,7),ring(X,30+r*1.05,z,r*.55,7),winter ? snow : [0xa8a296,0xb8b1a3,0x938d82][i%3]); }
+    for (let i=0; i<34; i++) { const s=i%2 ? 1 : -1, z=118-250+i*15, h=16+12*Math.abs(Math.sin(i*3.1)), X=381+s*(42+4*Math.sin(i*4.1)), l=7*Math.sin(i*1.7); for (const d of [-3,0,3]) { const q=[[X+d-1.8,32,z],[X+d+1.8,32,z],[X+d+l,34+h-2*Math.abs(d),z+d]]; p.face(winter ? 0xb9a878 : i%3 ? 0x5f9a3a : 0x7db34a,q); p.face(winter ? 0x9a8a5e : 0x4c8231,q.slice().reverse()); } }
+  }
   for (const s of sides) {
     const slope = (y,w,d) => rect(-249+s*w/2,y,-300,w,d)
       .map(([u,h,v]) => [u,h-.74*Math.abs(u+249),v]);
     p.loft(edge(0x753027),slope(262,148,244),slope(winter ? 297 : 284,winter ? 155 : 152,252),
       top(s<0 ? 0xb8492c : 0xcf5434));
+    if (HI) {   /* 板ぶき：下の段から重ね、色と長さを一枚ずつ変える */
+      const N=8, M=17, W=winter ? 155 : 152, up=(u,k) => [u,(winter ? 298 : 285)+k-.74*Math.abs(u+249)], rnd=(a,b) => { const v=Math.sin(a*127.1+b*311.7+s)*43758.5453; return v-Math.floor(v); };
+      for (let k=0; k<N; k++) for (let j=0; j<M; j++) {
+        const a=W*(1-k/N)+1+3*rnd(k,j), b=W*(1-(k+1.25)/N), z0=-300-126+(j+(k%2)*.5)*252/M, z1=Math.min(-174,z0+252/M-1.3), za=Math.max(-426,z0), u0=-249+s*a, u1=-249+s*Math.max(4,b);
+        const A=[...up(u0,6.5),z1], B=[...up(u1,2.2),z1], C=[...up(u1,2.2),za], D=[...up(u0,6.5),za], lo=v=>[v[0],v[1]-6,v[2]], c=top([0xb8462a,0xc75333,0xa83d25,0xd2603c,0xbd4a2d][Math.floor(5*rnd(j,k+9))]), q=s>0 ? [A,B,C,D].reverse() : [A,B,C,D], q2=[D,A,lo(A),lo(D)];
+        const nrm=([p0,p1,p2])=>(p1[2]-p0[2])*(p2[0]-p0[0])-(p1[0]-p0[0])*(p2[2]-p0[2]); p.face(c,nrm(q)>0 ? q : q.slice().reverse()); const e=s>0 ? q2 : q2.slice().reverse(); p.face(winter ? 0xcfe0ec : 0x6f2a1a,e); p.face(winter ? 0xcfe0ec : 0x6f2a1a,[B,A,lo(A),lo(B)]);
+      }
+    }
   }
   p.box(top(0x923526),-249,winter ? 296 : 284,-300,26,18,259);
   p.loft(edge(0xc1a04e),rect(202,167,-326,136,128),

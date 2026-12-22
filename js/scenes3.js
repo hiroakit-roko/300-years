@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameify } from './detail.js';
 import { bevelBox } from './fine.js';
+import { pool } from './refine.js';
 import * as Sea from './season.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 
@@ -566,11 +567,10 @@ function splash(r,v) {
       p.face(bone,rim[i],rim[j],inside[j],inside[i]);
     }
     for (const y of [9,37]) p.profile(oak,0,0,14,[[y,74+y*.28],[y+6,76+y*.28]],false);
-    p.profile(0x18bce6,0,0,14,[[44,80],[49,78]]);
-    for(let i=0;i<3;i++) {
-      const a=i*tau/3;
-      p.box(white,38*sin(a),50,38*cos(a),31,1.5,5,0,a);
-      p.profile(sky,117*sin(a+.8),117*cos(a+.8),7,[[0,38,22],[3,34,20]],'end');
+    wet(p,0,46.5,0,77.5,{deep:0x1787bd,light:0x5cc7e8,amp:1.6});
+    for(let i=0;i<3;i++) {   /* こぼれた水たまり。大小が重なり、縁が薄く光る */
+      const a=i*tau/3+.8, X=117*sin(a), Z=117*cos(a);
+      for(const [dx,dz,r] of [[0,0,25],[22,7,13],[-20,-6,11],[31,-9,5]]) wet(p,X+dx,.8+r*.02,Z+dz*.8,r,{deep:0x4f9fbe,light:0x86cfe4,n:20,amp:.5});
     }
   });
   for(let i=0;i<3;i++) {
@@ -973,12 +973,13 @@ function warmfire(r,v) {
   }
 }
 
+const wet=(p,x,y,z,r,o)=>pool((c,q)=>p.face(c,...q),x,y,z,r,o);
 // Fire crews. The water reaches beyond the stand of the actors towards +Z.
 function brigade(r,v) {
   r.prop('reservoir',p=>{
     p.profile((k,i)=>k===1||k===3?(i%2?straw:wood):[oak,0,oak,0,bone,water][k],20,-309,10,
       [[0,71],[9,73],[36,81],[44,83],[54,86],[54,77],[51,76]],'end');
-    for(const x of [6,28]) p.box(foam,x,52,-332+x,22,1,3);
+    wet(p,20,52.5,-309,75);
   });
   const first=-190, pitch=122, x=-42, reach=70;
   const angle=Math.acos(pitch/(2*reach));
@@ -1021,6 +1022,7 @@ function brigade(r,v) {
     const bucket=r.prop('bucket',p=>{
       p.profile((k,i)=>k===1?(i%2?straw:wood):[oak,0,oak,bone,water][k],0,0,6,
         [[-27,22],[-21,23],[4,28],[10,29],[12,25],[10,24]]);
+      wet(p,0,10.8,0,23.4,{n:18});
     });
     r.motions.push(t=>{
       const k=(1.6*t+2*j)%4, i=Math.floor(k), u=k-i;

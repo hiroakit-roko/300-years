@@ -1,7 +1,7 @@
 // Dimensions in thousandths of a tile. The open side faces +Z.
 import * as THREE from 'three';
 import { trim } from './models.js';
-import { fineLoft, kindAttr } from './refine.js';
+import { fineLoft, kindAttr, pool } from './refine.js';
 import { crafted, roundRings, crease } from './detail.js';
 
 const builders = { well_wood: wood, well_stone: stone, well_hydrant: hydrant };
@@ -11,7 +11,7 @@ const cache = new Map();
 const {sin, cos, PI} = Math, signs = [-1,1];
 const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
 const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
-const water = 0x105789, blue = 0x188ccb, sky = 0x70e1ff;
+const water = 0x14608f, blue = 0x188ccb, sky = 0x70e1ff;
 
 function rect(x,y,z,w,d) {
   return [[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2]];
@@ -104,18 +104,13 @@ export function createWell(id) {
   return key==='well_hydrant' || key==='well_stone' ? trim(key,group) : group;
 }
 
-// Short reflections break up the dark water even at tile scale.
-function ripples(p,x,y,z) {
-  for (const [dx,dz,w,c] of [[-80,69,109,blue],[-58,93,64,sky],[81,43,88,sky],[60,121,61,blue]]) {
-    p.face(c,rect(x+dx,y+1,z+dz,w,12));
-  }
-}
+const wet = (p,x,y,z,r) => pool((c,q) => p.face(c,q),x,y,z,r,{p});
 
 function pail(p,x,y,z,r,h) {
   const profile = [[0,.81],[.62,.92],[.78,.98],[1,1],[1,.83]];
   p.loft([timber,iron,bark,pine],profile.map(([v,k]) => ring(x,y+h*v,z,r*k,8)),
-    blue,y ? oak : null);
-  p.face(sky,rect(x-r*.18,y+h+1,z+r*.18,r*.79,r*.15));
+    water,y ? oak : null);
+  wet(p,x,y+h+1.5,z,r*.84);
 }
 
 function hanging(x,y,z,bottom) {
@@ -163,7 +158,7 @@ function masonry(p,rough) {
     }
   }
   p.face(water,rows.at(-1));
-  ripples(p,0,profile.at(-1)[0],0);
+  wet(p,0,profile.at(-1)[0]+2,0,rough ? 200 : 211);
 }
 
 function wood(p) {
@@ -237,7 +232,7 @@ function hydrant(p) {
   const paint = 0x719db7, band = 0x314e67;
   p.loft([steel,band,paint,band,paint,silver,band],
     tank.map(([y,r]) => ring(x,y,z,r,12)),water,band);
-  ripples(p,x,761,z);
+  wet(p,x,764,z,216);
   // Water drop painted on the front panel.
   p.face(0xe0faff,[[0,617],[-50,541],[-50,501],[-28,477],[28,477],[50,501],[50,541]]
     .map(([u,y]) => [x+u,y,z+228]));

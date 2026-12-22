@@ -1,6 +1,7 @@
 // Fire vignettes, in thousandths of a tile. The fire is ahead (+Z).
 import * as THREE from 'three';
 import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { pool } from './refine.js';
 
 export const FIRESCENES = {
   brigade: { eraMin:0, eraMax:3, radius:.4 },
@@ -215,14 +216,13 @@ function wavingArms(p,c) {
   };
 }
 
+const wet = (p,x,y,z,r,o) => pool((c,q) => p.face(c,...q),x,y,z,r,o);
+
 function tub(p) {
   const staves = [wood,straw], x = 20, z = -309;
   p.lathe([oak,staves,oak,staves,cream,water],x,z,10,
     [[0,71],[9,73],[36,81],[44,83],[54,86],[54,77],[51,76]]);
-  for (const [dx,dz,w] of [[20,-28,20],[36,-17,11]]) {
-    const a = x+dx, b = z+dz;
-    p.face(foam,[a-w,52,b+2],[a+w,52,b+2],[a+w,52,b-2],[a-w,52,b-2]);
-  }
+  wet(p,x,52.5,z,75);
 }
 
 function bucket(p) {

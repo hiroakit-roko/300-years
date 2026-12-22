@@ -1,7 +1,7 @@
 // Two-tile-square village centres. Dimensions in thousandths of a tile, plaza facing +Z.
 import * as THREE from 'three';
 import { trim as finish } from './models.js';
-import { fineLoft, kindAttr } from './refine.js';
+import { fineLoft, kindAttr, pool as wet } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
 export const TOWNHALLS = {
@@ -452,11 +452,7 @@ function fountain(p,part,kind) {
   const z=518, r=modern ? 253 : 209;
   p.turn([stone,c,c,slate],0,z,12,[[12,r],[56,r],[91,r+10],[91,r-21],[59,r-21]]);
   const pool=part('pool',0,0,z,water);
-  pool.face(0x1686c2,ring(0,65,0,r-22,16));
-  for (let i=0; i<6; i++) {
-    const a=i*PI/3, d=r*(i%2 ? .64 : .47);
-    pool.face(sky,rect(d*sin(a),67,d*cos(a),54,11));
-  }
+  wet((c,q) => pool.face(c,q),0,65,0,r-20,{deep:0x1a78b0,light:0x55b8e0});
   if (!modern) {
     p.turn([c,c,c,c,metal ? bronze : ivory],0,z,8,
       [[61,77],[109,50],[215,28],[242,122],[268,133],[268,114]],glass);
@@ -798,9 +794,7 @@ function future(p,f,part) {
   light.turn(cyan,0,plaza,18,[[46,390],[46,366]]);
   light.turn(cyan,0,plaza,16,[[90,234],[90,213]]);
   const pool=part('pool',0,91,plaza,water);
-  pool.face(blue,ring(0,0,0,207,20));
-  pool.turn(sky,0,0,16,[[2,169],[2,154]]);
-  for (const [x,,d] of ring(0,0,0,115,5)) pool.face(white,rect(x,3,d,44,15));
+  wet((c,q) => pool.face(c,q),0,1,0,208,{deep:0x1a68b8,light:0x58c4ee});
   // Glass globe. The luminous meridians and continents share its local frame.
   const globe=part('globe',0,363,plaza,hologram);
   const latitude=(i,r) => ring(0,r*sin(i*PI/8),0,r*cos(i*PI/8),16);

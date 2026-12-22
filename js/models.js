@@ -720,7 +720,49 @@ function amphora(b, x, z, s = 1, c = C.tile) {
   b.cyl(shade(c, 0.8), 0.016 * s, 0.012 * s, 0.008 * s, x, 0.094 * s, z, 6);
 }
 
+/** 近くで見る小物：一粒ずつ積んだ山・花・きのこ・串焼きの肉 */
+function pile(b, c, x, y, z, R, q, n, o = {}) {   /* 下に詰めものを敷き、粒をひまわりの並びで丸く盛る */
+  b.sph(shade(c, 0.55), R * 0.93, x, y - q * 0.5, z, { ws: 20, hs: 10, s: [1, 0.5, 1], k: 'smooth' });
+  for (let i = 0; i < n; i++) { const a = i * 2.39996, l = R * 0.97 * Math.sqrt((i + 0.3) / n), h = R * 0.56 * Math.sqrt(Math.max(0, 1 - (l / R) ** 2)), k = q * (0.86 + 0.28 * b.rand()), px = x + Math.cos(a) * l, pz = z + Math.sin(a) * l; b.add(new THREE.IcosahedronGeometry(k, q > 0.007 ? 2 : 1), shade(c, 0.78 + 0.42 * b.rand()), px, y + h, pz, { k: o.k || 'smooth', s: [1, o.sy || 0.94, 1], ry: a }); if (o.stem) b.beam(C.leafDark, 0.0013, [px, y + h + k * 0.75, pz], [px + 0.002 * Math.cos(a), y + h + k * 1.35, pz + 0.002], { round: true }); }
+}
+function bloom(b, x, z, c, h, kind = 0) {   /* 茎・葉・花びら・芯 */
+  const lx = (b.rand() - 0.5) * 0.012, lz = (b.rand() - 0.5) * 0.012, X = x + lx, Z = z + lz, a0 = b.rand() * 6.28; b.beam(C.leafDark, 0.0021, [x, 0.008, z], [X, h, Z], { round: true, k: 'smooth' });
+  for (let i = 0; i < 3; i++) { const a = a0 + i * 2.1, u = 0.25 + 0.2 * i; b.add(new THREE.SphereGeometry(0.0085, 6, 3), i % 2 ? C.green : C.leafDark, x + lx * u + Math.cos(a) * 0.0075, 0.008 + h * u, z + lz * u + Math.sin(a) * 0.0075, { k: 'smooth', s: [1, 0.16, 0.36], ry: -a, rz: 0.5 }); }
+  const petal = (n, R, len, wd, up, y, f) => { for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.2832 + f; b.add(new THREE.SphereGeometry(len, 6, 3), shade(c, 0.84 + 0.24 * b.rand()), X + Math.cos(a) * R, y, Z + Math.sin(a) * R, { k: 'smooth', s: [1, 0.2, wd], ry: -a, rz: up }); } };
+  if (kind) { petal(6, 0.0052, 0.0082, 0.62, 1.12, h + 0.006, 0); b.sph(C.yellow, 0.0028, X, h + 0.005, Z, { ws: 8, hs: 6, k: 'smooth' }); }   /* チューリップ */
+  else { petal(8, 0.0092, 0.0074, 0.46, 0.12, h, 0); petal(5, 0.0062, 0.0056, 0.44, 0.5, h + 0.0022, 0.3); b.sph(c === C.yellow ? C.woodDark : C.yellow, 0.0044, X, h + 0.0026, Z, { ws: 12, hs: 8, s: [1, 0.6, 1], k: 'smooth' }); }
+}
+function fishy(b, x, y, z, ry, s = 1) {   /* 横に寝かせた魚：背は青黒く、腹は銀。えら・目・ひれ・二またの尾 */
+  b.push(x, y, z, ry, 0, 0, s); const m = { k: 'metal' };
+  b.add(new THREE.SphereGeometry(0.0215, 18, 10), 0xb9c7d0, 0, 0, 0, { ...m, s: [1, 0.24, 0.36] }); b.add(new THREE.SphereGeometry(0.0212, 18, 8, 0, 6.2832, 0, 1.2), 0x47627a, 0, 0.0004, -0.0017, { ...m, s: [0.98, 0.25, 0.27] });
+  for (const q of [-1, 1]) { b.beam(0x5d7488, 0.0021, [-0.0195, 0, 0], [-0.0295, 0.0006, q * 0.0072], { round: true }); b.beam(0x5d7488, 0.0017, [-0.0215, 0, 0], [-0.0275, 0.0004, q * 0.0036], { round: true }); b.beam(0x6d8598, 0.0014, [q * 0.003, 0.001, q * 0.007], [q * 0.003 - 0.006, 0.0012, q * 0.0106], { round: true }); }
+  b.sph(0xf2ead0, 0.0018, 0.0152, 0.0034, -0.0004, { ws: 8, hs: 6, k: 'smooth' }); b.sph(C.black, 0.001, 0.0154, 0.0048, -0.0004, { ws: 6, hs: 5, k: 'smooth' }); b.beam(0x3f566a, 0.0008, [0.0104, 0.0043, -0.003], [0.0094, 0.0043, 0.003], { round: true }); b.pop();
+}
+function shroom(b, x, z, s = 1) {
+  const tl = (b.rand() - 0.5) * 0.3; b.push(x, 0, z, b.rand() * 6, 0, tl, s);
+  b.lathe(C.cream, [[0.0078, 0], [0.0066, 0.005], [0.005, 0.014], [0.0054, 0.024]], 0, 0, 0, 18, { k: 'smooth' }); b.lathe(C.cream, [[0.0056, 0.016], [0.0094, 0.0138], [0.0096, 0.0146], [0.0056, 0.0176]], 0, 0, 0, 20, { k: 'smooth' });
+  b.lathe(C.red, [[0.0195, 0.0225], [0.0205, 0.0245], [0.0185, 0.0305], [0.0125, 0.0365], [0.006, 0.0392], [0, 0.0398]], 0, 0, 0, 28, { k: 'smooth' }); b.lathe(shade(C.cream, 0.86), [[0.0052, 0.0235], [0.0125, 0.0232], [0.0196, 0.0226]], 0, 0, 0, 28, { k: 'smooth' });
+  for (let i = 0; i < 14; i++) { const a = i * 2.4, u = Math.sqrt((i + 0.4) / 14), R = 0.0178 * u, y = 0.0396 - 0.0118 * u ** 2.4; b.sph(0xf6efe0, 0.0014 + 0.0011 * b.rand(), Math.cos(a) * R, y, Math.sin(a) * R, { ws: 7, hs: 5, s: [1, 0.55, 1], k: 'smooth' }); }
+  b.pop();
+}
+function joint(b, x, y, z) {   /* 串に刺した骨つきのもも肉。焼き目と、したたる脂 */
+  const m = 0x8a4526; b.push(x, y, z, 0, 0, HP);
+  b.lathe(m, [[0.004, -0.058], [0.0125, -0.053], [0.0225, -0.038], [0.0275, -0.016], [0.0265, 0.006], [0.02, 0.026], [0.0115, 0.043], [0.0072, 0.056], [0.0062, 0.06]], 0, 0, 0, 34, { k: 'smooth', s: [1, 1, 0.9] });
+  for (let i = 0; i < 26; i++) { const a = i * 2.4, v = -0.045 + 0.075 * b.rand(), R = 0.0272 * Math.sqrt(Math.max(0.05, 1 - ((v + 0.012) / 0.056) ** 2)); b.sph(i % 3 ? 0x6e341c : 0xb0683a, 0.0055 + 0.003 * b.rand(), Math.cos(a) * R * 0.86, v, Math.sin(a) * R * 0.78, { ws: 8, hs: 6, s: [1, 1.5, 1], k: 'smooth' }); }   /* 焼きむら */
+  b.beam(0xeadfc8, 0.0075, [0, 0.052, 0], [0, 0.088, 0], { round: true, k: 'smooth' }); for (const q of [-1, 1]) b.sph(0xeadfc8, 0.0062, q * 0.0042, 0.09, 0, { ws: 12, hs: 8, k: 'smooth' });
+  for (const v of [-0.041, -0.022, -0.004, 0.012]) { const R = 0.0276 * Math.sqrt(Math.max(0.05, 1 - ((v + 0.012) / 0.054) ** 2)); b.torus(0x54281a, R * 0.978, 0.0013, 0, v, 0, { rx: HP + 0.3, ts: 5, rs: 30, k: 'smooth' }); }
+  for (const v of [-0.034, 0.024]) for (let i = 0; i < 2; i++) b.torus(C.thatch, v < 0 ? 0.0248 : 0.0212, 0.0015, 0, v + i * 0.0034, 0, { rx: HP, ts: 6, rs: 30, k: 'smooth' });
+  b.pop();
+}
+
 function sack(b, x, z, s = 1, y = 0) {
+  if (HI) {   /* 麻袋：重みで下がふくらみ、口は縄でしばって布の端がひらく */
+    const c = shade(C.canvas, 0.8), a0 = b.rand() * 6; b.push(x, y, z, a0, 0, 0, s);
+    b.lathe(c, [[0, 0], [0.022, 0.0005], [0.0305, 0.006], [0.0335, 0.016], [0.0315, 0.029], [0.0245, 0.041], [0.0145, 0.049], [0.0085, 0.0525], [0.0078, 0.055], [0.0105, 0.0595], [0.0168, 0.0668], [0.015, 0.0672], [0.0085, 0.0612], [0, 0.058]], 0, 0, 0, 36, { s: [1, 1, 0.86] });
+    for (let i = 0; i < 13; i++) { const a = i / 13 * 6.2832 + 0.14 * b.rand(), P = (R, h) => [Math.cos(a) * R, h, Math.sin(a) * R * 0.86]; b.beam(shade(c, 0.86), 0.0024, P(0.0088, 0.0522), P(0.0205, 0.0445), { round: true }); b.beam(shade(c, 1.06), 0.0022, P(0.0092, 0.0572), P(0.0158, 0.0672), { round: true }); }
+    for (let i = 0; i < 3; i++) b.torus(C.thatchDark, 0.0092, 0.0014, 0, 0.0524 + i * 0.0021, 0, { rx: HP, s: [1, 0.88, 1], ts: 6, rs: 22 }); b.beam(C.thatchDark, 0.0019, [0.009, 0.054, 0.002], [0.0225, 0.039, 0.009], { round: true }); b.beam(C.thatchDark, 0.0019, [0.009, 0.054, 0], [0.026, 0.041, -0.006], { round: true });
+    for (let i = 0; i < 9; i++) b.beam(C.thatchDark, 0.0011, [-0.0325 + 0.0008 * i * (i > 4 ? 1.4 : 0), 0.007 + i * 0.0036, 0.0045], [-0.0325 + 0.0008 * i * (i > 4 ? 1.4 : 0), 0.009 + i * 0.0036, -0.0045], { round: true }); b.pop(); return;
+  }
   b.sph(C.canvas, 0.03 * s, x, y + 0.026 * s, z, { ws: 7, hs: 5, s: [1, 0.9, 0.8] });
   b.cone(C.canvas, 0.01 * s, 0.016 * s, x, y + 0.048 * s, z, 5);
 }
@@ -1010,7 +1052,7 @@ const BUILDERS = {
     const basket = (x, z, c, s = 1) => {
       b.cyl(C.woodLight, 0.04 * s, 0.028 * s, 0.05 * s, x, 0, z, 8);
       b.torus(C.wood, 0.04 * s, 0.005 * s, x, 0.05 * s, z, { rx: HP, ts: 4, rs: 8 });
-      b.sph(c, 0.034 * s, x, 0.046 * s, z, { ws: 7, hs: 4, s: [1, 0.55, 1] });
+      if (HI) pile(b, c === C.leafLight ? 0x9dbb45 : c, x, 0.047 * s, z, 0.036 * s, 0.0063, 48); else b.sph(c, 0.034 * s, x, 0.046 * s, z, { ws: 7, hs: 4, s: [1, 0.55, 1] });
     };
     basket(0.02, 0.1, C.berry);
     basket(0.12, 0.16, C.purple, 0.85);
@@ -1022,6 +1064,7 @@ const BUILDERS = {
     log(b, 0.03, 0.2, -0.08, 0.03, 0.36, 0.2);
     // mushrooms
     for (const [x, z] of [[-0.2, 0.26], [-0.17, 0.29], [0.16, 0.37]]) {
+      if (HI) { shroom(b, x, z, 1); shroom(b, x + 0.024, z + 0.012, 0.55); continue; }
       b.cyl(C.cream, 0.006, 0.007, 0.022, x, 0, z, 5);
       b.cone(C.red, 0.018, 0.016, x, 0.02, z, 7);
     }
@@ -1124,8 +1167,8 @@ const BUILDERS = {
     b.pop();
     b.push(0, 0.05, 0);
     barrel(b, 0.03, -0.1);
-    b.cyl(C.woodLight, 0.036, 0.026, 0.04, 0.26, 0, -0.03, 8);
-    b.sph(C.fish, 0.03, 0.26, 0.036, -0.03, { ws: 6, hs: 4, s: [1, 0.45, 1], k: 'metal' });
+    b.cyl(C.woodLight, 0.036, 0.026, 0.04, 0.26, 0, -0.03, 8); if (HI) for (let i = 0; i < 3; i++) b.torus(C.wood, 0.0355 - i * 0.0032, 0.0034 - i * 0.0006, 0.26, 0.041 - i * 0.013, -0.03, { rx: HP, ts: 7, rs: 30 });
+    if (HI) { b.sph(shade(C.fish, 0.5), 0.029, 0.26, 0.032, -0.03, { ws: 14, hs: 8, s: [1, 0.35, 1], k: 'smooth' }); for (let i = 0; i < 9; i++) fishy(b, 0.26 + 0.013 * Math.cos(i * 2.4) * (i > 6 ? 0.3 : 1), 0.042 + i * 0.0016, -0.03 + 0.013 * Math.sin(i * 2.4) * (i > 6 ? 0.3 : 1), i * 1.9 + 0.4, 0.92 + 0.2 * b.rand()); } else b.sph(C.fish, 0.03, 0.26, 0.036, -0.03, { ws: 6, hs: 4, s: [1, 0.45, 1], k: 'metal' });
     b.box(C.hideDark, 0.14, 0.006, 0.1, -0.36, 0, -0.02, 0.4);
     b.rock(C.stone, 0.04, 0.4, -0.02, 0.02, [1, 0.8, 1]);
     b.pop();
@@ -1165,11 +1208,20 @@ const BUILDERS = {
     b.beam(C.woodDark, 0.012, [0, 0, 0], [0, 0.2, 0]);
     b.beam(C.woodDark, 0.01, [-0.08, 0.15, 0], [0.08, 0.15, 0]);
     if (HI) {   /* 着古した上着、袖と裾からのぞく藁 */
-      b.lathe(C.blue, [[0.036, 0], [0.034, 0.012], [0.027, 0.04], [0.025, 0.056], [0.029, 0.072], [0.02, 0.084], [0.009, 0.089]], 0, 0.075, 0, 22, { s: [1, 1, 0.66] }); b.cyl(C.thatchDark, 0.0275, 0.028, 0.005, 0, 0.115, 0, 18, { s: [1, 1, 0.68] });
-      const rr = b.rand, tuft = (x, y, z, dx, dy, n) => { for (let i = 0; i < n; i++) b.beam(i % 2 ? C.thatch : C.wheat, 0.0016, [x, y, z], [x + dx + (rr() - 0.5) * 0.018, y + dy + (rr() - 0.5) * 0.018, z + (rr() - 0.5) * 0.022]); };
-      for (const q of [-1, 1]) { b.beam(C.blue, 0.023, [q * 0.012, 0.151, 0], [q * 0.05, 0.149, 0], { round: true }); b.beam(C.blue, 0.027, [q * 0.044, 0.15, 0], [q * 0.074, 0.146, 0], { round: true }); tuft(q * 0.072, 0.147, 0, q * 0.022, -0.006, 14); }
-      tuft(0, 0.079, 0, 0, -0.022, 22); tuft(0, 0.172, 0, 0, -0.012, 12); b.box(C.red, 0.013, 0.013, 0.002, 0.009, 0.1, 0.0195, { rz: 0.2 }); b.box(C.thatchDark, 0.011, 0.01, 0.002, -0.012, 0.132, 0.0175, { rz: -0.15 });
-      b.sph(C.canvas, 0.022, 0, 0.195, 0, { ws: 20, hs: 14, s: [1, 1.12, 0.95] }); for (const q of [-1, 1]) b.sph(C.black, 0.0028, q * 0.008, 0.199, 0.0195, { ws: 8, hs: 6 }); b.beam(C.black, 0.0014, [-0.007, 0.187, 0.02], [0.007, 0.187, 0.02]);
+      const cl = shade(C.blue, 0.72), rr = b.rand, tuft = (x, y, z, dx, dy, n) => { for (let i = 0; i < n; i++) b.beam(i % 2 ? C.thatch : C.wheat, 0.0014, [x, y + (rr() - 0.5) * 0.008, z + (rr() - 0.5) * 0.01], [x + dx * (0.7 + 0.6 * rr()) + (rr() - 0.5) * 0.014, y + dy + (rr() - 0.5) * 0.02, z + (rr() - 0.5) * 0.026], { round: true }); };
+      b.lathe(cl, [[0.04, 0], [0.0385, 0.004], [0.034, 0.018], [0.0285, 0.036], [0.025, 0.044], [0.0262, 0.054], [0.0285, 0.068], [0.024, 0.08], [0.014, 0.087], [0.0085, 0.091]], 0, 0.072, 0, 30, { s: [1, 1, 0.64] });
+      for (let i = 0; i < 18; i++) { const a = i / 18 * 6.2832; b.beam(shade(cl, i % 2 ? 0.8 : 1.12), 0.0042, [Math.cos(a) * 0.026, 0.112, Math.sin(a) * 0.0166], [Math.cos(a) * 0.0395, 0.064 + 0.007 * rr(), Math.sin(a) * 0.0252], { round: true }); }   /* すそのひだと、ほつれ */
+      for (let i = 0; i < 2; i++) b.torus(C.thatchDark, 0.0258, 0.0018, 0, 0.114 + i * 0.0035, 0, { rx: HP, s: [1, 0.66, 1], ts: 6, rs: 30 }); b.beam(C.thatchDark, 0.002, [0.007, 0.115, 0.0172], [0.012, 0.09, 0.024], { round: true }); b.beam(C.thatchDark, 0.002, [0.005, 0.115, 0.0172], [0.002, 0.094, 0.0235], { round: true });
+      for (const q of [-1, 1]) {   /* 袖は手先へ向かって垂れ、口が広がる */
+        b.push(q * 0.016, 0.151, 0, 0, 0, q > 0 ? -HP - 0.1 : HP + 0.1); b.lathe(cl, [[0.0128, -0.004], [0.0118, 0.012], [0.0112, 0.028], [0.0122, 0.046], [0.0148, 0.064], [0.0158, 0.07], [0.0142, 0.0702], [0.011, 0.056]], 0, 0, 0, 24, { s: [1, 1, 0.82] }); for (const v of [0.02, 0.034, 0.05]) b.torus(shade(cl, 0.82), 0.0117 + 0.035 * Math.max(0, v - 0.034), 0.0011, 0, v, 0, { rx: HP + 0.25 * q, s: [1, 0.82, 1], ts: 5, rs: 24 }); b.box(q > 0 ? C.red : C.thatchDark, 0.012, 0.011, 0.0012, 0.001, 0.034, 0.0102, { rz: 0.2 }); b.pop(); tuft(q * 0.083, 0.144, 0, q * 0.026, -0.008, 30);
+      }
+      tuft(0, 0.074, 0, 0, -0.024, 40); for (let i = 0; i < 26; i++) { const a = i * 2.4; b.beam(i % 2 ? C.thatch : C.wheat, 0.0014, [Math.cos(a) * 0.007, 0.166, Math.sin(a) * 0.006], [Math.cos(a) * 0.0165, 0.152 + 0.008 * rr(), Math.sin(a) * 0.014], { round: true }); }
+      const pt = (c, x, y, z, w, rz) => { b.box(c, w, w, 0.0014, x, y, z, { rz }); for (let i = 0; i < 4; i++) for (const e of [-1, 1]) b.beam(C.cream, 0.0008, [x + (i / 3 - 0.5) * w * 0.8, y + w / 2 + e * w / 2 - 0.0012, z + 0.001], [x + (i / 3 - 0.5) * w * 0.8, y + w / 2 + e * w / 2 + 0.0012, z + 0.001], { round: true }); }; pt(C.red, 0.012, 0.086, 0.0225, 0.013, 0.16); pt(C.thatchDark, -0.011, 0.126, 0.0185, 0.01, -0.14);
+      /* 麻布の頭：首でしばり、縫い目、ボタンの目、縫った口、藁の髪 */
+      const hd = shade(C.canvas, 0.8); b.sph(hd, 0.0215, 0, 0.194, 0, { ws: 28, hs: 20, s: [1, 1.1, 0.95] }); b.lathe(hd, [[0.0148, 0.0105], [0.009, 0.003], [0.0078, 0], [0.011, -0.006], [0.0125, -0.0085]], 0, 0.17, 0, 24); for (let i = 0; i < 3; i++) b.torus(C.thatchDark, 0.0084, 0.0013, 0, 0.1685 + i * 0.0021, 0, { rx: HP, ts: 6, rs: 20 });
+      for (const q of [-1, 1]) { b.hcyl(q > 0 ? 0x2a2320 : 0x5a3420, 0.0038, 0.0018, q * 0.0082, 0.199, 0.0188, HP, 18, { k: 'smooth' }); b.beam(C.cream, 0.0008, [q * 0.0082 - 0.0016, 0.1974, 0.0201], [q * 0.0082 + 0.0016, 0.2006, 0.0201], { round: true }); b.beam(C.cream, 0.0008, [q * 0.0082 + 0.0016, 0.1974, 0.0201], [q * 0.0082 - 0.0016, 0.2006, 0.0201], { round: true }); }
+      const my = (x) => 0.1852 + 14 * x * x, mz = (x, y) => 0.0204 * Math.sqrt(Math.max(0, 1 - (x / 0.0215) ** 2 - ((y - 0.194) / 0.0237) ** 2)) + 0.0004; for (let i = 0; i < 8; i++) { const x = -0.0104 + i * 0.0026, u = x + 0.0026; b.beam(0x2a2320, 0.0011, [x, my(x), mz(x, my(x))], [u, my(u), mz(u, my(u))], { round: true, k: 'smooth' }); const m = x + 0.0013; b.beam(0x2a2320, 0.0009, [m, my(m) - 0.0017, mz(m, my(m) - 0.0017)], [m, my(m) + 0.0017, mz(m, my(m) + 0.0017)], { round: true, k: 'smooth' }); }
+      for (let i = 0; i < 34; i++) { const a = -0.25 + i / 33 * 3.64, x = Math.cos(a) * 0.02, z = -Math.sin(a) * 0.019; b.beam(i % 2 ? C.thatch : C.wheat, 0.0015, [x, 0.208, z], [x * 1.22, 0.184 + 0.01 * rr(), z * 1.2], { round: true }); }
     } else {
     b.box(C.blue, 0.07, 0.07, 0.03, 0, 0.09, 0);
     b.box(C.blue, 0.15, 0.022, 0.024, 0, 0.14, 0);
@@ -1521,7 +1573,7 @@ const BUILDERS = {
       b.beam(C.woodDark, 0.01, [x, 0.24, -0.01], [x - Math.sign(x) * 0.02, 0.3, -0.01]);
     }
     b.beam(C.wood, 0.008, [-0.2, 0.262, -0.01], [0.2, 0.262, -0.01]);
-    b.sph(C.rust, 0.03, 0, 0.262, -0.01, { ws: 7, hs: 5, s: [1.5, 0.8, 0.8] });
+    if (HI) { joint(b, 0.012, 0.262, -0.01); for (const q of [-1, 1]) for (let i = 0; i < 3; i++) b.torus(C.thatchDark, 0.0085, 0.0016, q * 0.17 + (i - 1) * 0.0036, 0.262, -0.01, { ry: HP, ts: 6, rs: 18 }); } else b.sph(C.rust, 0.03, 0, 0.262, -0.01, { ws: 7, hs: 5, s: [1.5, 0.8, 0.8] });
     // firewood
     logPile(b, 0.28, -0.33, 0.2, 0.024, 0.5);
     b.rock(C.stone, 0.045, -0.34, 0, 0.32, [1, 0.8, 1]);
@@ -1812,6 +1864,7 @@ const BUILDERS = {
     const cols = [C.red, C.yellow, 0xf0f0f0, C.purple, 0xf07aa0];
     for (const [fx, fz] of [[-0.02, -0.38], [0.36, 0.08]]) {
       b.cyl(C.soil, 0.06, 0.065, 0.012, fx, 0, fz, 10);
+      if (HI) { for (let i = 0; i < 22; i++) { const a = i * 2.39996, rr = 0.053 * Math.sqrt((i + 0.4) / 22); bloom(b, fx + Math.cos(a) * rr, fz + Math.sin(a) * rr, cols[(i + (i / 5 | 0)) % 5], 0.024 + 0.016 * (1 - rr / 0.053) + 0.008 * b.rand(), i % 3 === 1 ? 1 : 0); } for (let i = 0; i < 15; i++) { const a = i / 15 * 6.2832; b.rock(i % 2 ? C.stone : C.stoneLight, 0.0085, fx + Math.cos(a) * 0.066, 0, fz + Math.sin(a) * 0.066, [1, 0.8, 1], a); } continue; }
       for (let i = 0; i < 7; i++) {
         const a = i * 0.9, rr = i === 0 ? 0 : 0.036;
         b.sph(cols[i % 5], 0.012, fx + Math.cos(a) * rr, 0.02, fz + Math.sin(a) * rr, { ws: 5, hs: 4 });
@@ -1968,7 +2021,7 @@ const BUILDERS = {
     crate(b, 0.24, 0, 0.38, 0.07, 0.2);
     crate(b, 0.32, 0, 0.39, 0.06, -0.2);
     crate(b, 0.27, 0.07, 0.385, 0.05, 0.5);
-    b.sph(C.orange, 0.022, 0.27, 0.125, 0.385, { ws: 6, hs: 4, s: [1, 0.6, 1] });
+    if (HI) pile(b, C.orange, 0.27, 0.127, 0.385, 0.024, 0.0076, 19, { stem: true }); else b.sph(C.orange, 0.022, 0.27, 0.125, 0.385, { ws: 6, hs: 4, s: [1, 0.6, 1] });
     sack(b, 0.02, 0.38);
     sack(b, 0.08, 0.36, 0.9);
     sack(b, -0.04, 0.34, 0.85);

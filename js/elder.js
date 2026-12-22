@@ -51,6 +51,7 @@ class Part {
 
   // Y sections [height, half width, half depth, forward shift, lateral shift].
   profile(c,x,z,n,sections,caps=true) {
+    if(HI && n<9) { const q=[,,,,.73,.84,.9,.93,.96][n] || 1; n=12; sections=sections.map(([y,w,d=w,...r])=>[y,w*q,d*q,...r]); }   /* 角柱の手足と胴を丸く */
     this.loft(c,sections.map(([y,w,d=w,dz=0,dx=0])=>w===0 ? [[x+dx,y,z+dz]] :
       Array.from({length:n},(_,i)=>{
         const a=tau*(i+.5)/n;
@@ -140,13 +141,16 @@ function face(p,skin,child) {
     const a=tau*(i+.5)/8, f=cos(a);
     return [w*sin(a),y??(f>.5 ? child?16:18 : f>0?8:1),d*f-1];
   });
-  p.loft((k,i)=>!child && !k && i!==7 ? silver:hair,
+  if(HI) { p.hard=true; figHair(p,child ? hair:0xd8d3cb,{seed:child ? 3:5}); p.hard=false; }
+  else p.loft((k,i)=>!child && !k && i!==7 ? silver:hair,
     [ring(null,14,16),ring(21,15,16),ring(27,9,10)],'end');
+  if(HI && child) return;
   if(child) {
     p.beam(hair,[-3,24,3],[9,32,2],6,0,5,false);
     p.beam(hair,[-4,20,11],[6,13,14],5,0,5,false);
   } else {
-    p.profile([teal,silver,snow],0,-13,6,[[17,8],[21,9],[27,11],[33,7]],'end');
+    p.profile(HI ? [teal,0xcfcac2,0xd8d3cb]:[teal,silver,snow],0,-13,6,[[17,8],[21,9],[27,11],[33,7]],'end');
+    if(HI) { for(let i=0;i<14;i++) { const a=i/14*tau; p.beam(i%2 ? 0xc2bdb5:0xe4e0d9,[8*sin(a),19,-13+8*cos(a)],[5*sin(a+.7),33,-13+5*cos(a+.7)],1.5,1,4,false); } return; }   /* まげの毛筋 */
     for(const s of sides) p.beam(silver,[s*12,15,4],[s*11,3,2],4,0,4,false);
   }
 }

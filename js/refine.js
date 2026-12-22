@@ -50,3 +50,13 @@ function loft(p, color, rings, cap = null, base = null, put = (c, q) => p.face(c
   if (cap != null) { const c = tint === 1 ? cap : shade(cap, tint); if (rnd && (isWood(cap) || (isWood(c0) && cap === 0xffd58b))) grain(put, c, R.at(-1), false); else put(c, R.at(-1)); }
   return true;
 }
+
+/** 丸い水面。深い中心から明るい縁へ、広がる波紋と、縁のきらめく水ぎわ。put(色, [点×4]) で面を置く。p を渡すと水の質感も付く */
+export function pool(put, x, y, z, r, { deep = 0x14608f, light = 0x4aa9d2, foam = 0xc4ecf6, p = null, n = 0, amp = 1 } = {}) {
+  n ||= HI ? min(56, max(20, round(r * 0.32))) : 14; const from = p?.positions?.length / 3, K = HI ? min(22, max(8, round(r / 9))) : 4, sd = hash(x, z) * 9, h = r * 0.011 * amp;
+  const wave = (a, d) => { const q = (ox, oz, f) => sin(hypot(d * sin(a) - ox, d * cos(a) - oz) * f - sd); return 0.62 * q(0.18, -0.12, 25) * (1 - 0.45 * d) + 0.38 * q(-0.5, 0.42, 31) * max(0, 1 - 0.9 * hypot(d * sin(a) + 0.5, d * cos(a) - 0.42)); };
+  const at = (i, k) => { const a = i / n * TAU, d = k / K; return [x + r * d * sin(a), y + (HI && k < K ? h * wave(a, d) : 0), z + r * d * cos(a)]; };
+  const mixc = (a, b, t) => { const q = min(1, max(0, t)); return [16, 8, 0].reduce((v, s) => v | (round(((a >> s) & 255) * (1 - q) + ((b >> s) & 255) * q) << s), 0); };
+  for (let k = 0; k < K; k++) for (let i = 0; i < n; i++) { const d = (k + 0.5) / K, w = HI ? wave((i + 0.5) / n * TAU, d) : 0, c = mixc(mixc(deep, light, d * d * 0.75 + 0.28 * w + 0.12), foam, w > 0.72 ? (w - 0.72) * 2.2 : k === K - 1 && K > 6 ? 0.42 : 0), A = at(i, k), B = at(i + 1, k), D = at(i + 1, k + 1), E = at(i, k + 1); put(c, k ? [E, D, B, A] : [E, D, B, B]); }
+  if (p?.positions) (p.kinds ||= []).push([from, p.positions.length / 3, 26]);
+}
