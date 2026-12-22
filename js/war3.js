@@ -1,6 +1,9 @@
 // 300 years • defence miniatures. +Z faces the target. One tile = 1000 model units.
 import * as THREE from 'three';
-import { organic, crease, detail, roundRings } from './detail.js';
+import { HI, organic, crease, detail, crafted, flameify, roundRings } from './detail.js';
+import { bevelBox } from './fine.js';
+import * as Fine from './fine.js';
+import { figFace, figHead, figHair, figBeard, figHand } from './figure.js';
 
 export const WAR3 = {
   hero:{name:'航'}, warrior:{name:'戦士'}, spearman:{name:'槍兵'}, knight:{name:'騎士'},
@@ -26,6 +29,9 @@ const leather=0x432e28, teal=0x168f87, green=0x0ca366, khaki=0x687357;
 const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const metal = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.48,metalness:.38});
 const light = new THREE.MeshBasicMaterial({vertexColors:true});
+const rough = crafted(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86}),.001,14);
+const hide = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),{scale:.001,type:7,bump:.4});
+const ROUGH = new Set(['watchtower','stonetower','cannontower','palisade','stonewall','rubble','camp']);
 const cache = new Map();
 
 // Bake the cross sections into a single buffer for each independently moving piece.
@@ -87,6 +93,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d,rx,ry,rz)) return;
     this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
@@ -166,6 +173,9 @@ function build(id) {
   }
   const make=builders[id] || infantry;
   const bind=make(part,id);
+  if(HI) Fine.refine(id,name=>joints.find(j=>j.name===name)?.shape);
+  if(ROUGH.has(id)) for(const j of joints) if(j.material===cloth && !j.name.startsWith('cloth') && j.name!=='tail') j.material=rough;
+  if(make===beast) for(const j of joints) if(j.material===cloth && !['rider','swordArm'].includes(j.name)) j.material=hide;
   return {bind,shadow:make!==shot,joints:joints.map(({shape,...joint})=>({...joint,geo:shape.finish()}))};
 }
 
@@ -184,6 +194,7 @@ export function createWar3(id) {
     rig[name]=node;
   }
   for(const {name,parent} of joints) rig[parent].add(rig[name]);
+  if(rig.fire?.isMesh) flameify(rig.fire);
   bind?.(rig,group.userData);
   return group;
 }
@@ -237,12 +248,19 @@ function strap(p,c,s=1) {
   function aPoint(x,y,z,offset) {return [s*x+offset,y,z];}
 }
 
+function figHead2(p,face,hair,wild,hero) {
+  if(!HI) return false;
+  p.hard=true; figHead(p,face,hair); figHair(p,hair,{hat:!(hero||wild),wild,seed:2}); if(wild) figBeard(p,hair,1.1); p.hard=false;
+  return true;
+}
+
 function headwear(p,id,face,mark) {
   const hero=id==='hero', wild=id==='warrior'||id==='archer', knight=id==='knight';
   const bandit=id==='brigand', foe=id.startsWith('raider');
   const hair=hero?0x392b31:wild?leather:ink;
-  p.profile(knight?iron:face,0,1,7,[[0,7,8,3],[6,11,11,2],[16,12,12],[23,9,9,-1]]);
-  if(!knight) {
+  const fine=!knight&&figHead2(p,face,hair,wild,hero);
+  if(!fine) p.profile(knight?iron:face,0,1,7,[[0,7,8,3],[6,11,11,2],[16,12,12],[23,9,9,-1]]);
+  if(!knight&&!fine) {
     for(const s of sides) {
       p.face(ink,[s*5-3,13,13],[s*5,10.5,13],[s*5+3,13,13]);
       p.face(oak,[s*5-4,14,13],[s*5+4,14,13],[s*5+s*4,16,12]);
@@ -250,16 +268,17 @@ function headwear(p,id,face,mark) {
     p.beam(face,[0,10,11],[0,8,16],3,0);
   }
   if(hero||wild) {
-    p.profile([hair,wild?blue:hair,hair],0,-1,7,[[14,14,14],[18,15,16],[22,14,15],[27,7,9,-3]]);
-    p.profile(hair,0,-8,5,[[hero?6:-2,10,7],[19,14,9]],'start');
+    if(!fine) { p.profile([hair,wild?blue:hair,hair],0,-1,7,[[14,14,14],[18,15,16],[22,14,15],[27,7,9,-3]]);
+    p.profile(hair,0,-8,5,[[hero?6:-2,10,7],[19,14,9]],'start'); }
+    else if(wild) p.profile(blue,0,-.5,8,[[16.5,13.6,14.8],[20.5,13.2,14.4]],false);
     if(hero) {
       for(const s of sides) {
         p.barrel([ink,ice],s*6,11,7,[[12,6.4,5.8],[15,6.5,6],[15.5,4.8,4]],'end');
         p.patch(ink,s*5,11,16,2,4);
-        p.beam(hair,[s*2,25,6],[s*13,16,12],7,1);
+        if(!fine) p.beam(hair,[s*2,25,6],[s*13,16,12],7,1);
       }
     } else {
-      p.profile(leather,0,7,5,[[-6,0,0,3],[2,9,8],[7,10,7]],false);
+      if(!fine) p.profile(leather,0,7,5,[[-6,0,0,3],[2,9,8],[7,10,7]],false);
       if(id==='archer') p.beam(white,[-11,18,-4],[-24,41,-19],6,0);
     }
   } else if(id==='musketeer') {
@@ -305,6 +324,7 @@ function shield(p,wild,foe,kite) {
   const ring=(z,r)=>kite?points.map(([x,y])=>[x*r,y*r,z]):bore(0,0,z,39*r,10);
   p.loft([rim,rim,field],[ring(4,.94),ring(11,1),ring(14,.89),ring(18,.38)]);
   p.barrel([rim,silver],0,0,7,[[17,13],[21,10],[25,4]],'end');
+  if(HI) Fine.shieldTrim(p,wild,foe,kite);
   for(const s of sides) {
     const c=foe?red:wild?blue:white;
     p.face(c,[-8,s*12,19],[8,s*12,19],[0,s*34,16]);
@@ -488,7 +508,7 @@ function infantry(part,id) {
     lower.profile([trim,blade?steel:wild||hunter?oak:sleeve,sleeve],0,0,5,
       [[-29,6],[-24,7],[-11,8.5],[3,7]],'end');
     const hand=part(left?'off':'grip',0,0,0,'body',melee&&!left&&!wild?metal:cloth);
-    hand.profile(blade?iron:modern?leather:face,0,0,4,[[-8,5],[-2,8,8],[7,6,6]]);
+    figHand(hand,blade?iron:modern?leather:face,s) || hand.profile(blade?iron:modern?leather:face,0,0,4,[[-8,5],[-2,8,8],[7,6,6]]);
     if(left) {
       if(melee) shield(hand,wild,foe,blade);
       if(medic) kit(hand,part('bag',0,0,0,'grip'));
@@ -767,8 +787,9 @@ function crewTorso(p,x,enemy,heavy) {
   const coat=enemy?coal:blue;
   p.profile([coat,enemy?red:white,coat,coat],x,0,6,
     [[-10,22,16],[8,18,14],[15,19,14],[42,24,16],[50,11,10]]);
-  p.profile([skin,skin,skin],x,2,6,[[48,8],[56,9,10],[62,13,13,1],[74,12]]);
-  for(const s of sides) p.patch(ink,x+5*s,65,15,4,3);
+  if(HI) { p.profile([skin],x,2,8,[[48,7],[56,6.5]]); const q=new Part(); q.hard=true; figHead(q,skin,ink); figHair(q,ink,{hat:true}); for(let i=0;i<q.positions.length;i+=3) p.positions.push(q.positions[i]+x,q.positions[i+1]+53,q.positions[i+2]+3); p.colors.push(...q.colors); }
+  else { p.profile([skin,skin,skin],x,2,6,[[48,8],[56,9,10],[62,13,13,1],[74,12]]);
+  for(const s of sides) p.patch(ink,x+5*s,65,15,4,3); }
   if(!enemy&&!heavy) tricorn(p,x,69,2);
   else p.profile([enemy?wine:blue,iron,iron],x,1,6,[[68,17],[73,18],[82,12],[85,6]]);
 }
@@ -1141,6 +1162,7 @@ function lookout(base,seat,weapon) {
 }
 
 function masonry(base,brick) {
+  if(HI) return Fine.masonry(base,brick);
   const stone = [0x8d99ad,0xb2bac9,0x99a7ba], clay = [0xb35439,0xcd6d45,0x974536];
   const colors = brick ? clay : stone, h = brick ? 291 : 481;
   const n = brick ? 10 : 8, radius = brick ? 334 : 271;
@@ -1174,9 +1196,12 @@ function tower(part,id) {
   const base = part('base'), seat = part('seat');
   // The four flat sides of the footing meet wall ends at the tile boundary.
   const edge = 500/cos(PI/8);
-  const paving = watch ? [0xad7853,0x976344] : [0x7a879a,0x8894a5];
+  const paving = watch ? [0xa06c4a,0xa06c4a] : [0x7a879a,0x8894a5];
+  base.hard=HI;
   base.profile((k,i) => k===0 ? (watch ? oak : iron) : paving[i%2],
     0,0,8,[[0,edge],[21,edge],[30,watch ? 218 : 286]]);
+  base.hard=false;
+  if(HI) Fine.paving(base,watch,watch?200:286);
   // Locations in the rotating seat's frame. The origin of the moving part
   // follows the recoil, so the launch point stays attached to it.
   const [deck,pivot,offset,tip] = ({
@@ -1186,6 +1211,7 @@ function tower(part,id) {
   const gun = part('weapon',0,pivot,offset,'seat',watch ? cloth : metal);
   if (watch) {
     lookout(base,seat,gun);
+    if(HI) Fine.lookout(base);
   } else if (stone || cannon) {
     masonry(base,cannon);
     seat.profile(iron,0,0,8,[[0,149],[21,146],[38,101]]);
@@ -1280,17 +1306,22 @@ function tower(part,id) {
 function wall(part,id) {
   const woodWall = id==='palisade';
   const post = part('post'), dirs = ['north','east','south','west'];
+  if(HI) post.hard=true;
   if (woodWall) {
-    post.profile(k => [wood,iron,honey][k],0,0,5,
+    if(HI) Fine.palisadePost(post); else post.profile(k => [wood,iron,honey][k],0,0,5,
       [[0,89],[185,89],[224,89],[300,0]]);
   } else {
     post.profile(k => [iron,steel,iron,silver,steel][k],0,0,4,
       [[0,212],[53,212],[284,212],[306,212],[324,212],[400,212]]);
     post.patch(blue,0,222,151,81,103);
-    post.diamond(gold,0,223,152,45,73);
+    if(HI) Fine.wallPost(post);
+    post.patch(blue,0,222,167,81,103);
+    post.diamond(gold,0,223,168,45,73);
   }
   for (const dir of dirs) {
     const arm = part(dir);
+    if(HI) arm.hard=true;
+    if(HI && woodWall) { Fine.palisadeArm(arm); continue; }
     if (woodWall) {
       arm.box(oak,0,134,275,120,48,450);
       for (let i=0; i<4; i++) arm.profile(k => k ? honey : i%2 ? wood : 0x92502a,
@@ -1299,6 +1330,7 @@ function wall(part,id) {
       arm.profile(k => [iron,0x9bafc4,0x8c9fb5,steel][k],0,325,4,
         [[0,212,248],[53,212,248],[169,212,248],[284,212,248],[317,212,248]]);
       for (const z of [240,449]) arm.box(silver,0,357,z,300,81,102);
+      if(HI) Fine.wallArm(arm);
     }
   }
   return (r,data) => {
@@ -1317,7 +1349,7 @@ function shot(part,id) {
   // Center the beam so scaling it along Z spans both sides of the midpoint.
   const p = part('projectile',0,0,id==='laser' ? -250 : 0,'root',id==='bullet' || id==='laser' ? light : metal);
   if (id==='ball') {
-    p.profile(ink,0,0,7,[[0,14],[25,26],[50,14]]);
+    if(HI) Fine.cannonBall(p,ink); else p.profile(ink,0,0,7,[[0,14],[25,26],[50,14]]);
   } else if (id==='laser' || id==='bullet') {
     const laser = id==='laser', length = laser ? 500 : 80, r = laser ? 9 : 6;
     p.beam(laser ? cyan : 0xffef51,[0,r,0],[0,r,length],r*.65,r,6);
@@ -1350,6 +1382,12 @@ function flag(part,base,x,z,height,enemy) {
   base.beam(enemy ? iron : gold,[x,height-33,z],[x,height,z],19,0,6);
   const cloth = part('cloth',x,y,z), tail = part('tail',w,0,0,'cloth');
   const color = enemy ? red : blue;
+  if(HI) {
+    Fine.flagCloth(cloth,color,enemy?wine:gold,w,h,enemy?ink:white,false); Fine.flagCloth(tail,color,enemy?wine:gold,w*1.05,h,null,true);
+    for(const s of sides) Fine.rope(base,bone,[[x,height-34+s*4,z],[x+8,y+s*h*.46,z],[x+2,y+s*h*.42,z]],2.4,5);
+    base.profile(gold,x,z,10,[[height*.79-h*.5-14,0],[height*.79-h*.5-6,9],[height*.79-h*.5,0]]);
+    return;
+  }
   cloth.box(color,w/2,0,0,w+2,h,5);
   for (const s of sides) cloth.box(enemy ? wine : gold,w/2,s*h*.46,0,w+2,h*.08,7);
   for (const s of sides) {
@@ -1363,6 +1401,7 @@ function flag(part,base,x,z,height,enemy) {
 
 function prop(part,id) {
   const base = part('base');
+  if (id==='rubble' && HI) return Fine.rubble(base);
   if (id==='rubble') {
     const stones = [iron,soot,0x898087,0xbfa891];
     for (let i=0; i<27; i++) {
@@ -1403,7 +1442,8 @@ function prop(part,id) {
     const enemy = id==='warn';
     flag(part,base,0,0,enemy ? 500 : 350,enemy);
     base.profile(enemy ? coal : steel,0,0,6,[[0,46],[19,47],[38,19]]);
-    if (enemy) {
+    if (enemy && HI) Fine.skull(base);
+    else if (enemy) {
       base.beam(oak,[-80,0,0],[-100,338,0],13,10);
       base.profile(bone,-100,0,8,[[259,35,31],[283,59,46],[337,56,45],[355,35,32]]);
       for (const s of sides) {

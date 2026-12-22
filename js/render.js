@@ -14,7 +14,8 @@ import { Ambient } from './ambient.js';
 import { Stage } from './stage.js';
 import { Haul } from './haul.js';
 import { WarView } from './warview.js';
-import { createWar } from './war.js';
+import { createWar as createWar1 } from './war.js';
+import { createWar3 } from './war3.js';
 import { createExtra } from './extra.js';
 import { createBridge } from './bridge.js';
 import { createWell } from './well.js';
@@ -33,6 +34,7 @@ import { createLandmark } from './landmark.js';   /* Astra 6.3 作：5 軒の街
 import { DisasterView } from './disasterview.js';
 import { createOutpost } from './outpost.js';
 import { createMemento } from './memento.js';
+const createWar = (id) => createWar3(id) || createWar1(id);
 
 const SEG = 4;
 const WIND_SPEED = 1.15;   /* 煙が風下へ流れる速さ */

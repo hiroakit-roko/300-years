@@ -1,6 +1,8 @@
 // Dimensions in thousandths of a tile. The open side faces +Z.
 import * as THREE from 'three';
-import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { bevelBox } from './fine.js';
+import { puff, softMaterial } from './storm.js';
 
 export const RUBBLES = {
   rubble_wood_a:   {name:'焼け落ちた小屋'},
@@ -68,6 +70,7 @@ class Part {
   }
 
   box(color,x,y,z,w,h,d) {
+    if(HI && bevelBox(this,color,x,y,z,w,h,d,0,0,0,(q,v)=>this.face(q,v))) return;
     this.loft(color,[rect(x,y-h/2,z,w,d),rect(x,y+h/2,z,w,d)],color,color);
   }
 
@@ -84,6 +87,14 @@ class Part {
 
 // A narrow, curling plume. Its ends taper to almost nothing.
 function plume() {
+  if(HI) {
+    const q={positions:[],colors:[],target:[]};
+    for(let i=0;i<13;i++) { const u=i/12; puff(q,0xeae3d8,0x827a77,13*sin(u*5),u*128,8*cos(u*4),12+17*u,13+12*u,12+17*u,.6*(1-u)**.6+.03,i,12,.6); }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(q.positions,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(q.colors,4));
+    return crease(g,60);
+  }
   const p = new Part();
   p.loft([0x827a77,0xd2c9bf,0xeae3d8],[
     ring(0,0,0,5,3),ring(-9,43,2,22,3),ring(13,91,9,29,3),ring(4,139,15,2,3),
@@ -122,7 +133,7 @@ export function createRubble(id) {
   debris.castShadow = debris.receiveShadow = true;
   const coals = new THREE.Mesh(embers,glow.clone());
   root.add(debris,coals);
-  const wisps = vents.map(() => new THREE.Mesh(wisp,smoke.clone()));
+  const wisps = vents.map(() => new THREE.Mesh(wisp,HI ? softMaterial() : smoke.clone()));
   root.add(...wisps);
   group.userData.height = body.boundingBox.max.y*.001;
   group.userData.animate = (t,k=1) => {

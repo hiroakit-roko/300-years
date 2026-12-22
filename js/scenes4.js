@@ -1,7 +1,9 @@
 // Street life in the academic, market and industrial districts.
 // As in scenes2.js, +Z faces the action and 1000 model units span a tile.
 import * as THREE from 'three';
-import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameify } from './detail.js';
+import { bevelBox } from './fine.js';
+import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 
 const span=(eraMin,eraMax,radius,district)=>({eraMin,eraMax,radius,district});
 export const DISTRICT_SCENES = {
@@ -79,6 +81,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d,rx,ry,rz)) return;
     this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
@@ -145,6 +148,7 @@ function bore(x,y,z,r,n) {
 
 // A cut hairline: high at the brow, low at the nape, with locks over the ears.
 function face(p,complexion,hair,hat) {
+  if(figFace(p,complexion,hair,false,hat)) return;
   p.profile((k,i)=>hat && k && i>=1 && i<=3 ? hair : complexion,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
   for(const s of sides) {
     p.diamond(ink,5*s,11,13,4,4);
@@ -321,6 +325,7 @@ function person(r,name,x,z,yaw,i,options={}) {
         [9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
+    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-6:-13});
   });
   r.dress(head,p=>{
     const covered=style==='helmet'||style==='straw';
@@ -335,8 +340,8 @@ function person(r,name,x,z,yaw,i,options={}) {
     const foot=r.joint(base,'boot',s*(sit?24:13),10,sit?(child?50:54)-s*5:-s*7);
     const length=child?29:34;
     r.dress(thigh,p=>p.profile(navy,0,0,5,[[-length-4,7,8],[4,10,10]],false));
-    r.dress(shin,p=>p.profile(navy,0,0,5,[[-length-2,7,8],[3,8,9]],'end'));
-    r.dress(foot,p=>p.profile(leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'));
+    r.dress(shin,p=>{ p.profile(navy,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); figCuff(p,navy,-length-1,8,1.1); });
+    r.dress(foot,p=>{ p.profile(leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); figShoe(p,leather); });
     solve.push(limb(thigh,shin,foot,length,s*.16,sit?1:.18,1));
     thighs.push(thigh);
     feet.push(foot);
@@ -344,9 +349,9 @@ function person(r,name,x,z,yaw,i,options={}) {
     const upper=r.joint(body,'shoulder',25*s,46), lower=r.joint(body,'elbow');
     const hand=r.joint(body,'hand',s*31,-10,12);
     r.dress(upper,p=>p.profile(shirt,0,0,5,[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
-    r.dress(lower,p=>p.profile(shirt,0,0,4,
-      [[-31,6],[-21,9],[3,9]],'end'));
-    r.dress(hand,p=>p.profile(gloves,0,0,5,[[-8,0],[-1,8,9],[8,0]]));
+    r.dress(lower,p=>{ p.profile(shirt,0,0,4,
+      [[-31,6],[-21,9],[3,9]],'end'); figCuff(p,shirt,-31,6.4); });
+    r.dress(hand,p=>figHand(p,gloves,s) || p.profile(gloves,0,0,5,[[-8,0],[-1,8,9],[8,0]]));
     solve.push(limb(upper,lower,hand,33,s*elbow,-1,-.68));
     hands.push(hand);
   }
@@ -793,6 +798,7 @@ function smithy(r,v) {
     p.profile(0xffec82,0,24,5,[[8,14],[19,15],[47,0,0,-8]],false);
   });
   fire.position.set(-120,73,-55);
+  flameify(fire,1.1);
   const pump=t=>.5+.5*cos(4*t);
   const apprentice=person(r,'apprentice',139,-91,-PI/2,v+2,{shirt:[teal,gold,red][v],style:'bun'});
   const bellows=r.prop('bellows',p=>{

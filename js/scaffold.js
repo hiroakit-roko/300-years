@@ -1,6 +1,8 @@
 // Dimensions in thousandths of a tile. The ladder faces +Z.
 import * as THREE from 'three';
-import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { bevelBox, rope as cord } from './fine.js';
+import { figFace, figHand, figCoat, figShoe, shifted } from './figure.js';
 
 export const SCAFFOLDS = {
   scaffold_wood:   {name:'丸太の足場'},
@@ -63,6 +65,7 @@ class Part {
   }
 
   box(color,x,y,z,w,h,d) {
+    if(HI && bevelBox(this,color,x,y,z,w,h,d,0,0,0,(q,v)=>this.face(q,v))) return;
     this.loft(color,[rect(x,y-h/2,z,w,d),rect(x,y+h/2,z,w,d)],color,color);
   }
 
@@ -245,10 +248,39 @@ function supplies(p,wood,metal) {
 }
 
 // Workers face local +Z. Only the arms and their tools need shoulder pivots.
+const figHand0 = (a,s,c) => shifted(a,0,-61,3,v => figHand(v,c,s,.95));
+
 function worker(p,arms,x,z,angle,second,wood,metal) {
   const body = new Part(), skin = second ? 0xd78456 : 0xffba81;
   const shirt = wood ? (second ? 0x75432a : 0xb96c38) : (second ? 0xc14743 : 0x288e8a);
   const coat = metal ? (second ? orange : 0xe5ff38) : shirt;
+  if (HI) {
+    const wrap = b => ({hard:false,face:(c,...v)=>b.face(c,v),box(...a){ bevelBox(this,...a); }}), q = wrap(body), pants = wood ? skin : navy, shoes = wood ? oak : 0x4a342a;
+    const T = [[-13,27,21],[-4,24,19],[9,20,16],[15,19,15],[39,24,18],[48,26,15],[54,12,10]].map(([y,w,d]) => Array.from({length:22},(_,i) => { const a = i/22*2*PI; return [w*sin(a),78+y,d*cos(a)]; }));
+    for (let i=1; i<T.length; i++) for (let j=0; j<22; j++) q.face(i===3 ? oak : coat,T[i-1][j],T[i-1][(j+1)%22],T[i][(j+1)%22],T[i][j]);
+    for (const s of signs) {
+      cord(q,pants,[[s*10,82,0],[s*11,60,2],[s*12,40,3],[s*12,10,0]],t => 10.5-3*t,14);
+      cord(q,shoes,[[s*12,1,-9],[s*12,4,-3],[s*12,4.5,6],[s*12,1.5,17]],t => 8.6-3.6*t*t,12);
+      if (!wood) shifted(q,s*12,10,0,v => figShoe(v,shoes));
+      const arm = new Part(), a = wrap(arm), sleeve = wood ? skin : shirt;
+      cord(a,sleeve,[[0,6,0],[0,-4,0],[0,-26,1],[0,-31,1]],t => 9-1.6*t,14);
+      cord(a,wood ? skin : sleeve,[[0,-29,1],[0,-56,3]],t => 7.4-1.6*t,13);
+      if (metal) figHand0(a,s,0xf0b030); else figHand0(a,s,skin);
+      if (s===1) { cord(a,oak,[[0,-61,-12],[0,-61,34]],3.2,9); a.box(wood ? 0x81766d : iron,0,-59,36,12,24,12); }
+      arms.push({geometry:arm.geometry(),angle,x:x+s*24*cos(angle),z:z-s*24*sin(angle)});
+    }
+    shifted(q,0,78,0,v => figCoat(v,coat,{seed:second ? 1 : 2,open:!metal && !wood}));
+    cord(q,skin,[[0,128,0],[0,142,2]],8,12);
+    shifted(q,0,134,2,v => figFace(v,skin,second ? ink : oak,wood,metal));
+    if (metal) {
+      for (const s of signs) cord(q,0xfff9e8,[[s*13,92,17],[s*14,110,18],[s*14,126,14],[s*14,131,0],[s*14,124,-14],[s*13,92,-17]],2.2,5);
+      const H = [[17,16.5],[19,20.5],[20.5,20],[21,16.5],[27,14],[31,8],[32.5,.1]].map(([y,w]) => Array.from({length:22},(_,i) => { const a = i/22*2*PI; return [w*sin(a),134+y,2+w*1.04*cos(a)]; }));
+      for (let i=1; i<H.length; i++) for (let j=0; j<22; j++) q.face(gold,H[i-1][j],H[i-1][(j+1)%22],H[i][(j+1)%22],H[i][j]);
+      cord(q,gold,[[0,154,20],[0,165,12],[0,167.5,2],[0,165,-8],[0,154,-16]],1.8,6);
+    }
+    place(p,body,x,510,z,angle);
+    return;
+  }
   for (const s of signs) {
     const leg = y => rect(s*10,y,s*3,16,20);
     body.loft(wood ? skin : navy,[leg(0),leg(45)]);
@@ -322,7 +354,7 @@ export function createScaffold(id) {
   lift.position.set(225,0,469);
   const joints = arms.map(({geometry,x,z,angle}) => {
     const arm = add(geometry);
-    arm.position.set(x,594,z);
+    arm.position.set(x,HI ? 632 : 594,z);
     arm.rotation.set(0,angle,0,'YXZ');
     return arm;
   });

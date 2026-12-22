@@ -1,6 +1,8 @@
 // The scientist, in life2's local coordinates. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
-import { organic, crease, detail, roundRings } from './detail.js';
+import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { figCoat, figShoe, figCuff, shifted } from './figure.js';
+import { bevelBox } from './fine.js';
 import { headTriangles } from './cast.js';
 
 export const HERO_STAGES = 8;
@@ -93,6 +95,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d,rx,ry,rz)) return;
     this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
@@ -363,6 +366,7 @@ function legs(part,era,standing) {
     } else {
       shin.profile([leather,leather,pants],x,z,5,
         [[y-42,10,16,4],[y-35,9,13,2],[y-29,7,8,-2],[y+3,8,9]]);
+      shifted(shin,x,y-32,z,q=>figShoe(q,leather));
     }
   }
 }

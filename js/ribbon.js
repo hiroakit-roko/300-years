@@ -1,6 +1,8 @@
 // Hina's ribbon on a town child. Same +Z forward, hip and scale as life2.
 import * as THREE from 'three';
-import { organic, crease, detail, roundRings } from './detail.js';
+import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { bevelBox } from './fine.js';
+import { figFace, figHead, figHair, figBeard, figHand, figShoe, shifted } from './figure.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, navy=0x233d6c, leather=0x432e28, white=0xfff5dd, gold=0xf4b842;
@@ -56,6 +58,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d)) return;
     this.hard=true;
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) =>
       [x+i*w/2,y+s*h/2,z+j*d/2])));
@@ -113,6 +116,7 @@ class Part {
 }
 
 function face(p) {
+  if(HI) { p.hard=true; figHead(p,skin,hair); p.hard=false; } else {
   p.profile(skin,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
   for(const s of sides) {
     p.diamond(ink,5*s,11,13,4,4);
@@ -121,6 +125,7 @@ function face(p) {
   p.beam(skin,[0,11,11],[0,8,16],2.8,0,4,false);
   p.face(0xb45347,[-2,6,12.8],[0,4.5,12.6],[2,6,12.8]);
 
+  }
   // Straight fringe, with the sides of the bob tucked in under the jaw.
   const ring=(y,w,d)=>Array.from({length:8},(_,i)=>{
     const a=tau*(i+.5)/8;
@@ -232,6 +237,7 @@ function build(era) {
     joint(leg+'Foot',knee,0,-32,0,p=>{
       p.profile([boots,boots,era===7 ? trim:boots],0,0,5,
         [[-10,10,16,4],[-3,9,13,2],[3,7,8,-2],[7,8,9,-1]]);
+      if(era) figShoe(p,boots);
     });
     const arm=s<0 ? 'armL':'armR', wrist=s<0 ? 'wristL':'wristR';
     joint(arm,'body',25*s,46,0,p=>{
@@ -242,6 +248,7 @@ function build(era) {
       const long=era===2 || era===4 || era===7;
       p.profile([skin,skin,long ? trim:skin,long ? sleeve:skin],0,0,4,
         [[-37,4,5],[-30,7,9],[-24,6],[-15,long ? 10:8],[3,9]]);
+      shifted(p,0,-36,0,q=>figHand(q,skin,s,.92));
     });
     joint(s<0 ? 'tailL':'tailR','bow',0,-1,3,p=>tail(p,s),ribbon);
   }

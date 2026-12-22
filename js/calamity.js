@@ -1,6 +1,8 @@
 // Tile units, +Y up. The caller owns the transform of the ground anchor.
 import * as THREE from 'three';
-import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { bevelBox } from './fine.js';
+import { refineCalamity, softMaterial, softParts, dryParts, wetParts, fireParts } from './storm.js';
 
 export const CALAMITIES = {
   tornado: { name:'竜巻' }, meteor: { name:'隕石' }, crater: { name:'クレーター' },
@@ -27,10 +29,22 @@ const mist = new THREE.MeshBasicMaterial({
 });
 const glow = mist.clone();
 glow.blending = THREE.AdditiveBlending;
+// 細かい形に使う材質。土・水は光を受け、煙・炎はふちが溶ける。
+const soft = softMaterial(), softFire = softMaterial(true,1);
+const dry = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide,transparent:true});
+const wet = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.22,metalness:.05,side:THREE.DoubleSide,transparent:true});
+const plain = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,side:THREE.DoubleSide});
+function fineMaterial(id,name,material) {
+  const has = list => list[id]?.includes(name);
+  return has(softParts) ? soft : has(fireParts) ? softFire : has(dryParts) ? dry : has(wetParts) ? wet : material===solid ? plain : material;
+}
 
 // Only materials whose opacity changes need a private copy.
 function fade(node) {
-  return node.material = node.material.clone();
+  const old = node.material, m = old.clone();
+  m.onBeforeCompile = old.onBeforeCompile;
+  m.customProgramCacheKey = old.customProgramCacheKey;
+  return node.material = m;
 }
 
 function ring(x,y,z,r,n,d=r,angle=0) {
@@ -73,6 +87,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d,rx,ry,rz,(q,v)=>this.face(q,v))) return;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     const [a,b] = sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([u,t]) => {
       v.set(u*w/2,s*h/2,t*d/2).applyEuler(rot);
@@ -93,7 +108,10 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,4));
+    // crease は 0.1 単位で頂点をまとめるので、1マス=1 のままでは粗すぎる
+    g.scale(1000,1000,1000);
     crease(g,48);
+    g.scale(.001,.001,.001);
     if (this.target.length) g.morphAttributes.position = [new THREE.Float32BufferAttribute(this.target,3)];
     g.computeBoundingBox();
     g.computeBoundingSphere();
@@ -126,6 +144,10 @@ export function createCalamity(id) {
       return shape;
     }
     model.bind = builders[id](part);
+    if (HI) {
+      refineCalamity(id,name => parts.find(p => p.name===name).shape,clayCell);
+      for (const p of parts) p.material = fineMaterial(id,p.name,p.material);
+    }
     for (const {name,material,shape} of parts) {
       const mesh = new THREE.Mesh(shape.finish(),material);
       mesh.name = name;
@@ -505,6 +527,7 @@ function clayCell(tile,seed,seeds) {
 
 function drought(part) {
   const p = part('earth',mist);
+  if (HI) part('bones',mist);   // 頭骨と枯れ木。置くマスを選べるように分ける
   const tile = [[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]];
   const clay = [0xe6b578,0xedc48b,0xdca967,0xf4cf92,0xe1b77e];
   p.face(0x72462f,tile.map(([x,z]) => [x,.01,z]));
@@ -544,9 +567,11 @@ function drought(part) {
   }
   return r => {
     const surface = fade(r.earth);
+    if (r.bones) r.bones.material = surface;
     return (t,k=1) => {
       surface.opacity = k;
       r.earth.visible = k>0;
+      if (r.bones) r.bones.visible = k>0;
     };
   };
 }

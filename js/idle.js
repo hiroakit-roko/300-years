@@ -1,7 +1,8 @@
 // Workers at a stopped workplace. As in porter.js, +Z faces out of the door
 // and 1000 model units make one tile.
 import * as THREE from 'three';
-import { organic, crease, detail, roundRings } from './detail.js';
+import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { figFace, figHead, figHair, figBeard, figHand, figShoe, figCoat, figCuff, shifted } from './figure.js';
 
 export const IDLE_KINDS = ['sit', 'lean', 'squat'];
 
@@ -121,6 +122,7 @@ function head(p,era,skin,hair) {
     p.patch(white,-5,14,24,8,2);
     return;
   }
+  if(HI) { p.hard=true; figHead(p,skin,hair); figHair(p,hair,{hat:era>2,wild:!era}); p.hard=false; } else {
   p.profile((k,i)=>k && i>0 && i<4 ? hair:skin,6,[[0,7,8,4],[6,11,11,3],[19,12,13,1]],'start');
   for(const s of sides) {
     p.patch(ink,s*5,10,13,4.5,2.6);
@@ -129,12 +131,15 @@ function head(p,era,skin,hair) {
   p.beam(skin,[0,10,12],[0,8,16],2,0,[0,1],false);
   p.patch(leather,0,5.5,12.6,5,1.5);
 
-  if(era<3) {
+  }
+  if(era<3 && !HI) {
     p.profile([era?gold:hair,hair],6,[[16,14,16],[20,15,16],[27,9,10]]);
     if(!era) {
       p.profile(hair,5,[[-4,11,8,-7],[19,15,13,-4]],'start');
       p.face(oak,[-9,7,13],[0,-5,14],[9,7,13]);
     }
+  } else if(era<3) {
+    if(!era) figBeard(p,hair);
   } else if(era===3) {
     p.profile([honey,bone,oak,honey],7,[[15,33],[18,34],[20,18],[24,18],[32,10]]);
   } else if(era===4) {
@@ -227,6 +232,7 @@ function build(kind,era) {
     const foot=s*(sit?25:lean?18:29), heel=sit?32+s*8:lean?-s*9:6;
     p.profile([boots,boots,pants],5,
       [[0,11,17,heel+5,foot+s*3],[7,10,14,heel+3,foot+s*2],[13,8,9,heel,foot],[y+5,9,10,z,x]]);
+    if(era && boots===leather) shifted(p,foot,10,heel,q=>figShoe(q,boots));
     if(!lean) p.beam(pants,[s*10,hip,back],[x,y,z],9,7);
   }
   if(lean) for(const s of sides) {
@@ -236,11 +242,13 @@ function build(kind,era) {
 
   p.joint('body','root',0,hip,back);
   clothes(p,era,skin,pants);
+  if(era && era<7) figCoat(p,shirts[era],{sit:true,seed:era,open:era>=3,hem:-10.6,w:24,d:19});
   p.joint('head','body',0,56,lean?3:6);
   head(p,era,skin,hairs[v]);
 
   function forearm(a,b) {
     p.beam([era>=4?sleeve:skin,cuff,hand],a,b,6.7,5.2,[0,.52,.68,1]);
+    if(HI) shifted(p,...b,q=>figHand(q,hand,a[0]<b[0]?-1:1,.95));
   }
   if(lean) {
     p.joint('fold','body');

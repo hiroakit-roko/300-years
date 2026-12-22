@@ -44,6 +44,16 @@ function shoes(c, K, { col, sole = '#1c1512', high = 0.07, ease = 0.008, type = 
     if (lace) for (let i = 0; i < 4; i++) { const z = f.z + (0.055 + i * 0.018) * s, y = (0.083 - i * 0.0105) * s; strand2(cl, [V(cx - 0.018 * s, y - 0.006 * s, z), V(cx, y + 0.002 * s, z + 0.002), V(cx + 0.018 * s, y - 0.006 * s, z)], 0.0028 * s, lace, Jn); }
     K.bindRest(cl.geo(), c.clothM); } return m;
 }
+/** 外套の後ろの裾：片脚だけ前に出したとき（片膝）は、脚について行かずに下へ垂れる。両脚が前（座る）なら一緒に曲がる */
+function tails(c, K, m) {
+  const g = m.geometry, P = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight, bones = m.skeleton.bones, inv = m.skeleton.boneInverses, rig = K.rig, at = (b) => { let i = bones.indexOf(b); if (i < 0) { i = bones.length; bones.push(b); } return i; }, T = {}, s = c.s;
+  for (const k of ['L', 'R']) { const b = new THREE.Bone(), p = J(c, 'thigh' + k); b.position.copy(rig['thigh' + k].position); rig.hips.add(b); b.updateMatrix = function () { const l = rig.thighL.rotation.x, r = rig.thighR.rotation.x, q = k === 'L' ? l : r; this.rotation.set(q >= 0 ? q : max(q, -max(0, min(-l, -r))), 0, rig['thigh' + k].rotation.z); THREE.Object3D.prototype.updateMatrix.call(this); }; T[k] = at(b); inv[T[k]] = new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z); }
+  const id = { hips: at(rig.hips), thL: at(rig.thighL), thR: at(rig.thighR), knL: at(rig.kneeL), knR: at(rig.kneeR) }, cz = J(c, 'hips').z;
+  for (let v = 0; v < P.count; v++) { const w = { hips: 0, thL: 0, thR: 0, knL: 0, knR: 0 }; let other = false; for (let q = 0; q < 4; q++) { const j = I.getComponent(v, q), k = Object.keys(id).find((n) => id[n] === j), x = W.getComponent(v, q); if (!k) { if (x > 0) other = true; } else w[k] += x; } if (other) continue;
+    const x = P.getX(v), z = P.getZ(v) - cz, back = sm(0.02 * s, -0.09 * s, z), L = w.thL + w.knL, R = w.thR + w.knR; if (back <= 0) continue; const main = L >= R ? 'L' : 'R', leg = L + R; void x;
+    const set = back > 0.999 ? [[id.hips, w.hips], [T.L, L], [T.R, R], [id.hips, 0]] : [[id.hips, w.hips], [id['th' + main], (leg - w['kn' + main]) * (1 - back)], [T[main], leg * back], [id['kn' + main], w['kn' + main] * (1 - back)]]; set.forEach(([j, x2], q) => { I.setComponent(v, q, j); W.setComponent(v, q, x2); }); }
+  m.bind(new THREE.Skeleton(bones, inv), m.bindMatrix);
+}
 /** 紐・管 */
 function strand2(cl, pts, r, col, Jn, type = T.plain, m = 7, W = [1]) { const cv = new THREE.CatmullRomCurve3(pts), n = max(6, pts.length * 5), fr = cv.computeFrenetFrames(n), rows = []; const R = typeof r === 'function' ? r : () => r; for (let i = 0; i <= n; i++) { const o = cv.getPointAt(i / n); rows.push(Array.from({ length: m }, (_, j) => { const a = j / m * TAU, p = o.clone().addScaledVector(fr.normals[i], cos(a) * R(i / n)).addScaledVector(fr.binormals[i], sin(a) * R(i / n)); return cl.v(p, col, [cos(a) * R(i / n), cv.getLength() * i / n, sin(a) * R(i / n), type], Jn, W); })); } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = rows[i][j], b = rows[i][(j + 1) % m], d = rows[i + 1][j], e = rows[i + 1][(j + 1) % m]; cl.i.push(a, b, d, b, e, d); } }
 /** 頭にかぶる物：高さ・半径の輪郭を回す。形は頭の地図に合わせる */
@@ -102,7 +112,7 @@ const OUTFIT = {
     /* 下襟と胸ポケット */
     for (const k of [-1, 1]) { const L = [[0.012, 0.058, nk + 0.012 * s], [0.02, 0.079, nk - 0.03 * s], [0.026, 0.092, nk - 0.075 * s], [0.03, 0.074, nk - 0.082 * s], [0.031, 0.082, nk - 0.1 * s], [0.03, 0.062, nk - 0.2 * s], [0.031, 0.045, nk - 0.27 * s], [0.032, 0.035, nk - 0.31 * s]]; panel(c, K, L.map(([a, b, y]) => (k > 0 ? [a, b, y, 0.004] : [-b, -a, y, 0.004])), { col: dk, off: 0.022, th: 0.004, nx: 8 }); }
     const py = nk - 0.15 * s; panel(c, K, [[0.066, 0.132, py, 0.002], [0.066, 0.132, py - 0.012 * s, 0.002], [0.066, 0.132, py - 0.07 * s, 0.002], [0.072, 0.126, py - 0.08 * s, 0.001]], { col: dk, off: 0.026, th: 0.002 }); { const g = new THREE.Group(), z = frontZ(c, py, 0.1 * s) + 0.03 * s; for (const [x, cc] of [[0.09, '#c8a24a'], [0.106, '#27456b']]) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.0038 * s, 0.05 * s, 4, 10), metal(cc)); m.position.set(x * s, py + 0.006 * s, z).sub(J(c, 'chest')); g.add(m); } K.rig.chest.add(g); }
-    c.coat = tl;
+    tails(c, K, tl); c.coat = tl;
   },
   /** 美咲：ニットとジーンズ */
   knit(c, K, o) { const s = c.s, nk = J(c, 'neck').y, col = o.shirt || '#ead9c2', h = J(c, 'thighL').y + 0.02 * s, a1 = J(c, 'handL').y; top(c, K, { ease: 0.008, sleeve: 0.97, hem: h, neck: 0.012, type: T.knit, wide: 0.007, bell: 0.007, fold: 0.0034, color: (p, C, g) => { C.set(col); if (g.arm > 0.5 ? p.y < a1 + 0.05 * s : p.y < h + 0.05 * s || p.y > nk + 0.0 * s) C.multiplyScalar(0.9 + 0.08 * sin((abs(p.z) > abs(p.x) || g.arm > 0.5 ? p.x : p.z) * 900 / s)); } }); pants(c, K, { col: '#4d668c', to: 0.05, ease: 0.006 }); shoes(c, K, { col: '#e8ddcf', sole: '#c9b79c', high: 0.05, ease: 0.006 });

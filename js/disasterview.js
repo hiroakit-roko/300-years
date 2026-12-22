@@ -71,7 +71,7 @@ export class DisasterView {
       } else if (d.k === 'flood' || d.k === 'drought') {
         if (!o.built) {
           o.built = true;
-          for (const [x, y, dist] of d.tiles) { const m = add(d.k); m.position.set(x + 0.5 + ox, 0, y + 0.5 + oz); m.rotation.y = d.k === 'drought' ? ((x * 7 + y * 3) % 4) * Math.PI / 2 : 0; m.userData.dist = dist || 1; m.userData.ph = (x * 13 + y * 7) % 10; }
+          for (const [x, y, dist] of d.tiles) { const m = add(d.k); m.position.set(x + 0.5 + ox, 0, y + 0.5 + oz); m.rotation.y = d.k === 'drought' ? ((x * 7 + y * 3) % 4) * Math.PI / 2 : 0; m.userData.dist = dist || 1; if ((x * 5 + y * 3 + ((x * y) % 3)) % 4) { const q = m.children.find((c) => c.name === 'flotsam' || c.name === 'bones'); if (q) m.remove(q); }   /* 流木や頭骨は、ところどころに */ m.userData.ph = (x * 13 + y * 7) % 10; }
         }
         for (const m of o.all) {
           const lv = d.k === 'flood' ? clamp((d.rise - (m.userData.dist === 1 ? 0 : 0.35)) / 0.65) : clamp(d.t / 4) * clamp(left / 4);

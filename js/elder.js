@@ -1,6 +1,8 @@
 // Three visits to the square. +Z forward, 1000 units per tile as in life2.
 import * as THREE from 'three';
-import { organic, crease, detail, roundRings } from './detail.js';
+import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { bevelBox } from './fine.js';
+import { figFace, figHead, figHair, figBeard, figHand, figShoe, figCuff, figPleats, shifted } from './figure.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, navy=0x233d6c, leather=0x432e28, white=0xfff5dd, gold=0xf4b842;
@@ -56,6 +58,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d)) return;
     this.hard=true;
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) =>
       [x+i*w/2,y+s*h/2,z+j*d/2])));
@@ -121,6 +124,7 @@ class Part {
 
 function face(p,skin,child) {
   const hair=child ? 0x422936:snow;
+  if(HI) { p.hard=true; figHead(p,skin,hair,{old:!child}); p.hard=false; } else {
   p.profile(skin,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
   for(const s of sides) {
     p.diamond(ink,5*s,11,13,4,4);
@@ -129,6 +133,7 @@ function face(p,skin,child) {
   p.beam(skin,[0,11,11],[0,8,16],2.8,0,4,false);
   p.face(0xb45347,[-2,6,12.8],[0,4.5,12.6],[2,6,12.8]);
 
+  }
   // A high silver knot keeps the crown visible from the back, even in a bow.
   const ring=(y,w,d)=>Array.from({length:8},(_,i)=>{
     const a=tau*(i+.5)/8, f=cos(a);
@@ -167,6 +172,7 @@ function clothes(p,era,child,skin) {
     [[hem,30,25],[hem+4,29,24],[3,25,19],[10,23,18],
       [38,mantle?28:25,mantle?20:18,1],[47,mantle?31:27,mantle?21:16],[54,13,11]],'end');
   p.profile(skin,0,2,4,[[50,9],[61,9,9,3]],false);
+  figPleats(p,coat,[2,25,19],[hem+4.5,29,24]);
   if(era===0) {
     for(let i=-2;i<=2;i++)
       p.beam(i%2 ? honey:oak,[i*9,40,17-2*Math.abs(i)],[i*10,28+i%2*4,18-2*Math.abs(i)],6,0,3,false);
@@ -219,13 +225,17 @@ function buildPair(era) {
     for(const side of ['L','R']) {
       joint('thigh'+side,p=>p.profile(pants,0,0,4,[[-37,10,10],[2,12,12]],'start'));
       joint('shin'+side,p=>p.profile(pants,0,0,4,[[-35,8,9],[3,11,11]],'end'));
-      joint('boot'+side,p=>p.profile([leather,era===7?cuff:oak],0,0,5,
-        [[-10,10,16,4],[-3,10,15,3],[5,8,9,-1]]));
+      joint('boot'+side,p=>{
+        p.profile([leather,era===7?cuff:oak],0,0,5,[[-10,10,16,4],[-3,10,15,3],[5,8,9,-1]]);
+        if(era) figShoe(p,leather);
+      });
       joint('arm'+side,p=>p.profile(sleeve,0,0,4,[[-34,9],[-8,13],[6,10]],'end'));
       joint('wrist'+side,p=>{
         const wave=child && side==='R';
         p.profile([skin,skin,cuff,sleeve],0,0,4,
           [[wave?-43:-37,5,5],[-31,8,9],[-25,7],[-19,10],[4,9]],'start');
+        if(!wave) shifted(p,0,-36,0,q=>figHand(q,skin,side==='L'?-1:1,.95));
+        if(era) figCuff(p,cuff,-25,7.2);
         if(wave) p.beam(skin,[-3,-31,1],[-10,-36,3],4,2,3);
       });
     }

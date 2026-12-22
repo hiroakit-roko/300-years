@@ -1,7 +1,10 @@
 // Seasonal work and play, fire crews, spectators and memorial visits.
 // As in scenes2.js, +Z faces the action and 1000 model units span a tile.
 import * as THREE from 'three';
-import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameify } from './detail.js';
+import { bevelBox } from './fine.js';
+import * as Sea from './season.js';
+import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -70,6 +73,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d,rx,ry,rz)) return;
     this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
@@ -141,6 +145,7 @@ function bore(x,y,z,r,n) {
 
 // A cut hairline: high at the brow, low at the nape, with locks over the ears.
 function face(p,complexion,hair,hat) {
+  if(figFace(p,complexion,hair,false,hat)) return;
   p.profile((k,i)=>hat && k && i>=1 && i<=3 ? hair : complexion,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
   for(const s of sides) {
     p.diamond(ink,5*s,11,13,4,4);
@@ -316,6 +321,7 @@ function person(r,name,x,z,yaw,i,options={}) {
         [9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
+    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-8:-13});
   });
   r.dress(head,p=>{
     const covered=style==='helmet'||style==='straw'||style==='wool';
@@ -334,8 +340,8 @@ function person(r,name,x,z,yaw,i,options={}) {
     // In the bucket line the hem covers the extra thigh section.
     r.dress(thigh,p=>p.profile(navy,0,0,5,crowd?
       [[-length-4,7,8],[4,10,10]]:[[-length-4,7,8],[-14,10,10],[4,9,10]],false));
-    r.dress(shin,p=>p.profile(navy,0,0,5,[[-length-2,7,8],[3,8,9]],'end'));
-    r.dress(foot,p=>p.profile(leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'));
+    r.dress(shin,p=>{ p.profile(navy,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); figCuff(p,navy,-length-1,8,1.1); });
+    r.dress(foot,p=>{ p.profile(leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); figShoe(p,leather); });
     solve.push(limb(thigh,shin,foot,length,s*.16,sit?1:.18,1));
     thighs.push(thigh);
     feet.push(foot);
@@ -343,9 +349,9 @@ function person(r,name,x,z,yaw,i,options={}) {
     const upper=r.joint(body,'shoulder',25*s,46), lower=r.joint(body,'elbow');
     const hand=r.joint(body,'hand',s*31,-10,12);
     r.dress(upper,p=>p.profile(shirt,0,0,5,[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
-    r.dress(lower,p=>p.profile(shirt,0,0,4,
-      [[-31,6],[-21,9],[3,9]],'end'));
-    r.dress(hand,p=>p.profile(gloves,0,0,crowd?5:4,crowd?
+    r.dress(lower,p=>{ p.profile(shirt,0,0,4,
+      [[-31,6],[-21,9],[3,9]],'end'); figCuff(p,shirt,-31,6.4); });
+    r.dress(hand,p=>figHand(p,gloves,s) || p.profile(gloves,0,0,crowd?5:4,crowd?
       [[-8,0],[-1,8,9],[8,0]]:[[-7,5],[-1,8,9],[6,6,6]]));
     solve.push(limb(upper,lower,hand,33,s*elbow,-1,-.68));
     hands.push(hand);
@@ -409,6 +415,7 @@ function hop(a,u,height,duration=.5) {
 
 // Folded two-sided petals and leaves catch the light as they tumble.
 function leaf(p,color,x,y,z,r,a) {
+  if(HI) return Sea.fallen(p,color,x,y,z,r,a,Math.round(x+z));
   const dx = r*cos(a), dz = r*sin(a);
   const base = [x-dx,y,z-dz], tip = [x+dx,y+3,z+dz];
   for (const s of sides) p.sheet(color,base,[x-s*dz*.64,y+r*.38,z+s*dx*.64],tip);
@@ -429,9 +436,12 @@ function hanami(r,v) {
       p.beam(oak,[-105,125,-95],end,19,9,5);
     }
     p.beam(oak,[3,165,-80],[51,228,-26],12,6);
-    for (const [x,y,z,r,i] of [[-152,212,-86,76,1],[-72,220,-111,93,0],
+    const clumps=[[-152,212,-86,76,1],[-72,220,-111,93,0],
       [34,234,-115,94,1],[102,206,-71,70,0],[-40,263,-92,96,2],
-      [-96,236,-32,68,1],[24,235,-33,76,2]]) {
+      [-96,236,-32,68,1],[24,235,-33,76,2]];
+    if(HI) Sea.cherry(p,clumps,blooms);
+    else {
+    for (const [x,y,z,r,i] of clumps) {
       p.ball(blooms[i],x,y,z,r,r*.68,r*.85);
     }
     // A few five-petal rosettes on the front of the canopy.
@@ -442,6 +452,7 @@ function hanami(r,v) {
         p.face(0xffedf0,[x,y,z],point(a+.54,11),point(a,17),point(a-.54,11));
       }
       p.face(gold,[x-4,y-4,z+1],[x+4,y-4,z+1],[x+4,y+4,z+1],[x-4,y+4,z+1]);
+    }
     }
     for (let i=0; i<11; i++) leaf(p,blooms[i%3],124*sin(4*i),6,64+82*cos(i*2),8,i);
   });
@@ -567,7 +578,11 @@ function splash(r,v) {
     const a=person(r,'bather',-104*x,-104*z,yaw,v+i,{child:true,style:['bun','bob',''][i]});
     r.dress(a.head,p=>p.profile(white,0,-1,7,[[15,16,17],[20,16,17]],false));
     const spray=r.prop('spray'+i,p=>{
-      for(let j=0;j<8;j++) p.gem([sky,water,white][j%3],28*sin(4*j),j*6-20,26*cos(5*j),7+j%4,12,8);
+      for(let j=0;j<8;j++) {
+        const c=[sky,water,white][j%3], x=28*sin(4*j), y=j*6-20, z=26*cos(5*j);
+        if(HI) { Sea.drop(p,c,x,y,z,9+j%4); for(let k=0;k<3;k++) Sea.drop(p,c,x+22*sin(j*3+k*2),y+14*cos(j+k*2),z+22*cos(j*2+k*3),3.5+k); }
+        else p.gem(c,x,y,z,7+j%4,12,8);
+      }
     });
     a.act(t=>{
       const u=(t*.59+i/3)%1, fling=gesture(u,.03,.27,.34,.81);
@@ -664,6 +679,7 @@ function melon(r,v) {
 // Autumn
 // A tied sheaf with a flared base and individual ears of grain.
 function sheaf(p) {
+  if(HI) return Sea.sheaf(p);
   p.profile(straw,0,0,5,[[0,31],[36,18],[80,29]]);
   p.profile(oak,0,0,4,[[31,25],[42,25]],false);
   for (let i=0; i<5; i++) {
@@ -681,6 +697,13 @@ function harvest(r,v) {
     r.dress(bundle,sheaf);
   }
   r.prop('basket and pumpkins',p=>{
+    if(HI) {
+      Sea.basket(p,-153,19,29,41,44);
+      p.profile(oak,-153,19,7,[[30,34],[36,36]]);
+      for(let i=0;i<9;i++) Sea.orb(p,[0xc8402c,0xd8a83a,0x7a9a3c][i%3],-153+22*sin(i*2.4)*Math.sqrt(i/9),42+i%2*5,19+22*cos(i*2.4)*Math.sqrt(i/9),10,9.4,10);
+      for(const [x,z,q] of [[-125,99,36],[-63,111,29],[-79,59,23]]) Sea.pumpkin(p,x,z,q,x);
+      return;
+    }
     p.profile(wood,-153,19,7,[[0,29],[44,41]]);
     p.profile(straw,-153,19,7,[[36,41],[46,43]]);
     p.profile(oak,-153,19,7,[[46,36],[47,36]]);
@@ -723,6 +746,7 @@ function harvest(r,v) {
   for(let i=0;i<6;i++) {
     const stalk=r.joint(r.origin,'wheat',5+20*i,0,132+12*sin(5*i));
     r.dress(stalk,p=>{
+      if(HI) return Sea.wheat(p,i);
       p.beam(straw,[0,0,0],[-6,53,0],4,3,3);
       p.beam(gold,[-6,49,0],[-11,82+i%3*6,0],10,0,3);
     });
@@ -749,6 +773,7 @@ function harvest(r,v) {
 function leafpile(r,v) {
   const autumn = [gold,orange,0xd33c21,0xff9d1b,0xb84b22];
   r.prop('fallen leaves',p=>{
+    if(HI) return Sea.leafheap(p,autumn);
     const edge = ring(0,0,37,120,96,12), ridge = ring(6,48,37,67,48,12);
     for (let i=0; i<12; i++) {
       const j = (i+1)%12;
@@ -862,6 +887,7 @@ function snowman(r,v) {
 
 function snowfight(r,v) {
   r.prop('snow forts',p=>{
+    if(HI) { for(const s of sides) Sea.snowWall(p,s); return; }
     for(const s of sides) for(let i=-1;i<=1;i++) {
       p.box(ice,94*s,17,i*54,39,34,53);
       p.box(snow,94*s,37,i*54,42,12,54);
@@ -903,6 +929,7 @@ function snowfight(r,v) {
 
 function warmfire(r,v) {
   r.prop('hearth',p=>{
+    if(HI) return Sea.hearth(p);
     for (let i=0; i<9; i++) {
       const a = i*tau/9;
       p.gem(i%2 ? 0x776878 : 0x958884,54*sin(a),10,54*cos(a),24,10,22);
@@ -924,6 +951,7 @@ function warmfire(r,v) {
       }
     },r.root,light);
     fire.position.y=19;
+    if(i===0) flameify(fire); else if(HI) fire.visible=false;
     r.motions.push(t=>{
       fire.scale.y=.84+.2*sin(10*t+i*PI)+.11*sin(17*t+i);
       fire.rotation.z=.13*sin(6*t+i);

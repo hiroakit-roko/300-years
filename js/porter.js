@@ -1,6 +1,8 @@
 // Town miniatures. As in war3.js, +Z is forward and a tile is 1000 model units.
 import * as THREE from 'three';
-import { organic, crease, detail, roundRings } from './detail.js';
+import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { bevelBox } from './fine.js';
+import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, shifted } from './figure.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 export const PORTER_KINDS = ['wood', 'stone', 'food', 'goods'];
@@ -68,6 +70,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d,rx,ry,rz)) return;
     this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
@@ -140,11 +143,13 @@ function legs(part,pants,boots,trim,stagger=7) {
     const shin=part(name+'Knee',s,-36,kneeZ,name);
     shin.profile([boots,boots,trim],0,0,5,
       [[-42,10,16,4],[-35,9,13,2],[-29,7,8,-2],[3,8,9]]);
+    if(boots!==oak) shifted(shin,0,-32,0,q=>figShoe(q,boots));
   }
 }
 
 // A cut hairline: high at the brow, low at the nape, with locks over the ears.
 function face(p,complexion,hair,wild=false,hat=false) {
+  if(figFace(p,complexion,hair,wild,hat)) return;
   p.profile((k,i)=>hat && k && i>=1 && i<=3 ? hair : complexion,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
   for(const s of sides) {
     p.diamond(ink,5*s,11,13,4,4);
@@ -236,13 +241,16 @@ function figure(id,v) {
   p.profile(complexion,0,1,5,[[51,8],[61,8]],false);
   headwear(head,id,c,complexion,hairs[v]);
   clothes(p,id,c,shirt);
+  if(!wild) figCoat(p,shirt,{hem:long?-38:-13,w:long?32:27,d:long?27:21,seed:v,open:!long && !suit});
   for(const s of sides) {
     const side=s<0?'L':'R', sleeve=wild?complexion:shirt, hand=suit?ink:complexion;
     part('arm'+side,25*s,46,0,'body').profile([sleeve,suit?c:sleeve],0,0,5,
       [[-34,7],[-9,10],[6,8,8,0,-s*3]],'end');
     // Sibling pivots let the two-bone solver work entirely in torso space.
-    part('wrist'+side,25*s,15,0,'body').profile([hand,hand,wild?oak:sleeve,sleeve],0,0,4,
+    const wrist=part('wrist'+side,25*s,15,0,'body');
+    wrist.profile([hand,hand,wild?oak:sleeve,sleeve],0,0,4,
       [[-37,4,5],[-30,7,9],[-24,6],[-15,10],[3,9]]);
+    shifted(wrist,0,-36,0,q=>figHand(q,hand,s,.95));
   }
 
   const positions=[], normals=[], colors=[], indices=[], weights=[];

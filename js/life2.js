@@ -1,6 +1,8 @@
 // Town miniatures. As in war3.js, +Z is forward and a tile is 1000 model units.
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { bevelBox } from './fine.js';
+import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, shifted } from './figure.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, coal=0x383540, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -66,6 +68,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d,rx,ry,rz)) return;
     this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
@@ -193,6 +196,7 @@ function legs(part,pants,boots,trim,stagger=7) {
     const shin=part(name+'Knee',s,-36,kneeZ,name,boots===steel?metal:cloth);
     shin.profile([boots,boots,trim],0,0,5,
       [[-42,10,16,4],[-35,9,13,2],[-29,7,8,-2],[3,8,9]]);
+    if(boots!==steel && boots!==oak) shifted(shin,0,-32,0,q=>figShoe(q,boots));
   }
 }
 
@@ -219,6 +223,7 @@ function gait(r,t,moving,rate,stride) {
 
 // A cut hairline: high at the brow, low at the nape, with locks over the ears.
 function face(p,complexion,hair,wild=false,hat=false) {
+  if(figFace(p,complexion,hair,wild,hat)) return;
   p.profile((k,i)=>hat && k && i>=1 && i<=3 ? hair : complexion,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
   for(const s of sides) {
     p.diamond(ink,5*s,11,13,4,4);
@@ -426,6 +431,7 @@ function person(part,id,v) {
     p.profile(bot?iron:faceColor,0,1,5,[[51,8],[61,8]],false);
     headwear(head,id,id==='noble'||monk?shirt:c,faceColor,hairs[v]);
     clothes(p,id,c,shirt);
+    if(!wild && !armor && !guard) figCoat(p,shirt,{hem:long?-38:-13,w:long?32:27,d:long?27:21,trim:belt,seed:v,open:!long && !suit && id!=='noble' && id!=='worker' && id!=='farmer'});
   }
   const carrying=wild||guard||id==='farmer'||id==='businessman';
   const bendL=monk||guard ? .36:0, bendR=carrying ? .27:0;
@@ -439,6 +445,8 @@ function person(part,id,v) {
     const lower=part(left?'wristL':'wristR',0,-31,0,name,armor?metal:cloth);
     lower.profile([hand,hand,wild?oak:bot?c:sleeve,sleeve],0,0,4,
       [[-37,4,5],[-30,7,9],[-24,monk?11:6],[-15,10],[3,9]]);
+    if(HI && !bot) shifted(lower,0,-36,0,q=>figHand(q,hand,s,.95));
+    if(!wild && !armor && !monk && !suit) figCuff(lower,sleeve,-24,6.4);
     const bend=left?bendL:bendR;
     if(bend) equipment(lower,id,left,c,bend);
   }
@@ -672,7 +680,7 @@ function researcher(part,id,v) {
     lower.profile([silver,white,white],0,0,5,[[-29,7],[-23,8],[-11,9],[3,7]],'end');
     const hand=part(name,0,0,0,'body');
     const open=id==='hero_wave'&&s>0;
-    hand.profile(skin,0,0,5,[[-7,5],[-1,7,6],[open?14:6,open?6:5,4]]);
+    if(open || !figHand(hand,skin,s)) hand.profile(skin,0,0,5,[[-7,5],[-1,7,6],[open?14:6,open?6:5,4]]);
     hand.beam(skin,[-s*3,2,3],[-s*7,6,5],3,2);
     if(open) for(let i=-1;i<=1;i++) hand.beam(skin,[3*i,10,0],[4*i,20-Math.abs(i)*2,0],2.1,1.6);
     if(note&&s>0) hand.beam(skin,[0,2,3],[0,3,14],2.8,2);

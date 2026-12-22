@@ -1,6 +1,8 @@
 // Stationary vignettes. Same model space as life2.js: a tile is 1000 units, +Z forward.
 import * as THREE from 'three';
-import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { bevelBox } from './fine.js';
+import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -63,6 +65,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d,rx,ry,rz)) return;
     this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
@@ -119,6 +122,7 @@ function bore(x,y,z,r,n) {
 
 // A cut hairline: high at the brow, low at the nape, with locks over the ears.
 function face(p,complexion,hair,hat) {
+  if(figFace(p,complexion,hair,false,hat)) return;
   p.profile((k,i)=>hat && k && i>=1 && i<=3 ? hair : complexion,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
   for(const s of sides) {
     p.diamond(ink,5*s,11,13,4,4);
@@ -287,6 +291,7 @@ function person(r,name,x,z,yaw,i,options={}) {
         [9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
+    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-8:skirt?-25:-13,w:skirt?34:27,d:skirt?32:21,z:skirt?5:0});
   });
   r.dress(head,p=>{
     const covered=style==='helmet'||style==='straw'||style==='wool';
@@ -306,8 +311,8 @@ function person(r,name,x,z,yaw,i,options={}) {
     // In the five-person dances the hem covers the extra thigh section.
     r.dress(thigh,p=>p.profile(pants,0,0,5,crowd?
       [[-length-4,7,8],[4,10,10]]:[[-length-4,7,8],[-14,10,10],[4,9,10]],false));
-    r.dress(shin,p=>p.profile(pants,0,0,5,[[-length-2,7,8],[3,8,9]],'end'));
-    r.dress(foot,p=>p.profile(bare?oak:leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'));
+    r.dress(shin,p=>{ p.profile(pants,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(!bare) figCuff(p,pants,-length-1,8,1.1); });
+    r.dress(foot,p=>{ p.profile(bare?oak:leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); figShoe(p,bare?oak:leather); });
     solve.push(limb(thigh,shin,foot,length,s*.16,sit?1:.18,1));
     thighs.push(thigh);
     feet.push(foot);
@@ -316,9 +321,9 @@ function person(r,name,x,z,yaw,i,options={}) {
     const hand=r.joint(body,'hand',s*31,-10,12);
     const sleeve=bare?skin:shirt;
     r.dress(upper,p=>p.profile(sleeve,0,0,5,[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
-    r.dress(lower,p=>p.profile([bare?oak:sleeve,sleeve],0,0,4,
-      [[-31,6],[-21,9],[3,9]],'end'));
-    r.dress(hand,p=>p.profile(skin,0,0,crowd?5:4,crowd?
+    r.dress(lower,p=>{ p.profile([bare?oak:sleeve,sleeve],0,0,4,
+      [[-31,6],[-21,9],[3,9]],'end'); figCuff(p,bare?oak:sleeve,-31,6.4); });
+    r.dress(hand,p=>figHand(p,skin,s) || p.profile(skin,0,0,crowd?5:4,crowd?
       [[-8,0],[-1,8,9],[8,0]]:[[-7,5],[-1,8,9],[6,6,6]]));
     solve.push(limb(upper,lower,hand,33,s*elbow,-1,-.68));
     hands.push(hand);

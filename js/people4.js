@@ -1,6 +1,9 @@
 // Travelling work crews and festival processions. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
-import { organic, crease, detail, roundRings } from './detail.js';
+import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { bevelBox } from './fine.js';
+import { garlandRing } from './season.js';
+import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -69,6 +72,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d,rx,ry,rz)) return;
     this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
@@ -131,6 +135,7 @@ function bore(x,y,z,r,n) {
 
 // A cut hairline: high at the brow, low at the nape, with locks over the ears.
 function face(p,complexion,hair,wild=false,hat=false) {
+  if(figFace(p,complexion,hair,wild,hat)) return;
   p.profile((k,i)=>hat && k && i>=1 && i<=3 ? hair : complexion,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
   for(const s of sides) {
     p.diamond(ink,5*s,11,13,4,4);
@@ -279,6 +284,7 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
       [[hem,27,21],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(robot?mint:gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
+    if(!robot) figCoat(p,shirt,{trim,hem,seed:child?1:2});
   });
   if(!robot) r.dress(head,p=>face(p,skin,hair,wild,covered));
 
@@ -287,8 +293,8 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
     const thigh=r.joint(base,'hip',s*10,hip), shin=r.joint(base,'knee');
     const foot=r.joint(base,'boot',s*13,10,-s*7);
     r.dress(thigh,p=>p.profile(pants,0,0,5,[[-length-4,7,8],[4,10,10]],false));
-    r.dress(shin,p=>p.profile(pants,0,0,5,[[-length-2,7,8],[3,8,9]],'end'));
-    r.dress(foot,p=>p.profile(boots,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'));
+    r.dress(shin,p=>{ p.profile(pants,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(!robot) figCuff(p,pants,-length-1,8,1.1); });
+    r.dress(foot,p=>{ p.profile(boots,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); if(!robot) figShoe(p,boots); });
     solve.push(limb(thigh,shin,foot,length,s*.16,.18,1));
     thighs.push(thigh);
     feet.push(foot);
@@ -296,8 +302,8 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
     const upper=r.joint(body,'shoulder',25*s,46), lower=r.joint(body,'elbow');
     const hand=r.joint(body,'hand',s*31,-10,12);
     r.dress(upper,p=>p.profile(sleeve,0,0,5,[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
-    r.dress(lower,p=>p.profile([cuff,sleeve],0,0,4,[[-31,6],[-21,9],[3,9]],'end'));
-    r.dress(hand,p=>p.profile(gloves,0,0,4,[[-7,5],[-1,8,9],[6,6,6]]));
+    r.dress(lower,p=>{ p.profile([cuff,sleeve],0,0,4,[[-31,6],[-21,9],[3,9]],'end'); if(!robot) figCuff(p,cuff,-31,6.4); });
+    r.dress(hand,p=>figHand(p,gloves,s) || p.profile(gloves,0,0,4,[[-7,5],[-1,8,9],[6,6,6]]));
     solve.push(limb(upper,lower,hand,33,s*.78,-1,-.68));
     hands.push(hand);
   }
@@ -627,8 +633,13 @@ function festivalFloat(r,v) {
       rect(0,155,0,174,305),rect(0,161,0,182,312)]);
     b.loft([c,gold],[rect(0,161,0,120,140),rect(0,184,0,120,140),rect(0,191,0,134,155)]);
     const petals = [white,pink,lemon,0xff6229,white];
+    if(HI) {
+      garlandRing(b,petals,rect(0,114,0,226,410),70,19,1);
+      garlandRing(b,[c,white,pink],rect(0,157,0,182,312),54,16,2);
+      garlandRing(b,petals,rect(0,188,0,134,155),32,14,3);
+    }
     for (const s of sides) {
-      for (const d of sides) flower(b,s*43,161,d*114,'up',36,s*d>0 ? pink : white);
+      if(!HI) for (const d of sides) flower(b,s*43,161,d*114,'up',36,s*d>0 ? pink : white);
       for (let i=-2; i<=2; i++) flower(b,s*113,107,i*74,s,35,petals[(i+2+v)%5]);
       for (let i=-1; i<=1; i++) {
         const z = i*87;

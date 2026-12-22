@@ -1,6 +1,7 @@
 // Festival miniatures, in thousandths of a tile. The procession faces +Z.
 import * as THREE from 'three';
-import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { bevelBox } from './fine.js';
 
 export const PARADES = {
   mikoshi:  { eraMin: 0, eraMax: 3 },
@@ -56,6 +57,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d)) return;
     this.hard=true;
     this.rings([c],[rect(x,y-h/2,z,w,d),rect(x,y+h/2,z,w,d)]);
     this.hard=false;

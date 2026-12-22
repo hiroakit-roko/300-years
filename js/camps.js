@@ -1,6 +1,10 @@
 // Hostile strongholds. Build in thousandths of a tile, with +Z forward.
 import * as THREE from 'three';
-import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { bevelBox, skull, rope } from './fine.js';
+import { smokeBall, softMaterial } from './storm.js';
+import { flameify, createFlame } from './detail.js';
+const haze = softMaterial(false,1.2);
 
 export const CAMPS = {
   den:     {name:'狼の巣', tier:0},
@@ -64,6 +68,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    if(HI && bevelBox(this,c,x,y,z,w,h,d,rx,ry,rz)) return;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
       v.set(i*w/2,s*h/2,j*d/2).applyEuler(rot);
@@ -147,13 +152,19 @@ function assemble(id,tier) {
   root.scale.setScalar(.001);
   group.add(root);
   for (const {name,x,y,z,parent,geo,glow} of joints) {
-    const material = name==='shaft' ? shaft : glow ? light : matte;
+    const material = name==='shaft' ? shaft : glow ? light : HI && name.startsWith('puff') ? haze : matte;
     const node = geo ? new THREE.Mesh(geo,material) : new THREE.Group();
     node.name = name;
     node.position.set(x,y,z);
     if (geo) node.castShadow = !glow && parent!=='burn';
     rig[parent].add(node);
     rig[name] = node;
+  }
+  for (const n of ['flames','fire']) if (rig[n]?.isMesh) {
+    if (n==='fire' && id==='fort') { // 門の左右のたいまつ
+      const f = rig.fire; f.material = f.material.clone(); f.material.visible = false;
+      for (const s of sides) { const q = createFlame(95,190,HI?4:2,.5); q.position.set(s*203,-6,0); f.add(q); }
+    } else flameify(rig[n],n==='fire'?1.5:1.35);
   }
   const data = group.userData;
   if (id==='ruin') {
@@ -213,7 +224,6 @@ function bind(r,data,id) {
       }
     }
     if (r.fire) {
-      r.fire.material = m;
       r.fire.scale.y = 1+.16*sin(18*t)+.13*cos(11*t);
       r.fire.rotation.z = .11*sin(13*t);
     }
@@ -248,7 +258,8 @@ function burn(part,x,y,z) {
   for (const s of sides) flames.beam(gold,[s*27,6,24],[s*54,93,34],34,0,5);
   for (let i=0; i<3; i++) {
     const puff = part('puff'+i,0,0,0,'burn');
-    puff.profile(i===0 ? soot : coal,0,0,5,[[-37,29],[2,61],[45,35,38,11]]);
+    if(HI) smokeBall(puff,0x8a8286,0x2c272c,58,i*5);
+    else puff.profile(i===0 ? soot : coal,0,0,5,[[-37,29],[2,61],[45,35,38,11]]);
   }
 }
 
@@ -317,6 +328,16 @@ function firePit(part,p,x,z,low) {
 }
 
 function totem(p,x,z,y) {
+  if(HI) {
+    const k=1.36, real=p.face.bind(p), q={hard:false,face:(c,...v)=>real(c,...v.map(a=>[x+(a[0]+100)*k,Math.max(10,y+4+(a[1]-326)*k),z+a[2]*k]))};
+    q.beam=(c,a,b,ra,rb,n=10)=>rope(q,c,[a,b],t=>ra+(rb-ra)*t,n);
+    q.barrel=(c,bx,by,n,rows)=>{ const L=rows.map(([h,w,d=w,o=0])=>Array.from({length:20},(_,i)=>{const t=i/20*tau;return [bx+w*sin(t),by-(o||0)+d*cos(t),h];})); for(let i=1;i<L.length;i++) for(let j=0;j<20;j++) q.face([].concat(c)[(i-1)%[].concat(c).length],L[i-1][j],L[i-1][(j+1)%20],L[i][(j+1)%20],L[i][j]); };
+    q.box=(...a)=>bevelBox(q,...a);
+    skull(q);
+    for(const s of sides) p.beam(bone,[x+s*46,y+20,z],[x+s*96,y+74,z+4],20,0);
+    p.beam(oak,[x,20,z],[x,y-40,z],20,16);
+    return;
+  }
   p.beam(oak,[x,20,z],[x,y,z],23,17);
   p.beam(red,[x,y-130,z],[x,y-83,z],27);
   for (const s of sides) {
