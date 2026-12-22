@@ -120,7 +120,7 @@ export class WarView {
     for (const r of this.pinRings || []) r.visible = false;
     this.ents.clear();
     for (const c of this.corpses || []) { this.g.remove(c.obj); c.bar?.dispose(this.g); } this.corpses = [];
-    this.fx.reset(); for (const q of this.stuck) q.obj.removeFromParent(); this.stuck.length = 0; this.jolts.clear();
+    this.critAt = 0; this.fx.reset(); for (const q of this.stuck) q.obj.removeFromParent(); this.stuck.length = 0; this.jolts.clear();
     for (const sh of this.shots) this.g.remove(sh.obj);
     this.shots.length = 0;
     for (const p of this.props) this.g.remove(p.obj);
@@ -190,7 +190,7 @@ export class WarView {
     return { p, v: e.uid * 5 + off + e.n - (p >= 0 ? 1 : 0), kneel: e.uid % 3 === 0 };
   }
   /** 当たった瞬間：白く光り、のけぞり、火花と数字が出て、ゲージが減る */
-  #impact(e, dmg, hx, hz, kind) {
+  #impact(e, dmg, hx, hz, kind, crit) {
     const o = e.obj, x = o.position.x, z = o.position.z, zf = this.zf ?? 1, big = BIG[e.type] || e.sc > 3, h = (WILD_TOP[e.type] ? WILD_TOP[e.type] * e.sc * 0.6 : e.fly ? 0.45 : big ? 0.34 : 0.24) * zf;
     e.hit = 1; e.hx = hx; e.hz = hz; if (!o.visible) return;
     if (!e.was) { e.was = this.#swap(o, FLASH); } e.glow = 0.075;
@@ -198,7 +198,13 @@ export class WarView {
     this.fx.flash(px, h, pz, (melee ? 0.46 : 0.34) * zf, hard ? '#ffe9b0' : e.foe ? '#fff0d0' : '#ffc0a8', 0.12);
     this.fx.spark(px, h, pz, melee && !hard ? hx : -hx, melee && !hard ? hz : -hz, hard ? 9 : 5, hard ? '#ffd76a' : '#ffe9c8', hard ? 1 : 0.75);
     this.fx.puff(x, 0.07, z, 0.14 * zf, '#e2d5b8', 0.45, 0.15, 0.5);
+    if (crit && this.#crit(x, h + 0.52 * zf, z, dmg)) return;
     e.sum = (e.sum || 0) + (dmg || 0); if (e.sum >= 0.5 && !(e.numAt > this.t)) { this.fx.num(x, h + 0.2 * zf, z, numTxt(e.sum), e.foe ? 'hit' : 'hurt', Math.min(1.45, 0.85 + e.sum / Math.max(20, (e.max || 60) * 0.7)) * Math.min(1.35, zf)); e.sum = 0; e.numAt = this.t + 0.14; }
+  }
+  /** クリティカル：ギザギザの吹き出し。続けて出るときは間を空け、ふつうの数字に戻す */
+  #crit(x, y, z, dmg) {
+    if (this.critAt > this.t) return false;
+    this.critAt = this.t + 0.16; this.fx.crit(x, y, z, numTxt(dmg), Math.min(1.35, this.zf ?? 1)); this.#quake(x, z, 0.05); this.onCrit?.(); return true;
   }
   /** 建物が叩かれた：破片が飛び、ぐらりと揺れる */
   #crack(x, z, tile, k = 1, h = 0.35) {
@@ -354,7 +360,8 @@ export class WarView {
         else one(by.type, mv, ax, az, k);
         if (by.type === 'ram') { fx.ring(bx - hx * 0.4, bz - hz * 0.4, 0.6, '#ffe9c0', 0.3); this.#quake(bx, bz, 0.12); } else if (by.boss || by.type === 'mammoth') this.#quake(bx, bz, 0.1);
       }
-      if (to) this.#impact(to, e.dmg, hx, hz, 'melee');
+      if (to) this.#impact(to, e.dmg, hx, hz, 'melee', e.crit);
+      else if (seen && e.crit) { this.#crack(bx - hx * 0.42, bz - hz * 0.42, e.tile, 2); this.#crit(bx, 0.7 * zf, bz, e.dmg); }
       else if (seen) this.#crack(bx - hx * 0.42, bz - hz * 0.42, e.tile, by?.type === 'ram' ? 2 : 1);
       return;
     }
@@ -382,8 +389,8 @@ export class WarView {
   /** 弾が着いた：待たせておいた傷をここで見せる */
   #land(sh) {
     const e = sh.e, fx = this.fx, { x, y, z } = sh.b, shaft = sh.kind === 'arrow' || sh.kind === 'bolt', bang = sh.kind === 'ball' || sh.kind === 'rocket', to = e && e.to != null ? this.ents.get(e.to) : null;
-    const give = (m, dmg) => { if (!m) return; m.pend = Math.max(0, m.pend - (dmg || 0)); if (m.pend < 0.01) { m.pend = 0; m.land = 0; } if (!sh.mute) { const px = bang ? m.obj.position.x - x : sh.hx, pz = bang ? m.obj.position.z - z : sh.hz, q = Math.hypot(px, pz) || 1; this.#impact(m, dmg, bang && q > 0.12 ? px / q : sh.hx, bang && q > 0.12 ? pz / q : sh.hz, sh.kind); } };
-    if (e) { if (sh.mute) { if (to) this.#impact(to, e.dmg, sh.hx, sh.hz, sh.kind); } else { give(to, e.dmg); for (const [uid, dmg] of e.sp || []) give(this.ents.get(uid), dmg); } }
+    const give = (m, dmg, crit) => { if (!m) return; m.pend = Math.max(0, m.pend - (dmg || 0)); if (m.pend < 0.01) { m.pend = 0; m.land = 0; } if (!sh.mute) { const px = bang ? m.obj.position.x - x : sh.hx, pz = bang ? m.obj.position.z - z : sh.hz, q = Math.hypot(px, pz) || 1; this.#impact(m, dmg, bang && q > 0.12 ? px / q : sh.hx, bang && q > 0.12 ? pz / q : sh.hz, sh.kind, crit); } };
+    if (e) { if (sh.mute) { if (to) this.#impact(to, e.dmg, sh.hx, sh.hz, sh.kind, e.crit); } else { give(to, e.dmg, e.crit); if (!to && e.crit) this.#crit(x, y + 0.5, z, e.dmg); for (const [uid, dmg] of e.sp || []) give(this.ents.get(uid), dmg); } }
     if (sh.mute) return false;
     if (bang) { fx.boom(x, z, sh.kind === 'ball' ? 0.85 : 1, y); this.#quake(x, z, 0.13); if (e?.tile != null) this.#crack(x, z, e.tile, 1.6); }
     else if (e && !to) this.#crack(x - sh.hx * 0.35, z - sh.hz * 0.35, e.tile, 0.8);

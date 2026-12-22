@@ -871,3 +871,23 @@ body:not(.ready) #title::after { content: '読み込み中'; color: #fff8; font-
 @keyframes bonusPop { from { opacity: 0; scale: 0.3; rotate: -8deg; } 60% { opacity: 1; } to { opacity: 1; scale: 1; rotate: -3deg; } }
 @keyframes bonusRow { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .bonus .bt, .bonus span { animation-duration: 0.01s; animation-delay: 0s !important; } }
+
+/* 建物の強化 */
+#info .bst { grid-column: 1 / -1; display: flex; gap: 6px; align-items: stretch; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid #ffffff1f; }
+#info .bst .bh { align-self: center; font-size: 12px; font-weight: 800; color: #ffd95a; white-space: nowrap; margin-right: 2px; cursor: help; }
+#info .bst .bo { display: flex; flex: 1 1 150px; max-width: 240px; min-width: 0; }
+#info .bst button { font: inherit; color: inherit; border: 1px solid #ffd95a55; background: linear-gradient(180deg, #ffd95a1c, #ffd95a08); border-radius: 9px; cursor: pointer; padding: 5px 9px; }
+#info .bst button[data-boost] { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: stretch; text-align: left; }
+#info .bst button:hover { background: #ffd95a30; border-color: #ffd95aaa; }
+#info .bst b { display: flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
+#info .bst .pp { display: inline-flex; gap: 3px; margin-left: auto; }
+#info .bst .pp i { width: 11px; height: 6px; border-radius: 2px; background: #ffffff24; transform: skewX(-14deg); }
+#info .bst .pp i.on { background: linear-gradient(180deg, #ffe98a, #f0a820); box-shadow: 0 0 5px #ffc83a88; }
+#info .bst small { display: flex; gap: 6px; font-size: 11px; line-height: 1.3; color: #c9d0de; white-space: nowrap; overflow: hidden; }
+#info .bst small em { font-style: normal; font-weight: 700; color: #9bf08a; }
+#info .bst .cost { margin: 0; font-size: 11px; }
+#info .bst .na { border-color: #ffffff22; background: #ffffff08; } #info .bst .na b { opacity: 0.75; }
+#info .bst .full { cursor: default; border-color: #ffd95a99; }
+#info .bst .ba { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; font-size: 12px; font-weight: 800; padding: 0 8px; }
+#info .bst .bo:has(.ba) button[data-boost] { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+@media (max-width: 720px) { #info .bst { gap: 5px; } #info .bst .bh { display: none; } #info .bst .bo { flex: 1 1 100%; max-width: none; } #info .bst button { padding: 7px 9px; } #info .bst button[data-boost] { flex-direction: row; align-items: center; gap: 10px; } #info .bst b { flex: 0 0 auto; min-width: 148px; } #info .bst small { flex: 1; justify-content: flex-end; } #info .bst .ba { min-width: 44px; } }

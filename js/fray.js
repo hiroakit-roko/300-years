@@ -74,8 +74,9 @@ export class Fray {
     this.puffs = new Ring(g, 46, () => new THREE.Sprite(new THREE.SpriteMaterial({ map: this.soft, transparent: true, depthWrite: false })));
     const tg = tailGeo(); this.tails = new Ring(g, 60, () => { const m = new THREE.Mesh(tg, glow({ vertexColors: true, side: THREE.DoubleSide })); m.renderOrder = 4; return m; });
     this.nums = new Ring(g, 30, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); m.renderOrder = 10; return m; }); this.numTex = new Map();
+    this.crits = new Ring(g, 6, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); m.renderOrder = 11; return m; });
   }
-  reset() { this.sparks.list.length = this.chunks.list.length = 0; for (const r of [this.arcs, this.flashes, this.rings, this.marks, this.puffs, this.tails, this.nums]) for (const m of r.a) m.visible = false; }
+  reset() { this.sparks.list.length = this.chunks.list.length = 0; for (const r of [this.arcs, this.flashes, this.rings, this.marks, this.puffs, this.tails, this.nums, this.crits]) for (const m of r.a) m.visible = false; }
 
   /** 火花：(x,y,z) から向き (dx,dz) の側へ散る */
   spark(x, y, z, dx, dz, n = 8, color = '#ffe08a', pow = 1) { for (let i = 0; i < n; i++) { const a = R(-1.1, 1.1), c = cos(a), s = sin(a), v = R(1.2, 3.6) * pow; this.sparks.add(x, y, z, (dx * c - dz * s) * v, R(0.4, 2.8) * pow, (dx * s + dz * c) * v, R(0.16, 0.42), R(0.007, 0.014), i % 3 ? color : '#ffffff', 7); } }
@@ -113,6 +114,24 @@ export class Fray {
     }
     const m = this.nums.next(); m.material.map = q.t; m.material.needsUpdate = true; m.position.set(x + R(-0.08, 0.08), y, z); Object.assign(m.userData, { life: cls === 'gain' ? 1.7 : 0.85, r: q.r, s: 0.2 * big, vx: R(-0.18, 0.18), vy: cls === 'gain' ? 0.5 : 1.0 });
   }
+  /** クリティカルの吹き出し：とがったギザギザの星に、大きな数字 */
+  crit(x, y, z, txt, big = 1) {
+    const key = 'crit' + txt; let q = this.numTex.get(key);
+    if (!q) {
+      const W = 320, H = 232, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.lineJoin = 'miter'; g.miterLimit = 6; g.translate(W / 2, H / 2);
+      const N = 17, burst = (k, dy = 0) => { g.beginPath(); for (let i = 0; i < N * 2; i++) { const a = (i / N) * PI - PI / 2 + sin(i * 5.3) * 0.05, r = (i % 2 ? 0.7 + 0.03 * sin(i * 2.1) : 0.93 + 0.07 * sin(i * 3.7)) * k; g.lineTo(cos(a) * r * W * 0.47, sin(a) * r * H * 0.47 + dy); } g.closePath(); };
+      burst(1, 5); g.fillStyle = '#2a0a05b0'; g.fill();
+      burst(0.98); g.fillStyle = '#c4200e'; g.fill();
+      const f = g.createRadialGradient(0, 0, 10, 0, 0, W * 0.44); for (const [k, v] of [[0, '#fffbe0'], [0.5, '#ffe45a'], [1, '#ff9a1a']]) f.addColorStop(k, v); burst(0.87); g.fillStyle = f; g.fill();
+      g.lineWidth = 3; g.strokeStyle = '#ffffffd0'; burst(0.8); g.stroke();
+      g.rotate(-0.07); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      const put = (t, px, yy, lw, fill, st, max) => { g.font = `900 ${px}px system-ui, "Hiragino Sans", sans-serif`; const w = g.measureText(t).width; if (w > max) g.font = `900 ${px * max / w}px system-ui, "Hiragino Sans", sans-serif`; g.lineWidth = lw; g.strokeStyle = st; g.strokeText(t, 0, yy); g.fillStyle = fill; g.fillText(t, 0, yy); };
+      put('クリティカル!', 30, -37, 7, '#8a1206', '#ffffff', 190); put(txt, 78, 20, 14, '#e02410', '#ffffff', 190);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; q = { t, r: W / H }; this.numTex.set(key, q);
+    }
+    const m = this.crits.next(); m.material.map = q.t; m.material.needsUpdate = true; m.position.set(x, y, z); Object.assign(m.userData, { life: 1.05, r: q.r, s: 0.62 * big, a: R(-0.14, 0.14) });
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2; this.sparks.add(x, y, z, cos(a) * 1.5, R(0.4, 1.8), sin(a) * 1.5, R(0.3, 0.5), 0.022, i % 2 ? '#fff2a0' : '#ffb02a', 4); }
+  }
   update(dt, zf = 1) {
     this.sparks.step(dt); this.chunks.step(dt);
     this.arcs.step(dt, (m, k, u) => { const e = 1 - (1 - k) ** 3, r = u.r * (0.82 + 0.3 * e); m.scale.set(u.d * r, r, r); m.material.opacity = 0.95 * (1 - k) ** 1.3; });
@@ -121,6 +140,8 @@ export class Fray {
     this.marks.step(dt, (m, k) => { m.material.opacity = 0.6 * min(1, (1 - k) * 3); });
     this.puffs.step(dt, (m, k, u) => { m.position.x += u.vx * dt; m.position.z += u.vz * dt; m.position.y += u.up * dt; m.scale.setScalar(u.s * (0.7 + 1.5 * k)); m.material.opacity = u.op * (1 - k) ** 1.2 * min(1, k * 10); });
     this.tails.step(dt, (m, k, u) => { if (!u.hold) m.material.opacity = u.o * (1 - k); });
+    /* はじけるように開き、少し行きすぎて戻り、細かく震えてから、ふくらんで消える */
+    this.crits.step(dt, (m, k, u) => { const o = min(1, k / 0.1), back = 1 + 2.4 * (o - 1) ** 3 + 1.4 * (o - 1) ** 2, out = max(0, (k - 0.78) / 0.22), h = u.s * max(0.05, back) * (1 + 0.12 * out) * zf; m.position.y += dt * 0.12; m.scale.set(h * u.r, h, 1); m.material.rotation = u.a + 0.09 * sin(u.t * 46) * max(0, 1 - k / 0.35); m.material.opacity = 1 - out; });
     this.nums.step(dt, (m, k, u) => { m.position.x += u.vx * dt; m.position.y += u.vy * dt * (1 - k); const pop = k < 0.14 ? 0.5 + 0.9 * (k / 0.14) : 1.4 - 0.4 * min(1, (k - 0.14) / 0.12), h = u.s * pop * zf; m.scale.set(h * u.r, h, 1); m.material.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4; });
   }
 }

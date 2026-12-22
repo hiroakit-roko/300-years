@@ -22,6 +22,25 @@ export const VEIN = {
 /** 鉄：産地（鉄の山のとなりで動いている石切り場）がないと need の建物の資材が dear 倍。free の技術（鉄道）で運べるようになると割高は消える。産地があれば arms の兵の攻撃が hit 倍 */
 export const IRON = { need: ['hut_sword', 'castle', 'hut_crossbow', 'hut_musket', 'hut_cannon', 'stonetower', 'cannontower'], dear: 1.5, free: 'steam', arms: ['swordsman', 'knight', 'crossbow', 'musketeer', 'cannon'], hit: 1.2 };
 
+/**
+ * 建物の強化（1棟ごと・3段まで）。伸びは小さく、同じ費用なら同じ建物をもう1つ建てるほうが得。
+ * 働き手も数の枠も使わないので、枠や人手がいっぱいになってから効いてくる。
+ * per：1段の伸び / cost：その建物の値段に掛ける割合 / 条件：2段目は鉄（学問の建物は印刷）と時代、3段目はさらに時代と金貨
+ */
+export const BOOST = {
+  max: 3, cost: [0.3, 0.5, 0.8], floor: 50, stone: 0.15, gold: 0.25, era2: 2, era3: 4,
+  kinds: {
+    dmg: { icon: '💥', name: '威力', per: 0.1, tip: '塔の与える傷' },
+    rng: { icon: '🎯', name: '射程', per: 0.2, unit: 'マス', tip: '弾の届く距離' },
+    crit: { icon: '⭐', name: 'クリティカル', per: 0.06, tip: 'クリティカル（2倍の傷）の出る確率' },
+    hp: { icon: '❤️', name: '体力', per: 0.1, tip: 'この小屋の兵の体力' },
+    atk: { icon: '⚔️', name: '攻撃', per: 0.1, tip: 'この小屋の兵の攻撃力' },
+    out: { icon: '⚙️', name: '生産速度', per: 0.08, tip: 'この建物が資源を生む速さ' },
+  },
+};
+/** 傷のばらつき。味方は 5% でクリティカル（2倍）。平均は、ばらつきのないときとほぼ同じになる */
+export const LUCK = { lo: 0.82, hi: 1.08, crit: 0.05, mul: 2, foe: 0.13 };
+
 export const MAP_W = 44;
 export const MAP_H = 30;
 

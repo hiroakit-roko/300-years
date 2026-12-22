@@ -166,6 +166,7 @@ const S = {
     else if (kind === 'laser') play('zap', { vol: 0.35, rate: 1.7, gap: 0.08 });
     else play('gun', { vol: 0.45, gap: 0.07, jit: 0.1 });
   },
+  crit() { play('scene_anvil', { vol: 0.42, rate: 1.7, gap: 0.22, jit: 0.04 }); play('coin', { vol: 0.34, rate: 1.35, at: 0.05, rev: 0.15, gap: 0.22, jit: 0.04 }); },   /* クリティカル：金床の一打と、当たりのきらめき */
   fall(foe) { play('fall', { vol: 0.6, rate: foe ? 0.9 : 1.05, gap: 0.08 }); },
   revive: P('revive', { vol: 0.75, rev: 0.3 }),
 };

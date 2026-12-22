@@ -2,7 +2,8 @@
 import { network, roads, isRoad, ROAD } from './roads.js';
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY,
-  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, RULES, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS , ERA_PTS, TECH_RES, CAPS, VEIN, IRON } from './data.js';
+  LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, RULES, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS , ERA_PTS, TECH_RES, CAPS, VEIN, IRON, BOOST,
+} from './data.js';
 
 const rnd = Math.random;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -695,7 +696,7 @@ export function recalc(s) {
     if (!b) continue;
     const def = B[b.id], si = siteInfo(s, def, i % s.w, (i / s.w) | 0);
     if (inTerr(s, i % s.w, (i / s.w) | 0) || (b.of && B[b.of].claim && nearTerr(s, i % s.w, (i / s.w) | 0))) delete b.out; else b.out = 1;   /* 開拓地の敷地は、領土の少し外でも止めない */
-    b.ok = si.ok && !b.out && !b.flood; b.m = si.m;   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street; if (si.shade) b.shade = 1; else delete b.shade; if (si.view) b.view = si.view; else delete b.view; if (si.head) b.head = 1; else delete b.head; if (si.calm) b.calm = si.calm; else delete b.calm; if (si.supply) b.supply = si.supply; else delete b.supply; if (si.vein) b.vein = si.vein; else delete b.vein; if (si.iron) b.iron = 1; else delete b.iron; if (si.dig) b.dig = si.dig; else delete b.dig;
+    b.ok = si.ok && !b.out && !b.flood; b.m = si.m * (1 + boostBy(b, 'out'));   /* 領土の外・水に浸かった建物は止まる */ b.rd = si.rd; b.rdd = si.rdd; b.led = si.led; if (si.dist) b.dist = si.dist; else delete b.dist; if (si.street) b.street = si.street; else delete b.street; if (si.shade) b.shade = 1; else delete b.shade; if (si.view) b.view = si.view; else delete b.view; if (si.head) b.head = 1; else delete b.head; if (si.calm) b.calm = si.calm; else delete b.calm; if (si.supply) b.supply = si.supply; else delete b.supply; if (si.vein) b.vein = si.vein; else delete b.vein; if (si.iron) b.iron = 1; else delete b.iron; if (si.dig) b.dig = si.dig; else delete b.dig;
     housing += Math.round((def.housing || 0) * (isHome(def) ? si.m : 1));
     jobs += def.workers || 0;
     if (def.power < 0) { if (wired(s, i % s.w, (i / s.w) | 0)) { delete b.nowire; powerD -= def.power; } else b.nowire = 1; }
@@ -993,13 +994,52 @@ export function upgrade(s, x, y) {
   const u = upgradeInfo(s, x, y);
   if (!u || !u.ok) return false;
   pay(s, u.cost);
-  s.b[y * s.w + x] = { id: u.to };
+  const lv = s.b[y * s.w + x].lv;   /* 強化は改築しても引き継ぐ */
+  s.b[y * s.w + x] = lv ? { id: u.to, lv } : { id: u.to };
   recalc(s);
   return true;
 }
 export function upgradeAll(s, id) {
   let n = 0;
   for (let i = 0; i < s.b.length; i++) if (s.b[i] && s.b[i].id === id && upgrade(s, i % s.w, (i / s.w) | 0)) n++;
+  return n;
+}
+
+// ---------- 強化 ----------
+export { BOOST };
+/** この建物に付けられる強化の種類 */
+export function boostKinds(id) {
+  const d = B[id];
+  if (d.tw) return ['dmg', 'rng', 'crit'];
+  if (d.gar) return ['hp', 'atk'];
+  return d.prod && d.workers && !d.fixed ? ['out'] : [];
+}
+/** 強化 k で上がっている量（1段 per ずつ） */
+export const boostBy = (b, k) => (b?.lv?.[k] || 0) * BOOST.kinds[k].per;
+/** 次の段の費用と条件。why: null | 'era' | 'iron' | 'print' | 'cost' */
+export function boostInfo(s, i, k) {
+  const b = s.b[i]; if (!b || !boostKinds(b.id).includes(k)) return null;
+  const d = B[b.id], lv = b.lv?.[k] || 0; if (lv >= BOOST.max) return { k, lv, max: true, ok: false };
+  let sum = 0; for (const r in d.cost) sum += d.cost[r];
+  const up = Math.max(1, BOOST.floor / sum), cost = {}, add = (r, v) => { cost[r] = (cost[r] || 0) + v * s.fx.cost; };
+  for (const r in d.cost) add(r, d.cost[r] * up * BOOST.cost[lv]);
+  if (lv >= 1) add('stone', sum * up * BOOST.stone);
+  if (lv >= 2) add('gold', sum * up * BOOST.gold);
+  for (const r in cost) cost[r] = Math.max(1, Math.round(cost[r]));
+  const era = lv === 0 ? 0 : lv === 1 ? Math.max(BOOST.era2, d.era) : Math.min(7, Math.max(BOOST.era3, d.era + 1)), study = d.cat === 'culture';
+  const why = s.era < era ? 'era' : lv >= 1 && (study ? !s.techs.printing : !(s.st.iron > 0) && !s.techs[IRON.free]) ? (study ? 'print' : 'iron') : canAfford(s, cost) ? null : 'cost';
+  return { k, lv, cost, era, why, ok: !why };
+}
+export function boost(s, i, k) {
+  const q = boostInfo(s, i, k); if (!q || !q.ok) return false;
+  const b = s.b[i], u = (s.units || []).find((v) => v.home === i && !v.dead), hp = u && B[b.id].gar ? UNITS[u.type].hp * BOOST.kinds.hp.per : 0;
+  pay(s, q.cost); (b.lv ||= {})[k] = q.lv + 1; if (k === 'hp' && hp) u.hp = Math.min(u.hp + hp, Math.round(UNITS[u.type].hp * (1 + boostBy(b, 'hp'))));   /* 体力の上限が伸びたぶん、いまの体力も増える */
+  recalc(s); return true;
+}
+/** 同じ建物をまとめて：段の低いものから、資源のあるかぎり1段ずつ */
+export function boostAll(s, id, k) {
+  const at = []; for (let i = 0; i < s.b.length; i++) if (s.b[i]?.id === id) at.push(i);
+  let n = 0; for (const i of at.sort((a, b) => (s.b[a].lv?.[k] || 0) - (s.b[b].lv?.[k] || 0))) if (boost(s, i, k)) n++;
   return n;
 }
 
