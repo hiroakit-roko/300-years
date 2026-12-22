@@ -361,7 +361,7 @@ function edgeAt(el, wx, wy, spin = true) {
   // 上は資源の帯の下まで（帯の行数が増えても重ねない）
   const topM = Math.max(m + 50, $('#top').getBoundingClientRect().bottom + 30);
   // 左は左の列（研究・目標・依頼）の右まで、下はミニマップと建設ボタンの上まで
-  const leftM = Math.max(m, $('#side').getBoundingClientRect().right + 30), botM = innerWidth < 720 ? m + 50 : 150;
+  const leftM = Math.max(m, $('#side').getBoundingClientRect().right + (spin ? 30 : 50)), botM = innerWidth < 720 ? m + 50 : 150;
   const k = Math.min((dx < 0 ? cx - leftM : cx - m) / Math.abs(dx || 1e-6), (dy < 0 ? cy - topM : cy - botM) / Math.abs(dy || 1e-6));
   let ax = cx + dx * k, ay = cy + dy * k;
   for (const q of ['#alerts', '#coach']) { const e = $(q); if (!e || e.hidden) continue; const a = e.getBoundingClientRect(), pad = 30;   /* 知らせの帯と、案内の吹き出しには重ねない */
