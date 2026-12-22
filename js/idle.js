@@ -2,8 +2,10 @@
 // and 1000 model units make one tile.
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
-import { bevelBox } from './fine.js';
-import { figFace, figHead, figHair, figBeard, figHand, figLimb, figShoe, figCoat, figCuff, shifted } from './figure.js';
+import { bevelBox, rope, shade } from './fine.js';
+import { orb } from './season.js';
+import { boulder } from './relics.js';
+import { figFace, figHead, figHair, figBeard, figHand, figLimb, figShoe, figCoat, figCuff, figStrip, figWrap, figFringe, shifted } from './figure.js';
 
 export const IDLE_KINDS = ['sit', 'lean', 'squat'];
 
@@ -166,7 +168,15 @@ function clothes(p,era,skin,pants) {
   p.profile([era<3?shirt:pants,belt,shirt,shirt],6,
     [[-10,24,19],[9,20,16],[15,20,16],[47,27,17],[54,12,10]]);
   p.profile(era===7?iron:skin,4,[[50,10],[61,10,10,4]],false);
-  if(!era) {
+  if(!era && HI) {
+    figFringe(p,0x8a5632,-9,24,19,8,38); figFringe(p,0x7d5634,41,25.5,18.5,8,34); figFringe(p,honey,50,23.5,16,10,36);
+    for(let i=-2;i<=2;i++) p.beam(bone,[i*3.4,41+Math.abs(i)*1.6,21-i*i*.3],[i*3.8,35+Math.abs(i)*1.8,21.4-i*i*.3],1.5,.3);
+  } else if(era===1 && HI) {
+    figStrip(p,bone,[[-17,50],[-4,33],[11,17],[14,1]],10,2.6); figStrip(p,0xb4483b,[[-17,50],[-4,33],[11,17],[14,1]],2.2,3.3); p.hard=true; orb(p,gold,-11,43,20.6,5,5,2.4,16,8); p.hard=false;
+  } else if(era>1 && era<7 && HI) {
+    const bib=era<4?0x93502d:navy; figStrip(p,bib,[[0,36],[0,0]],[23,29],2.3); figStrip(p,shade(bib,1.25),[[0,14],[0,4]],15,3);
+    for(const s of sides) { figStrip(p,bone,[[s*16,52],[s*13,42],[s*10,33]],4.2,2.9); shifted(p,s*10,34,20.8,q=>orb(q,gold,0,0,0,2,2,1.2,10,6)); const z=-17.5-s*.4; p.face(bib,[s*14-3,47,z],[s*14+3,47,z],[-s*10+3,14,z],[-s*10-3,14,z]); }
+  } else if(!era) {
     for(let i=-2;i<=2;i++) {
       const x=i*9,z=16-Math.abs(i)*2;
       p.face(i%2?oak:honey,[x-6,49,z],[x,32+i%2*5,z+2],[x+6,49,z]);
@@ -221,6 +231,20 @@ function seat(p,era) {
 
 // The abandoned tool lies to the left, clear of both boots and the stick.
 function tool(p,era) {
+  if(HI) {
+    p.hard=true; const R=(c,q,r,n=12)=>rope(p,c,q,r,n);
+    if(era<2) {   // 石斧：割り込んだ柄に、磨いた石を革ひもで縛る
+      R(wood,[[-48,4,-12],[-55,4.6,20],[-61,5,54]],t=>3.4+.7*t); boulder({ face:(c,q)=>p.face(c,...q), get positions() { return p.positions; } },0x7d8794,-60,8,46,17,8,0xa9b3bd,3);
+      for(let k=0;k<4;k++) R(k%2?0xb98d56:0xd8b27a,Array.from({length:17},(_,i)=>{ const a=i*PI/8; return [-60+(k-1.5)*3+1.5*sin(a),8+9.4*sin(a),46+(k-1.5)*1.4+16.5*cos(a)*.72]; }),1,5);
+    } else if(era<5) {   // つるはし：しなった刃先と、木の柄
+      R(honey,[[-46,4,-22],[-55,4,15],[-64,5,51]],t=>3.1+.9*t); R(oak,[[-46,4,-22],[-49.5,4,-8]],3.6); orb(p,honey,-46,4,-22,4,4,4,12,8);
+      R(steel,[[-96,3,28],[-84,7,39],[-64,9,47],[-46,7,48],[-30,3,42]],t=>.5+5.2*sin(PI*Math.min(1,Math.max(0,t)))**.7,10); bevelBox(p,iron,-64,8.6,47.2,13,11,10,0,-.23,0,(c,q)=>p.face(c,...q)); for(const s of sides) orb(p,silver,-64+s*4,14.4,47.2,1.2,.8,1.2,8,5);
+    } else {   // 両口スパナ：太い柄、樹脂の握り、開いた口
+      R(steel,[[-49,5,-15],[-63,5,41]],3.4); R(era===5?orange:teal,[[-50,5,-11],[-58,5,21]],t=>4.8+.35*sin(t*40)); for(const [t,r] of [[0,5.2],[1,5.2]]) R(ink,[[-50-8*t,5,-11+32*t],[-50.4-8*t,5,-9.6+32*t]],r);
+      const jaw=(x,z,a,k)=>R(silver,Array.from({length:19},(_,i)=>{ const e=a+.62+(2*PI-1.24)*i/18; return [x+9*k*sin(e),5,z+9*k*cos(e)]; }),t=>k*(2.6+1.6*sin(PI*t)),10); jaw(-65.5,51,-.24,1); jaw(-47,-22,PI-.24,.72);
+    }
+    p.hard=false; return;
+  }
   if(era<2) {
     p.beam(wood,[-48,4,-12],[-61,4,48],4);
     p.beam([iron,bone,iron],[-77,8,43],[-44,8,50],8,8,[0,.36,.62,1]);
@@ -253,7 +277,7 @@ function build(kind,era) {
     const foot=s*(sit?25:lean?18:29), heel=sit?32+s*8:lean?-s*9:6;
     p.profile(HI?[boots,boots,pants,pants,pants]:[boots,boots,pants],5,
       [[0,11,17,heel+5,foot+s*3],[7,10,14,heel+3,foot+s*2],[13,8,9,heel,foot],...(HI?[[y-3,9,10,z,x],[y+4,7.6,8.4,z,x],[y+8.6,2.6,3,z-1,x]]:[[y+5,9,10,z,x]])]);
-    if(era && boots===leather) shifted(p,foot,10,heel,q=>figShoe(q,boots));
+    if(era && boots===leather) shifted(p,foot,10,heel,q=>figShoe(q,boots)); else if(!era) shifted(p,foot,10,heel,q=>figWrap(q,boots,8)); else if(HI) for(const [y,r] of [[3,10]]) rope(p,y<9?teal:steel,Array.from({length:21},(_,i)=>{ const a=i*PI/10; return [foot+s*2.4+r*sin(a),y,heel+4.6+15*cos(a)]; }),1.1,6);
     if(!lean) HI ? figLimb(p,pants,[s*10.5,hip+1,back],[x,y+1,z],[[0,11.5],[.35,10.6],[1,8.6]],16) : p.beam(pants,[s*10,hip,back],[x,y,z],9,7);
   }
   if(lean) for(const s of sides) {
@@ -263,7 +287,7 @@ function build(kind,era) {
 
   p.joint('body','root',0,hip,back);
   clothes(p,era,skin,pants);
-  if(era && era<7) figCoat(p,shirts[era],{sit:true,seed:era,open:era>=3,hem:-10.6,w:23.4,d:18.4});
+  if(era && era<7) figCoat(p,shirts[era],{sit:true,lap:sit,seed:era,open:era>=3,hem:-10.6,w:23.4,d:18.4});
   p.joint('head','body',0,56,lean?3:6);
   head(p,era,skin,hairs[v]);
 

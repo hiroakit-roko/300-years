@@ -83,12 +83,12 @@ export function figHand(p, skin, s = 1, k = 1) {
 const BODY = [[-34, 36, 34], [-13, 27, 21], [9, 20, 16], [15, 19, 15], [39, 24, 18], [48, 26, 15], [54, 12, 10]];
 const bz = (x, y, S = BODY) => { let i = 0; while (i < S.length - 2 && S[i + 1][0] < y) i++; const a = S[i], b = S[i + 1], t = (y - a[0]) / (b[0] - a[0]), w = lerp(a[1], b[1], t), d = lerp(a[2], b[2], t); return d * sqrt(max(0.04, 1 - (x / w) ** 2)) * 0.97; };
 /** 上着：前立て・ボタン・えり・ポケット・すそのひだと縫い目・ベルトの金具 */
-export function figCoat(p, c, { hem = -13, w = 27, d = 26, z = 0, sit = false, trim = 0x432e28, open = true, seed = 0 } = {}) {
+export function figCoat(p, c, { hem = -13, w = 27, d = 26, z = 0, sit = false, lap = sit, trim = 0x432e28, open = true, seed = 0 } = {}) {
   if (!HI) return; const h0 = p.hard; p.hard = true; const dk = shade(c, 0.74), lt = shade(c, 1.16), S = [[hem, w, d], ...BODY.slice(2)], f = (x, y, o = 0.6) => [x, y, bz(x, y, S) + o + z * max(0, (9 - y) / (9 - hem))];
   /* すそのひだ */
   if (!sit) for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU, q = (y, k) => { const t = (y - hem) / (9 - hem), W = lerp(w, 20, t), D = lerp(d, 16, t); return [sin(a) * W * k, y, z * (1 - t) + cos(a) * D * k]; }; rope(p, shade(c, i % 2 ? 0.9 : 1.06), [q(7, 0.97), q(lerp(7, hem, 0.5), 0.985), q(hem + 0.4, 1.0)], (t) => 0.5 + 1.5 * t, 5); }
   { const n = 28, r = Array.from({ length: n + 1 }, (_, i) => { const a = i / n * TAU; return [sin(a) * w * 1.0, hem + 1.2, z + cos(a) * d * 1.0]; }); rope(p, dk, r, 0.95, 5); }
-  if (sit) for (const s of sides) { blob(p, shade(c, 0.95), s * 10.5, -1, 7, 11.5, 9.5, 15, 14, 8); for (let i = 0; i < 3; i++) rope(p, dk, [[s * (4 + i * 5), 7.4, 11], [s * (6 + i * 5), 5.5, 17], [s * (7 + i * 4.4), 0, 21.4]], (t) => 0.7 * sin(PI * t) + 0.1, 4); }
+  if (lap) for (const s of sides) { blob(p, shade(c, 0.95), s * 10.5, -1, 7, 11.5, 9.5, 15, 14, 8); for (let i = 0; i < 3; i++) rope(p, dk, [[s * (4 + i * 5), 7.4, 11], [s * (6 + i * 5), 5.5, 17], [s * (7 + i * 4.4), 0, 21.4]], (t) => 0.7 * sin(PI * t) + 0.1, 4); }
   /* ベルトの金具と通し */
   rope(p, 0xf4b842, [f(-5, 9, 0.9), f(5, 9, 0.9), f(5, 15.4, 1.3), f(-5, 15.4, 1.3), f(-5, 9, 0.9)], 0.9, 5); for (const s of sides) for (const x of [9.5, 15.5]) rope(p, shade(trim, 1.5), [f(s * x, 8.4, 0.5), f(s * x, 12, 1.1), f(s * x, 15.8, 0.8)], 0.9, 4);
   /* 前立てとボタン */
@@ -101,6 +101,17 @@ export function figCoat(p, c, { hem = -13, w = 27, d = 26, z = 0, sit = false, t
   for (const s of sides) for (let i = 0; i < 3; i++) { const y = 41 - i * 6.5; rope(p, i % 2 ? dk : lt, [f(s * 20.5, y, -0.2), f(s * 16.5, y - 3.4, 0.2), f(s * (12 - i), y - 5, -0.1)], (t) => 0.75 * sin(PI * t) + 0.12, 4); }
   p.hard = h0;
 }
+/** 胴に沿う帯（たすき・肩ひも・前掛け）。pts=[[x,y]…]、w=幅。胴の丸みに合わせるので、布にめり込まない */
+export function figStrip(p, c, pts, w, off = 2.2, hem = 0xffffff) {
+  const h0 = p.hard; p.hard = true; const n = (pts.length - 1) * 7, P = (t) => { const q = t * (pts.length - 1), i = min(pts.length - 2, Math.floor(q)), k = q - i; return [lerp(pts[i][0], pts[i + 1][0], k), lerp(pts[i][1], pts[i + 1][1], k)]; };
+  const row = (i, o) => { const a = P(max(0, i / n - 0.02)), b = P(min(1, i / n + 0.02)), q = P(i / n), l = Math.hypot(b[0] - a[0], b[1] - a[1]), W = Array.isArray(w) ? lerp(w[0], w[1], i / n) : w; return Array.from({ length: 5 }, (_, j) => { const e = (j / 4 - 0.5) * W, x = q[0] - (b[1] - a[1]) / l * e, y = q[1] + (b[0] - a[0]) / l * e; return [x, y, bz(x, y) + o - (j % 4 ? 0 : 0.5)]; }); };
+  const flip = pts.at(-1)[1] > pts[0][1]; for (let i = 0; i < n; i++) { const A = row(i, off), B = row(i + 1, off); for (let j = 0; j < 4; j++) { const q = [A[j], A[j + 1], B[j + 1], B[j]]; p.face(shade(c, j % 3 ? 1 : 0.88), ...q); p.face(shade(c, 0.7), ...q.slice().reverse()); } } void flip; void hem;
+  for (const j of [0, 4]) rope(p, shade(c, 0.72), Array.from({ length: n + 1 }, (_, i) => row(i, off)[j]), 0.55, 4); p.hard = h0;
+}
+/** 原始の足元：毛皮の巻き靴と革ひも（甲が原点） */
+export function figWrap(p, c, top = 14) { if (!HI) return; const h0 = p.hard; p.hard = true; for (let k = 0; k < 4; k++) rope(p, shade(0xc9a06a, k % 2 ? 0.8 : 1), Array.from({ length: 19 }, (_, i) => { const a = i / 18 * TAU; return [sin(a) * (8.9 - k * 0.1), top - 9 + k * 4.6 + 1.6 * sin(a + k), cos(a) * 9.7 - 1]; }), 0.8, 5); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, x = sin(a), z = cos(a); rope(p, shade(c, i % 3 ? 1.35 : 1.7), [[x * 8.2, top + 6, z * 9 - 1], [x * 10.2, top + 3, z * 10.8 - 1], [x * 10.6, top - 2.6 - (i % 3), z * 11.2 - 1]], (t) => 2.1 * (1 - t) + 0.2, 4); } rope(p, shade(c, 0.6), Array.from({ length: 21 }, (_, i) => { const a = i / 20 * TAU; return [sin(a) * 9.8, -8.6, 3.6 + cos(a) * (cos(a) > 0 ? 15.6 : 12)]; }), 1, 5); for (const s of sides) rope(p, 0xc9a06a, [[s * 8, 1, 2], [0, -1, 13], [-s * 7, -5, 13]], 0.8, 5); p.hard = h0; }
+/** 毛皮の房。輪に沿って n 本たらす */
+export function figFringe(p, c, y, w, d, len, n = 34, z = 0) { if (!HI) return; const h0 = p.hard; p.hard = true; for (let i = 0; i < n; i++) { const a = i / n * TAU, q = 0.6 + 0.4 * abs(sin(i * 12.9)), x = sin(a), v = cos(a); rope(p, shade(c, [0.8, 1.05, 1.25, 0.95][i % 4]), [[x * w * 0.97, y + 2, z + v * d * 0.97], [x * w * 1.05, y - len * q * 0.5, z + v * d * 1.05], [x * w * 1.04, y - len * q, z + v * d * 1.04]], (t) => 2.3 * (1 - t) + 0.25, 4); } p.hard = h0; }
 /** 靴（甲が原点、底 -10） */
 export function figShoe(p, c) { if (!HI) return; const h0 = p.hard; p.hard = true; const n = 18, P = (k, y) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, C0 = cos(a); return [sin(a) * 9.4 * k * (C0 > 0 ? 1 : 0.86), y, 3.6 + C0 * (C0 > 0 ? 16.4 : 13) * k]; }); band(p, 0x17120f, [P(0.96, -10.2), P(1.05, -9), P(1.05, -7.4), P(0.9, -6.6)]); rope(p, shade(c, 1.7), [...P(1.0, -6.9), P(1.0, -6.9)[0]], 0.42, 4); rope(p, shade(c, 0.6), [[-6.6, -4.6, 11], [-3.4, -2.2, 12.6], [0, -1.4, 13], [3.4, -2.2, 12.6], [6.6, -4.6, 11]], 0.6, 5); for (let i = 0; i < 3; i++) for (const s of sides) rope(p, 0xe8d8b8, [[s * 3.4, -1 + i * 2.2, 11.4 - i * 2.4], [0, 0.4 + i * 2.3, 11.4 - i * 2.4], [-s * 3.2, 1.2 + i * 2.2, 9.6 - i * 2.4]], 0.5, 4); p.hard = h0; }
 /** 腕・もも：a から b へ、両端の丸い筒。S は [割合, 半径]、c は割合ごとの色を返す関数か色 */

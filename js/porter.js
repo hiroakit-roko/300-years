@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
-import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, shifted } from './figure.js';
+import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figStrip, figWrap, figFringe, shifted } from './figure.js';
 import { orb, basket as wicker } from './season.js';
 import { boulder as rock, rope, shade, hash } from './relics.js';
 
@@ -137,7 +137,7 @@ const skins=[skin,0x955335,0xc68154,0xf6c59b], hairs=[oak,ink,leather,0xae6b32];
 
 // Hip at 78, knee at 42, ankle at 10. A slight stagger also reads at rest.
 // The boot and the hand are baked into their respective lower limbs in crowds.
-function legs(part,pants,boots,trim,stagger=7) {
+function legs(part,pants,boots,trim,long=false,stagger=7) {
   for(const s of sides) {
     const name=s<0?'left':'right';
     const kneeZ=2-s*stagger;
@@ -146,7 +146,8 @@ function legs(part,pants,boots,trim,stagger=7) {
     const shin=part(name+'Knee',s,-36,kneeZ,name);
     shin.profile([boots,boots,trim],0,0,5,
       [[-42,10,16,4],[-35,9,13,2],[-29,7,8,-2],[3,8,9]]);
-    if(boots!==oak) shifted(shin,0,-32,0,q=>figShoe(q,boots));
+    if(HI && !long) orb(shin,pants,0,1,0,8.5,8,9.2,16,9);
+    if(boots===leather) shifted(shin,0,-32,0,q=>figShoe(q,boots)); else if(boots===oak) shifted(shin,0,-32,0,q=>figWrap(q,boots)); else if(HI) { for(const y of [-37,-27,-13]) rope(shin,y<-30?cyan:steel,Array.from({length:21},(_,i)=>{ const a=i*tau/20, r=y<-30?9.5:y<-20?7.5:7.8; return [r*sin(a),y,(y<-30?13.6:8.1)*cos(a)+(y<-30?2.4:y<-20?-1.6:-.8)]; }),.95,6); }
   }
 }
 
@@ -193,19 +194,22 @@ function headwear(p,id,c,complexion,hair) {
   }
 }
 
-function clothes(p,id,c,shirt) {
+function clothes(p,id,c,shirt,c0=shirt) {
   switch(id) {
     case 'caveman':
+      if(HI) { figFringe(p,shade(c0,1.1),-12,27,26,9,40); figFringe(p,0x7d5634,40,25,18.5,8,34); figFringe(p,honey,49,24,16.5,10,36); rope(p,bone,Array.from({length:13},(_,i)=>{ const x=-12+i*2; return [x,47-9*Math.cos(x/12*1.5),19+x*x*-.03+1.5]; }),.6,5); for(let i=-2;i<=2;i++) p.beam(bone,[i*3.4,40.5+Math.abs(i)*1.6,20.6-i*i*.3],[i*3.8,34.5+Math.abs(i)*1.8,21-i*i*.3],1.5,.2,8); break; }
       p.profile([oak,honey],0,0,7,[[35,26,18],[46,30,20],[54,15,13]],false);
       for(let i=-2;i<=2;i++) p.beam(i%2?honey:oak,[i*8,39,16-Math.abs(i)*2],[i*9,28+i%2*5,17-Math.abs(i)*2],5,0,3,false);
       p.diamond(bone,0,41,19,7,13);
       break;
     case 'villager_ancient':
+      if(HI) { figStrip(p,bone,[[-17,50],[-4,33],[11,18],[14,2],[13,-20]],10,2.6); figStrip(p,gold,[[-17,50],[-4,33],[11,18],[14,2],[13,-20]],2.4,3.3); orb(p,gold,-11,43,20.6,5,5,2.4,16,8); orb(p,0xb4483b,-11,43,22.4,2.4,2.4,1.4,10,6); break; }
       p.face(bone,[-16,48,14],[-5,34,17],[4,39,17],[-7,52,14]);
       p.face(bone,[-5,34,17],[10,16,15],[18,21,14],[4,39,17]);
       p.diamond(gold,-10,46,16,9,10);
       break;
     case 'worker': case 'farmer':
+      if(HI) { for(const s of sides) { figStrip(p,bone,[[s*17,52],[s*13,38],[s*10,26]],4.4,2.7); p.box(steel,s*10,27,19.4,5,5,1.4); } figStrip(p,navy,[[0,31],[0,13]],25,2.2); figStrip(p,shade(navy,1.25),[[0,29],[0,20]],12,3); break; }
       for(const s of sides) p.beam(bone,[s*15,50,11],[s*9,23,14],3.3,3.3,4,false);
       p.patch(navy,0,22,15,24,18);
       p.patch(steel,0,25,15.4,14,2);
@@ -236,7 +240,7 @@ function figure(id,v) {
   const wild=id==='caveman', long=id==='villager_ancient', suit=id==='astronaut';
   const c=dye[v], complexion=skins[v], shirt=wild?fur[v]:suit?white:c;
   const boots=wild?oak:suit?iron:leather;
-  legs(part,wild?complexion:long||suit?shirt:navy,boots,wild?complexion:boots);
+  legs(part,wild?complexion:long||suit?shirt:navy,boots,wild?complexion:boots,long);
   const p=part('body',0,78), head=part('head',0,56,2,'body');
   p.profile([shirt,leather,shirt,shirt,shirt],0,0,6,
     [[long?-38:-13,long?32:27,long?27:26],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
@@ -312,11 +316,11 @@ function basket(p,x,y,z) {
   p.beam(0xa6cb36,[x,y+10,z],[x+8,y+29,z-2],6,0,4,false);
 }
 
-function boulder(p,x,y,z,w,h,d) {
+function boulder(p,x,y,z,w,h,d,chips=4) {
   if(HI) {   // 割れ面のある石ひとつと、すき間の小石
     const o=p; p={ get positions() { return o.positions; }, face:(c,q)=>o.face(c,...q) };
     rock(p,0x8f98a6,x,y+h*.5,z,Math.max(w,d)*.98,h*.62,0xc7ced6,x*.7+z);
-    for(let i=0;i<4;i++) { const a=i*1.6+x; rock(p,[0x7a8392,0xa3acb8][i%2],x+w*.72*sin(a),y+5,z+d*.8*cos(a),7,6,0xb8c0ca,i+x); }
+    for(let i=0;i<chips;i++) { const a=i*1.6+x; rock(p,[0x7a8392,0xa3acb8][i%2],x+w*.72*sin(a),y+5,z+d*.8*cos(a),7,6,0xb8c0ca,i+x); }
     return;
   }
   // Uneven shoulders, a chipped corner and a broad, pale fracture plane.
@@ -332,13 +336,16 @@ function carry(p,kind,era) {
       log(p,[25,60,-59],[25,60,53],11,wood);
       log(p,[45,60,-51],[45,60,60],11,oak);
       log(p,[35,77,-54],[35,77,48],11,0xb56a35);
-      for(const z of [-31,29])
+      if(HI) {   // 三本をぴたりと締める縄。二巻きして、上で結ぶ
+        const C=[[25,60],[45,60],[35,77]], hull=(z,r)=>Array.from({length:49},(_,i)=>{ const a=i*tau/48, q=C.reduce((m,v)=>v[0]*cos(a)+v[1]*sin(a)>m[0]*cos(a)+m[1]*sin(a)+1e-6?v:m); return [q[0]+r*cos(a),q[1]+r*sin(a),z+.8*sin(a*2)]; });
+        for(const z of [-31,29]) { for(const o of [-2.4,.1,2.6]) rope(p,o===.1?0xe3c48a:0xc9a56a,hull(z+o,12),1.35,6); orb(p,0xc9a56a,35,89.5,z,3.4,2.6,3.6,10,7); for(const s of sides) rope(p,0xd8b87c,[[35,90,z],[35+s*5,92,z+s*3],[35+s*9,87,z+s*6]],1.1,5); }
+      } else for(const z of [-31,29])
         p.barrel(bone,35,66,7,[[z-2,23,22],[z+2,23,22]],false);
       return {lean:.12,roll:.085,right:[37,47,30]};
     }
     if(kind==='stone') {
-      boulder(p,0,8,35,34,42,22);
-      return {lean:-.21,left:[-23,9,42],right:[23,9,42]};
+      boulder(p,0,7,39,30,42,22,0);
+      return HI ? {lean:-.21,left:[-19,7,44],right:[19,7,44]} : {lean:-.21,left:[-23,9,42],right:[23,9,42]};
     }
     if(kind==='food') {
       basket(p,29,23,33);
