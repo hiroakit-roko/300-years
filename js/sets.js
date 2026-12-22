@@ -116,6 +116,7 @@ export function labSet(renderer) {
   k.put(scene); { const g = new THREE.SphereGeometry(1, 10, 6), S = new THREE.Vector3(); lk.forEach((L, i) => { const im = new THREE.InstancedMesh(g, glow(LED[i], 1.7), L.length || 1); L.forEach(([m, R, h], n) => im.setMatrixAt(n, m.scale(S.set(R, h, R)))); im.count = L.length; im.frustumCulled = false; scene.add(im); }); }
   const dust = motes(140, [12, 5, 10], '#9fd8ff', 0.035, 0.6); scene.add(dust); let at = 0, spin = 0;
   /** k：炉の強さ 0〜1、al：警報 */
+  o.portal = cl;
   o.update = (t, dt, k = 0.15, al = 0) => {
     spin += dt * (0.3 + k * 9); rot.rotation.z = spin; const f = 0.85 + 0.15 * sin(t * 23) + (k > 0.5 ? (random() - 0.5) * 0.5 * k : 0); core.scale.setScalar((0.55 + k * 1.7) * f); h1.material.opacity = 0.3 + 0.3 * k; cl.intensity = (9 + k * 60) * f; ball.rotation.y = t * 3;
     ring.traverse((m) => { if (m.name === 'lamp' || m.name === 'inner') m.material.color.set(al > 0.5 && m.name === 'lamp' ? '#ff5a3a' : '#5fd4ff').multiplyScalar(0.6 + k * 1.8 * f); }); at -= dt; if (at < 0) { at = 0.05; arcs.forEach((m, i) => { m.visible = random() < k * 1.3 && i < k * 12; if (m.visible) rearc(m, k); }); }
