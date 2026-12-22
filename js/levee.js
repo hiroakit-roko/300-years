@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The sluices face +Z.
 import * as THREE from 'three';
+import { fineLoft, kindAttr } from './refine.js';
 import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 export const LEVEES = {
@@ -48,6 +49,7 @@ class Part {
 
   // Wind each section counterclockwise as seen from the last section.
   loft(color, rings, cap=null, base=null) {
+    if (fineLoft(this,color,rings,cap,base)) return;
     { const R=roundRings(rings,4); if(R) { rings=R; if(typeof color==='function') { const f=color; color=(k,i)=>f(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
@@ -69,6 +71,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    kindAttr(this,g);
     crease(g,48);
     g.computeBoundingBox();
     g.computeBoundingSphere();

@@ -1,6 +1,8 @@
 // Dimensions in thousandths of a tile. The sluices face +Z.
 import * as THREE from 'three';
-import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { fineLoft, kindAttr } from './refine.js';
+import * as R from './relics.js';
+import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 export const CANALS = {
   canal_earth:    {name:'土の水路'},
@@ -43,6 +45,7 @@ class Part {
 
   // Wind each section counterclockwise as seen from the last section.
   loft(color, rings, cap=null, base=null) {
+    if (fineLoft(this,color,rings,cap,base)) return;
     { const R=roundRings(rings,4); if(R) { rings=R; if(typeof color==='function') { const f=color; color=(k,i)=>f(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
@@ -64,6 +67,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    kindAttr(this,g);
     crease(g,48);
     g.computeBoundingBox();
     g.computeBoundingSphere();
@@ -131,7 +135,10 @@ function waterSurface() {
   for (const [x,z,w,i] of [[-216,-226,133,0],[96,-125,178,1],[259,-268,73,0],
     [-58,42,118,0],[-246,204,166,1],[205,137,142,1],[48,288,95,0]]) {
     const start = p.positions.length;
-    for (const [u,v,l,c] of [[0,0,w,0x89edff],[w*.31,31,w*.5,0x52d4fe]]) {
+    if (HI) for (const [u,v,l,c] of [[0,0,w,0xa5f1ff],[w*.31,24,w*.55,0x6fdcff],[-w*.2,-19,w*.4,0x58d0f6]]) {
+      const N = 14, f = (k,s) => { const a = k/N; return [x+u+(a-.5)*l,56,z+v+7*sin(a*PI*2+x)+s*4.4*sin(a*PI)]; };
+      for (let k=0; k<N; k++) p.face(c,[f(k,1),f(k+1,1),f(k+1,-1),f(k,-1)]);
+    } else for (const [u,v,l,c] of [[0,0,w,0x89edff],[w*.31,31,w*.5,0x52d4fe]]) {
       p.face(c,[[0,8],[l,8],[l-20,-8],[16,-8]].map(([a,b]) => [x+u+a-l/2,56,z+v+b]));
     }
     for (let j=start; j<p.positions.length; j+=3) {
@@ -198,18 +205,26 @@ function earth(p,grass) {
     }
   }
 
+  if (HI) {
+    p.kinds = [[0,p.positions.length/3,10]];   // 土の面
+    const L = []; for (let i=0; i<46; i++) { const a = R.hash(i,3), e = i%4, t = (a-.5)*880, d = 452+34*R.hash(i,4), r = 7+13*R.hash(i,5); L.push(e===0 ? [t,70,d,r] : e===1 ? [d,70,t,r] : e===2 ? [t,70,-d,r] : [-d,70,t,r]); }
+    R.pebbles(p,L,2);
+    for (const [x,z,n,s] of [[-455,297,26,1],[-457,200,16,2],[206,456,24,3],[453,-186,22,4],[259,-455,18,5],[455,310,14,6],[-300,455,15,7]]) R.reedBed(grass,x,z,n,s);
+    for (const [x,z,r,b] of [[-330,300,44,1],[-268,344,31,0],[-356,226,28,0],[322,-318,40,1],[352,-240,27,0]]) R.lily(p,x,59,z,r,x,b);
+  }
   // Two boards lashed to split stakes.
   for (const s of signs) {
     const x = -178+s*101, h = 125+s*7;
     p.loft([oak,rope,bark],[12,h-29,h-18,h].map(y => rect(x,y,-394,32,35)),pine);
     p.box(s<0 ? bark : pine,-178,68+19*s,-422,255,36,26);
   }
-  for (const [x,z,r] of [[-450,-128,35],[-460,-74,19],[104,454,30],
+  if (HI) R.pebbles(p,[[-450,78,-128,35],[-460,74,-74,19],[104,78,454,30],[159,74,457,22],[450,80,249,37],[303,76,-458,27]],5);
+  else for (const [x,z,r] of [[-450,-128,35],[-460,-74,19],[104,454,30],
     [159,457,22],[450,249,37],[303,-458,27]]) {
     p.loft(r>28 ? 0x928477 : 0xada28e,
       [ring(x,59,z,r,5),ring(x-4,61+r,z+3,r*.59,5)],0xd1c2a8);
   }
-  for (const [x,z] of [[-455,297],[-457,233],[206,456],[453,-186],[259,-455]]) {
+  if (!HI) for (const [x,z] of [[-455,297],[-457,233],[206,456],[453,-186],[259,-455]]) {
     for (let i=-2; i<=2; i++) {
       const u = x+4*i, v = z+12*sin(4*i);
       const blade = [[u-8,66,v+4],[u+8,66,v-4],[u+8*i,126+19*cos(i+x),v+i*10]];
@@ -218,9 +233,23 @@ function earth(p,grass) {
   }
 }
 
-function stone(p) {
+/** 縁石：一つずつ形の違う石を二段に積む */
+function copings(p,blocks,mortar) {
+  p.loft(mortar,[square(0,494),square(66,494),square(66,441),square(12,441)]);
+  for (let f=0; f<4; f++) { const a = f*PI/2, put = (u,v) => [u*cos(a)+v*sin(a),v*cos(a)-u*sin(a)];
+    for (let row=0; row<3; row++) { const n = row===2 ? 9 : 11, y0 = row===2 ? 50 : row*25+1, y1 = row===2 ? 81 : y0+23; let u = -500; for (let i=0; i<n; i++) { const w = i===n-1 ? 500-u : 1000/n*(.82+.36*R.hash(i,row*7+f)), e = row===2 ? [433,500] : [472,500], k = R.hash(i*3+f,row), v1 = e[1]-(row===2 ? 0 : 3*k), c = R.shade(blocks[Math.floor(k*5)],.9+.18*R.hash(i,f+row)); const sq = (y,g) => [[u+1.5+g,v1-g],[u+w-1.5-g,v1-g],[u+w-1.5-g,e[0]+g],[u+1.5+g,e[0]+g]].map(([s,t]) => { const [x,z] = put(s,t); return [x,y,z]; }); if (row<2 || Math.abs(u+w/2)<500) p.loft(c,[sq(y0,0),sq(y1+3*(k-.5),0)],c); u += w; } }
+    for (let i=0; i<11; i++) { const u = -480+i*88, q = (y,v,d) => { const [x,z] = put(u+d,v); return [x,y,z]; }; p.loft(R.shade(blocks[i%5],.8),[[q(12,441,2),q(12,441,84),q(12,436,84),q(12,436,2)],[q(49,441,2),q(49,441,84),q(49,436,84),q(49,436,2)]],blocks[i%5]); } }
+}
+function mossy(p,grass) {
+  const q = R.via(p); for (let i=0; i<70; i++) { const e = i%4, t = (R.hash(i,1)-.5)*960, d = R.hash(i,2)>.5 ? 498 : 437, x = e===0 ? t : e===1 ? d : e===2 ? t : -d, z = e===0 ? d : e===1 ? t : e===2 ? -d : t; R.orb(q,R.shade([0x5f7f3a,0x7a9648,0x4d6b34][i%3],.9+.2*R.hash(i)),x,78,z,6+9*R.hash(i,4),3.5,5+7*R.hash(i,5),9,5); }
+  for (const [x,z,n,s] of [[-466,330,13,1],[466,-300,12,3],[-300,-468,11,5]]) R.reedBed(grass,x,z,n,s,52);
+  for (const [x,z,r,b] of [[-318,322,40,1],[-262,356,28,0],[330,-250,33,1]]) R.lily(p,x,59,z,r,x,b);
+}
+
+function stone(p,grass) {
   const mortar = 0x6b6155, cap = 0xe5d5b7;
   const blocks = [0xb3a693,0xd8c8ad,0xbdb6aa,0xc5b59e,0xe2d5bc];
+  if (HI) { copings(p,blocks,mortar); mossy(p,grass); } else {
   // Mortar joints run down the inner face of each coping stone.
   const rows = [square(0,500),square(79,500),square(79,435),square(12,435)];
   for (let i=0; i<4; i++) {
@@ -235,6 +264,7 @@ function stone(p) {
         prev = next;
       }
     }
+  }
   }
 
   // The paddle slides between two short piers.
@@ -251,13 +281,15 @@ function stone(p) {
   const plank = y => [[-198,36],[198,36],[198,-36],[-198,-36]]
     .map(([u,v]) => [328+(u+v)*Math.SQRT1_2,y,328+(v-u)*Math.SQRT1_2]);
   p.loft(bark,[plank(79),plank(99)],pine,oak);
-  for (const s of signs) p.face(iron,ring(328+s*124,101,328-s*124,9,5));
+  if (HI) for (const s of signs) for (const d of [-14,14]) R.orb(R.via(p),iron,328+s*150+d*.7,100,328-s*150+d*.7,5,3.4,5,10,6);
+  else for (const s of signs) p.face(iron,ring(328+s*124,101,328-s*124,9,5));
 }
 
 function concrete(p) {
   const cement = 0xb5babb, chalk = 0xe1e3dd, dark = 0x242e39;
   p.loft([0x929ea7,cement,chalk,0x858f98],[square(0,500),square(71,500),
     square(78,491),square(78,435),square(12,435)]);
+  (p.kinds ||= []).push([0,p.positions.length/3,11]);
   for (const s of signs) {
     for (const side of signs) {
       p.face(steel,rect(464*s,79,248*side,55,6));
@@ -265,6 +297,14 @@ function concrete(p) {
     }
   }
 
+  if (HI) {   // 継ぎ目・型枠の穴・はしご・さびた輪・水あか
+    const q = R.via(p); for (let f=0; f<4; f++) { const a = f*PI/2, P = (u,y,v) => [u*cos(a)+v*sin(a),y,v*cos(a)-u*sin(a)];
+      for (const u of [-250,0,250]) { R.rope(q,0x6a737b,[P(u,4,500.4),P(u,71,500.4),P(u,78.6,491),P(u,78.6,435),P(u,14,434.6)],2,5); }
+      for (let i=0; i<8; i++) { const u = -437+i*125; for (const y of [24,52]) R.orb(q,0x5c656d,...P(u,y,499),5,5,3,10,6); }
+      for (const [y,c] of [[50,0x8c9a86],[42,0x76856f]]) R.rope(q,c,Array.from({length:30},(_,i) => P(-434+i*868/29,y+2*sin(i*1.9+f),434.8)),2.6,5); }
+    for (const k of [0,1,2]) R.rope(q,0xc85a2a,[[446,74-k*20,240],[422,76-k*20,240],[422,76-k*20,300],[446,74-k*20,300]],4,7);
+    for (const s of signs) { R.rope(q,0x7d4a30,Array.from({length:21},(_,i) => [s*330+15*sin(i*PI/10),84+1.5*sin(i),462+15*cos(i*PI/10)]),3.2,7); R.orb(q,0x7d4a30,s*330,82,477,6,5,6,10,6); }
+  }
   // Sliding steel plate, runners and a horizontal handwheel.
   p.box(0x375575,-135,62,-416,225,98,32);
   for (const s of signs) {

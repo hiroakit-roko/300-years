@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. Spans repeat along X.
 import * as THREE from 'three';
+import { fineLoft, kindAttr } from './refine.js';
 import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 const builders = { bridge_wood: wood, bridge_stone: stone, bridge_steel: steel };
@@ -32,6 +33,7 @@ class Part {
 
   // Sections wind counterclockwise as seen from the last section.
   loft(color, rings, cap=color, base=color) {
+    if (fineLoft(this,color,rings,cap,base)) return;
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -51,6 +53,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    kindAttr(this,g);
     crease(g,48);
     g.scale(.001,.001,.001);
     g.computeBoundingBox();
@@ -162,15 +165,16 @@ function stone(p) {
 
 function steel(p) {
   const iron = 0x414958, red = 0xc64729, paint = 0xef6635, asphalt = 0x474b53;
+  const tar = q => { const from = p.positions.length/3; p.face(asphalt,q); (p.kinds ||= []).push([from,p.positions.length/3,10]); };
   p.box(iron,0,12,0,1000,36,486,null);
   // Inlay the dashed centre line so it stays flush even at grazing angles.
   for (let i=0; i<5; i++) {
     const x = i*200-400;
     p.face(0xffd36a,rect(x,30,0,118,18));
-    for (const s of signs) p.face(asphalt,rect(x+s*79.5,30,0,41,18));
+    for (const s of signs) tar(rect(x+s*79.5,30,0,41,18));
   }
   for (const s of signs) {
-    p.face(asphalt,rect(0,30,s*126,1000,234));
+    tar(rect(0,30,s*126,1000,234));
     p.box(0x89929a,s*300,-208,0,76,284,398);
     p.box(0xb4bdc1,s*300,-48,0,110,36,560);
     p.box(iron,s*300,-18,0,88,24,540);

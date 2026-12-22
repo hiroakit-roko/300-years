@@ -1,6 +1,8 @@
 // Dimensions in thousandths of a tile. The loading yards face +Z.
 import * as THREE from 'three';
-import { crafted, flameify, roundRings, crease } from './detail.js';
+import { fineLoft, kindAttr } from './refine.js';
+import { thatchRect, hash } from './relics.js';
+import { HI, crafted, flameify, roundRings, crease } from './detail.js';
 
 const builders = {
   storehouse, warehouse, depot, vault, gate,
@@ -55,6 +57,7 @@ class Part {
 
   // Rings wind counterclockwise as seen from the last section.
   loft(color, rings, cap=color, base=color) {
+    if (fineLoft(this,color,rings,cap,base)) return;
     { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof color === 'function') { const f_ = color; color = (k,i) => f_(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base, rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
@@ -86,6 +89,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    kindAttr(this,g);
     crease(g);
     g.scale(.001,.001,.001);
     g.computeBoundingBox();
@@ -140,6 +144,7 @@ function storehouse(p) {
   // Overlapping courses of bundled straw.
   for (let i=0; i<3; i++) {
     const y = 226+47*i, w = 640-102*i, d = 460-144*i;
+    if (HI) { p.loft([0xa9702c,0xb98234],[rect(-52,y,-130,w-34,d-34),rect(-52,y+14,-130,w-34,d-34),rect(-52,y+63,-130,w-134,d-162)],0xb98234,oak); thatchRect(p,-52,-130,y+6,w-16,d-16,y+63,w-128,d-156,i); continue; }
     p.loft([0xb5732c,[0xe3a33a,0xf4bc4e,0xffcf69][i]],[
       rect(-52,y,-130,w,d),rect(-52,y+17,-130,w-6,d-6),
       rect(-52,y+63,-130,w-130,d-158),
@@ -500,5 +505,11 @@ function stone(p) {
 }
 
 function asphalt(p) {
+  const from = p.positions.length/3;
   road(p,0x474b53);
+  if (HI) for (const [x,z,l,a] of [[-330,-210,260,.3],[210,-330,190,1.5],[300,240,250,.9],[-180,320,170,2.4]]) {
+    let u = x, v = z;   // 補修したひび
+    for (let i=0;i<9;i++) { const b = a+1.1*(hash(i,x)-.5), k = l/9, u2 = u+k*sin(b), v2 = v+k*cos(b), w = 2.2+1.4*hash(i,z); p.face(0x35383f,[[u-w*cos(b),17.4,v+w*sin(b)],[u+w*cos(b),17.4,v-w*sin(b)],[u2+w*cos(b),17.4,v2-w*sin(b)],[u2-w*cos(b),17.4,v2+w*sin(b)]].reverse()); u = u2; v = v2; }
+  }
+  (p.kinds ||= []).push([from,p.positions.length/3,10]);
 }

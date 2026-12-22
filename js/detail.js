@@ -18,7 +18,7 @@ vec2 dB(vec2 u, vec2 s, float wob){ u.y += wob; float r = floor(u.y / s.y); u.x 
 vec4 gDetail;   /* rgb=色の倍率, a=高さ */ float gRough;
 void dDetail(vec3 base){
   float t = floor(vDl.w + 0.5); vec3 L = vDl.xyz, O = vDo, n = normalize(vDn), a = abs(n); float px = max(length(dFdx(O)), length(dFdy(O))) + 1e-6;
-  if (uDa < -0.5) t = 0.0;
+  if (uDa < -0.5) { t = abs(L.x) + abs(L.y) + abs(L.z) < 1e-6 && t > 1.5 ? t : 0.0; }   /* 種類だけ指定された面（dl=0,0,0,種類） */
   if (uDa > 0.5) { t = uDa; if (dot(abs(L), vec3(1.0)) < 1e-6) L = O; if (t > 24.5 && t < 25.5) L = O * vec3(900.0, 260.0, 420.0); }
   if (t < 0.5) { L = O; float mx = max(base.r, max(base.g, base.b)), mn = min(base.r, min(base.g, base.b)), sat = (mx - mn) / max(mx, 0.001);
     if (base.g > base.r * 1.05 && base.g > base.b * 1.2) t = 8.0; else if (sat < (uDa < -0.5 ? (base.b > base.r ? 0.52 : 0.4) : 0.22)) t = mx > (uDa < -0.5 ? 0.62 : 0.72) ? 19.0 : 2.0; else if (base.r > base.b * 1.5 && mx < 0.32) t = 1.0; else if (base.r > base.b * 2.2 && base.r > base.g * 2.4) t = 5.0; else if (base.r > base.b * 1.35) t = 6.0; else t = 17.0; if (uDm > 3.5 && uDm < 4.5) { if (t == 6.0 && mx > 0.45 && base.g > base.r * 0.4 && base.b < base.r * 0.3) t = 4.0; } else if (uDm > 0.5 && (t == 2.0 || t == 19.0 || t == 6.0 && uDm < 13.0)) t = uDm; }
@@ -128,7 +128,7 @@ export function roundRings(rings, m = 4) {
 const TAU_ = Math.PI * 2;
 /** なだらかな角だけ陰影をつなげる（index なしの面） */
 export function crease(g, deg = 38) {
-  g.computeVertexNormals(); const P = g.attributes.position, N = g.attributes.normal, M = new Map(), lim = Math.cos(deg * Math.PI / 180), src = N.array.slice(); for (let i = 0; i < P.count; i++) { const k = `${P.getX(i).toFixed(1)},${P.getY(i).toFixed(1)},${P.getZ(i).toFixed(1)}`; (M.get(k) || M.set(k, []).get(k)).push(i); }
+  g.computeVertexNormals(); const P = g.attributes.position, N = g.attributes.normal, M = new Map(), lim = Math.cos(deg * Math.PI / 180), src = N.array.slice(); for (let i = 0; i < P.count; i++) { const k = ((Math.round(P.getX(i) * 10) + 65536) * 131072 + Math.round(P.getY(i) * 10) + 65536) * 131072 + Math.round(P.getZ(i) * 10) + 65536, l = M.get(k); if (l) l.push(i); else M.set(k, [i]); }
   for (const l of M.values()) for (const i of l) { let x = 0, y = 0, z = 0; const a = src[i * 3], b = src[i * 3 + 1], c = src[i * 3 + 2]; for (const j of l) { const u = src[j * 3], v = src[j * 3 + 1], w = src[j * 3 + 2]; if (a * u + b * v + c * w > lim) { x += u; y += v; z += w; } } const L = Math.hypot(x, y, z) || 1; N.setXYZ(i, x / L, y / L, z / L); } return g;
 }
 

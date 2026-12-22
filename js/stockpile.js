@@ -1,6 +1,8 @@
 // Street side +Z, dimensions in thousandths of a tile.
 import * as THREE from 'three';
-import { crafted, flameify, roundRings, crease } from './detail.js';
+import { fineLoft, kindAttr } from './refine.js';
+import { stoneLayer, brickLayer, sack as flourSack, openBasket, fish as hangFish } from './farmbits.js';
+import { HI, crafted, flameify, roundRings, crease } from './detail.js';
 
 const {PI,sin,cos} = Math, sides = [-1,1], cache = new Map();
 const kinds = ['wood','stone','food','goods'], duration = 1.5;
@@ -38,6 +40,7 @@ class Part {
 
   // Omit undersides resting on the deck or another load.
   loft(c,rings,cap,base) {
+    if (fineLoft(this,c,rings,cap,base)) return;
     { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof c === 'function') { const f_ = c; c = (k,i) => f_(k,Math.floor(i/4)); } } }
     if (base!=null) this.face(base,rings[0].slice().reverse());
     for (let k=1;k<rings.length;k++) {
@@ -70,6 +73,7 @@ class Part {
       for (let j=0;j<3;j++) this.colors[3*i+j]*=shade;
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    kindAttr(this,g);
     return g;
   }
 }
@@ -154,7 +158,8 @@ function timber(era) {
 
 function masonry(era) {
   const p = new Part();
-  if (era<2) {
+  if (HI && era<2) stoneLayer(p);
+  else if (era<2) {
     // Uneven fractures and an offset crown. Turn the stones as they go up.
     const waist = [[-55,34,39],[14,45,66],[59,32,16],[40,42,-61],[-48,34,-53]];
     p.loft([0x68778a,0x9fadc1],[waist.map(([x,,z])=>[x*.85,0,z*.85]),waist,
@@ -166,7 +171,8 @@ function masonry(era) {
       p.loft([s<0?steel:0xa1adbc,0xbac8d1],
         [rect(0,0,z,116,133),rect(0,23,z,116,133),rect(0,28,z,106,123)],0xd6dce0);
     }
-  } else if (era<6) {
+  } else if (HI && era<6) brickLayer(p);
+  else if (era<6) {
     // Stagger the joints by reversing alternate courses.
     p.box(0xb14c35,-30,0,0,57,26,266,0xd46842);
     for (const s of sides) p.box(s<0?0xa84030:0xcd5735,30,0,s*67,57,26,131,0xe18458);
@@ -187,6 +193,7 @@ function masonry(era) {
 
 function basket(open) {
   const p = new Part();
+  if (HI) { openBasket(p,open); return p.geometry(); }
   p.loft([0xc28333,oak],[ring(0,0,0,47,43,6),ring(0,41,0,59,53,6),
     ring(0,48,0,59,53,6)],open?leaf:straw);
   if (open) {
@@ -208,6 +215,7 @@ function dryingRack() {
   p.box(cedar,0,185,0,127,11,13,pine);
   for (let i=-1;i<=1;i++) {
     const x = i*34, y = i===0?110:123;
+    if (HI) { hangFish(p,x,126,y-74,3); continue; }
     const fish = [[x,186,2],[x-13,158,3],[x+3,y,3],[x+12,154,3]];
     p.face(i?0xd85a31:0xf49450,fish);
     p.face(straw,fish.reverse());
@@ -243,11 +251,13 @@ function provisions(era) {
   }
   if (era<4) {
     const p = new Part(), jar = pottery(true);
+    if (HI) flourSack(p,leaf); else {
     p.loft([0xd5a342,0xf5c86c],[rect(0,0,0,93,153),rect(0,23,0,119,190),
       rect(0,45,0,94,154)],straw);
     p.face(leaf,rect(0,46,0,25,153));
     p.face(leaf,[[-24,22,96],[0,8,85],[24,22,96],[0,38,85]]);
     p.loft(0xe8b353,[ring(0,19,92,8,9,4),ring(0,38,105,19,17,4)],cream);
+    }
     const sack = p.geometry();
     return [row(sack,0,0,-50),row(jar,0,-31,88),row(sack,45,0,-50),
       row(jar,0,31,117),row(sack,90,0,-50),row(sack,135,0,-50)];

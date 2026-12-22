@@ -1,5 +1,8 @@
 // Dimensions in thousandths of a tile. Entrances and walking figures face +Z.
 import * as THREE from 'three';
+import { crafted, crease, HI, flameify } from './detail.js';
+import { fineLoft, kindAttr } from './refine.js';
+import { crewBody, crewLeg, crewArm, boulder, thatch } from './relics.js';
 
 export const SITES = {
   site_primitive:  {name:'竪穴住居の建設現場'},
@@ -26,7 +29,7 @@ const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
 const ink = 0x252635, navy = 0x233e64, gold = 0xffbc36, orange = 0xff6b19;
 const cream = 0xffedbd, white = 0xf4fbfa, red = 0xd84935, blue = 0x367ba5;
 const teal = 0x0da69d, mint = 0x61fff2, glass = 0x245575, sky = 0x98eaff;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85, side:THREE.DoubleSide});
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85, side:THREE.DoubleSide}));
 const glow = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide, toneMapped:false});
 const translucent = new THREE.MeshBasicMaterial({
   vertexColors:true, side:THREE.DoubleSide, transparent:true, depthWrite:false, toneMapped:false,
@@ -57,6 +60,7 @@ class Part {
   }
 
   loft(color, rings, cap=null, base=null) {
+    if (fineLoft(this,color,rings,cap,base)) return;
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -105,7 +109,8 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    g.computeVertexNormals();
+    kindAttr(this,g);
+    crease(g,44);
     if (this.poses) {
       const targets = this.poses.map(p => p.geometry());
       g.morphAttributes.position = targets.map(t => t.attributes.position);
@@ -189,7 +194,9 @@ export function createBuilder(id) {
 const shirts = [0xb37038,cream,0x288e8a,blue,orange,white];
 const skin = [0xd78456,0x995033,0xffba81,0xd78456,0x995033,iron];
 
+const fists = [oak,0x231a18,0x6b3f22,0x231a18,0x2b1d18,ink];
 function coat(p,era) {
+  if (HI) return crewBody(p,era,shirts[era],era===5 ? white : skin[era],fists[era],era===0 ? 0x8a4f26 : era===5 ? white : navy);
   const long = era<2, hair = era===0 ? oak : ink;
   p.loft(shirts[era],[rect(0,long ? -13 : -2,0,long ? 52 : 45,36),rect(0,43,0,42,31)],shirts[era]);
   p.box(era===5 ? teal : oak,0,5,0,47,6,37);
@@ -222,11 +229,13 @@ function coat(p,era) {
 }
 
 function leg(p,era,x) {
+  if (HI) return crewLeg(p,x,era===0 ? skin[0] : era===5 ? white : navy,era===5 ? silver : 0x3a2418,era===0);
   p.box(era===0 ? skin[0] : era===5 ? white : navy,x,-20,0,17,40,19);
   p.box(era===0 ? skin[0] : ink,x,-41,3,19,12,26);
 }
 
 function sleeve(p,era,x=0) {
+  if (HI) return crewArm(p,x ? x+3 : -3,x ? 37 : 0,era===0 ? skin[0] : shirts[era],era===5 ? 0xc2d1db : skin[era],x ? -1 : 1,era===0);
   p.box(era===0 ? skin[0] : shirts[era],x,-12,0,15,32,20);
   p.box(skin[era],x,-32,1,15,15,16);
 }
@@ -333,6 +342,7 @@ function yard(p,c,edge) {
 }
 
 function rock(p,x,y,z,r,c) {
+  if (HI) return boulder(p,c,x,y+r*.42,z,r*1.12,r*.74);
   p.loft(c,[ring(x,y,z,r,5),ring(x+3,y+r*.95,z,r*.69,5,.8)],c);
 }
 
@@ -424,6 +434,7 @@ function primitive(part) {
     const edge = ring(0,y,-80,r,20), lip = ring(0,y+22,-80,r+2,20);
     const ridge = ring(0,y+119,-80,r-94,20);
     edge.forEach((v,i) => { v[1] += 7*sin(i*4); });
+    if (HI) { roof.loft(0x8a5626,[ring(0,y+6,-80,r-6,20),ring(0,y+113,-80,r-100,20)]); thatch(roof,0,-80,y+4,r,y+124,r-92,j); continue; }
     for (let i=0; i<20; i++) {
       const k=(i+1)%20;
       roof.face(0x9d5c27,[edge[i],edge[k],lip[k],lip[i]]);

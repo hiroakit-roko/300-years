@@ -1,5 +1,6 @@
 // One-tile guard posts. Dimensions in thousandths of a tile, gate facing +Z.
 import * as THREE from 'three';
+import { fineLoft, kindAttr } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
 const eras = {
@@ -62,6 +63,7 @@ class Part {
   }
 
   loft(color, rings, cap=null, base=null) {
+    if (fineLoft(this,color,rings,cap,base)) return;
     { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof color === 'function') { const f_ = color; color = (k,i) => f_(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
@@ -103,6 +105,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    kindAttr(this,g);
     crease(g);
     g.computeBoundingBox();
     g.computeBoundingSphere();

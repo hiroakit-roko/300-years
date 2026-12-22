@@ -1,6 +1,8 @@
 // The pad is behind the flowers (-Z). As in elder.js, 1000 units = one tile.
 import * as THREE from 'three';
 import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI } from './detail.js';
+import { via, rope, orb, blossom, shade, hash } from './relics.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, cache = new Map();
 const ivory = 0xfff5dd, brass = 0xffcf63, iron = 0x435065, teal = 0x168f87;
@@ -84,6 +86,21 @@ function bouquet(colors) {
   for (let k=0;k<heads.length;k++) {
     const [x,y,z,r] = heads[k], dye = colors[k];
     const foot = -x*.23, end = 55+4*(k%3);
+    if (HI) {
+      const q = via(p), at = t => [foot+(x-foot)*t,1.5+(y-3)*t*t,end+(z-end)*t];
+      rope(q,0x3f7f46,Array.from({length:9},(_,i)=>at(i/8)),1.7,7);
+      for (let l=0;l<(single?5:4);l++) {
+        const o = at(.42+.13*l), s = l%2?1:-1, w = 24-2*l;
+        const m = (t,e)=>[o[0]+s*w*t,o[1]+w*(.55*t-.6*t*t)+1,o[2]-w*.7*t+e*5*sin(PI*(.1+.9*t))];
+        for (let i=0;i<7;i++) for (const e of [-1,1]) q.face(shade(e<0?leaf:0x6aa046,.9+.2*hash(l,k)),m(i/7,0),m((i+1)/7,0),m((i+1)/7,e),m(i/7,e));
+      }
+      const from = p.positions.length/3, n = [.12*sin(k*2),.86,.5];
+      orb(q,0x4a8a3c,x,y-2,z,4,4,4,12,7);
+      blossom(q,dye,[x,y,z],n,r*.98,dye===gold?0x9d4920:brass);
+      blossom(q,shade(dye,1.1),[x,y+2.4,z+1],n,r*.62,dye===gold?0x7d3518:brass);
+      p.breeze.push([from,p.positions.length/3,k%2?1.8:.8,.6*cos(k)]);
+      continue;
+    }
     p.face(0x367545,[[foot-3,0,end],[foot+3,0,end],[x+2,y,z],[x-2,y,z]]);
     p.face(leaf,[[foot,0,end],[foot,6,end],[x,y+3,z],[x,y,z]]);
     // Two-tone folded leaves fan out below the petals.

@@ -1,6 +1,8 @@
 // One tile = 1000 model units. The barn doors face the field (+Z).
 import * as THREE from 'three';
-import { crafted, flameify } from './detail.js';
+import { fineLoft, kindAttr } from './refine.js';
+import { cropField, sheafPair, gourd, fruitBasket, strawman, crow, soil } from './farmbits.js';
+import { HI, crafted, flameify } from './detail.js';
 
 const {sin, cos, PI} = Math, sides = [-1,1];
 const oak = 0x623821, cedar = 0xa36135, pine = 0xe2ac69, rope = 0x96502a;
@@ -40,6 +42,7 @@ class Part {
 
   // Open underneath where a piece meets the ground or the next section.
   loft(c,a,b,cap=null) {
+    if (fineLoft(this,c,[a,b],cap)) return;
     for (let i=0; i<a.length; i++) {
       const j = (i+1)%a.length;
       this.face(c,b.length===1 ? [a[i],a[j],b[0]] : [a[i],a[j],b[j],b[i]]);
@@ -56,6 +59,7 @@ class Part {
     const attr = a => new THREE.Float32BufferAttribute(a,3);
     g.setAttribute('position',attr(this.positions));
     g.setAttribute('color',attr(this.colors));
+    kindAttr(this,g);
     if (targets.length) {
       g.morphAttributes.position = targets.map(p => attr(p.positions));
       if (targets[0].colors) {
@@ -116,6 +120,7 @@ function yard(p) {
 }
 
 function scarecrow(p,x,z) {
+  if (HI) return strawman(p,x,z);
   p.box(oak,x,127,z,14,214,14);
   p.box(pine,x,209,z,220,11,11);
   p.loft(lapis,rect(x,145,z,93,55),rect(x,226,z,65,46),0x4984bf);
@@ -134,7 +139,7 @@ function scarecrow(p,x,z) {
 // Morph the actual surfaces into soft white caps. Opaque throughout, so
 // adjacent roofs and furrows never fight for depth during the thaw.
 function surfaces(rows,x,z,winter) {
-  const p = new Part();
+  const p = new Part(); p.plain = true;   // 雪の姿と、面の数をそろえるため
   const top = c => winter ? snow : c, edge = c => winter ? ice : c;
   const pitch = 492/rows;
   for (let i=0; i<rows; i++) {
@@ -160,7 +165,8 @@ function surfaces(rows,x,z,winter) {
   p.box(top(0x923526),-249,winter ? 296 : 284,-300,26,18,259);
   p.loft(edge(0xc1a04e),rect(202,167,-326,136,128),
     rect(202,winter ? 188 : 168,-326,129,121),top(0xe8b359));
-  p.loft(top(straw),ring(x,288,z,33,9),ring(x,winter ? 313 : 300,z,25,9),top(0xffcd67));
+  if (HI) p.loft(winter ? snow : 0xd9a244,ring(x,316,z-4,winter ? 34 : 20,9),ring(x,winter ? 334 : 319,z-4,winter ? 22 : 12,9),winter ? snow : 0xe6b75a);
+  else p.loft(top(straw),ring(x,288,z,33,9),ring(x,winter ? 313 : 300,z,25,9),top(0xffcd67));
   return p;
 }
 
@@ -168,6 +174,7 @@ function surfaces(rows,x,z,winter) {
 // and three leaves which spread apart as the first shoots come up.
 function field(rows,season) {
   const p = new Part(), spring = season===0, ripe = season===2;
+  if (HI) { cropField(p,rows,season); return p; }
   const pitch = 492/rows;
   for (let i=0; i<rows; i++) {
     const cut = ripe && i>=Math.ceil(rows/2);
@@ -219,6 +226,7 @@ function harvest() {
   }
   // Paired sheaves lean into one another above a dark twine binding.
   for (const [x,z] of [[-165,234],[25,306],[242,267]]) {
+    if (HI) { sheafPair(p,x,z); anchor(x,34,z); continue; }
     for (const s of sides) {
       const section = (y,r,dx) => ring(x+dx*s,y,z+s*11,r,5,s*.35);
       const waist = section(111,20,19), tie = section(125,19,17);
@@ -230,6 +238,7 @@ function harvest() {
   }
   // Pumpkins on the headland, with short, bent green stalks.
   for (const [x,z,r,c] of [[-355,322,47,0xe86012],[-291,363,36,0xff9416],[-262,310,29,0xf97911]]) {
+    if (HI) { gourd(p,x,z,r,x); anchor(x,32,z); continue; }
     const belly = ring(x,36+r*.64,z,r,6);
     p.loft(c,ring(x,28,z,r*.55,6),belly);
     p.loft(c,belly,ring(x,36+r*1.38,z,r*.53,6),0xe16413);
@@ -237,6 +246,7 @@ function harvest() {
     anchor(x,32,z);
   }
   for (const [x,z] of [[-44,-238],[4,-341]]) {
+    if (HI) { fruitBasket(p,x,z,x); anchor(x,23,z); continue; }
     const rim = ring(x,78,z,52,6);
     p.loft(0xb86c2b,ring(x,22,z,38,6),rim);
     p.loft(pine,rim,ring(x,89,z,54,6),oak);
@@ -250,6 +260,7 @@ function harvest() {
 
 function bird() {
   const p = new Part();
+  if (HI) { crow(p); return p.geometry(); }
   const body = ring(0,13,0,15,5);
   p.loft(0x363343,body.slice().reverse(),[[0,0,0]]);
   p.loft(0x615059,body,[[0,27,3]]);
@@ -287,6 +298,7 @@ function model(variant) {
   const body = new Part();
   yard(body);
   scarecrow(body,x,z);
+  if (HI) soil(body,rows);
   return {
     body:body.geometry(), surface:surfaces(rows,x,z,false).geometry(surfaces(rows,x,z,true)),
     field:fields.get(rows),

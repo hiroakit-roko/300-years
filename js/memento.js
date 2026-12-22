@@ -1,6 +1,9 @@
 // Thousandths of a tile, ground at 0, portrait facing +Z.
 import * as THREE from 'three';
 import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI } from './detail.js';
+import { fineLoft } from './refine.js';
+import { via, fan, boulder, blossom, rope, orb, shade, carved, teardrop } from './relics.js';
 
 export const MEMENTOS = { slab: { radius:.1 } };
 
@@ -26,6 +29,7 @@ class Part {
   }
 
   loft(color, rings, cap, base) {
+    if (fineLoft(fan(this),color,rings,cap,base)) return;
     { const R=roundRings(rings,4); if(R) { rings=R; if(typeof color==='function') { const f=color; color=(k,i)=>f(k,Math.floor(i/4)); } } }
     for (let k=1; k<rings.length; k++) {
       const a = rings[k-1], b = rings[k];
@@ -67,6 +71,8 @@ function ring(x,y,z,r,n) {
 // Keep the artist's coordinates from hero_sketch. Turn the entire drawing
 // with the stone, resting its lowest back corner (z = 64 - 28*.94) on the ground.
 function tablet(p) {
+  if (HI) carved(fan(p),ink,stone);
+  else {
   const outline = [[-42,48],[-40,83],[-31,89],[33,88],[42,82],[41,43],[25,36],[-31,38]];
   const section = (y,k) => outline.map(([x,z]) => [x*k,y,64+(z-64)*k]);
   p.loft(stone,[section(0,.94),section(13,1),section(18,.9)],stone,stone);
@@ -93,6 +99,7 @@ function tablet(p) {
   p.face(ink,[18,18.3,76],[23,18.3,72],[18,18.3,70]);
   p.face(ink,[23,18.3,72],[28,18.3,74],[28,18.3,68]);
 
+  }
   const v = p.positions;
   for (let i=0; i<v.length; i+=3) {
     const y = v[i+1], z = v[i+2]-64;
@@ -103,6 +110,10 @@ function tablet(p) {
 }
 
 function support(p) {
+  if (HI) {
+    for (const [x,z,r,h,c] of [[0,-15,27,26,0x807675],[-43,9,14,17,0x998a79],[42,11,16,15,0x817a76],[-25,27,15,11,0x716c6a],[25,28,13,10,0x9e8e78],[5,33,8,6,0x8a8078],[-54,24,6,4,0x9a8d7c],[52,29,7,5,0x77706c]]) boulder(fan(p),c,x,h*.42,z,r,h*.62,shade(c,1.18),x);
+    return;
+  }
   // A broad wedge behind the slab and smaller river stones at its foot.
   for (const [x,z,w,d,h,color] of [
     [0,-13,30,18,28,0x807675], [-42,8,13,15,19,0x998a79],
@@ -116,6 +127,17 @@ function support(p) {
 }
 
 function flower(p, x,y,z,r,color,angle) {
+  if (HI) {
+    const q = via(fan(p)), b = angle*3;
+    rope(q,0x428350,[[0,0,0],[x*.3+2*sin(b),y*.4,z*.4],[x*.75,y*.75,z*.8],[x,y-1,z]],.95,7);
+    for (const [k,s] of [[.28,-1],[.45,1],[.62,-1]]) {
+      const a = [x*k,y*k,z*k], w = 14-6*k, m = (t,e) => [a[0]+s*w*t,a[1]+w*(.75*t-.35*t*t),a[2]+3*t+e*2.7*sin(PI*(.12+.88*t))];
+      for (let i=0; i<6; i++) for (const e of sides) { const f = [m(i/6,0),m((i+1)/6,0),m((i+1)/6,e),m(i/6,e)]; q.face(e<0?0x68aa47:0x7fbb4c,...f); q.face(0x4f8a3a,...f.reverse()); }
+    }
+    orb(q,0x4a8a3c,x,y-1.6,z-.6,2.2,2,2.2,10,6);
+    blossom(q,color,[x,y,z],[0,.6,.8],r,0xffb320);
+    return;
+  }
   p.loft(0x428350,[ring(0,.06,0,1.6,3),ring(x,y,z,1.1,3)]);
   for (const s of sides) {
     const k = s<0 ? .34 : .48, u = x*k, v = y*k, w = z*k;
@@ -171,6 +193,7 @@ function shelter(p) {
 }
 
 function flame(p) {
+  if (HI) { teardrop(fan(p),1,6.4,26,[0xfff2a0,0xffd34a,0xffa326,0xff721b]); return; }
   const low = ring(0,7,0,7,5), high = ring(-1,14,0,4.6,5);
   p.loft(0xffae23,[low,high]);
   for (let i=0; i<5; i++) {

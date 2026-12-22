@@ -1,6 +1,8 @@
 // Dimensions in thousandths of a tile. The street side faces +Z.
 import * as THREE from 'three';
-import { crafted, flameify, roundRings, crease } from './detail.js';
+import { fineLoft, kindAttr } from './refine.js';
+import { gear as cog, anvilTrim, rope as cord, via, orb, blossom } from './relics.js';
+import { HI, detail, crafted, flameify, roundRings, crease } from './detail.js';
 
 export const LANDMARKS = {
   landmark_know:  {name:'学びの碑'},
@@ -13,6 +15,7 @@ const cache = new Map();
 const {sin, cos, PI} = Math, signs = [-1,1];
 const bronze = 0x80512e, brass = 0xe3a54a, gilt = 0xffcf60;
 const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
+const metal = detail(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.42, metalness:.55}),{scale:.001,type:9});
 const cloth = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85, side:THREE.DoubleSide});
 const glow = new THREE.MeshStandardMaterial({vertexColors:true, emissive:0xff8808, toneMapped:false});
 
@@ -42,6 +45,7 @@ class Part {
 
   // Wind each section counterclockwise as seen from the last section.
   loft(color, rings, cap=null, base=null) {
+    if (fineLoft(this,color,rings,cap,base)) return;
     { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof color === 'function') { const f_ = color; color = (k,i) => f_(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
@@ -63,6 +67,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    kindAttr(this,g);
     crease(g);
     g.computeBoundingBox();
     g.computeBoundingSphere();
@@ -75,7 +80,9 @@ export function createLandmark(id) {
   if (!cache.has(key)) {
     const body = new Part(), moving = new Part();
     const pivot = builders[key](body,moving);
-    cache.set(key,{body:body.geometry(), moving:moving.geometry(), pivot});
+    const shape = body.geometry();
+    if (HI && body.split) { shape.addGroup(0,body.split,0); shape.addGroup(body.split,1/0,1); }
+    cache.set(key,{body:shape, moving:moving.geometry(), pivot});
   }
   const model = cache.get(key);
   const group = new THREE.Group(), root = new THREE.Group();
@@ -83,11 +90,11 @@ export function createLandmark(id) {
   group.add(root);
   function add(g,material) {
     const mesh = new THREE.Mesh(g,material);
-    mesh.castShadow = mesh.receiveShadow = material===matte;
+    mesh.castShadow = mesh.receiveShadow = material!==cloth && material!==glow;
     root.add(mesh);
     return mesh;
   }
-  add(model.body,matte);
+  add(model.body,model.body.groups.length ? [matte,metal] : matte);
   const {material,position,animate} = model.pivot;
   const moving = add(model.moving,material===glow ? glow.clone() : material);
   moving.position.set(...position); if (material===glow) flameify(moving);
@@ -148,6 +155,7 @@ function know(p,fire) {
   for (let i=0; i<5; i++) fire.face(0xffec70,[rim[i],rim[(i+1)%5],[6,52,0]]);
 
   for (const [x,z,h,c] of [[-66,76,69,0xff6583],[-41,82,58,gilt],[58,78,65,0xff7493]]) {
+    if (HI) { const q = via(p); for (let i=0; i<4; i++) { const a = i*1.7+x, X = x+9*sin(a), Z = z+9*cos(a), H = h-6-i*7; cord(q,0x4f8f3e,[[x,30,z],[(x+X)/2+3,H*.6,(z+Z)/2],[X,H,Z]],1.6,5); blossom(q,c,[X,H,Z],[.35*sin(a),1,.35*cos(a)],9-i,0xffe08a); for (const s of signs) { const L = [x+s*13,40+i*5,z+5*cos(a*2)]; q.face(0x7eb743,[x,31,z],L,[X,H*.62,Z]); q.face(0x5f9a3a,[X,H*.62,Z],L,[x,31,z]); } } continue; }
     for (const s of signs) {
       p.loft(s<0 ? 0x428648 : 0x7eb743,[ring(x,30,z,8,4),ring(x+s*10,h-9,z,6,4)]);
     }
@@ -188,6 +196,7 @@ function gold(p,banner) {
   p.loft([brass,gilt],[ring(0,365,-42,13,5),ring(0,386,-42,22,5),
     ring(0,401,-42,6,5)],gilt);
 
+  if (HI) { const q = via(p); for (let i=0; i<24; i++) { const a = i*PI/12; orb(q,gilt,...dial(87.5*sin(a),87.5*cos(a),29),4,4,4,10,6); } cord(q,bronze,Array.from({length:41},(_,i) => dial(72*sin(i*PI/20),72*cos(i*PI/20),29.5)),1.2,5); for (let i=0; i<60; i++) if (i%5) { const a = i*PI/30; cord(q,bronze,[dial(64*sin(a),64*cos(a),29.5),dial(68*sin(a),68*cos(a),29.5)],.8,4); } orb(q,gilt,...dial(0,0,37),7,7,5,14,8); for (const s of signs) cord(q,brass,[[s*58,182,-6],[s*82,214,-10],[s*66,236,-16],[s*50,222,-14],[s*60,208,-12]],4,8); }
   // Striped canvas with a scalloped valance, hinged at the crossbar.
   p.box(brass,0,182,21,198,13,16);
   for (let i=0; i<7; i++) {
@@ -222,11 +231,12 @@ function craft(p,gear) {
   p.loft(dark,[52,56].map(y => rect(0,y,0,178,158)));
   p.box(0x79534a,0,102,0,200,24,176);
 
+  p.split = p.positions.length/3;
   // Flared anvil feet, narrow waist and a tapered horn on the right.
   p.loft([bronze,dark,patina,dark],[[114,130,78],[129,121,74],[163,57,43],
     [188,138,64],[215,138,64]].map(([y,w,d]) => rect(-17,y,42,w,d)),edge);
   const horn = (x,y,r) => ring(0,0,0,r,4).map(([u,,v]) => [x,y+v,42+u]);
-  p.loft(patina,[horn(52,196,24),horn(101,210,4)],edge);
+  if (HI) anvilTrim(p,patina,edge); else p.loft(patina,[horn(52,196,24),horn(101,210,4)],edge);
 
   // The handle and head share a tilted local frame on the anvil face.
   const hammer = (x,y,z) => [-33+x*cos(.39)+y*sin(.39),207+y*cos(.39)-x*sin(.39),45+z];
@@ -237,7 +247,8 @@ function craft(p,gear) {
 
   // One trapezoidal tooth and one sector of the open rim per pitch.
   const point = (a,r,z) => [r*cos(a),r*sin(a),z];
-  for (let i=0; i<8; i++) {
+  if (HI) cog(gear,56,80,101,14,11,bronze,edge,dark);
+  else for (let i=0; i<8; i++) {
     const a = i*PI/4, next = a+PI/4;
     const section = z => [point(a-.21,79,z),point(a-.13,102,z),point(a+.13,102,z),
       point(a+.21,79,z),point(next-.21,79,z),point(next-.21,54,z),point(a-.21,54,z)];
@@ -251,11 +262,11 @@ function craft(p,gear) {
       gear.face(bronze,face.reverse().map(k => back[k]));
     }
   }
-  gear.loft(bronze,[-62,62].map(y => rect(0,y,0,20,16)));
+  if (!HI) { gear.loft(bronze,[-62,62].map(y => rect(0,y,0,20,16)));
   gear.loft(bronze,[-62,62].map(x => [[-9,-7],[9,-7],[9,7],[-9,7]].map(([y,z]) => [x,y,z])));
-  gear.face(edge,ring(0,0,0,17,6).map(([u,,v]) => [v,u,9]));
+  gear.face(edge,ring(0,0,0,17,6).map(([u,,v]) => [v,u,9])); }
   return {
-    material:matte, position:[0,204,-47],
+    material:HI ? metal : matte, position:[0,204,-47],
     animate(wheel,t) { wheel.rotation.set(-.5,0,.19*t); },
   };
 }

@@ -1,5 +1,8 @@
 // Dimensions in thousandths of a tile. The open side faces +Z.
 import * as THREE from 'three';
+import { crafted, crease, HI, flameify } from './detail.js';
+import { fineLoft, kindAttr } from './refine.js';
+import * as R from './relics.js';
 
 export const CACHES = {
   cache_food:  {name:'保存食の籠'},
@@ -20,7 +23,8 @@ const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
 const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
 const clay = 0xc57041, ochre = 0xe79b56, cream = 0xffefba, jade = 0x38b8aa;
 const brass = 0xc47c1e, gold = 0xffb71c, honey = 0xffdf52;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85});
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}),.001,14);
+const grape = new Set([0x7140c7,0xb046a8,0x5353cd,0x8738bc]);
 const glow = new THREE.MeshBasicMaterial({
   vertexColors:true, transparent:true, depthWrite:false, toneMapped:false,
   blending:THREE.AdditiveBlending, side:THREE.DoubleSide, forceSinglePass:true,
@@ -57,6 +61,7 @@ class Part {
 
   // Wind each section counterclockwise as seen from the last section.
   loft(color, rings, cap=null, base=null) {
+    if (fineLoft(this,color,rings,cap,base)) return;
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -77,7 +82,8 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    g.computeVertexNormals();
+    kindAttr(this,g);
+    crease(g,44);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -128,6 +134,14 @@ export function createCache(id) {
 
 // Two pyramids sharing an irregular equator.
 function lump(p,c,x,y,z,r,h,cap=c) {
+  if (HI) {
+    if (grape.has(c)) return R.grapes(p,c,x,y,z,r);
+    if (c===gold) return R.coins(p,x,y-h*.3,z,r,h);
+    if (c===jade) return R.gem(p,c,x,y+6,z+6,r*1.2);
+    const n = c===clay ? 1 : 3;   // ひとつの塊を、大小の割れ石に分ける
+    for (let i=0; i<n; i++) { const a = i*2.3+x, k = i ? .5 : .78; R.boulder(p,c,x+(i ? r*.62*sin(a) : 0),y-(i ? h*.35 : 0),z+(i ? r*.62*cos(a) : 0),r*k,h*k*1.05,cap); }
+    return;
+  }
   const edge = ring(x,y,z,r,4,x*.01);
   const top = [x+r*.19,y+h,z-r*.21], base = [x,y-h,z];
   for (let i=0; i<4; i++) {
@@ -141,7 +155,7 @@ function food(p,light) {
   // Uneven skirt of the hide under the provisions.
   const edge = [[-207,189],[-64,168],[23,213],[86,178],[198,184],[170,79],
     [214,-9],[181,-91],[202,-195],[72,-162],[-50,-192],[-207,-181],[-181,-43],[-218,38]];
-  edge.forEach(([x,z],i) => {
+  if (HI) R.pelt(p,edge); else edge.forEach(([x,z],i) => {
     const [u,v] = edge[(i+1)%edge.length];
     p.face(i%3 ? 0xd6a365 : 0xe6b97b,[[0,9,0],[x,1,z],[u,1,v]]);
   });
@@ -152,6 +166,7 @@ function food(p,light) {
   // Split tails, silvery bellies and tapered heads on the drying rail.
   for (let i=0; i<3; i++) {
     const x = -125+i*73, y = 151+9*sin(i*4);
+    if (HI) { R.fish(p,x,196,y-60,-84); continue; }
     p.loft(rope,[rect(x,197,-86,9,8),rect(x,260,-93,9,8)],rope);
     const tail = [x,194,-83], chin = [x+5,y-60,-82];
     const left = [x-23,220,-88], right = [x+23,220,-88];
@@ -170,6 +185,7 @@ function food(p,light) {
   p.loft([clay,jade,ochre,clay,rope],jar.map(([y,r]) => ring(148,y,-54,r,7)),oak);
 
   function basket(x,z,r,h,fill) {
+    if (HI) return R.weave(p,x,z,r,h,fill);
     p.loft([timber,pine,0xbf7834,rope],[
       ring(x,6,z,r*.67,7),ring(x,h*.48,z,r*.87,7),ring(x,h*.63,z,r*.92,7),
       ring(x,h-14,z,r,7),ring(x,h,z,r,7),
@@ -191,6 +207,7 @@ function food(p,light) {
   basket(70,100,81,79,bark);
   for (const [x,z,dx] of [[27,96,-23],[75,65,3],[112,107,28],[66,135,-6]]) {
     const u = x+dx, y = 138+dx*.5;
+    if (HI) { R.carrot(p,x,z,dx,75,y); continue; }
     p.loft(0xff831d,[ring(x,75,z,13,5),ring(u,y,z-10,28,5)],0xffbc37);
     for (const s of signs) {
       const tip = [u+s*26+dx,y+48,z-26];
@@ -392,7 +409,8 @@ function treasure(p,light) {
   p.loft([brass,0xea9413],[rect(0,112,-33,293,164),rect(0,155,-34,277,157),
     rect(-17,196,-59,173,67)],gold);
   const crown = [[-72,180,-11],[-38,179,4],[0,178,8],[38,179,4],[72,180,-11]];
-  for (let i=0; i<4; i++) {
+  if (HI) R.crown(p,0,186,-22,62);
+  else for (let i=0; i<4; i++) {
     const a = crown[i], b = crown[i+1];
     const high = ([x,y,z]) => [x*1.16,y+98-Math.abs(x%72)*.76,z-19];
     const notch = [(a[0]+b[0])*.54,211,(a[2]+b[2])*.5-5];
@@ -400,7 +418,7 @@ function treasure(p,light) {
     p.face(honey,[a,notch,high(a)]);
     p.face(gold,[b,high(b),notch]);
   }
-  lump(p,jade,0,213,8,20,26,cream);
+  if (!HI) lump(p,jade,0,213,8,20,26,cream); else for (const [x,y,z,c,r] of [[-58,206,22,jade,17],[70,196,26,0xd23a4a,15],[-104,197,8,0x3b6fd8,14],[104,196,-18,0xe8f4ff,13]]) R.gem(p,c,x,y,z,r);
   light.face(cream,[[2,261,-5],[18,211,2],[36,237,-7]]);
   for (const [x,y,z,r] of [[-99,164,-60,54],[93,169,-58,56],[-65,163,21,47],
     [114,146,11,41],[49,140,32,29],[95,33,109,45],[153,21,129,34],[-105,23,124,36]]) {
@@ -414,6 +432,7 @@ function treasure(p,light) {
     p.loft(0xc28c50,[base,rect(x*.91,h,z*.78,w*.28,d*.37)],pine);
   }
   for (const [x,z,n] of [[-37,138,3],[21,172,1],[63,153,2],[133,186,1],[-156,142,1]]) {
+    if (HI) { for (let k=0; k<n*2; k++) R.coin(p,x+3*sin(k*3+x),4+k*5.6,z+3*cos(k*4+x),25,.05*sin(k+x),k*2+x,k+x); continue; }
     p.loft(brass,[ring(x,0,z,26,7),ring(x,11*n,z,26,7)],honey);
     p.face(gold,ring(x,11*n+1,z,16,6));
   }
@@ -472,7 +491,8 @@ function knowledge(p,light) {
   const jar = [[0,51],[80,87],[111,79],[155,64],[155,49],[90,55]];
   const rings = jar.map(([y,r],i) => ring(120,y,11,r,8).map(([x,h,z],j) =>
     [x,h+(i===3 || i===4 ? [-31,5,-15,11,-27,18,-9,-42][j] : 0),z]));
-  p.loft([clay,ochre,clay,rope,bark],rings,oak);
+  if (HI) { R.brokenJar(p,120,11,jar,[clay,ochre,clay,rope,bark]); p.face(oak,ring(120,92,11,56,18)); }
+  else p.loft([clay,ochre,clay,rope,bark],rings,oak);
   for (const [x,z,dx,h] of [[96,4,-31,236],[139,-2,29,276],[120,34,9,202]]) {
     const end = (y,r) => ring(x+dx*(y-92)/(h-92),y,z-(y-92)*.14,r,6);
     p.loft([pine,bark,rope,cream],[end(91,22),end(h-47,25),end(h-32,25),end(h,26),end(h,12)],oak);

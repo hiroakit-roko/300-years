@@ -1,5 +1,7 @@
 // Rain gear for life2.js. Work in the rig's thousandths of a tile, +Z forward.
 import * as THREE from 'three';
+import { HI, crease, detail } from './detail.js';
+import { fineLeaf, fineHat, fineCape, fineUmbrella, fineDrop } from './rainfine.js';
 
 const { sin, cos, PI } = Math;
 const people = new Set([
@@ -36,7 +38,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
-    g.computeVertexNormals();
+    if (HI) crease(g, 50); else g.computeVertexNormals();
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -80,6 +82,10 @@ function leafGear(v, wide) {
   // Broad, folded blade with a cleft at the stalk and a long drip tip.
   const edge = [[-13,-8,0], [-36,-12,23], [-26,-17,44], [0,-14,56],
     [25,-18,60], [48,-13,49], [68,-19,29], [90,-27,0]];
+  if (HI) {
+    fineLeaf(p, greens, wide);
+    return { main: p.finish(), drips: [edge.at(-1), edge[4], [-26,-17,-44]] };
+  }
   const crown = [0,0,0], ridge = [42,3,0], tip = edge.at(-1);
   for (const s of [-1,1]) {
     const side = edge.map(([x,y,z]) => [x,y,z*s]);
@@ -101,14 +107,15 @@ function leafGear(v, wide) {
 function strawGear(v, pack) {
   const hat = new Part(), cape = new Part();
   const straw = [[0xf1c36b, 0xd9a54c], [0xeab159, 0xc58c40], [0xffda87, 0xe6b85f]][v];
-  for (let i = 0; i < 16; i++) {
+  if (HI) fineHat(hat, straw);
+  for (let i = 0; !HI && i < 16; i++) {
     const a = i*PI/8, b = (i+1)*PI/8;
     hat.face(0xaa6930, [0,35,0], polar(a,9,28), polar(b,9,28));
     hat.face(straw[i%2], polar(a,9,28), polar(a,50,2), polar(b,50,2), polar(b,9,28));
     hat.face(0x98562b, polar(a,50,2), polar(a,53,-1), polar(b,53,-1), polar(b,50,2));
   }
   // Woven headband under the cone, just above the brow.
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; !HI && i < 5; i++) {
     const a = i*2*PI/5, b = (i+1)*2*PI/5;
     hat.face(0xb27a39, polar(a,15,5), polar(b,15,5), polar(b,14,25), polar(a,14,25));
   }
@@ -122,7 +129,8 @@ function strawGear(v, pack) {
     }
     return [[11*x, 2, 11*z], [39*x,-7,23*z-3], hem];
   };
-  for (let i = 0; i < 10; i++) {
+  if (HI) fineCape(cape, bundle, straw);
+  for (let i = 0; !HI && i < 10; i++) {
     const [a,b,c] = bundle(i), [d,e,f] = bundle(i+1);
     cape.face(straw[i%2], a,b,e,d);
     cape.face(i%2 ? 0xb07936 : 0xcf9343, b,c,f,e);
@@ -138,6 +146,11 @@ function umbrella(v, clear, wide) {
   ][v];
   const trim = clear ? [0x68d8e1,0xf6a7b9,0xf8ce69][v] : seam;
   const top = [0,0,0], drips = [];
+  if (HI) {
+    fineUmbrella(frame, skin, [dark, light, seam], trim, clear, wide);
+    for (const i of [1, 5]) drips.push(polar(i*PI/4, clear ? 61 : 66, clear ? -58 : -33));
+    return { main: frame.finish(), dome: clear ? skin.finish() : null, drips };
+  }
   const trimEdge = (a,b) => frame.face(trim, a, [a[0],a[1]-3,a[2]], [b[0],b[1]-3,b[2]], b);
   for (let i = 0; i < 8; i++) {
     const a = i*PI/4, b = (i+1)*PI/4;
@@ -174,7 +187,8 @@ function umbrella(v, clear, wide) {
 }
 
 const drop = new Part();
-for (let i = 0; i < 3; i++) {
+if (HI) fineDrop(drop);
+else for (let i = 0; i < 3; i++) {
   const a = polar(i*2*PI/3,2.4,0), b = polar((i+1)*2*PI/3,2.4,0);
   drop.face(i ? 0x99dafa : 0xe1fbff, [0,5,0], a,b);
   drop.face(0x75bbeb, [0,-2.5,0], b,a);
