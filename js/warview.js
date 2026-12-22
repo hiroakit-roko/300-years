@@ -1,4 +1,5 @@
 // 侵攻と防衛の表示：主人公・兵・敵・弾・体力バー・選択の輪（モデルは war.js）
+import { bounce } from './leap.js';
 import * as THREE from 'three';
 import { createWar as createWar1 } from './war.js';
 import { WAR2, createWar2 } from './war2.js';
@@ -264,7 +265,7 @@ export class WarView {
         if (act === 'attack') { const a = this.#blow(e, o, o.cd, WILD[o.type].cd), f = a.p < 0 ? -0.09 * Math.min(1, (1 + a.p) * 2) * (a.p < -0.18 ? 1 : -a.p / 0.18) + (a.p > -0.18 ? 0.2 * (1 + a.p / 0.18) : 0) : 0.2 * (1 - a.p) ** 2; obj.position.x += Math.sin(e.rot) * f * e.sc * 0.6; obj.position.z += Math.cos(e.rot) * f * e.sc * 0.6; obj.rotation.x += f * 0.9; }   /* 突き上げ */
       } else obj.userData.animate?.(this.t + (o.uid % 7) * 0.13, act, act === 'attack' ? this.#blow(e, o, o.cd, (foe ? FOES : UNITS)[o.type].cd) : undefined);
       // 撃退の直後、兵は跳ねて喜ぶ
-      if (this.t < (this.cheerUntil || 0) && !o.down && !foe) obj.position.y = Math.abs(Math.sin(this.t * 9 + o.uid)) * 0.14;
+      if (this.t < (this.cheerUntil || 0) && !o.down && !foe) obj.position.y = bounce(this.t, 0.24, o.uid) * 0.6;
       e.boss = !!o.boss; const inView = !foe || fogVis(s, o.x, o.y);   /* 視界の外の敵は見えない */
       if (inView && act === 'walk' && !FOES[o.type]?.fly && dt > 0) { e.dustIn = (e.dustIn ?? Math.random() * 0.3) - dt; if (e.dustIn <= 0) { e.dustIn = 0.16; this.#puff(x - Math.sin(e.rot) * 0.1, z - Math.cos(e.rot) * 0.1, BIG[o.type] ? 1.7 : 1); } }
       obj.visible = inView; if (!inView) e.base.visible = false;

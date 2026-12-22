@@ -21,6 +21,7 @@ import * as Pr from './props.js';
 import { Shape, createPerson, photoHands } from './cast.js';
 import { ready } from './human.js';
 import { createHuman, tribe, FOLK } from './wardrobe.js';
+import { leap, poseLeap } from './leap.js';
 const createWar = (id) => createWar3(id) || createWar1(id);
 
 const { sin, cos, PI, abs, min, max, hypot, floor, random } = Math, TAU = PI * 2;
@@ -341,7 +342,7 @@ function awe(a, t, dt, i) {
     if (m < 3 && k <= 0) return;
     if (m === 0) { const c = 0.045 + 0.05 * abs(sin(t * 5 + i)); for (const [n, q] of [['L', 1], ['R', -1]]) { blend(a, n, k, () => u.reach(n, at(q * c, 1.22, 0.3), V(q * 0.7, -1, -0.1), { f: wd(-q * 0.25, 0.8, 0.7), p: wd(-q, 0, 0.1) })); u.grip(n, 'flat', k); } }
     else if (m === 1) { blend(a, 'R', k, () => u.reach('R', at(-0.3, 1.5, 0.46), V(-0.6, -1, 0), { f: wd(0.05, 0.45, 1), p: wd(0.2, -1, 0.2) })); u.grip('R', 'point', k); }
-    else if (m === 2) { const b = 0.05 * abs(sin(t * 4 + i)) * k; R.root.position.y += b; for (const [n, q] of [['L', 1], ['R', -1]]) { blend(a, n, k, () => u.reach(n, at(q * 0.34, 1.82 + b, 0.12), V(q, -0.6, 0.1), { f: wd(q * 0.2, 1, 0.05), p: wd(-q * 0.3, 0, 1) })); u.grip(n, 'open', k); } }
+    else if (m === 2) { const L = leap(t, { h: 0.16, seed: i + 1, start: 1.3 + i * 0.25, rest: 1.6 }); poseLeap(R, L, h); for (const n of ['L', 'R']) u.grip(n, 'open', max(0, min(1, -L.arm / 1.6))); }
     else { u.reach('R', at(0.0, 1.2, 0.17), V(-1, -0.7, 0.1), { f: wd(1, 0.25, 0.1), p: wd(0.1, 0, -1) }); u.grip('R', 'flat'); } });
 }
 export function ashSet(renderer, era) {

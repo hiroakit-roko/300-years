@@ -1,4 +1,5 @@
 // 街のにぎわい：住民・動物・乗り物・船・鳥や飛行機を動かす（モデルは life.js）
+import { bounce } from './leap.js';
 import * as THREE from 'three';
 import { ACTORS, createActor } from './life.js';
 import { createScene } from './scenes.js';
@@ -419,7 +420,7 @@ export class Ambient {
         }
       }
       if (a.slot === 'water') y = WATER_Y + Math.sin(this.t * 1.4 + a.x * 2) * 0.012;
-      if (a.cheer > this.t && !a.dead) y += Math.abs(Math.sin(this.t * 9 + a.x * 5)) * 0.07;   /* 建ち上がりを喜んで跳ねる */
+      if (a.cheer > this.t && !a.dead) y += bounce(this.t, 0.2, Math.floor(a.cheer * 7)) * 0.42;   /* 建ち上がりを喜んで跳ねる */
       // 道の右側を歩く
       const off = a.off || 0;
       o.position.set(a.x + ox + Math.cos(a.rot) * off, y, a.z + oz - Math.sin(a.rot) * off);

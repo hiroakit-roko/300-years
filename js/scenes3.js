@@ -9,6 +9,7 @@ import { figFace, figSmile, figHead, figHair, figBeard, figHand, figCoat, figSho
 import { bun, awning, fanRibs, wildflowers, cowlick, pumpTrim } from './kit.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 import { muffler, stream, drape } from './garb.js';
+import { leap } from './leap.js';
 import { shade, rope } from './fine.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
@@ -412,19 +413,23 @@ function winter(r,name,x,z,yaw,i,child=true) {
   return a;
 }
 
-// Flex on landing and before takeoff. Pull the heels back in flight.
-function hop(a,u,height,duration=.5) {
-  const f=Math.min(1,u/duration), air=4*f*(1-f);
-  const dip=Math.max(0,sin(PI*(u-duration)/(1-duration)));
-  a.base.position.y=height*air;
-  a.body.position.y=67-16*dip-5*air;
-  a.body.rotation.x=.34*dip-.09*air;
+// Real-time jump: countermovement, push-off, ballistic flight, absorbed landing.
+// 83 scene units make a metre at this figure's height; arms arc about the shoulders.
+function hop(a,t,seed,h=.19) {
+  const J=leap(t,{h,d:.15,seed,rest:.45}), y=83*J.y, dip=Math.max(0,-J.y)/.15;
+  const heel=Math.max(0,Math.min(J.y,.06))/.06, off=Math.max(0,y-5);
+  a.body.position.y=69+y;
+  a.body.position.z=-7*dip;
+  a.body.rotation.x=.36*dip-.07*J.air;
   for(let j=0;j<2;j++) {
-    const foot=a.feet[j];
-    foot.position.set(13*(2*j-1),10+air*(7+8*j),6-12*j-12*air);
-    foot.rotation.x=.51*air;
+    a.feet[j].position.set(13*(2*j-1),10+5*heel+off+J.air*(4+4*j),(1-2*j)*2-6*J.air);
+    a.feet[j].rotation.x=.42*heel;
   }
-  return air;
+  return J;
+}
+function swingArm(a,j,J) {
+  const s=2*j-1, hand=j?a.right:a.left, r=63-14*J.bend, up=Math.max(0,Math.min(1,-J.arm/2.6));
+  hand.position.set(s*(28+9*up+4*J.bend),46-r*cos(J.arm)*(1-.06*up),-r*sin(J.arm)+13*J.bend*(1-up));
 }
 
 // Folded two-sided petals and leaves catch the light as they tumble.
@@ -880,10 +885,9 @@ function snowman(r,v) {
   });
   const cheer=winter(r,'hooray',118,36,-1.15,v);
   cheer.act(t=>{
-    const air=hop(cheer,(t*6/tau)%1,34);
-    cheer.head.rotation.set(-.49-.15*air,.19*sin(3*t),.1);
-    cheer.left.position.set(-50-9*air,20+77*air,29-12*air);
-    cheer.right.position.set(50+9*air,20+77*air,29-12*air);
+    const J=hop(cheer,t,v+1);
+    cheer.head.rotation.set(-.3-.12*J.air-cheer.body.rotation.x*.7,.14*sin(1.7*t),.05);
+    swingArm(cheer,0,J); swingArm(cheer,1,J);
   });
   const frame=r.joint(r.origin,'rolling',-128,0,67);
   frame.rotation.y=1.25;
@@ -1183,10 +1187,9 @@ function gawk(r,v) {
   const kid=person(r,'hop',0,83,.05,v+1,{child:true,shirt:[plum,gold,teal][v],free:'LR'});
   scarf(r,kid,red);
   kid.act(t=>{
-    const up=hop(kid,(1.62*t)%1,53.5,.74);
-    kid.head.rotation.set(-.49,.29*sin(5*t),0);
-    kid.left.position.set(-44-19*up,12+77*up,34-15*up);
-    kid.right.position.set(44+19*up,12+77*up,34-15*up);
+    const J=hop(kid,t,v+5,.22);
+    kid.head.rotation.set(-.4-kid.body.rotation.x*.7,.2*sin(1.9*t),0);
+    swingArm(kid,0,J); swingArm(kid,1,J);
   });
 }
 
@@ -1297,11 +1300,11 @@ function cheerKids(r,v) {
       r.motions.push(t=>{ spinner.rotation.z=12*t+sin(4*t); });
     } else r.dress(hand,p=>flag(p,s,v===2?gold:red));
     a.act(t=>{
-      const u=(t*1.22+(s<0?0:.5))%1, up=hop(a,u,38);
+      const J=hop(a,t,v*3+(s<0?0:7),.17);
       a.body.rotation.y=.09*sin(6*t);
-      a.head.rotation.set(-.28-a.body.rotation.x,.38*sin(1.9*t),.13*s);
-      free.position.set(-s*(40+12*up),17+78*up,36-17*up);
-      const angle=.4+.57*sin(tau*u+.5);
+      a.head.rotation.set(-.28-a.body.rotation.x,.3*sin(1.4*t),.08*s);
+      swingArm(a,s<0?1:0,J);
+      const angle=.62+.3*sin(3.1*t+s)-.3*Math.max(0,-J.y)/.15;
       hand.position.set(s*(39+35*cos(angle)),39+43*sin(angle),28);
       hand.rotation.set(-.24+.18*cos(8*t),0,s<0?.18+.31*sin(10*t):.49*sin(10*t+s));
     });
