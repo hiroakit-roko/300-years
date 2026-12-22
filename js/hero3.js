@@ -719,7 +719,7 @@ function researcher(part,id,era) {
   for(const s of sides) {
     const side=s<0?'L':'R', name=s<0?'off':'grip';
     const upper=part('arm'+side,24*s,46,0,'body');
-    if(HI) wearSleeve(upper,coat,[[-33,8.5],[-22,9.2],[-10,9.8],[-1,8.8]],0);
+    if(HI) wearSleeve(upper,coat,era===0||era===2?[[-33,8.5],[-22,9],[-10,8.6,0,-s],[-2,6.6,0,-s*2.4]]:[[-33,8.5],[-22,9.2],[-10,9.8],[-1,8.8]],0);   // 肩掛けのある時代は、布の下に収まる細めの肩
     else upper.profile(coat,0,0,5,[[-36,7],[-10,11],[6,7]],'end');
     const lower=part('wrist'+side,0,0,0,'body');
     if(HI) wearSleeve(lower,coat,[[-27,7.2],[-12,8.4],[1,8.2]]);

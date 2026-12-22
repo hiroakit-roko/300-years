@@ -55,6 +55,24 @@ function tails(c, K, m) {
     const set = back > 0.999 ? [[id.hips, w.hips], [T.L, L], [T.R, R], [id.hips, 0]] : [[id.hips, w.hips], [id['th' + main], (leg - w['kn' + main]) * (1 - back)], [T[main], leg * back], [id['kn' + main], w['kn' + main] * (1 - back)]]; set.forEach(([j, x2], q) => { I.setComponent(v, q, j); W.setComponent(v, q, x2); }); }
   m.bind(new THREE.Skeleton(bones, inv), m.bindMatrix);
 }
+/** 白衣の腰のポケット：裾の布の面を写し取り、少し浮かせて縫い付ける（脚の動きにも布と一緒について行く）。戻り値：口の中央の世界座標と外向きを返す関数 */
+function hipPockets(c, m, col, open, nx = HI ? 110 : 56, ny = HI ? 26 : 12) {
+  const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, I = g.attributes.skinIndex, W = g.attributes.skinWeight, s = c.s, k0 = Cl(col), out = { p: [], c: [], d: [], j: [], w: [], i: [], n: [] }, a = V(), n = V(), mouth = {}; if (P.count !== (nx + 1) * (ny + 1)) return null;
+  const put = (th, u, off, shade) => { const x = (th - open) / (TAU - 2 * open) * nx, y = u * ny, i = min(nx - 1, floor(x)), j = min(ny - 1, floor(y)), fx = x - i, fy = y - j, q = {}; a.set(0, 0, 0); n.set(0, 0, 0); for (const [v, w] of [[j * (nx + 1) + i, (1 - fx) * (1 - fy)], [j * (nx + 1) + i + 1, fx * (1 - fy)], [(j + 1) * (nx + 1) + i, (1 - fx) * fy], [(j + 1) * (nx + 1) + i + 1, fx * fy]]) { a.x += P.getX(v) * w; a.y += P.getY(v) * w; a.z += P.getZ(v) * w; n.x += N.getX(v) * w; n.y += N.getY(v) * w; n.z += N.getZ(v) * w; for (let h = 0; h < 4; h++) { const b = I.getComponent(v, h); q[b] = (q[b] || 0) + W.getComponent(v, h) * w; } }
+    n.normalize(); a.addScaledVector(n, off * s); out.p.push(a.x, a.y, a.z); out.n.push(n.x, n.y, n.z); out.c.push(k0.r * shade, k0.g * shade, k0.b * shade); out.d.push(0, 0, 0, T.cotton); const t = Object.entries(q).sort((x1, y1) => y1[1] - x1[1]).slice(0, 4), S = t.reduce((z, e) => z + e[1], 0); for (let h = 0; h < 4; h++) { out.j.push(+(t[h]?.[0] ?? t[0][0])); out.w.push((t[h]?.[1] || 0) / S); } return out.p.length / 3 - 1; };
+  const sheet = (rows) => { const id = rows.map((r) => r.map((q) => put(...q))); for (let j = 0; j < id.length - 1; j++) for (let i = 0; i < id[0].length - 1; i++) { const A = id[j][i], B = id[j][i + 1], D = id[j + 1][i], E = id[j + 1][i + 1]; out.i.push(A, D, B, B, D, E); } return id; };
+  const X = 16, U0 = 0.27, UH = 0.27, HW = 0.37;
+  for (const [key, mid] of [['L', 0.98], ['R', TAU - 0.98]]) {
+    /* 袋：下の角を丸め、縁を布へ落とす。口の縁は折り返して厚い */
+    const row = (v, off, sh) => Array.from({ length: X + 1 }, (_, i) => { const e = i / X * 2 - 1, r = 1 - 0.13 * sm(0.72, 1, v) ** 2, ed = sm(1, 0.88, abs(e)); return [mid + e * HW * r, U0 + UH * v, off * ed - 0.0016 * (1 - ed), sh * (abs(e) > 0.86 && abs(e) < 0.9 ? 0.86 : 1)]; });
+    sheet([row(0.13, 0.0035, 0.9), row(0.16, 0.004, 1), row(0.3, 0.004, 1), row(0.5, 0.004, 1), row(0.7, 0.004, 1), row(0.86, 0.004, 1), row(0.93, 0.004, 0.86), row(0.96, 0.004, 1), row(0.995, 0.0035, 1), row(1.0, -0.003, 0.92)]);
+    const lip = sheet([row(-0.005, 0.0005, 0.42), row(0.0, 0.0075, 0.95), row(0.03, 0.0095, 1.02), row(0.1, 0.0095, 1.02), row(0.13, 0.0085, 0.95), row(0.135, 0.003, 0.7)]); mouth[key] = [lip[1][X / 2], lip[3][X / 2], lip[1][2], lip[1][X - 2]];
+  }
+  const G = new THREE.BufferGeometry(), At = (k, A, z) => G.setAttribute(k, new THREE.Float32BufferAttribute(A, z)); At('position', out.p, 3); At('color', out.c, 3); At('dl', out.d, 4); G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out.j, 4)); At('skinWeight', out.w, 4); G.setIndex(out.i); G.computeVertexNormals(); { const q = G.attributes.normal; for (let v = 0; v < q.count; v++) { n.set(q.getX(v), q.getY(v), q.getZ(v)).multiplyScalar(0.4).add(a.fromArray(out.n, v * 3).multiplyScalar(0.6)).normalize(); q.setXYZ(v, n.x, n.y, n.z); } }   /* 薄い布の段差なので、陰は下の布になじませる */
+  const M = new THREE.SkinnedMesh(G, m.material); M.receiveShadow = true; M.frustumCulled = false; m.parent.add(M); M.bind(m.skeleton, m.bindMatrix);
+  /* 口の中央 p、下向き d、外向き n（世界座標） */
+  return (side) => { M.updateWorldMatrix(true, false); for (const b of M.skeleton.bones) b.updateWorldMatrix(true, false); M.skeleton.update(); const [p, b, l, r] = mouth[side].map((v) => M.localToWorld(M.getVertexPosition(v, V()))), d = b.sub(p).normalize(), x = r.sub(l).normalize(); return { p, d, x, n: d.clone().cross(x).normalize() }; };
+}
 /** 重ね着の内側の布：奥行きの判定だけ少し奥（2cm）へ寄せる。脚を深く曲げても、白衣の裾を突き抜けて見えない。形と位置は変わらない */
 const behindM = new WeakMap();
 /** 立ち姿の高さ y を、面の頂点が持っている基本姿勢の高さへ直す（腰の骨の位置の差） */
@@ -155,7 +173,7 @@ const OUTFIT = {
     yield;
     const py = nk - 0.15 * s; panel(c, K, [[0.066, 0.132, py, 0.002], [0.066, 0.132, py - 0.012 * s, 0.002], [0.066, 0.132, py - 0.07 * s, 0.002], [0.072, 0.126, py - 0.08 * s, 0.001]], { col: dk, off: 0.026, th: 0.002 }); { const g = new THREE.Group(), z = frontZ(c, py, 0.1 * s) + 0.03 * s; for (const [x, cc] of [[0.09, '#c8a24a'], [0.106, '#27456b']]) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.0038 * s, 0.05 * s, 4, 10), metal(cc)); m.position.set(x * s, py + 0.006 * s, z).sub(J(c, 'chest')); g.add(m); } K.rig.chest.add(g); }
     yield;
-    tails(c, K, tl); c.coat = tl;
+    tails(c, K, tl); c.coat = tl; c.pocket = hipPockets(c, tl, white, 0.2);
   },
   /** 美咲：ニットとジーンズ */
   knit(c, K, o) { const s = c.s, nk = J(c, 'neck').y, col = o.shirt || '#ead9c2', h = J(c, 'thighL').y + 0.02 * s, a1 = J(c, 'handL').y; top(c, K, { ease: 0.008, sleeve: 0.97, hem: h, neck: 0.012, type: T.knit, wide: 0.007, bell: 0.007, fold: 0.0034, color: (p, C, g) => { C.set(col); if (g.arm > 0.5 ? p.y < a1 + 0.05 * s : p.y < h + 0.05 * s || p.y > nk + 0.0 * s) C.multiplyScalar(0.9 + 0.08 * sin((abs(p.z) > abs(p.x) || g.arm > 0.5 ? p.x : p.z) * 900 / s)); } }); pants(c, K, { col: '#4d668c', to: 0.05, ease: 0.006 }); shoes(c, K, { col: '#e8ddcf', sole: '#c9b79c', high: 0.05, ease: 0.006 });
@@ -241,7 +259,7 @@ export function* humanSteps(who, o = {}) {
     touch: (() => { const m = {}; return (x, dy, off = 0.03) => { const k = x.toFixed(3) + dy.toFixed(3), a = c.J.chest.p, z = (m[k] ??= frontZ(c, a.y + dy * c.s, x * c.s)); return rig.chest.localToWorld(V(x * c.s, a.y + dy * c.s, z + off * c.s).sub(a)); }; })(),
     update(t, dt, after) { K.grip('L'); K.grip('R'); P[cur](t, arg); after?.(rig, t); ease(t, dt); out.userData.hold?.();   /* 持ち物を握る手は、体が落ち着いた位置から合わせ直す */ h.update(t, dt); } };
   /* 前の姿勢を忘れる：次の更新では、溶かさずにすぐ新しい姿勢になる（場面の頭で、立ち姿から寝姿へ「降ってくる」のを防ぐ） */
-  out.userData.snap = () => { eT = null; };
+  out.userData.snap = () => { eT = null; }; out.userData.pocket = c.pocket;
   out.userData.update(0, 0); eT = null; return out;
 }
 /** 発明の場面などの、時代ごとの町の人 */

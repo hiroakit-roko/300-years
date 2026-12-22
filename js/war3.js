@@ -1353,14 +1353,19 @@ function drone(part,id) {
   body.profile([ink,paint,trim,paint],0,0,9,
     [[-24,29,41],[-5,52,67],[10,52,65],[23,40,54],[30,21,31]]);
   const eyes=part('lights',0,0,0,'body',light);
-  eyes.barrel(lens,0,1,7,[[58,21,8],[67,14,6]]);
+  // 灯は、黒い縁の中に丸くふくらむガラス。暗いふちから明るい芯へ
+  const L=Fine.shade, glow=[L(lens,.24),L(lens,.5),L(lens,.8),lens,L(lens,1.25),ally?0xf2ffff:0xffd9a0], dome=[[0,1],[.45,.96],[.75,.82],[.92,.6],[.98,.4],[1,.12]];
+  const bezel=P=>{ const h0=body.hard; body.hard=true; Fine.rope(body,steel,[...P,P[0]],1.5,8); body.hard=h0; }, loop=f=>Array.from({length:36},(_,i)=>f(i/36*tau));
+  const glass=(x,y,z,w,h,deep)=>{ eyes.barrel(glow,x,y,28,dome.map(([d,r])=>[z+d*deep,w*r,h*r])); bezel(loop(a=>[x+w*1.03*cos(a),y+h*1.05*sin(a),z+.6])); };
+  if(HI) glass(0,1,60,20,8,7);
+  else eyes.barrel(lens,0,1,7,[[58,21,8],[67,14,6]]);
   if(ally) {
     body.plate(iron,0,-31,23,38,28,44);
     body.barrel([navy,gold,ink],0,-34,7,[[40,11],[87,8],[98,10],[98,5]]);
   } else {
     body.barrel(ink,0,-14,7,[[28,26,16],[56,20,14]]);
-    eyes.barrel(red,0,-14,6,[[53,11],[64,6]]);
-    eyes.profile(red,0,0,6,[[30,15],[34,11]]);
+    if(HI) { glass(0,-14,56,10,10,7); eyes.profile(glow,0,0,28,dome.map(([d,r])=>[30+d*6,13*r,13*r])); bezel(loop(a=>[13.4*cos(a),30.6,13.4*sin(a)])); }
+    else { eyes.barrel(red,0,-14,6,[[53,11],[64,6]]); eyes.profile(red,0,0,6,[[30,15],[34,11]]); }
   }
   for(let i=0;i<4;i++) {
     const s=i%2?1:-1, j=i<2?1:-1, x=s*(ally?88:81), z=j*(ally?84:77);
