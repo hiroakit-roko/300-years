@@ -404,6 +404,12 @@ function totem(p,x,z,y) {
 }
 
 /** 大きな平面のままの岩を細かく割り、位置で決まるゆらぎで押し引きして、崖のような肌にする */
+// 岩の色は、面ごとではなく場所ごとのまだらで決める（大きな面の継ぎ目を見せない）
+const strataC = [0x3d3848,0x695863,0x827581,0x988680].map(c => new THREE.Color(c).toArray());
+function strata([x,y,z]) {
+  const u=Math.min(2.999,Math.max(0,1.5+1.15*sin(x*.023+1.9*sin(z*.019+y*.013))+.75*sin(y*.045+z*.021+x*.011)+.4*sin(x*.11-y*.09+z*.1))), i=Math.floor(u), f=u-i;
+  return strataC[i].map((c,k) => c+(strataC[i+1][k]-c)*f);
+}
 function crag(p,from,cx,cy,cz,amp=20,cave=false) {
   if (!HI) return; const P=p.positions.splice(from*3), C=p.colors.splice(from*3);
   const push = v => { const [x,y,z]=v, n=sin(x*.021+1.7*sin(z*.017+y*.011))*sin(y*.026+z*.019)+.55*sin(x*.057+y*.043+2*sin(z*.05))+.4*Math.abs(sin(x*.09-z*.075+y*.06)), d=[x-cx,(y-cy)*.6,z-cz], l=Math.hypot(...d)||1, k=amp*(n-.35)*Math.min(1,Math.max(0,(y-18)/50)); const o=[x+d[0]/l*k,Math.max(8,y+d[1]/l*k),z+d[2]/l*k]; if (cave && o[2]>-60) { const m=Math.max(0,1-(o[0]/185)**4)*Math.max(0,Math.min(1,(300-o[1])/40)); o[2]=o[2]*(1-m)-60*m; } return o; };
@@ -411,7 +417,7 @@ function crag(p,from,cx,cy,cz,amp=20,cave=false) {
     const [a,b,c]=[0,3,6].map(o => [P[i+o],P[i+o+1],P[i+o+2]]), e=Math.max(...[[a,b],[b,c],[c,a]].map(([u,v]) => Math.hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2])));
     // 隣の面と点が合うよう、分け方は一定にする
     const N=e>70 ? 12 : 4, at=(u,v) => push(a.map((q,j) => q+(b[j]-q)*u/N+(c[j]-q)*v/N));
-    const tri=(...t) => { const m=t[0].map((_,j) => (t[0][j]+t[1][j]+t[2][j])/3), s=.8+.24*Math.abs(sin(m[1]*.05+1.4*sin(m[0]*.013+m[2]*.017)))+.1*sin(m[0]*.12+m[2]*.09); for (const v of t) { p.positions.push(...v); p.colors.push(C[i]*s,C[i+1]*s,C[i+2]*s); } };
+    const tri=(...t) => { const m=t[0].map((_,j) => (t[0][j]+t[1][j]+t[2][j])/3), s=.8+.24*Math.abs(sin(m[1]*.05+1.4*sin(m[0]*.013+m[2]*.017)))+.1*sin(m[0]*.12+m[2]*.09); const T = cave ? strata(m) : [C[i],C[i+1],C[i+2]]; for (const v of t) { p.positions.push(...v); p.colors.push(T[0]*s,T[1]*s,T[2]*s); } };
     for (let u=0; u<N; u++) for (let v=0; v<N-u; v++) { tri(at(u,v),at(u+1,v),at(u,v+1)); if (u+v<N-1) tri(at(u+1,v),at(u+1,v+1),at(u,v+1)); }
   }
 }
@@ -425,7 +431,7 @@ function den(part,p,g) {
     at0 = p.positions.length/3;
     p.profile((k,i) => stone[(i+k+1)%4],s*278,-30,6,
       [[20,174,226],[163,151,189,-21],[286+39*s,81,119,-63]]);
-    crag(p,at0,s*278,40,-30,26);
+    crag(p,at0,s*278,40,-30,26,true);
     for (let i=0; i<3; i++) {
       const x = s*(385-i*34), z = -198+i*84;
       p.beam(bone,[x,45,z],[x+51*s,238+i*47,z-37],39,0,5);
@@ -456,7 +462,7 @@ function den(part,p,g) {
     p.face(stone[(i+1)%4],a,b,d,c);
     p.face(coal,c,d,[d[0],d[1],d[2]-114],[c[0],c[1],c[2]-114]);
   }
-  crag(p,at0,0,100,60,16);
+  crag(p,at0,0,100,60,30,true);
   for (const s of sides) {
     p.beam(bone,[s*101,249,119],[s*96,154,178],24,0,HI ? 16 : 5);
     if (HI) {   // 吊り上がった、縦の瞳の目
@@ -695,8 +701,13 @@ function outpost(part,p,g) {
   const lens = part('lens',0,0,0,'lamp',true);
   lens.beam(0xfff3ad,[0,0,47],[0,0,52],66,65,8);
   const beam = part('shaft',0,0,0,'lamp',true);
+  if (HI) for (let k=0; k<5; k++) {   // 幾重もの円すいを重ね、縁と先を闇へ溶かす
+    const w=1-k*.17, n=40, m=16, c=[1,.9,.6], q=(i,j) => { const t=j/m, r=w*(58+52*t), a=i/n*tau; return [[r*sin(a),r*cos(a),52+470*t],(1-t)**1.6*.42]; };
+    for (let i=0; i<n; i++) for (let j=0; j<m; j++) for (const [u,v] of [[i,j],[i,j+1],[i+1,j+1],[i,j],[i+1,j+1],[i+1,j]]) { const [v3,l]=q(u,v); beam.positions.push(...v3); beam.colors.push(...c.map(e => e*l)); }
+  } else {
   beam.beam(0xffe692,[0,0,52],[0,0,490],58,99,8);
   beam.beam(0xfff8c9,[0,0,54],[0,0,478],39,60,6);
+  }
 
   for (const [x,z] of [[-284,56],[-159,70],[-234,157]]) {
     p.profile(k => [wine,ink,red,ink,wine][k],x,z,6,

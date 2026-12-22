@@ -347,14 +347,14 @@ class Builder {
   cyl(c, rt, rb, h, x, y, z, seg = 8, o) {
     o = opt(o);
     if (HI && seg > 4 && kindOf(c) === T.bark && h > 0.02 && !o.open) return this.add(barkGeo(rb, rt, h, this.rand).translate(0, h / 2, 0), c, x, y, z, { ...o, ax: 1 });
-    if (HI && seg > 4 && !o.poly) seg = Math.min(40, Math.max(seg, Math.round(10 + Math.max(rt, rb) * 130)));
+    if (HI && seg > 4 && !o.poly) seg = Math.min(44, Math.max(seg, Math.round((Math.max(rt, rb) > 0.012 ? 20 : 12) + Math.max(rt, rb) * 130)));
     const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, !!o.open);
     g.translate(0, h / 2, 0);
     return this.add(g, c, x, y, z, o);
   }
   cone(c, r, h, x, y, z, seg = 8, o) {
     if (HI && (c === C.pine || c === C.pineDark) && seg > 5) return this.add(pineGeo(r * 1.12, h, this.rand), c, x, y, z, o);
-    if (HI && seg > 4 && !opt(o).poly) seg = Math.min(36, Math.max(seg, Math.round(10 + r * 130)));
+    if (HI && seg > 4 && !opt(o).poly) seg = Math.min(40, Math.max(seg, Math.round((r > 0.012 ? 18 : 10) + r * 130)));
     const g = new THREE.ConeGeometry(r, h, seg);
     g.translate(0, h / 2, 0);
     return this.add(g, c, x, y, z, o);
@@ -1562,7 +1562,15 @@ const BUILDERS = {
     for (const [y, r] of [[0.13, 0.112], [0.22, 0.102], [0.31, 0.092]]) b.cyl(C.iron, r, r + 0.004, 0.014, 0, y, 0, 12, { k: 'metal' });
     b.cyl(C.steelDark, 0.045, 0.082, 0.07, 0, 0.39, 0, 12, { k: 'metal' });
     b.cyl(C.iron, 0.03, 0.03, 0.06, 0, 0.46, 0, 8, { k: 'metal' });
-    b.box(0xff8a20, 0.06, 0.04, 0.02, 0, 0.075, 0.108, { k: 'glow' });
+    if (HI) {   // 湯口：鉄の枠と注ぎ口から、溶けた鉄が弧を描いて樋へ落ちる
+      b.box(C.steelDark, 0.066, 0.05, 0.02, 0, 0.068, 0.106, { k: 'metal' });
+      b.cyl(C.steelDark, 0.021, 0.021, 0.016, 0, 0.095, 0.12, 30, { rx: HP, c: true, k: 'metal' });
+      b.cyl(0xff8a20, 0.0155, 0.0155, 0.018, 0, 0.095, 0.1205, 30, { rx: HP, c: true, k: 'glow' });
+      b.box(C.steelDark, 0.03, 0.005, 0.034, 0, 0.0745, 0.13, { rx: 0.35, k: 'metal' });
+      const flow = Array.from({ length: 15 }, (_, i) => { const t = i / 14; return new THREE.Vector3(0, 0.09 - 0.074 * t * t, 0.126 + 0.05 * t); });
+      b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(flow), 28, 0.0075, 14), 0xffa030, 0, 0, 0, { k: 'glow', s: [1.25, 1, 1] });
+      b.sph(0xffc060, 0.013, 0, 0.0155, 0.178, { k: 'glow', s: [1, 0.35, 1.2], ws: 24, hs: 12 });
+    } else b.box(0xff8a20, 0.06, 0.04, 0.02, 0, 0.075, 0.108, { k: 'glow' });
     b.box(C.concreteDark, 0.05, 0.014, 0.2, 0, 0, 0.22);
     b.box(0xffa030, 0.026, 0.006, 0.19, 0, 0.012, 0.22, { k: 'glow' });
     b.box(C.iron, 0.07, 0.03, 0.05, 0, 0, 0.31, { k: 'metal' });
