@@ -714,3 +714,10 @@ body.filmhold #modalBox { max-width: 460px; background: #0c101ab8; backdrop-filt
 #loreBox .ltext { text-shadow: 0 1px 6px #000; }
 #loreBox .lbody { max-height: 44vh; overflow-y: auto; }
 @media (max-width: 720px) { #lore { background: linear-gradient(180deg, #0000 25%, #05070de6 60%, #05070df5 100%); } #loreBox .lcap { padding: 0 14px 4px; } }
+#btnSoundT { position: absolute; top: 14px; right: 16px; }
+/* 音を鳴らせるようになるまで（最初の一押しまで）は、空撮だけを見せて待つ */
+#gate { display: none; position: absolute; left: 0; right: 0; top: 50%; text-align: center; font: clamp(16px, 1.8vw, 24px) "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: 0.4em; text-indent: 0.4em; text-shadow: 0 2px 14px #000; animation: gatep 2.6s ease-in-out infinite; }
+body.gate #gate { display: block; } body.gate #titleBox, body.gate #btnSoundT { display: none; } body.gate #title { cursor: pointer; }
+#gate .sp { display: none; }
+@media (pointer: coarse) { #gate .pc { display: none; } #gate .sp { display: inline; } }
+@keyframes gatep { 50% { opacity: 0.35; } }

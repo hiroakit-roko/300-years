@@ -1279,6 +1279,7 @@ document.addEventListener('click', (e) => {
     const ns = S.newGame({ leader: 'chief', diff: 1 }); if (meta.tut) ns.tut = { i: 0 }; meta.tut = false; writeJSON(META, meta); ns.intro = 0; return startGame(ns); }
   if (d.coach) { sfx.click(); if (d.coach === 'skip') s.tut = null; else tutNext(); renderCoach(); return save(); }
   if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.click(); startGame(sv); } return; }
+  if (t.id === 'btnSound' || t.id === 'btnSoundT') { meta.sound = !meta.sound; writeJSON(META, meta); music.setOn(meta.sound); sfx.setOn(meta.sound); voice.setOn(meta.sound); for (const q of ['#btnSound', '#btnSoundT']) $(q).textContent = meta.sound ? '🔊' : '🔇'; return; }
   if (!s) return;
   if (d.sp) { sfx.click(); return setSpeed(+d.sp); }
   if (d.cat) { cat = d.cat; sfx.click(); if (tool) setTool(tool); if (sel || selU.length || selE) { sel = null; selU = []; selE = null; renderArmy(); renderInfo(); } return renderBar(); }
@@ -1339,7 +1340,6 @@ document.addEventListener('click', (e) => {
   if (t.id === 'btnCine') { sfx.click(); return setCine(!document.body.classList.contains('cine')); }
   if (d.menu === 'resume') { $('#modal').hidden = true; return; }
   if (d.menu === 'quit') { s.over = s.over || 'lose'; return showEnd(); }
-  if (t.id === 'btnSound') { meta.sound = !meta.sound; writeJSON(META, meta); music.setOn(meta.sound); sfx.setOn(meta.sound); voice.setOn(meta.sound); t.textContent = meta.sound ? '🔊' : '🔇'; return; }
   if (d.act && sel) {
     if (d.act === 'close') sel = null;
     else if (d.act === 'up') { const ok = S.upgrade(s, sel.x, sel.y); if (ok) view.burst(sel.x, sel.y, 12); return after(ok, 'upgrade'); }
@@ -1660,16 +1660,18 @@ function frame(now) {
 // タイトル背景用のデモ地形
 view.setState(S.newGame({ seed: 20261216 }));
 if (!location.search.includes('plain')) applyRealism(view);   /* 見た目の仕上げ（Astra 作 js/realism.js）。?plain を付けると掛けない（見比べ用） */
-$('#btnSound').textContent = meta.sound ? '🔊' : '🔇';
+$('#btnSound').textContent = $('#btnSoundT').textContent = meta.sound ? '🔊' : '🔇';
 music.setOn(meta.sound); sfx.setOn(meta.sound); voice.setOn(meta.sound); voice.init();
-addEventListener('pointerdown', () => music.unlock(), { once: true });
-addEventListener('keydown', () => music.unlock(), { once: true });
+/* 自動再生を断られたら、タイトルは「押すと開く」姿で待つ。最初の一押しで曲が始まり、題字とボタンが現れる */
+music.onblock = () => { if (!s) document.body.classList.add('gate'); };
+const openGate = () => { music.unlock(); if (!document.body.classList.contains('gate')) return; document.body.classList.remove('gate'); };
+for (const k of ['pointerup', 'click', 'keydown']) addEventListener(k, openGate);
 renderTitle(); playTitle();
 requestAnimationFrame(frame);
 setTimeout(() => { if (!s) view.renderer.compileAsync(view.scene, view.camera).catch(() => {}); }, 2500);   /* 盤面の絵の準備を、タイトルのあいだに済ませる */
 
 // デバッグ用フック
-window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, nearSlab: (x, y) => nearSlab(x, y), get hover() { return lastHov; }, get visitN() { return visitN; }, get dayCues() { return dayCues; }, set cueAt(v) { cueAt = v; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame, cin, showEnd, showLore, celebrateEra };
+window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, nearSlab: (x, y) => nearSlab(x, y), get hover() { return lastHov; }, get visitN() { return visitN; }, get dayCues() { return dayCues; }, set cueAt(v) { cueAt = v; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame, cin, showEnd, showLore, celebrateEra, music };
 
 /* 下のカード（建物の説明・選んだ建物）の上端を CSS へ渡す：スマホ幅で危機の帯が重ならないように */
 { const els = [$('#card'), $('#info')].filter(Boolean);

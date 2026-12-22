@@ -3,7 +3,7 @@ const TRACKS = ['title', 'dawn', 'ancient', 'medieval', 'industry', 'modern', 's
 const ERA_TRACK = ['dawn', 'ancient', 'medieval', 'medieval', 'industry', 'modern', 'space', 'space'];
 const VOL = 0.38;
 const els = {};
-let cur = null, on = true, unlocked = false, want = 'title';
+let cur = null, on = true, blocked = false, want = 'title';
 
 function el(id) {
   if (els[id]) return els[id];
@@ -20,18 +20,24 @@ function fade(a, to, done) {
   }, 60);
 }
 function apply() {
-  const id = on && unlocked ? want : null;
+  const id = on ? want : null;
   if (id === cur) return;
   if (cur) { const o = els[cur]; fade(o, 0, () => o.pause()); }
   cur = id;
   if (!id) return;
   const a = el(id);
   if (a.dataset.bad) return;
-  a.play().then(() => { if (cur === id) fade(a, VOL); else { clearInterval(a._iv); a.volume = 0; a.pause(); } }).catch(() => {});
+  a.play().then(() => { if (cur === id) fade(a, VOL); else { clearInterval(a._iv); a.volume = 0; a.pause(); } }).catch((e) => {
+    /* ブラウザに自動再生を断られた：次の操作で鳴らし直せるように、鳴っていないことにしておく */
+    if (e.name !== 'NotAllowedError' || cur !== id) return;
+    cur = null; if (!blocked) { blocked = true; music.onblock?.(); }
+  });
 }
 export const music = {
   /** ユーザー操作のタイミングで呼ぶ（自動再生制限の解除） */
-  unlock() { if (!unlocked) { unlocked = true; apply(); } },
+  unlock() { if (blocked) { blocked = false; apply(); } },
+  /** 自動再生を断られたときに呼ばれる */
+  onblock: null,
   setOn(v) { on = v; apply(); },
   /** 映画の場面で曲を指定する（null で無音） */
   cue(id) { want = id; apply(); },
