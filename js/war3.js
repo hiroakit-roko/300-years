@@ -7,7 +7,7 @@ import { HI, organic, crease, detail, crafted, flameify, roundRings, roundSec } 
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
 import { skirt, swayHem, capeMorph, swayCape, digits, flex } from './soft.js';
-import { shieldBack, pelt } from './garb.js';
+import { shieldBack, pelt, hat } from './garb.js';
 import { orb } from './season.js';
 import { brimmed, steelHat, pack, endGrain, powerCell } from './kit.js';
 import { direWolf, skin as surface } from './fauna.js';
@@ -304,9 +304,13 @@ function cape(p,c,length,depth) {
       p.face(k,q[0],q[1],q[2],q[3]);
     }
     p.cape=[from,p.positions.length/3,length];
-    Fine.rope(p,gold,Array.from({length:11},(_,i)=>{ const x=-16+3.2*i; return [x,45-2.4*sin(i/10*Math.PI),Math.abs(x)>14?12:16.4]; }),1.1,6);
-    p.diamond(gold,16,45,11,9,12);
-    p.diamond(gold,-16,45,11,9,12);
+    {   // 胸に沿って渡る鎖と、左右の丸い留め金
+      const h0=p.hard, d=c===coal?15.8:18, Z=x=>d*Math.sqrt(1-(x/25)**2); p.hard=true;
+      const L=t=>{ const x=-15+30*t; return [x,46-3*sin(t*Math.PI),Z(x)+1.1]; };
+      for(let i=0;i<15;i++) { const m=L((i+.5)/15); orb(p,i%2?gold:Fine.shade(gold,.72),...m,1.35,i%2?1.1:.7,i%2?.6:1,8,5); }
+      for(const s of sides) { orb(p,gold,s*16.4,46.4,Z(16.4)-.2,4.2,4.2,2.2,20,10); orb(p,blue,s*16.8,46.4,Z(16.4)+1.5,2,2,1,12,6); }
+      p.hard=h0;
+    }
     return;
   }
   for(let i=0;i<4;i++) {
@@ -379,6 +383,8 @@ function headwear(p,id,face,mark) {
       [18,bandit?31:20,bandit?30:24],[19,17],[23,17],[29,14]]);
     if(!bandit) p.diamond(gold,0,23,17,7,8);
     else p.profile(red,0,3,7,[[-4,14,14],[7,13,13]],false);
+  } else if(knight&&HI) {
+    hat(p,'knight',blue);
   } else if(knight) {
     p.profile([iron,steel,ink,steel,silver],0,1,8,
       [[-2,14],[4,17,18],[11,17,20],[14,17,19],[23,16],[29,9]],true);
@@ -406,7 +412,7 @@ function headwear(p,id,face,mark) {
       else p.diamond(gold,0,12,16,5,19);
     }
   }
-  if(knight||id==='spearman'||id==='swordsman') {
+  if((knight&&!HI)||id==='spearman'||id==='swordsman') {
     if(HI) Arms.crest(p,blue);
     else p.barrel(blue,0,31,5,[[-32,0,0,-14],[-16,6,10],[4,6,10,2],[15,3,6,-2]]);
   }
@@ -425,7 +431,10 @@ function shield(p,wild,foe,kite) {
   const corner=[[0,-56],[35,-8],[36,31],[0,44],[-36,31],[-35,-8]], points=kite?HI?closed(corner,7):corner:null;
   const ring=(z,r)=>kite?points.map(([x,y])=>[x*r,y*r,z]):bore(0,0,z,39*r,HI?44:10);
   p.loft([rim,rim,field],[ring(4,.94),ring(11,1),ring(14,.89),ring(18,.38)]);
-  p.barrel([rim,silver],0,0,7,[[17,13],[21,10],[25,4]],'end');
+  if(!HI) p.barrel([rim,silver],0,0,7,[[17,13],[21,10],[25,4]],'end');
+  else {   // 盾の中央の、丸くふくらんだ金具
+    const h0=p.hard; p.hard=true; orb(p,silver,0,0,18,11.4,11.4,7.4,32,14); for(const [r,w] of [[12.6,1.5],[10,.6]]) Fine.rope(p,rim,Array.from({length:41},(_,i)=>[r*cos(i/40*tau),r*sin(i/40*tau),r>11?18.4:21.6]),w,8); p.hard=h0;
+  }
   if(HI) {
     Fine.shieldTrim(p,wild,foe,kite);
     shieldBack(p,(kite?points:Array.from({length:44},(_,i)=>[39*cos(i/44*tau),39*sin(i/44*tau)])).map(([x,y])=>[x*.92,y*.92]),3.8);
@@ -441,7 +450,7 @@ function shield(p,wild,foe,kite) {
       }
       p.hard=h0;
     }
-    if(kite) hem(f,gold,[...points,points[0]].map(([x,y])=>[x*.76,y*.76]),(x,y)=>Z(x,y)+.5,.8);
+    if(kite) hem(f,gold,[...points,points[0]].map(([x,y])=>[x*.76,y*.76]),()=>15.6,.8);
     p.kind=kind; return;
   }
   for(const s of sides) {
@@ -454,7 +463,7 @@ function shield(p,wild,foe,kite) {
 function sword(p,length) {
   const kind=p.kind; if(HI) p.kind=17;
   p.profile([gold,leather],0,0,5,[[-19,6],[-13,5],[13,4]]);
-  if(HI) { const h0=p.hard; p.hard=true; Fine.rope(p,gold,[-20,-14,-7,0,7,14,20].map(x=>[x,10+x*x*.006,0]),t=>2.5+1.5*Math.abs(2*t-1)**2,14); p.hard=h0; }
+  if(HI) { const h0=p.hard; p.hard=true; Fine.rope(p,gold,[-20,-14,-7,0,7,14,20].map(x=>[x,10+x*x*.004,0]),t=>3.3-.8*Math.abs(2*t-1)**2,16); p.hard=h0; }
   else p.beam(gold,[-20,10,0],[20,10,0],5,5);
   const edge=(y,w)=>[[w,y,0],[0,y,-4],[-w,y,0],[0,y,4]];
   p.loft((k,i)=>i%2?white:steel,[edge(12,9),edge(length-21,6),[[0,length,0]]],false);

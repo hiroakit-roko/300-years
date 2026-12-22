@@ -16,6 +16,7 @@ const paint=[0xd64435,0x277cca,0xf6ae32,0x188f81];
 const fur=[0xad6339,0x72432c,0xcf9358,0x584042], skins=[0xefac79,0x955335,0xc68154,0xf6c59b];
 // Thin sails, feathers, spokes and sheet metal share the joint they move with.
 const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:13});
+const sailcloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:23});
 const metal=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.49,metalness:.32});
 const cache = new Map();
 
@@ -465,8 +466,16 @@ function road(part,id,v) {
     b.profile(bronze,0,18,6,[[146,16],[167,16],[175,8]],'end');
     shell(b,[c,honey],[[70,65,-165,-49],[129,66,-165,-49],[136,68,-165,-49]],7,'end');
     for(const s of sides) {
+      if(HI) {   // 挽き物の柱と、支えの付いた丸い手すり
+        const h0=b.hard; b.hard=true;
+        for(const z of [-153,-57]) { const S=[[131,8],[137,8],[139,5.4],[142,6.6],[145,4.4],[166,5.2],[186,4.2],[188,6],[191,4.6],[190,7],[193,7]]; rope(b,(i)=>i===2||i===3||i===7||i===8?bronze:oak,S.map(([y])=>[s*56,y,z]),t=>S[Math.round(t*(S.length-1))][1],18); }
+        rope(b,bronze,[[s*44,108,-53],[s*52,108,-50],[s*55,108,-44],[s*55,108,30],[s*55,108,108],[s*52,108,114],[s*42,108,118]],2.6,12);
+        for(const z of [-30,20,70,104]) { rope(b,gold,[[s*48,106,z],[s*55,108,z]],1.8,8); rope(b,gold,[[s*55,108,z-2.4],[s*55,108,z+2.4]],3.7,12); }
+        b.hard=h0;
+      } else {
       for(const z of [-153,-57]) b.beam(oak,[s*56,133,z],[s*56,195,z],7,7,4,false);
       b.beam(bronze,[s*51,108,-53],[s*51,108,117],4,4,4);
+      }
     }
     if(HI) {   // 弓なりの屋根：板の継ぎ目・縁の金帯・通気口・鋲
       const h0=b.hard; b.hard=true; const N=18, y=u=>191+19*Math.cos(u*PI/2)**.8, X=u=>74*u, zs=[-169,-137,-104,-71,-37];
@@ -579,7 +588,13 @@ function canvas(p,c,y,h,w,tri,coarse) {
     }
   }
   const top=tri?y:y+h, span=w*(tri ? .53:.43);
-  p.beam(wood,[-span,top,4],[span,top,4],4,4,4);
+  if(HI) {   // 両端へ細くなる丸い帆桁と、帆を結ぶ細い縄
+    const h0=p.hard, R=t=>4.6-2.1*Math.abs(2*t-1)**2; p.hard=true;
+    rope(p,(i,j)=>shade(wood,.9+.1*(j%3)),Array.from({length:13},(_,i)=>[span*(i/6-1),top,4]),R,14);
+    for(const s of sides) { rope(p,bronze,[[s*(span-.4),top,4],[s*(span+2.6),top,4],[s*(span+3.4),top,4]],t=>t>.9?.3:3,12); }
+    for(let i=0;i<9;i++) { const x=span*.88*(i/4-1), r=R((x/span+1)/2)+.5; rope(p,0xcbb083,Array.from({length:13},(_,k)=>[x+.5*sin(k/12*tau),top+r*cos(k/12*tau),4+r*sin(k/12*tau)]),.75,5); }
+    p.hard=h0;
+  } else p.beam(wood,[-span,top,4],[span,top,4],4,4,4);
 }
 
 function sailRig(part,p,id,c) {
@@ -588,7 +603,7 @@ function sailRig(part,p,id,c) {
     :yacht?[[20,310,147]]:fishing?[[22,216,124]]:[[-9,240,172]];
   for(const [z,top,w] of masts) {
     const name=!tall||!z?'canvas':z<0?'aft':'fore';
-    const sail=part(name,0,0,z);
+    const sail=part(name,0,0,z,'root',HI?sailcloth:cloth);
     p.beam(oak,[0,tall?53:25,z],[0,top,z],7,3,5,'end');
     const y=tall?108:82, h=top-y-25;
     canvas(sail,c,y,tall ? .51*h:h,w,tri,tall);
@@ -596,7 +611,7 @@ function sailRig(part,p,id,c) {
     for(const s of sides) {
       p.beam(leather,[0,top-30,z],[s*(tall?59:40),tall?60:34,z-42],1.65,1.65,3,false);
     }
-    const flag=part(name+'Flag',0,top-6,z);
+    const flag=part(name+'Flag',0,top-6,z,'root',HI?sailcloth:cloth);
     if(HI) { const h0=flag.hard; flag.hard=true; const at=(u,v)=>[(2+7*u)*sin(u*6+v),(10-19*v)*(1-.75*u)-3*u*u,-58*u];
       for(let i=0;i<14;i++) for(let j=0;j<3;j++) { const q=[at(i/14,j/3),at(i/14,(j+1)/3),at((i+1)/14,(j+1)/3),at((i+1)/14,j/3)], k=shade(j===1?bone:c,.9+.14*cos(i/14*6)); flag.face(k,...q); flag.face(k,...q.reverse()); }
       rope(flag,leather,[[0,12,0],[0,-11,0]],1.2,6); flag.hard=h0;
@@ -675,14 +690,36 @@ function paddler(part,b,c,v) {
 }
 
 function galley(part,b,c) {
+  if(HI) {   // 青銅の衝角と、扇のように開いて前へ反る船尾の飾り
+    const h0=b.hard; b.hard=true;
+    rope(b,bronze,Array.from({length:12},(_,i)=>[0,21+6*i/11,178+70*i/11]),t=>1.2+15*(1-t)**.75,20);
+    for(const z of [196,210]) { const t=(z-178)/70, r=2+15*(1-t)**.75; rope(b,gold,Array.from({length:25},(_,i)=>[r*cos(i/24*tau),21+6*t+r*sin(i/24*tau),z]),1.3,6); }
+    const post=dense([[0,-190],[30,-203],[56,-211],[78,-212]],4)[0]; rope(b,(i,j)=>shade(wood,.86+.09*(j%3)),post.map(([y,z])=>[0,y,z]),t=>12-4.6*t,18);
+    for(const y of [58,64,70]) rope(b,gold,Array.from({length:25},(_,i)=>[8.9*cos(i/24*tau),y,-211.4+8.9*sin(i/24*tau)]),1.2,6);
+    for(let j=0;j<5;j++) {
+      const P=[[70,-216+2*j],[104+15*j,-226+3*j],[92+17*j,-172+1*j]], at=t=>[0,1].map(k=>P[0][k]*(1-t)**2+2*P[1][k]*t*(1-t)+P[2][k]*t*t);
+      for(const s of j%2?[0]:sides) rope(b,shade(j%2?gold:wood,.95+.04*j),Array.from({length:15},(_,i)=>{ const [y,z]=at(i/14); return [s*2.6*(1-.3*i/14),y,z]; }),t=>4-2.1*t,10);
+      const [y,z]=at(1); for(let i=0;i<8;i++) for(let k=0;k<12;k++) { const q=(m,n)=>[4*sin(m/8*PI)*cos(n/12*tau),y+4*cos(m/8*PI),z+4*sin(m/8*PI)*sin(n/12*tau)], f=[q(i,k),q(i,k+1),q(i+1,k+1),q(i+1,k)]; if(i===0) b.face(gold,f[0],f[2],f[3]); else if(i===7) b.face(gold,f[0],f[1],f[2]); else b.face(gold,...f); }
+    }
+    b.hard=h0;
+  } else {
   b.beam(bronze,[0,21,181],[0,27,247],16,2,5);
   b.profile([wood,oak,gold],0,-197,6,[[31,17],[75,13,16,-22],[110,11,12,-25],[122,6,8,-10]]);
+  }
   for(const s of sides) {
     const o=part(s<0?'port':'starboard',50*s,36,0);
     for(let i=-3;i<=3;i++) {
       const z=i*39;
+      if(HI) {   // 丸い柄と、葉の形の水かき
+        const h0=o.hard, D=[.928*s,-.371], U=[.371*s,.928], at=(d,h,w)=>[-s*14+D[0]*d+U[0]*h,6+D[1]*d+U[1]*h,z+w]; o.hard=true;
+        rope(o,honey,[0,.6,14,15,60,104].map(d=>at(d,0,0)),t=>t<.1?.2:t<.5?2.1:2.7-.6*t,10);
+        rope(o,leather,[56,58,66,68].map(d=>at(d,0,0)),3.3,10);
+        o.loft(wood,dense([[88,2,2.2],[96,4.6,1.7],[108,8,1.2],[118,8.6,.9],[125,6,.7],[128,1.4,.4]],3)[0].map(([d,w,h])=>Array.from({length:16},(_,k)=>at(d,h*sin(k/16*tau)*s,w*cos(k/16*tau)))));
+        o.hard=h0;
+      } else {
       o.beam(honey,[-s*14,6,z],[s*81,-32,z],4,3,3,false);
       o.face(wood,[s*70,-28,z-3],[s*70,-28,z+3],[s*102,-41,z+8],[s*102,-41,z-8]);
+      }
       const rim=axle(s*56,44,z,17,7);
       b.loft([i%2?c:bronze,gold],[rim,axle(s*61,44,z,6,7),[[s*64,44,z]]],false);
     }
