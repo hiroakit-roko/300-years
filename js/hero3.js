@@ -234,7 +234,7 @@ function pulse(t, start,end, ramp) {
 
 // 顔・髪・眼鏡・ひげは、物語の場面と同じ造形（js/cast.js）を軽くしたもの。
 function spectacles(p,era) {
-  const {pos,col,ends}=headTriangles(era,HI ? .55:.3), k=33.5;
+  const {pos,col,ends}=headTriangles(era,HI ? .55:.3,HI ? 1:.3), k=33.5;
   if(HI) p.kinds=[[0,ends[0],15],[ends[0],ends[1],16],[ends[1],ends[3],17]];
   for(let i=0;i<pos.length;i+=3) {
     p.positions.push(pos[i]*k,pos[i+1]*k-1.5,pos[i+2]*k+2);

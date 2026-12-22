@@ -4,7 +4,7 @@ import { orb, basket, blossom } from './season.js';
 import { figFace, figHand, figShoe, figCoat, shifted } from './figure.js';
 import { hash, fineLoft } from './refine.js';
 
-const { sin, cos, PI, min, max, abs, sqrt, floor, round, hypot } = Math, TAU = PI * 2, sides = [-1, 1], lerp = (a, b, t) => a + (b - a) * t;
+const { sin, cos, PI, min, max, abs, sqrt, floor, round, hypot, sign } = Math, TAU = PI * 2, sides = [-1, 1], lerp = (a, b, t) => a + (b - a) * t;
 /** face(c, a,b,c,d) の書き方で足せるようにする。f は点の置き直し */
 export const via = (p, f = (v) => v) => ({ hard: true, face: (c, ...q) => p.face(c, q.map(f)) });
 const place = (p, x, y, z, s = 1, ry = 0) => via(p, (v) => [x + s * (v[0] * cos(ry) + v[2] * sin(ry)), y + s * v[1], z + s * (v[2] * cos(ry) - v[0] * sin(ry))]);
@@ -130,11 +130,32 @@ export function dart(part, bolt, blue) {
   for (const z of [5, 40]) rope(q, 0xc9302c, Array.from({ length: 13 }, (_, k) => [r * 1.12 * sin(k / 12 * TAU), Y + r * 1.12 * cos(k / 12 * TAU), z]), 0.9, 5);
 }
 export function missile(part, iron, red, orange) {
-  const q = via(fan(part)), Y = 13; turned(q, [0x2a2d34, 0x545b66, iron, 0xd8dde2, iron, iron, 0xf2c23c, iron, shade(red, 0.9), red, red, shade(red, 1.1)], 0, Y, [[9, 6], [11, 10.5], [15, 12.6], [22, 13], [26, 13], [48, 13], [66, 13], [70, 13.2], [75, 13], [82, 12.6], [92, 8.5], [98, 4], [101, 0.3]], 26);
-  turned(q, [orange, 0xffd36a], 0, Y, [[15, 7], [6, 8.5], [-3, 5], [-14, 0.4]], 16);
-  for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4, d = [sin(a), cos(a)], s = [cos(a), -sin(a)], P = (h, z, w) => [d[0] * h + s[0] * w, Y + d[1] * h + s[1] * w, z]; for (const w of sides) { const f = [P(12, 46, w * 0.2), P(27, 20, w * 0.3), P(27, 10, w * 0.6), P(12, 14, w * 1.4)]; q.face(shade(red, w > 0 ? 1.06 : 0.84), ...f); q.face(shade(red, w > 0 ? 1.06 : 0.84), ...f.slice().reverse()); } for (let k = 0; k < 4; k++) orb(q, 0xd5dbe0, d[0] * 13.1, Y + d[1] * 13.1, 30 + k * 11, 1, 1, 1, 6, 4); }
+  const q = via(fan(part)), Y = 13, N = 48, dark = 0x2a2d34, steel = 0xd8dde2, gold = 0xf2c23c, ring = (z, r, c, w = 0.4) => rope(q, c, Array.from({ length: 41 }, (_, k) => [r * sin(k / 40 * TAU), Y + r * cos(k / 40 * TAU), z]), w, 6);
+  /* 胴：継ぎ目の溝・帯・段のある先端 */
+  turned(q, [iron, iron, steel, steel, iron, iron, shade(iron, 0.55), iron, iron, gold, gold, iron, shade(red, 0.55), red, red, red, shade(red, 1.05), shade(red, 1.1), steel, steel], 0, Y, [[13, 11.4], [16, 12.8], [22, 13], [22.4, 13.25], [25.6, 13.25], [26, 13], [46.6, 13], [47, 12.6], [47.4, 13], [65, 13], [65.4, 13.25], [69.6, 13.25], [71, 13], [71.6, 12.7], [72.2, 13], [78, 12.7], [84, 11.5], [90, 9.2], [95, 6.2], [95.4, 5.6], [101, 0.3]], N);
+  /* 噴射口：外と内の面、冷却の溝 */
+  turned(q, [shade(steel, 0.7), 0x6f7884, 0x545b66, shade(iron, 0.7)], 0, Y, [[3.8, 9.1], [4, 9.6], [9, 7.2], [12.4, 6.4], [13, 11.45]], N); turned(q, [0x7a2c10, 0x4a2418, 0x1b1c20], 0, Y, [[12, 0.3], [11, 4], [8.4, 6.6], [3.8, 9.1]], N);
+  for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; rope(q, shade(steel, 0.6), [[sin(a) * 7.3, Y + cos(a) * 7.3, 9], [sin(a) * 8.6, Y + cos(a) * 8.6, 6.2], [sin(a) * 9.7, Y + cos(a) * 9.7, 4]], 0.38, 5); }
+  /* 炎：芯と、ねじれる舌 */
+  turned(q, [0xfff2c0, 0xffd36a, orange, shade(orange, 0.85)].reverse(), 0, Y, [[-16, 0.3], [-9, 2.8], [-1, 5.2], [6, 5.6], [10, 4]], 28);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, l = 13 + 9 * hash(i, 5); rope(q, i % 2 ? orange : 0xffb03a, Array.from({ length: 8 }, (_, k) => { const u = k / 7, r = 6 * (1 - u * 0.8), b = a + u * 0.9; return [sin(b) * r, Y + cos(b) * r, 5 - l * u]; }), (u) => 1.9 * (1 - u) + 0.08, 10); }
+  /* 尾翼：刃のように薄くなる厚みのある板と、付け根の座 */
+  for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4, d = [sin(a), cos(a)], s = [cos(a), -sin(a)], P = (h, z, w) => [d[0] * h + s[0] * w, Y + d[1] * h + s[1] * w, z], n = 8, m = 6, F = (u, v, e) => { const h = 12 + 15.5 * u, z0 = 13 - 3.5 * u, z1 = 46 - 25 * u ** 1.12; return P(h, z0 + (z1 - z0) * v, e * (1.15 - 0.6 * u) * min(1, sin(PI * v) * 2.2)); };
+    for (const w of sides) for (let j = 0; j < n; j++) for (let k = 0; k < m; k++) { const f = [F(j / n, k / m, w), F((j + 1) / n, k / m, w), F((j + 1) / n, (k + 1) / m, w), F(j / n, (k + 1) / m, w)]; q.face(j === n - 2 ? 0xf3f1ea : shade(red, 0.96 + 0.08 * hash(i, j)), ...(w > 0 ? f.reverse() : f)); }
+    const tip = Array.from({ length: m + 1 }, (_, k) => F(1, k / m, 0)); rope(q, shade(red, 0.8), tip, 0.62, 7); rope(q, shade(steel, 0.8), [F(0, 0.02, 0), F(0.5, 0, 0), F(1, 0, 0)], 0.6, 7);
+    for (const w of sides) { rope(q, shade(iron, 1.5), Array.from({ length: 9 }, (_, k) => P(12.9, 14 + k * 3.9, w * 1.5)), 0.85, 7); for (let k = 0; k < 5; k++) { const b = a + w * 0.2; orb(q, steel, sin(b) * 13, Y + cos(b) * 13, 17 + k * 6.6, 0.62, 0.62, 0.62, 7, 4); } } }
+  /* 縦の継ぎ目・配線の覆い・点検口・鋲・危険の斜め帯 */
+  for (let i = 0; i < 4; i++) { const a = i * PI / 2, A = (b, z, r = 13.05) => [sin(b) * r, Y + cos(b) * r, z]; rope(q, shade(iron, 0.5), [A(a, 27), A(a, 46)], 0.28, 5); rope(q, shade(iron, 0.5), [A(a + 0.5, 48), A(a + 0.5, 64)], 0.28, 5); if (i % 2) { rope(q, shade(iron, 1.35), [A(a + 0.22, 27), A(a + 0.22, 63)], 1.1, 8); for (let k = 0; k < 5; k++) orb(q, steel, ...A(a + 0.34, 30 + k * 8), 0.45, 0.45, 0.45, 6, 4); } else { const b = a + 0.95, R = Array.from({ length: 25 }, (_, k) => { const t = k / 24 * TAU, c = (v) => sign(v) * abs(v) ** 0.45; return A(b + c(cos(t)) * 0.2, 56 + c(sin(t)) * 4.4); }); rope(q, shade(iron, 1.7), R, 0.4, 6); for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) orb(q, steel, ...A(b + u * 0.15, 56 + v * 3.1), 0.45, 0.45, 0.45, 6, 4); } }
+  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; rope(q, 0x22242a, [[sin(a) * 13.3, Y + cos(a) * 13.3, 65.6], [sin(a + 0.16) * 13.3, Y + cos(a + 0.16) * 13.3, 69.4]], 0.72, 5); }
+  for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; for (const z of [45, 49]) orb(q, shade(steel, 0.9), sin(a) * 13, Y + cos(a) * 13, z, 0.42, 0.42, 0.42, 6, 4); }
+  ring(84, 11.6, shade(red, 0.7), 0.3); ring(95.2, 5.95, dark, 0.45);
 }
-export function tracer(part, c, L, r) { const q = via(fan(part)); turned(q, [c, c, c, 0xffffff, 0xffffff], 0, r, [[0, 0.3], [L * 0.2, r * 0.6], [L * 0.6, r * 0.9], [L * 0.83, r], [L * 0.95, r * 0.7], [L, 0.2]], 18); }
+/** 弾：先のとがった弾頭と溝のある胴、後ろへほどける光の尾 */
+export function tracer(part, c, L, r) { const q = via(fan(part)), n = 28, long = L > 200;
+  if (long) { turned(q, [c, c, c, 0xffffff, 0xffffff], 0, r, [[0, 0.3], [L * 0.2, r * 0.6], [L * 0.6, r * 0.9], [L * 0.83, r], [L * 0.95, r * 0.7], [L, 0.2]], n); }
+  else { const z = L * 0.62, hot = 0xffffff, G = shade(c, 0.72); turned(q, [G, c, G, c, c, hot, hot, hot, hot, hot], 0, r, [[z - 2, r * 0.45], [z, r * 0.84], [z + 3, r * 0.92], [z + 3.6, r * 0.8], [z + 5, r * 0.8], [z + 5.6, r * 0.94], [z + 11, r * 0.94], [z + 17, r * 0.8], [z + 22, r * 0.56], [z + 26.5, r * 0.26], [L, 0.1]], n);
+    turned(q, [shade(c, 0.5), shade(c, 0.75), c, hot], 0, r, [[0, 0.1], [L * 0.25, r * 0.2], [L * 0.48, r * 0.42], [z - 4, r * 0.55], [z, r * 0.5]], 20); }
+  const m = long ? 40 : 18, e = long ? L * 0.9 : L * 0.6; for (let k = 0; k < 3; k++) rope(q, k ? c : shade(c, 0.8), Array.from({ length: m }, (_, i) => { const u = i / (m - 1), a = k * TAU / 3 + u * (long ? 26 : 7), w = r * (0.12 + (long ? 0.92 : 0.66) * u ** 0.7); return [sin(a) * w, r + cos(a) * w, e * u]; }), (u) => r * (0.03 + 0.1 * u), 6); }
 // ---------- 近代・未来の積み荷の金具（face(色,[点…]) 形式） ----------
 /** 箱の角金具・鋲・リブ・取っ手・留め金。y0〜y0+h の箱の外側に付ける */
 export function crateTrim(p, w, h, d, { y = 0, z = 0, metal = 0x68778a, rib = null, latch = 0xd8a63c, handle = true, slats = null } = {}) {

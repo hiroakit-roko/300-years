@@ -50,7 +50,7 @@ export function coat(p, { c, accent, hem, W, D, Z, torn = false, vest = 0, seed 
   }));
   hard(p, () => {
     /* 中のシャツとネクタイ。胴着があれば重ねる */
-    as(p, 23, () => { cloth(p, S, vest || 0x2d4a7c, 21, 53, (v) => -V(lerp(21, 53, v)), (v) => V(lerp(21, 53, v)), 0.5, 12, 8); if (vest) cloth(p, S, 0x20222c, 36, 53, (v) => -10 * v, (v) => 10 * v, 0.75, 8, 6); });
+    as(p, 23, () => { cloth(p, S, vest || 0x2d4a7c, 21, 53, (v) => -V(lerp(21, 53, v)), (v) => V(lerp(21, 53, v)), 0.95, 24, 18); if (vest) cloth(p, S, 0x20222c, 36, 53, (v) => -10 * v, (v) => 10 * v, 1.25, 14, 10); });
     as(p, 23, () => { const N = (r, y) => Array.from({ length: 28 }, (_, i) => { const a = i / 28 * TAU; return [sin(a) * r, y - 2 * max(0, cos(a)), 0.6 + cos(a) * r * 0.95]; }); band(p, 0xe6eef2, [N(12, 53), N(10, 56), N(8.9, 58.4)]); band(p, 0xaebcc4, [N(8.4, 55), N(8.9, 58.4)].map((q) => q.reverse()));
       for (const s of sides) { const q = [], n0 = 7; for (let i = 0; i <= n0; i++) { const v = i / n0, y = lerp(45.4, 54.6, v), l = lerp(5.4, 0.9, v), h = lerp(5.9, 9.6, v ** 0.7); q.push(Array.from({ length: 6 }, (_, j) => { const x = lerp(l, h, (s > 0 ? j : 5 - j) / 5) * s; return S.on(x, y, 1.9 + 0.5 * (1 - v)); })); } both(p, 0xe9f0f3, 0xb7c6cf, q); rope(p, 0xb3c1ca, [...q].reverse().map((k) => k[s > 0 ? 0 : 5]), 0.28, 4); } });
     cloth(p, S, shade(accent, 1.12), 46.5, 51.5, (v) => -1.5 - 1.3 * v, (v) => 1.5 + 1.3 * v, 2.9, 3, 4); cloth(p, S, accent, 26, 46.8, (v) => (v < 0.22 ? -4 * v / 0.22 : lerp(-4, -1.5, (v - 0.22) / 0.78)), (v) => (v < 0.22 ? 4 * v / 0.22 : lerp(4, 1.5, (v - 0.22) / 0.78)), 1.7, 12, 4);

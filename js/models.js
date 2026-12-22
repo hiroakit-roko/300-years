@@ -1319,7 +1319,8 @@ const BUILDERS = {
     // small wheat patch + fence
     for (let i = 0; i < 3; i++) {
       b.box(C.soil, 0.2, 0.012, 0.04, -0.32, 0, 0.26 + i * 0.065);
-      for (let j = 0; j < 4; j++) b.cone(C.wheat, 0.018, 0.07, -0.395 + j * 0.05, 0.01, 0.26 + i * 0.065, 4);
+      if (HI) { const r = b.rand; for (let j = 0; j < 13; j++) { const h = 0.074 + 0.022 * r(); b.add(wheatGeo((i * 5 + j) % 7, 6), j % 3 ? C.wheat : C.wheatDark, -0.412 + j * 0.0152 + (r() - 0.5) * 0.008, 0.01, 0.26 + i * 0.065 + (r() - 0.5) * 0.03, { ry: r() * 6, s: [h, h, h], k: 'blade' }); } for (let j = 0; j < 9; j++) b.sph(j % 2 ? C.soil : C.soilDark, 0.005 + 0.004 * r(), -0.41 + j * 0.0225, 0.012, 0.26 + i * 0.065 + (r() - 0.5) * 0.034, { ws: 7, hs: 5, s: [1.3, 0.6, 1] }); }
+      else for (let j = 0; j < 4; j++) b.cone(C.wheat, 0.018, 0.07, -0.395 + j * 0.05, 0.01, 0.26 + i * 0.065, 4);
     }
     fence(b, 0.26, 0.42, 0.43, 0.42, 2, 0.055);
     fence(b, 0.43, 0.1, 0.43, 0.42, 3, 0.055);
