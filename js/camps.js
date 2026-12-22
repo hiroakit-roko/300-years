@@ -171,6 +171,7 @@ function assemble(id,tier) {
   if (id==='ruin') {
     data.animate = t => smoke(rig,t,1);
     data.animate(0);
+    trim('camp_ruin_'+tier,group);
   } else {
     data.height = height*.001;
     bind(rig,data,id);
