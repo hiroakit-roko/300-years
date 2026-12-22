@@ -1,6 +1,6 @@
 // Dimensions in thousandths of a tile. The ladder faces +Z.
 import * as THREE from 'three';
-import { fineLoft, kindAttr } from './refine.js';
+import { fineLoft, kindAttr, dress } from './refine.js';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 import { bevelBox, rope as cord } from './fine.js';
 import { figFace, figHand, figCoat, figShoe, shifted } from './figure.js';
@@ -325,6 +325,7 @@ function build(id) {
   const wood = id==='scaffold_wood', metal = id==='scaffold_steel';
   const body = new Part(), net = new Part(), lamp = new Part(), line = new Part(), arms = [];
   frame(body,net,wood,metal);
+  if(metal) dress(body,9);
   crane(body,lamp,wood,metal);
   supplies(body,wood,metal);
   worker(body,arms,12,381,PI+.65,false,wood,metal);

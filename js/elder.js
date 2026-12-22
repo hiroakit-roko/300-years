@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings } from './detail.js';
 import { bevelBox } from './fine.js';
+import { GIFTS, flameOf, plinth, pocketWatch, portrait as groupPhoto } from './gift.js';
 import { via, fan, rope as cord, orb as ball, blossom as bloom, shade as tone } from './relics.js';
 import { figFace, figHead, figHair, figBeard, figHand, figShoe, figCuff, figPleats, shifted } from './figure.js';
 
@@ -10,6 +11,7 @@ const ink=0x191d29, navy=0x233d6c, leather=0x432e28, white=0xfff5dd, gold=0xf4b8
 const silver=0xe1e7ef, snow=0xfffdf6, oak=0x613627, honey=0xd69a55, teal=0x168f87;
 const bronze=0xbb7639, brass=0xffcf63, iron=0x435065, sky=0x92d7e5, wine=0x902f48;
 const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
+const crystal=new THREE.MeshPhysicalMaterial({color:0xe8f7ff,transparent:true,opacity:.2,roughness:.04,metalness:0,clearcoat:1,depthWrite:false});
 const childScale=.72, spacing=94;
 const pairs=new Map(), gifts=new Map(), bouquets=new Map();
 const clampEra=era=>Math.max(0,Math.min(7,Math.trunc(era)||0));
@@ -534,14 +536,16 @@ function circle(x,y,z,r,n) {
   return Array.from({length:n},(_,i)=>[x+r*cos(tau*i/n),y+r*sin(tau*i/n),z]);
 }
 
-function display(p,photo) {
+function display(p,photo,glass) {
   const y=photo?68:78;
   p.box(iron,0,23,-12,96,14,57);
   p.beam(bronze,[0,27,-31],[0,y,-23],13,10,4,false);
   const start=p.positions.length;
-  if(photo) portrait(p);
+  if(HI) photo?groupPhoto(p):pocketWatch(p,glass);
+  else if(photo) portrait(p);
   else watch(p);
   const a=p.positions;
+  if(glass) { const g=glass.positions; for(let i=0;i<g.length;i+=3) { const u=g[i+1], v=g[i+2]; g[i+1]=y+u*cos(.57)+v*sin(.57); g[i+2]=-12-u*sin(.57)+v*cos(.57); } }
   for(let i=start;i<a.length;i+=3) {
     const u=a[i+1], v=a[i+2];
     a[i+1]=y+u*cos(.57)+v*sin(.57);
@@ -583,7 +587,13 @@ function portrait(p) {
 }
 
 function buildGift(era) {
-  const p=new Part(), flame=new Part();
+  const p=new Part(), flame=new Part(), glass=new Part();
+  if(HI) {
+    plinth(p,era); p.hard=glass.hard=true;
+    if(era<6) GIFTS[era](p,glass); else { p.hard=false; display(p,era===7,glass); }
+    if(era===2||era===4) flameOf(flame,era);
+    return {base:p.finish(),light:flame.positions.length ? flame.finish():null,glass:glass.positions.length ? glass.finish():null};
+  }
   const rim=era<2?0x807068:era<6?oak:iron;
   const top=era<2?0xc8b599:era<6?0x954437:0x427685;
   p.profile([rim,top],0,0,8,[[0,99,89],[10,99,89],[16,92,83]],'end');
@@ -597,7 +607,7 @@ export function createElderGift(index,era) {
   index=Math.min(2,clampEra(index));
   if(!gifts.has(era)) gifts.set(era,buildGift(era));
   if(!bouquets.has(index)) bouquets.set(index,flowers(index));
-  const {base,light}=gifts.get(era), group=new THREE.Group(), root=new THREE.Group();
+  const {base,light,glass}=gifts.get(era), group=new THREE.Group(), root=new THREE.Group();
   root.scale.setScalar(.001);
   group.add(root);
   function mesh(name,geometry,material) {
@@ -610,6 +620,7 @@ export function createElderGift(index,era) {
   mesh('keepsake',base,glaze);
   const spray=mesh('flowers',bouquets.get(index),cloth);
   spray.position.y=16;
+  if(glass) mesh('glass',glass,crystal);
   const flame=light && mesh('flame',light,fire.clone());
   if(flame) {
     flame.position.set(era===2?43:0,era===2?68:34,era===2?-9:-8);

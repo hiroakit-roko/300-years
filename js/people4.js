@@ -1,8 +1,8 @@
 // Travelling work crews and festival processions. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
-import { bevelBox } from './fine.js';
-import { garlandRing } from './season.js';
+import { bevelBox, rope, shade } from './fine.js';
+import { garlandRing, orb } from './season.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
@@ -274,6 +274,7 @@ function limb(upper,lower,end,length,px,py,pz) {
 // Work in pelvis space for hand-held props, in ground space for shared loads.
 // Rubber gaiter over a robot's joint, three ribs high.
 function bellows(p,y,w,d) {
+  if(HI) { orb(p,ink,0,0,0,w+.6,w+.6,d+.6,16,10); for(const s of sides) orb(p,steel,s*(w+.2),0,0,1.8,4,4,12,7); return; }
   for(let i=0;i<3;i++) p.profile(i%2 ? iron:ink,0,0,8,[[y-5+i*3.4,w+.4,d+.4],[y-3.3+i*3.4,w+1.9,d+1.9],[y-1.6+i*3.4,w+.4,d+.4]],false);
 }
 function person(r,name,x,z,shirt,skin,hair,options={}) {
@@ -378,6 +379,39 @@ function festivalCoat(r,name,x,z,k,color,style,child=false) {
 const rect=(x,y,z,w,d)=>[[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],
   [x-w/2,y,z-d/2],[x-w/2,y,z+d/2]];
 
+// 神輿の飾り：屋根の筋と鋲、巴紋、軒の垂木、隅の蕨手と房、鈴、欄干、鳥居、担ぎ棒の綱
+function shrineTrim(b) {
+  const h0=b.hard; b.hard=true;
+  const L=(c,p,r,n=6)=>rope(b,c,p,r,n), O=(c,x,y,z,r,q=r,w=r)=>orb(b,c,x,y,z,r,q,w,12,8);
+  const top=(u,v,t)=>{ const r=95+(29-95)*t, e=Math.max(Math.abs(u),Math.abs(v)), k=Math.min(Math.abs(u),Math.abs(v))/(e||1); return [u*r,214+43*t+15*k+1.6,v*r]; };
+  for(const [a,d] of [[1,1],[1,-1],[-1,1],[-1,-1]]) {
+    L(gold,Array.from({length:7},(_,i)=>top(a,d,i/6)),3.4,8);
+    L(gold,Array.from({length:14},(_,j)=>{ if(j<2) return [a*(88+j*8),225,d*(88+j*8)]; const i=j-2, t=i/11, q=t*4.2, r=11*(1-.7*t); return [a*(95+8+r*sin(q)*.7),228+10-r*cos(q),d*(95+8+r*sin(q)*.7)]; }),t=>3*(1-.6*t),7);
+    const x=a*93, z=d*93;
+    L(red,[[x,212,z],[x,196,z]],1.6); O(gold,x,192,z,5); L(red,[[x,188,z],[x,166,z]],t=>4+3*t,9); L(gold,[[x,184,z],[x,181,z]],5.4,9);
+  }
+  for(let f=0;f<4;f++) {
+    const T=([u,y,w])=>[[u,y,w],[w,y,-u],[-u,y,-w],[-w,y,u]][f];
+    for(let i=-4;i<=4;i++) { const u=i/5; L(0x34353f,Array.from({length:5},(_,j)=>T(top(u,1,j/4))),1.1,5); O(gold,...T([u*93,212+15*Math.abs(u),94.5]),2.6); L(red,[T([u*78,203,50]),T([u*88,205+12*Math.abs(u),90])],2.2,5); }
+    // 三つ巴の代わりの、丸に花の紋
+    const m=T(top(0,1,.45)), n=T([0,.84,.55]); for(let i=0;i<5;i++) { const a=i*tau/5, w=T([9*sin(a),7*cos(a)*.55,-7*cos(a)*.84]); O(gold,m[0]+w[0]+n[0],m[1]+w[1]+n[1],m[2]+w[2]+n[2],3.6); }
+    // 欄干と鳥居
+    for(let i=-4;i<=4;i++) L(red,[T([i*15.5,146,65]),T([i*15.5,163,65])],1.7,6); L(red,[T([-68,163,65]),T([68,163,65])],2.4,7); L(gold,[T([-66,155,65]),T([66,155,65])],1.2,5); O(gold,...T([66,167,65]),4.2,5.4);
+    for(const s of sides) L(red,[T([s*19,146,60]),T([s*17,184,60])],2.6,8); L(red,[T([-26,186,60]),T([0,184,60]),T([26,186,60])],3,8); L(red,[T([-21,176,60]),T([21,176,60])],1.8,6);
+    // 注連縄と紙垂、鈴
+    L(bone,Array.from({length:13},(_,i)=>{ const t=i/12*2-1; return T([t*46,202-9*(1-t*t),56]); }),t=>2.2+1.6*sin(PI*t),8);
+    for(const u of [-24,0,24]) { let q=[u,195-7*(1-(u/46)**2),59]; for(let i=0;i<4;i++) { const e=[u+(i%2?-3:3),q[1]-6,59+i*.4]; b.face(white,T([q[0]-2.6,q[1],q[2]]),T([e[0]-2.6,e[1],e[2]]),T([e[0]+2.6,e[1],e[2]]),T([q[0]+2.6,q[1],q[2]])); q=e; } }
+    O(gold,...T([-46,192,58]),5.5); O(gold,...T([46,192,58]),5.5);
+  }
+  for(const s of sides) for(const d of sides) { L([red,white][s>0?0:1],Array.from({length:40},(_,i)=>{ const a=i*.95; return [s*43+11.5*sin(a),104+11.5*cos(a),d*(96+i*1.25)]; }),1.9,6); for(let i=0;i<3;i++) L(gold,Array.from({length:17},(_,j)=>[s*43+10*sin(j*PI/8),104+10*cos(j*PI/8),d*(196+i*5)]),1.1,5); }
+  // 鳳凰：胴と首、とさか、三段の風切り羽、尾
+  O(gold,0,291,0,10,9,15); L(gold,[[0,295,9],[0,309,18],[0,321,15],[0,325,21]],t=>5.5-3*t,9); O(gold,0,326,20,4.6,4.4,5.4); L(orange,[[0,326,24],[0,324,32]],t=>2*(1-t)+.3,6);
+  for(let i=0;i<3;i++) L(red,[[0,329,19-i*3],[0,336-i,17-i*5]],t=>1.6*(1-t)+.4,5);
+  for(const s of sides) for(let i=0;i<9;i++) { const t=i/8, q=[s*(14+44*Math.min(1,t*1.4)),302+20*t,3-6*t]; L(i%2?gold:lemon,[[s*7,294,2],q,[q[0]+s*(6+20*t),q[1]+13-26*(1-t),-14-10*t]],u=>2.7*(1-.6*u),6); }
+  for(let i=-3;i<=3;i++) L(i%2?lemon:gold,[[i*1.5,292,-12],[i*6,308,-30],[i*10,330-Math.abs(i)*4,-37],[i*12,338-Math.abs(i)*6,-30]],u=>3*(1-.55*u),6);
+  b.hard=h0;
+}
+
 function shrine(b) {
   for (const s of sides) {
     b.box(wood,s*43,104,0,16,16,434);
@@ -401,11 +435,12 @@ function shrine(b) {
   }
   b.loft([gold,ink,gold],[eaves(203,93),eaves(214,95),eaves(257,29),eaves(265,30)]);
   b.profile([gold,lemon],0,0,6,[[265,11],[289,23],[309,5]]);
-  for (const s of sides) {
+  if(!HI) for (const s of sides) {
     b.beam(gold,[0,285,0],[s*46,313,-12],9);
     b.beam(lemon,[0,284,0],[s*32,313,-22],6);
   }
-  b.beam(gold,[0,297,3],[0,309,24],9);
+  if(!HI) b.beam(gold,[0,297,3],[0,309,24],9);
+  if(HI) shrineTrim(b);
 }
 
 function mikoshi(r,v) {
@@ -462,6 +497,12 @@ function snare(r,a,color) {
 function streamer(r,hand,s,c) {
   const fold=r.joint(hand,'fold',s*9,41,-17);
   const tail=r.joint(fold,'tail',s*5,6,-34);
+  if(HI) {
+    // なめらかにねじれるリボン。先は燕尾に割る
+    const strip=(p,C,E,w0,w1,twist,end)=>{ const n=14, at=(i,k)=>{ const t=i/n, q=E.map((e,j)=>e*t+[0,0,0][j]), b=sin(PI*t), W=(w0+(w1-w0)*t)*k, a=twist*b; return [q[0]+W*cos(a),q[1]+7*b*(end?1:.6)-W*sin(a)*.4,q[2]-5*b+W*sin(a)*.7]; };
+      for(let i=0;i<n;i++) for(let j=0;j<4;j++) { const k=-1+j/2, C1=shade(j===0||j===3?lemon:C,.92+.1*sin(i*.7+j)); let a=at(i,k), b=at(i,k+.5), d=at(i+1,k+.5), e=at(i+1,k); if(end&&i>n-5) { const cut=(q,u)=>{ const f=(1-Math.abs(u))*(i>n-2?1:.0); return [q[0]-E[0]/n*f*3,q[1]-E[1]/n*f*3,q[2]-E[2]/n*f*3]; }; if(i===n-1) { d=cut(d,k+.5); e=cut(e,k); } } p.sheet(C1,a,b,d,e); } };
+    r.dress(hand,p=>strip(p,c,[s*9,41,-17],5,11,.7*s,false)); r.dress(fold,p=>strip(p,c,[s*5,6,-34],11,12,-.8*s,false)); r.dress(tail,p=>strip(p,c,[s*7,-32,-43],12,9,.9*s,true));
+  } else {
   r.dress(hand,p=>{
     p.sheet(c,[-4,0,-3],[4,0,3],[s*6+10,26,6],[s*6-10,26,-6]);
     p.sheet(c,[s*6-10,26,-6],[s*6+10,26,6],[s*9+11,38,-17],[s*9-11,44,-17]);
@@ -471,6 +512,7 @@ function streamer(r,hand,s,c) {
     p.sheet(c,[-12,4,0],[12,-4,0],[11,-10,-25],[-14,-6,-25]);
     p.sheet(c,[-14,-6,-25],[11,-10,-25],[s*7,-32,-43]);
   });
+  }
   return (u,w)=>{
     fold.rotation.x=.54*w*sin(u-.6);
     tail.rotation.x=.72*w*sin(u-1.3);

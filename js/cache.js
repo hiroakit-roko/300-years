@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { crafted, crease, HI, flameify } from './detail.js';
 import { fineLoft, kindAttr } from './refine.js';
 import * as R from './relics.js';
+import { bevelBox, rope as cord, shade } from './fine.js';
 
 export const CACHES = {
   cache_food:  {name:'保存食の籠'},
@@ -89,6 +90,9 @@ class Part {
     return g;
   }
 }
+
+const flat = p => ({hard:true, face:(c,...v)=>p.face(c,v)});
+const rnd = (a,b=0) => { const v=sin(a*127.1+b*311.7)*43758.5453; return v-Math.floor(v); };
 
 // Tilt the diamonds towards the sky so they read from above as well as in front.
 const star = new Part();
@@ -246,7 +250,11 @@ function wood(p,light) {
   const haft = [[160,146,15],[138,161,19],[102,187,19],[95,192,14],[-69,311,15],[-96,331,19]];
   p.loft([timber,rope,bark,pine,bark],haft.map(([x,y,r]) =>
     ring(0,0,0,r,5).map(([a,,b]) => [x+.59*a,y+.81*a,124+b])),pine,timber);
-  for (const [x,z,r] of [[-17,158,25],[24,193,17],[190,-13,21],[-137,125,14],[116,-90,27],[157,-73,11]]) {
+  if (HI) {
+    // 斧で飛んだ木っ端と、くるりと巻いた削りくず
+    for (let i=0; i<26; i++) { const a=i*2.4, r=70+95*Math.sqrt(rnd(i)), w=10+16*rnd(i,1); bevelBox(p,shade(i%4?pine:bark,.8+.35*rnd(i,2)),70+r*cos(a),4+3*rnd(i,3),110+r*.6*sin(a),w,4,w*.45,.3*rnd(i,4),a,.35*(rnd(i,5)-.5),(c,v)=>p.face(c,v)); }
+    for (let i=0; i<7; i++) { const x=-20+i*37, z=170+22*rnd(i,6), t=rnd(i,7)*6; cord(flat(p),shade(rope,.85+.2*rnd(i)),Array.from({length:18},(_,j)=>{ const e=j*.55, q=9-j*.28; return [x+(j*1.5)*cos(t)+q*cos(e)*sin(t),10+q*sin(e),z+(j*1.5)*sin(t)+q*cos(e)*cos(t)]; }),1.7,5); }
+  } else for (const [x,z,r] of [[-17,158,25],[24,193,17],[190,-13,21],[-137,125,14],[116,-90,27],[157,-73,11]]) {
     p.face(pine,[[x-r,1,z+4],[x+r,3,z+11],[x,13,z-r]]);
     p.face(bark,[[x-r,1,z+4],[x,13,z-r],[x-r,1,z-r]]);
   }
@@ -264,13 +272,22 @@ function stone(p,light) {
   }
   for (let i=0; i<4; i++) p.box(i%2 ? timber : bark,0,43,-148+i*76,329,22,74);
   const loop = [[-106,54,151],[-82,18,184],[5,8,208],[77,12,185],[105,55,151]];
-  p.loft(rope,loop.map(([x,y,z],i) => {
+  if (HI) { const P=new THREE.CatmullRomCurve3(loop.map(v=>new THREE.Vector3(...v))).getPoints(60).map(v=>v.toArray()); for (let k=0; k<3; k++) cord(flat(p),shade(rope,[.8,1,.9][k]),P.map((q,i)=>{ const a=i*.7+k*2.09; return [q[0]+3.4*cos(a),Math.max(5,q[1]+3.4*sin(a)),q[2]+3.4*cos(a)*.4]; }),4,6); for (const s of signs) cord(flat(p),rope,Array.from({length:22},(_,i)=>[s*105+19*cos(i*.95),54+17*sin(i*.95),148+i*.7]),3.4,6); }
+  else p.loft(rope,loop.map(([x,y,z],i) => {
     const a = (i-2)*.62;
     return [[0,8],[9,0],[0,-8],[-9,0]].map(([r,h]) => [x+r*sin(a),y+h,z+r*cos(a)]);
   }));
 
   // Quarry marks and broken corners interrupt the pale bevels.
   function block(x,y,z,w,h,d,c,b) {
+    if (HI) {
+      // のみで平らにした面、欠けた角、上端に残る矢穴
+      const n=11, m=7, tone=[0xb9b2a4,0xc7c1b2,0xa9a597,0xbdb8ab][Math.floor(rnd(x,z)*4)], seed=x*.37+z*.11+y, at=(f,i,k)=>{ const u=i/n*2-1, v=k/m, e=[[u*w/2,d/2],[w/2,-u*d/2],[-u*w/2,-d/2],[-w/2,u*d/2]][f], edge=Math.max(0,Math.abs(u)-.9)*10, tb=Math.max(0,Math.abs(v*2-1)-.8)*5, q=1-.028*edge-.02*tb-.016*rnd(Math.round((e[0]+e[1]*1.7)*.21+v*13),seed), chip=1; return [x+e[0]*q*chip,y+h*v*(chip<1?.86:1)-(k===m?1.5*rnd(i,f+seed):0),z+e[1]*q*chip]; };
+      for (let f=0; f<4; f++) for (let k=0; k<m; k++) for (let i=0; i<n; i++) p.face(shade(tone,.82+.26*rnd(i+f*13,k+seed)),[at(f,i,k),at(f,i+1,k),at(f,i+1,k+1),at(f,i,k+1)]);
+      const c0=[x,y+h-1.5,z]; for (let f=0; f<4; f++) for (let i=0; i<n; i++) { const a=at(f,i,m), g=at(f,i+1,m), l=(q,t)=>q.map((e,j)=>e+(c0[j]-e)*t); for (let k=0; k<4; k++) p.face(shade(tone,.98+.14*rnd(i,k+f)),[l(a,k/4),l(g,k/4),l(g,(k+1)/4),l(a,(k+1)/4)]); }
+      for (let i=0; i<Math.floor(w/34); i++) { const u=x-w/2+22+i*34; cord(flat(p),0x5d584e,[[u,y+h-1,z+d/2-1.2],[u+.6,y+h-24,z+d/2-1.6]],4.6,8); }
+      return;
+    }
     const section = (v,k) => {
       const u = w/2-k, t = d/2-k;
       return [[-u,t-b],[-u+b,t],[u,t],[u,-t+17],[u-17,-t],[-u,-t]]
@@ -291,11 +308,22 @@ function stone(p,light) {
   const carved = [[-23,-53],[23,-53],[49,-30],[55,2],[35,11],[43,29],
     [0,55],[-43,29],[-35,11],[-55,2],[-49,-30]];
   const course = (x,profile) => profile.map(([z,y]) => [x,257+y,-32-z]);
+  if (HI) {
+    // 溝を彫りかけの柱：左は粗削り、右から溝が進んでいる
+    const n=80, L=26, at=(i,k)=>{ const t=k/L, a=i/n*2*PI, done=Math.max(0,Math.min(1,(t-.38)*7+.7*(rnd(i>>2,3)-.5))), sq=1/Math.pow(Math.abs(cos(a))**5+Math.abs(sin(a))**5,.2), r=(54+3*rnd(i>>2,k))*Math.min(1.12,sq)*(1-done)+(54-6.5*Math.abs(cos(a*8))**1.4)*done-(k===0||k===L?3:0); return [-129+240*t,257+r*sin(a),-32+r*cos(a)]; };
+    for (let k=0; k<L; k++) for (let i=0; i<n; i++) p.face(shade(0xcdc7b8,.84+.2*rnd(k<11?i>>2:i>>5,k<11?k:1)),[at(i,k),at(i,k+1),at(i+1,k+1),at(i+1,k)]);
+    for (const [k,s] of [[0,-1],[L,1]]) for (let i=0; i<n; i++) { const q=[at(i,k),at(i+1,k),[s>0?111:-129,257,-32]]; p.face(shade(0xded8c9,.95+.08*rnd(i>>3)),s>0?q.reverse():q); }
+    cord(flat(p),0x5d584e,Array.from({length:33},(_,i)=>[111.6,257+30*sin(i/32*2*PI),-32+30*cos(i/32*2*PI)]),.9,5); bevelBox(p,0x4b463d,111,257,-32,2.5,13,13,0,0,0,(c,v)=>p.face(c,v));
+    for (let i=0; i<20; i++) R.boulder(p,shade(0xc7c1b2,.8+.3*rnd(i)),-185+rnd(i,1)*370,5,130+70*rnd(i,2),4+8*rnd(i,3)**2,4+5*rnd(i,3)**2);
+    // 木槌の手前に置いた、のみ
+    cord(flat(p),steel,[[-20,142,60],[24,142,84]],4.2,8); cord(flat(p),silver,[[24,142,84],[40,141,93]],t=>4.6-2.6*t,8); cord(flat(p),oak,[[-46,143,46],[-20,142,60]],7,12);
+  } else {
   const end = course(111,carved);
   p.loft([0x969da3,steel,0xbfcad0],[course(-129,blank),course(-34,blank),
     course(-17,carved),end],null,0xbac2c6);
   end.forEach((v,i) => p.face(0xe6e7db,[[111,257,-32],v,end[(i+1)%end.length]]));
   for (const z of [-56,-37,-18]) p.face(steel,rect(-59,312,z,38,6));
+  }
   light.face(cream,[[1,312,-30],[86,312,-30],[70,304,-17]]);
 
   // The mason's wooden mallet rests against the near corner.
@@ -443,7 +471,18 @@ function treasure(p,light) {
 function knowledge(p,light) {
   // A battered stele, tilted back to present the carved face to the camera.
   const slab = (y,w,d) => rect(-52+y*.046,y,3-y*.4,w,d);
-  p.loft([0x626d7b,0x435667,0x71838a,0xa4b9b2],
+  if (HI) {
+    // 風化した石碑：角は丸く欠け、縁に沿って一段彫り込む
+    const n=72, L=34, S=[[0,122,55],[38,116,51],[52,108,43],[300,98,43],[330,88,40],[350,66,32],[361,40,20],[364,2,2]], sec=y=>{ let i=1; while(i<S.length-1&&y>S[i][0]) i++; const a=S[i-1], b=S[i], t=(y-a[0])/(b[0]-a[0]); return [a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]; };
+    const at=(i,k)=>{ const y=364*(k/L)**.94, [w,d]=sec(y), a=i/n*2*PI, C=cos(a), Q=sin(a), e=.16, X=w*Math.sign(Q)*Math.abs(Q)**e, Z=d*Math.sign(C)*Math.abs(C)**e, corner=Math.abs(X)/w>.9&&Math.abs(Z)/d>.9?1:0, q=1-.012*rnd(i>>1,k)-corner*(.02+.09*Math.max(0,rnd(i>>2,k>>1)-.72)*3); return [X*q-52+y*.046,y,Z*(corner?q:1)-(C>0?1.2*rnd(i>>1,k+5):-1.5*rnd(i,k))+3-y*.4]; };
+    for (let k=0; k<L; k++) for (let i=0; i<n; i++) p.face(shade(k<5?0x6d7074:0x858a8c,.84+.24*rnd(i>>1,k)*(k>28?1.2:1)),[at(i,k),at(i+1,k),at(i+1,k+1),at(i,k+1)]);
+    const f=(x,y,h=.6)=>[x-52+y*.046,y,46-y*.4+h], B=flat(p);
+    for (const [w,c,t] of [[91,0x2c3338,2],[84,0x3a4247,1.1]]) cord(B,c,[[-w,62],[-w+4,300],[-w*.72,322],[w*.72,322],[w-4,300],[w,62],[-w,62]].map(([x,y])=>f(x,y,0)),t,6);
+    // 台に刻まれた小さな文字と、根元の苔・草
+    for (let r=0; r<2; r++) for (let i=0; i<15; i++) { const x=-88+i*12.5, y=42-r*17, z=2.5, q=(u,v)=>{ const [,d]=sec(y+v); return [x+u-52+(y+v)*.046,y+v,d+3-(y+v)*.4+.4]; }; void z; const g=Math.floor(rnd(i,r)*4); cord(B,0x23292d,[[q(-3,5),q(-3,-5),q(3,-5)],[q(0,5),q(0,-5)],[q(-3,-5),q(0,5),q(3,-5)],[q(-3,4),q(3,4),q(3,-4),q(-3,-4),q(-3,4)]][g],.8,4); }
+    for (let i=0; i<16; i++) R.boulder(p,shade(0x6f8a45,.75+.4*rnd(i)),-165+rnd(i,1)*215,4+3*rnd(i,4),(i%3?62:-60)+16*rnd(i,2),7+8*rnd(i,3),4+3*rnd(i,3));
+    for (let i=0; i<30; i++) { const x=-172+rnd(i,5)*230, z=(i%4?64:-62)+20*rnd(i,6), a=rnd(i,7)*6; cord(B,shade(0x6f9a45,.75+.5*rnd(i,8)),[[x,0,z],[x+5*cos(a),13,z+4*sin(a)],[x+13*cos(a),22+13*rnd(i,9),z+10*sin(a)]],t=>1.8*(1-t)+.2,4); }
+  } else p.loft([0x626d7b,0x435667,0x71838a,0xa4b9b2],
     [slab(0,236,104),slab(51,217,86),slab(306,197,86),slab(348,135,86),
       slab(360,111,59)],silver);
 
@@ -480,7 +519,7 @@ function knowledge(p,light) {
     const y = 36*i, a = [.14,-.16,.03][i];
     const panel = (h,w,d,z=0) => rect(0,h,0,w,d).map(([u,v,b]) =>
       [-99+u*cos(a)-b*sin(a),v,123+z+u*sin(a)+b*cos(a)]);
-    p.loft([i%2 ? steel : 0x77848b,silver],[panel(y,177,124),panel(y+27,177,124),
+    p.loft(HI ? shade(0xa39f93,[.9,1.05,1][i]) : [i%2 ? steel : 0x77848b,silver],[panel(y,177,124),panel(y+27,177,124),
       panel(y+35,161,108)],0xcad2c7);
     if (i===2) {
       for (const z of [-24,0,24]) p.face(0x526676,panel(108,z ? 92 : 123,9,z));

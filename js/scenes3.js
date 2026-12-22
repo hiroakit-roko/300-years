@@ -319,11 +319,11 @@ function person(r,name,x,z,yaw,i,options={}) {
   if(child) head.scale.setScalar(1.26);
   r.dress(body,p=>{
     p.profile([shirt,trim,shirt,shirt,shirt],0,0,6,
-      [[sit?-8:-13,27,26],
+      [[sit?-9:-13,sit?21:27,sit?18:26],
         [9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
-    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-8:-13});
+    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-9:-13,w:sit?21:27,d:sit?18:26});
   });
   r.dress(head,p=>{
     const covered=style==='helmet'||style==='straw'||style==='wool';
@@ -1118,6 +1118,7 @@ function pump(r,v) {
   });
   for(let j=0;j<6;j++) {
     const jet=r.prop('jet'+j%2,p=>{
+      if(HI) { Sea.drop(p,j%2?sky:water,0,0,0,17); for(let k=0;k<9;k++) Sea.drop(p,[foam,sky,water][k%3],13*sin(k*2.4),24*cos(k*1.7),12*cos(k*2.4),3+k%4); return; }
       p.gem(j%2?sky:water,0,0,0,11,26);
       p.gem(foam,9,18,-6,6,11);
       p.gem(sky,-12,-17,7,6,9);

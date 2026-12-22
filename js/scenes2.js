@@ -288,11 +288,11 @@ function person(r,name,x,z,yaw,i,options={}) {
   if(child) head.scale.setScalar(1.26);
   r.dress(body,p=>{
     p.profile([shirt,trim,shirt,shirt,shirt],0,0,6,
-      [[sit?-8:skirt?-25:-13,skirt?34:27,skirt?32:26,skirt?5:0],
+      [[sit?-9:skirt?-25:-13,sit?21:skirt?34:27,sit?18:skirt?32:26,skirt&&!sit?5:0],
         [9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
-    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-8:skirt?-25:-13,w:skirt?34:27,d:skirt?32:26,z:skirt?5:0});
+    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-9:skirt?-25:-13,w:sit?21:skirt?34:27,d:sit?18:skirt?32:26,z:skirt&&!sit?5:0});
   });
   r.dress(head,p=>{
     const covered=style==='helmet'||style==='straw'||style==='wool';

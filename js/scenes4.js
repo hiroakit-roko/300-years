@@ -322,11 +322,11 @@ function person(r,name,x,z,yaw,i,options={}) {
   if(child) head.scale.setScalar(1.26);
   r.dress(body,p=>{
     p.profile([shirt,trim,shirt,shirt,shirt],0,0,6,
-      [[sit?-6:-13,27,26],
+      [[sit?-9:-13,sit?21:27,sit?18:26],
         [9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(gold,0,12,14.4,9,5);
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
-    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-6:-13});
+    figCoat(p,shirt,{sit,trim,seed:i,hem:sit?-9:-13,w:sit?21:27,d:sit?18:26});
   });
   r.dress(head,p=>{
     const covered=style==='helmet'||style==='straw';

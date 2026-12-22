@@ -1,7 +1,7 @@
 // Ambient miniatures. +Z forward, 1000 units per tile. The caller owns the outer transform.
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
-import { bevelBox } from './fine.js';
+import { bevelBox, shade } from './fine.js';
 import { dress, tyre, cartWheel, strakes } from './livery.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
@@ -575,6 +575,22 @@ function steamship(part,b,c) {
   }
 }
 
+// 波板のコンテナ：四隅の柱、縁の梁、台形の波、扉のかんぬき
+function corrugated(b,c,x,y,z) {
+  const W=24.5, H=25, D=49.5, dk=shade(c,.72), lt=shade(c,1.12), n=30;
+  for(const i of sides) for(const k of sides) b.box(dk,x+i*(W-2),y,z+k*(D-2),4,2*H,4);
+  for(const j of sides) { for(const i of sides) b.box(dk,x+i*(W-1.5),y+j*(H-1.5),z,3,3,2*D-6); for(const k of sides) b.box(dk,x,y+j*(H-1.5),z+k*(D-1.5),2*W-6,3,3); }
+  const wave=i=>[0,0,2,2][i%4];
+  for(let i=0;i<n;i++) {
+    const a=-D+4+i*(2*D-8)/n, d=a+(2*D-8)/n, p=wave(i), q=wave(i+1), t=p+q===2?dk:p?c:lt;
+    for(const s of sides) { const A=[x+s*(W-.6-p),y-H+3,z+a], B=[x+s*(W-.6-q),y-H+3,z+d], C=[x+s*(W-.6-q),y+H-3,z+d], E=[x+s*(W-.6-p),y+H-3,z+a]; s>0?b.face(t,B,A,E,C):b.face(t,A,B,C,E); }
+    b.face(t,[x-W+3,y+H-.6-p,z+a],[x-W+3,y+H-.6-q,z+d],[x+W-3,y+H-.6-q,z+d],[x+W-3,y+H-.6-p,z+a]);
+  }
+  for(const s of sides) { const Z=z+s*(D-1); s>0?b.face(c,[x-W+3,y-H+3,Z],[x+W-3,y-H+3,Z],[x+W-3,y+H-3,Z],[x-W+3,y+H-3,Z]):b.face(c,[x+W-3,y-H+3,Z],[x-W+3,y-H+3,Z],[x-W+3,y+H-3,Z],[x+W-3,y+H-3,Z]); }
+  for(const u of [-15,-7,7,15]) { b.box(silver,x+u,y,z+D+.3,1.3,2*H-7,1.3); b.box(silver,x+u+2.4,y-6,z+D+.8,6,1.6,1.2); }
+  b.box(dk,x,y,z+D-.4,1.2,2*H-6,1); b.box(white,x+11,y+12,z+D-.2,9,6,.8);
+}
+
 function cargo(b,c,v) {
   shell(b,[white,silver,glass,white],[[66,66,-293,-189],[146,66,-293,-189],
     [155,75,-293,-189],[179,75,-293,-189],[193,80,-296,-186]],7);
@@ -583,6 +599,7 @@ function cargo(b,c,v) {
     const z=-131+i*105, x=j*53;
     for(let k=0;k<((i+j)%3?2:1);k++) {
       const dye=k?[c,iron,red,bone][(i-j+5)%4]:paint[(i+j+v+4)%4], y=96+k*51;
+      if(HI) { corrugated(b,dye,x,y,z); continue; }
       b.box(dye,x,y,z,49,50,99);
       if(j) for(const d of [-38,38]) {
         const u=x+j*25;

@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { fineLoft, kindAttr } from './refine.js';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
-import { bevelBox } from './fine.js';
+import { bevelBox, rope as cord, shade } from './fine.js';
+import { orb } from './season.js';
+import { boulder } from './relics.js';
 import { puff, softMaterial } from './storm.js';
 
 export const RUBBLES = {
@@ -22,7 +24,7 @@ const cache = new Map();
 const {sin, cos, PI} = Math, signs = [-1,1];
 const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
 const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
-const char = 0x35292b, clay = 0xc85431, rust = 0xa43f24, straw = 0xf4bf56;
+const char = 0x38261b, clay = 0xc85431, rust = 0xa43f24, straw = 0xf4bf56;
 const stone = [0xb4a58f,0x92897e,0xdac9ac,0xa0968c,0xc7b99e];
 const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
 const smoke = new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, depthWrite:false});
@@ -112,7 +114,12 @@ function plume() {
   return g;
 }
 
-const wisp = plume();
+const wisp = plume(), rnd = (a,b=0) => { const v=sin(a*127.1+b*311.7)*43758.5453; return v-Math.floor(v); };
+const flat = p => ({hard:true, face:(c,...v)=>p.face(c,v)});
+/** この間に足した面の質感を決める（11=コンクリート、14=自然の岩） */
+function as(p,kind,f) { const a=p.positions.length/3; f(); (p.kinds||=[]).push([a,p.positions.length/3,kind]); }
+/** 折れ線の輪郭を、細かい欠けのある線にする */
+const rough = (rim,m,k,seed) => rim.flatMap((a,i) => { const b=rim[(i+1)%rim.length], dx=b[0]-a[0], dz=b[2]-a[2], l=Math.hypot(dx,dz)||1; return Array.from({length:m},(_,j) => { const t=j/m, h=j?(rnd(i*9+j,seed)-.5)*k:0; return [a[0]+dx*t-dz/l*h,a[1]+(b[1]-a[1])*t,a[2]+dz*t+dx/l*h]; }); });
 
 export function createRubble(id) {
   const key = typeof id==='string' && Object.hasOwn(builders,id) ? id : 'rubble_wood_a';
@@ -120,6 +127,12 @@ export function createRubble(id) {
     const body = new Part(), embers = new Part();
     const vents = builders[key](body);
     for (const [x,y,z] of vents) {
+      if (HI) {
+        const B=flat(body), E=flat(embers);
+        orb(B,(i,k)=>shade(0x4a4340,.7+.5*rnd(i,k)),x,y-6,z,50,11,44,22,8,(a,v)=>.86+.2*rnd(Math.round(a*3),2));
+        for (let i=0; i<16; i++) { const a=i*2.4, r=40*Math.sqrt((i+.5)/16), u=x+r*cos(a), v=z+r*.85*sin(a), s=5+6*rnd(i,x); orb(B,shade(0x2a201b,.7+.5*rnd(i)),u,y+4,v,s*1.5,s,s,7,5,(e,w)=>.8+.35*rnd(Math.floor(e*2),i+Math.floor(w*3))); if (i%2) orb(E,i%4===1?0xff5514:0xffa030,u+3,y+5,v+2,s*1.1,s*.8,s*.8,7,5); }
+        continue;
+      }
       body.loft(char,[ring(x,y-7,z,46,6),ring(x,y,z,34,6)],char);
       for (let i=0; i<5; i++) {
         const u = x+21*cos(5*i), v = z+16*sin(5*i);
@@ -185,7 +198,13 @@ function beam(p,c,a,b,w,h=w,snapped=false) {
 function ground(p,edge,inside,seed) {
   const outline = [[-395,228],[-294,370],[-130,391],[25,370],[219,410],[392,309],
     [415,92],[380,-30],[407,-258],[263,-385],[30,-367],[-155,-403],[-365,-333],[-424,-72]];
-  const rim = outline.map(([x,z],i) => [x+15*sin(i+seed),0,z+17*cos(i*2+seed)]);
+  let rim = outline.map(([x,z],i) => [x+15*sin(i+seed),0,z+17*cos(i*2+seed)]);
+  if (HI) {
+    rim = rough(rim,6,26,seed); const n=rim.length, B=flat(p), M=9, at=(i,k) => { const q=rim[i%n], t=k/M; return [q[0]*(1-t),8*Math.min(1,t*4)+(k&&k<M?5*rnd(i%n,k+seed):0),q[2]*(1-t)]; };
+    for (let k=0; k<M; k++) for (let i=0; i<n; i++) B.face(shade(k<2+rnd(i>>2,seed)*2?edge:inside,.88+.24*rnd(i>>1,k+seed)),at(i,k),at(i+1,k),at(i+1,k+1),at(i,k+1));
+    as(p,14,() => { for (let i=0; i<46; i++) { const a=i*2.4+seed, r=.28+.68*Math.sqrt(rnd(i,seed)), q=rim[Math.floor(rnd(i,seed+3)*n)], s=5+12*rnd(i,seed+1)**2; void a; boulder(p,shade(edge,.75+.4*rnd(i,4)),q[0]*r,6+s*.3,q[2]*r,s,s*.7); } });
+    return;
+  }
   const floor = rim.map(([x,,z],i) => [x*(.79+.1*sin(i*7+seed)),8,z*.8]);
   p.loft(edge,[rim,floor]);
   for (let i=0; i<floor.length; i++) {
@@ -197,6 +216,8 @@ function ground(p,edge,inside,seed) {
 function block(p,c,x,y,z,w,h,d,a=0,chip=.18) {
   const row = (v,k) => rect(0,v,0,w*k,d*k).map(([u,,t],i) =>
     [x+u*cos(a)+t*sin(a),v-(k<1 && i===2 ? h*chip : 0),z+t*cos(a)-u*sin(a)]);
+  if (HI && stone.includes(c)) { as(p,14,() => p.loft(c,[row(y,1),row(y+h,.94)],c)); return; }
+  if (HI && ((c>>16)&255)-(c&255)<16) { as(p,11,() => { p.loft(c,[row(y,1),row(y+h,.94)],c); for (let i=0; i<4; i++) boulder(p,shade(c,.8+.3*rnd(i,x)),x+w*(rnd(i,z)-.5)*1.3,6,z+d*(rnd(i,x)-.5)*1.5,9+9*rnd(i,h),9); }); return; }
   p.loft(c,[row(y,1),row(y+h,.94)],c);
 }
 
@@ -204,6 +225,13 @@ function block(p,c,x,y,z,w,h,d,a=0,chip=.18) {
 function thatch(p,a,b,c,d) {
   const mix = (v,w,t) => v.map((x,i) => x+(w[i]-x)*t);
   const reeds = [0xe5a540,0xc98832,0xeab34d,0xd3963c];
+  if (HI) {
+    const B=flat(p), U=30, V=8, at=(u,v,o=0) => { const f=mix(a,b,u), r=mix(c,d,u), q=mix(f,r,v); return [q[0],Math.max(11,q[1]+12*sin(PI*v)+5*sin(u*23+v*4)+o),q[2]]; };
+    for (let i=0; i<U; i++) for (let k=0; k<V; k++) { const q=[at(i/U,k/V),at((i+1)/U,k/V),at((i+1)/U,(k+1)/V),at(i/U,(k+1)/V)], t=shade(reeds[(i+k)%4],.62+.2*rnd(i,k)); B.face(t,...q); B.face(shade(t,.7),...q.reverse()); }
+    for (let i=0; i<230; i++) { const u=rnd(i,1), v=rnd(i,2)*.86-.07*(i%5===0), e=.16+.2*rnd(i,3), w=(rnd(i,4)-.5)*(i%9===0?.3:.06), o=3+9*rnd(i,5); cord(B,shade(reeds[i%4],.8+.45*rnd(i,6)),[at(u,v,o),at(u+w*.5,v+e*.5,o+3),at(u+w,v+e,o-1)],s=>3.1-1.5*s,4); }
+    for (const v of [.3,.62]) cord(B,oak,Array.from({length:14},(_,i)=>at(i/13,v,11)),5,6);
+    return;
+  }
   let prev;
   for (let i=0; i<=9; i++) {
     const foot = mix(a,b,i/9), ridge = mix(c,d,i/9);
@@ -220,6 +248,15 @@ function thatch(p,a,b,c,d) {
 }
 
 function pot(p,x,z) {
+  if (HI) {
+    // 割れた口：外と内の面をつなぎ、欠けた縁に土の色を見せる
+    const n=44, B=flat(p), P=[[6,37],[22,52],[44,64],[66,67],[84,60],[98,50],[106,46],[118,51]], jag=i=>{ const a=i%n/n; return 1-.52*Math.max(0,sin(a*6.28+.6))**2*(.8+.4*rnd(i%n>>1,x)); };
+    const at=(i,k,o)=>{ const a=i/n*2*PI, h=Math.min(P[k][0],120*jag(i)), r=P[k][1]-o; return [x+r*sin(a),h,z+r*cos(a)]; };
+    for (let k=0; k<7; k++) for (let i=0; i<n; i++) { const t=shade(k===3?(i%4<2?oak:pine):k===5?rust:clay,.88+.2*rnd(i>>2,k)); B.face(t,at(i,k,0),at(i+1,k,0),at(i+1,k+1,0),at(i,k+1,0)); B.face(oak,at(i+1,k,6),at(i,k,6),at(i,k+1,6),at(i+1,k+1,6)); }
+    for (let i=0; i<n; i++) B.face(shade(clay,1.2),at(i,7,0),at(i+1,7,0),at(i+1,7,6),at(i,7,6));
+    for (let i=0; i<6; i++) { const u=x+(i%2?1:-1)*(34+12*i), v=z+66+17*rnd(i,3), a=rnd(i,4)*6, s=15+14*rnd(i,5), q=[0,1,2,3].map(j=>{ const e=a+j*1.57+rnd(i,j)*.7; return [u+s*sin(e),9+(j%2)*7,v+s*cos(e)]; }); B.face(clay,...q.map(e=>[e[0],e[1]+4,e[2]])); for (let j=0; j<4; j++) { const e=q[j], g=q[(j+1)%4]; B.face(rust,e,g,[g[0],g[1]+4,g[2]],[e[0],e[1]+4,e[2]]); } }
+    return;
+  }
   // A missing piece of the lip exposes the dark inside of the jar.
   const base = ring(x,7,z,39,9), belly = ring(x,54,z,67,9);
   const lip = ring(x,114,z,48,9), inner = ring(x,114,z,37,9);
@@ -236,6 +273,7 @@ function pot(p,x,z) {
 }
 
 function litter(p,patches) {
+  if (HI) { const B=flat(p); for (const [x,z] of patches) for (let i=0; i<26; i++) { const u=x+52*(rnd(i,x)-.5)*2, v=z+40*(rnd(i,z)-.5)*2, a=x+i*.65, l=20+30*rnd(i,5); cord(B,shade(i%3?straw:pine,.8+.35*rnd(i,7)),[[u-l*cos(a),12,v-l*sin(a)],[u,16+7*rnd(i,8),v],[u+l*cos(a),12,v+l*sin(a)]],s=>2.4*(1-.5*s),4); } return; }
   for (const [x,z] of patches) {
     for (let i=0; i<8; i++) {
       const u = x+47*cos(i*4), v = z+34*sin(i*3), a = x+i*.65;
@@ -292,6 +330,15 @@ function longhouse(p) {
 }
 
 function barrel(p,x,z) {
+  if (HI) {
+    // 割れた樽：側板を一枚ずつ、上端は折れて長さが違う
+    const B=flat(p), n=18, R=[[6,49],[30,58],[62,63],[96,63],[126,57],[143,51]];
+    for (let i=0; i<n; i++) { const a0=i/n*2*PI+.012, a1=(i+1)/n*2*PI-.012, cut=i%7===2?.55:i%5===1?.8:1, t=shade([timber,bark,0x9a6034][i%3],.85+.3*rnd(i,x)), q=(k,a,o)=>{ const h=R[k][0]*(k>2?cut:1)+(k===5?6*rnd(i,3):0), r=R[k][1]-o; return [x+r*sin(a),h,z+r*cos(a)]; };
+      for (let k=0; k<5; k++) { B.face(t,q(k,a0,0),q(k,a1,0),q(k+1,a1,0),q(k+1,a0,0)); B.face(shade(oak,.8),q(k,a1,6),q(k,a0,6),q(k+1,a0,6),q(k+1,a1,6)); } B.face(pine,q(5,a0,0),q(5,a1,0),q(5,a1,6),q(5,a0,6)); }
+    for (const [h,r] of [[24,57.5],[104,63.2]]) for (const o of [-3,0,3]) cord(B,iron,Array.from({length:33},(_,i)=>[x+r*sin(i/32*2*PI),h+o,z+r*cos(i/32*2*PI)]),2.3,5);
+    orb(B,shade(oak,.55),x,34,z,46,8,46,18,5);
+    return;
+  }
   // Two iron hoops still hold the split staves together.
   const profile = [[7,51],[35,61],[49,61],[102,61],[116,61],[143,51]];
   const rows = profile.map(([y,r]) => ring(x,y,z,r,8));
@@ -342,6 +389,14 @@ function corner(p) {
 
 function chimney(p) {
   const row = (y,w) => rect(219,y,-192,w,w);
+  if (HI) {
+    // 煉瓦を一つずつ、半分ずらして積む。上の段ほど欠けている
+    const h=19.4, X=219, Z=-192, F=(c,v)=>p.face(c,v), brick=(c,x,y,z,w,d,t=0)=>bevelBox(p,c,x,y,z,w,h-2.4,d,0,t,0,F);
+    p.loft(0x9a8b7a,[row(0,139),row(256,137),row(256,90),row(60,90)],char);
+    for (let j=0; j<13; j++) for (let f=0; f<4; f++) for (let i=0; i<4; i++) { const s=j*31+f*7+i; if (j>9&&rnd(s,8)>.86) continue; const u=-57+i*38+(j%2?6:-6), o=70+2.5*rnd(s,2), c=shade([rust,0xb66c50,clay,0x8f3d26][Math.floor(rnd(s)*4)],.78+.35*rnd(s,1)*(1-j/26)); const [dx,dz]=[[u,o],[o,-u],[-u,-o],[-o,u]][f]; brick(c,X+dx,10+j*h,Z+dz,f%2?14:36,f%2?36:14); }
+    as(p,14,() => { for (let f=0; f<4; f++) for (let i=0; i<3; i++) { const u=-58+i*58, o=66, [dx,dz]=[[u+14.5,o],[o,-u-14.5],[-u-14.5,-o],[-o,u+14.5]][f]; if (f===0&&i===2) continue; bevelBox(p,shade(0xcdb891,.85+.25*rnd(i,f)),X+dx,275,Z+dz,f%2?44:55,28+5*rnd(f,i),f%2?55:44,0,.03*(rnd(i,f)-.5),0,F); } });
+    return;
+  }
   p.loft([rust,0xb66c50,rust,clay,rust,0xb66c50,oak,clay,pine,char],
     [row(0,155),row(47,155),row(89,156),row(130,151),row(173,152),row(216,147),
       row(258,145),row(260,172),row(303,174),row(303,94),row(248,94)],char);
@@ -375,7 +430,16 @@ function foundation(p) {
 function slab(p,c,x,y,z,w,d,a,slope) {
   const point = (u,v,h=0) => [x+w*u*cos(a)+d*v*sin(a),y+slope*u+h,z+d*v*cos(a)-w*u*sin(a)];
   const rim = [[-.5,.5],[.34,.5],[.5,.24],[.5,-.5],[-.31,-.5],[-.5,-.33]];
-  p.loft(0x757981,[-49,0].map(h => rim.map(([u,v]) => point(u,v,h))),c,iron);
+  if (HI) as(p,11,() => {
+    // 割れ口は骨材の見えるざらついた面。鉄筋が不ぞろいに飛び出す
+    const m=11, B=flat(p), L=rim.flatMap((e,i) => { const g=rim[(i+1)%rim.length]; return Array.from({length:m},(_,j) => [e[0]+(g[0]-e[0])*j/m,e[1]+(g[1]-e[1])*j/m]); }), n=L.length;
+    const at=(i,k) => { const [u,v]=L[i%n], e=1-(k===0||k===6?.018:0)-(i%m?.055*rnd(i%n,k+x):0); return point(u*e,v*e,-49+49*k/6); };
+    for (let k=0; k<6; k++) for (let i=0; i<n; i++) B.face(shade(0x8f918f,.72+.5*rnd(i,k+z)),at(i,k),at(i+1,k),at(i+1,k+1),at(i,k+1));
+    const T=(i,t)=>{ const q=at(i,6), o=point(0,0); return q.map((e,j)=>e+(o[j]-e)*t); };
+    for (let k=0; k<5; k++) for (let i=0; i<n; i++) B.face(shade(c,.92+.12*rnd(i>>2,k+x)),T(i,k/5),T(i+1,k/5),T(i+1,(k+1)/5),T(i,(k+1)/5));
+    p.face(iron,Array.from({length:n},(_,i)=>at(i,0)).reverse());
+  }); else p.loft(0x757981,[-49,0].map(h => rim.map(([u,v]) => point(u,v,h))),c,iron);
+  if (HI) for (let i=0; i<7; i++) { const s=i%2?1:-1, v=-.4+i*.13, l=.06+.1*rnd(i,x); cord(flat(p),0x7a4630,[point(s*.42,v,-22),point(s*.52,v,-22),point(s*(.52+l*.6),v+.02,-26+20*rnd(i,3)),point(s*(.52+l),v+.05*rnd(i,4),-40+70*rnd(i,5))],3.6,7); }
   const cracks = [[[-.12,.5],[.05,.21],[-.09,.09],[.21,-.35]],
     [[-.09,.09],[-.33,.01],[-.45,-.19]]];
   for (const crack of cracks) {
@@ -412,6 +476,13 @@ function girder(p,path) {
 
 function rod(p,path,r=9) {
   const pipe = r>10;
+  if (HI) {
+    // 曲がりをなめらかにして、管には継ぎ手とつぶれた口、鉄筋には節を付ける
+    const V=path.map(v=>new THREE.Vector3(...v)), P=new THREE.CatmullRomCurve3(V,false,'centripetal').getPoints(path.length*9).map(v=>v.toArray()), B=flat(p), N=P.length;
+    as(p,9,() => cord(B,pipe?steel:0x6d4636,P,pipe?r:t=>r*(.8+.13*(Math.round(t*(N-1))%2)),pipe?18:8));
+    if (pipe) for (const e of [0,N-1]) { const d=e?P[N-2]:P[1], q=P[e], g=q.map((w,j)=>w+(d[j]-w)*.02), f=q.map((w,j)=>w+(w-d[j])*.16); as(p,9,() => cord(B,silver,[g,f],r*1.16,18)); orb(B,0x17191e,...f,r*.98,r*.98,r*.98,12,8); }
+    return;
+  }
   const profile = ring(0,0,0,r,pipe ? 6 : 4).map(([u,,v]) => [v,u]);
   const rows = sections(path,profile);
   if (pipe) {
@@ -422,6 +493,7 @@ function rod(p,path,r=9) {
 }
 
 function glass(p,x,z) {
+  if (HI) { const B=flat(p); for (let i=0; i<22; i++) { const a=i*2.4, r=82*Math.sqrt((i+.5)/22), u=x+r*cos(a), v=z+r*.75*sin(a), s=9+22*rnd(i,x)**2, up=.15+.5*rnd(i,z), b=rnd(i,9)*6, n=3+i%3, q=Array.from({length:n},(_,j)=>{ const e=b+j*2*PI/n+rnd(i,j)*.7, k=s*(.6+.7*rnd(j,i)); return [u+k*sin(e),11+k*up*(1+sin(e-b)),v+k*cos(e)]; }), t=q.map(e=>[e[0],e[1]+2.6,e[2]]); B.face(0xb8dce2,t[0],t[1],t[2],...(n>3?[t[3]]:[])); if (n>4) B.face(0xb8dce2,t[0],t[3],t[4]); for (let j=0; j<n; j++) { const g=(j+1)%n; B.face(0x4f9c98,q[j],q[g],t[g],t[j]); } } return; }
   for (let i=0; i<7; i++) {
     const a = i*2.4, u = x+67*cos(a), v = z+49*sin(a);
     const point = (w,d,h) => [u+w*cos(a)+d*sin(a),h,v+d*cos(a)-w*sin(a)];
