@@ -350,8 +350,8 @@ function person(r,name,x,z,yaw,i,options={}) {
     // In the bucket line the hem covers the extra thigh section.
     r.dress(thigh,p=>p.profile(navy,0,0,5,crowd?
       [[-length-4,7,8],[4,10,10]]:[[-length-4,7,8],[-14,8.4,9],[4,8.4,9.4]],false));
-    r.dress(shin,p=>{ p.profile(navy,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(HI) Sea.orb(p,navy,0,.4,0,8.5,8.8,9.4,18,12); figCuff(p,navy,-length-1,7.3,1.1); });
-    r.dress(foot,p=>{ p.profile(leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); figShoe(p,leather); });
+    r.dress(shin,p=>{ p.profile(navy,0,0,5,[[-length-2,7,8],[3,8,9]],'end'); if(HI) Sea.orb(p,navy,0,.4,0,8.5,8.8,9.4,18,12); figCuff(p,navy,-length-1,6.3,1.1); });
+    r.dress(foot,p=>{ p.profile(leather,0,0,5,HI?[[-10,10,16,4],[-3,9,13,2],[2.4,7.4,9,-1.2],[3.6,6,7,-1]]:[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],HI||'start'); figShoe(p,leather); });
     solve.push(limb(thigh,shin,foot,length,s*.16,sit?1:.18,1));
     thighs.push(thigh);
     feet.push(foot);

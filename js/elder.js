@@ -244,7 +244,7 @@ function buildPair(era) {
       joint('thigh'+side,p=>p.profile(pants,0,0,4,[[-37,10,10],[2,12,12]],'start'));
       joint('shin'+side,p=>p.profile(pants,0,0,4,[[-35,8,9],[3,11,11]],'end'));
       joint('boot'+side,p=>{
-        p.profile([leather,era===7?cuff:oak],0,0,5,[[-10,10,16,4],[-3,10,15,3],[5,8,9,-1]]);
+        p.profile([leather,era===7?cuff:leather],0,0,5,HI?[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]]:[[-10,10,16,4],[-3,10,15,3],[5,8,9,-1]]);
         if(era) figShoe(p,leather);
       });
       joint('arm'+side,p=>p.profile(sleeve,0,0,4,HI?[[-36,8.4],[-22,10],[-8,11.8],[1,11.6],[6.5,9.4,10,0,side==='L'?1.5:-1.5],[10,5.6,6.4,0,side==='L'?3:-3],[11.4,1.8,2.2,0,side==='L'?3.6:-3.6]]:[[-34,9],[-8,13],[6,10]],'end'));

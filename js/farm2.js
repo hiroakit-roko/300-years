@@ -87,6 +87,11 @@ function yard(p) {
   }
 
   if (HI) for (const s of sides) for (let i=0; i<11; i++) p.box([0xa9603a,0x93502d,0xb46a40][i%3],-249+s*127.5,96,-391+i*18.2,3,146,16.4);   /* 横壁の縦板 */
+  if (HI) {   /* 裏の壁の縦板・妻壁・窓・梁 */
+    for (let i=0; i<14; i++) { const X=-249-117+i*18, top=172+91*(1-Math.abs(X+249)/126); p.box([0xa9603a,0x93502d,0xb46a40][(i*2)%3],X,(22+top-8)/2,-402,16.4,top-30,3); }
+    p.box(0x7d4526,-249,170,-404.4,252,8,4); for (const s of sides) p.box(0xd79253,-249+s*121,95,-403.6,12,148,6);
+    p.box(0x3a2a24,-249,112,-404.4,56,46,3); for (const s of sides) { p.box(pine,-249+s*30,112,-405.4,7,56,5); p.box(pine,-249,112+s*26,-405.4,67,7,5); } p.box(pine,-249,112,-405.8,4,46,3); p.box(pine,-249,112,-405.8,56,4,3);
+  }
   // Board-and-batten gable with a braced door and a dark loft vent.
   const x = -249, z = -300;
   p.box(0x9c542e,x,96,z,252,148,202);

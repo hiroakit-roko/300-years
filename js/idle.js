@@ -190,6 +190,14 @@ function clothes(p,era,skin,pants) {
     p.patch(gold,-10,45,16,7,7);
   } else if(era===7) {
     p.profile([steel,iron],4,[[8,24,14,-19],[42,24,14,-19],[48,19,10,-18]]);
+    if(HI) {   // 丸いお尻と、背中の装置：蓋・排気口・配管・表示灯
+      p.hard=true; orb(p,pants,0,-9,0,23.4,11,18.4,30,14);
+      const slab=(c,x,y,z,w,h,d)=>bevelBox(p,c,x,y,z,w,h,d);
+      slab(0xc4cfd6,0,25.5,-29.4,30,29,2.6); for(const s of sides) { slab(0x4c5b69,s*7,28.5,-30.8,11,19,1.2); for(let i=0;i<6;i++) slab(0x9fb0bb,s*7,20.6+i*3.2,-31.6,9.6,1.3,1.2);
+        rope(p,teal,[[s*17.4,38,-26],[s*21,33,-22],[s*21,18,-22],[s*17.4,13,-26]],1.7,8); for(const y of [12.8,38.2]) orb(p,iron,s*13.2,y,-30.9,1.1,1.1,.7,8,5); }
+      slab(teal,0,14.4,-31,13,4,1.4); for(let i=0;i<3;i++) orb(p,[0x63f0a0,0xffc34a,0x52f6ff][i],-3.6+i*3.6,14.4,-31.9,1,1,.6,8,5);
+      p.hard=false;
+    }
     p.patch(navy,0,32,15,25,15);
     p.patch(0x52f6ff,-3,35,15.5,12,4);
   } else {
