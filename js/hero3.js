@@ -1,5 +1,6 @@
 // The scientist, in life2's local coordinates. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
+import { headTriangles } from './cast.js';
 
 export const HERO_STAGES = 8;
 
@@ -219,52 +220,13 @@ function pulse(t, start,end, ramp) {
   return u*u*(3-2*u);
 }
 
-// Keep the original hexagonal jaw, brow and nose. A receding hairline exposes
-// the crown in two steps, leaving the same tufts above the ears.
+// 顔・髪・眼鏡・ひげは、物語の場面と同じ造形（js/cast.js）を軽くしたもの。
 function spectacles(p,era) {
-  const {hair,beard}=stages[era], long=era===1||era===2;
-  p.profile(skin,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
-  p.beam(skin,[0,11,11],[0,8,16],2.8,0,4,false);
-  const ring=(y,w,d)=>Array.from({length:8},(_,i)=>{
-    const a=tau*(i+.5)/8, front=cos(a);
-    const cut=front>.5?17:front>0?10:long?-4:4;
-    return [w*sin(a),y??cut,d*front-1];
-  });
-  const temple=era===2?0xbcb8b4:hair;
-  p.loft((k,i)=>{
-    if(era>=5 && (i===7 || (k===1 && (era>=6 || i<2 || i>4)))) return skin;
-    if(!k && (i===0||i===6)) return temple;
-    if(era===4 && i===3) return 0xa3a1a2;
-    return hair;
-  },[ring(null,13,long?17:15),ring(20,14,16),ring(26,8,9)],false);
-  const crown=ring(26,8,9);
-  for(let i=2;i<8;i++) p.face(era>=6?skin:hair,crown[0],crown[i-1],crown[i]);
-
-  if(beard) {
-    // Sweep the tip out over the collar. A short, square cut for the new coat.
-    const end=era===5?6:era>=6?4:2;
-    p.profile(hair,0,0,6,[[-beard,end,3,12+beard*.57],[-1,10,8,9],[6,11,8,6]],'start');
-    for(const s of sides) p.beam(hair,[0,6,14],[s*8,3,14],3,1,3,false);
+  const {pos,col}=headTriangles(era), k=33.5;
+  for(let i=0;i<pos.length;i+=3) {
+    p.positions.push(pos[i]*k,pos[i+1]*k-1.5,pos[i+2]*k+2);
+    p.colors.push(col[i],col[i+1],col[i+2]);
   }
-  p.patch(leather,0,beard?3:5,beard?16.5:13,5,1);
-  for(const s of sides) {
-    if(era<5) p.beam(hair,[s*2,24,6],[s*13,16,12],7,0,5,false);
-    p.beam(temple,[s*12,17,6],[s*12,long?0:8,3],long?4:3,0,4,false);
-    if(long) p.beam(hair,[s*8,12,-9],[s*11,-9,-10],7,0,5,false);
-    p.beam(ink,[s*11,12,14],[s*13,11,0],1.5,1.5,3,false);
-    if(era===1||era===2) {
-      p.beam(honey,[s*13,11,1],[s*9,7,-14],1.7,1.7,3,false);
-      p.beam(honey,[s*9,7,-14],[0,6,-18],1.7,1.7,3,false);
-    }
-    for(const [color,z,r] of [[ink,15,6.5],[ice,15.5,4.9]]) {
-      const rim=bore(s*6,11,z,r,8);
-      for(let i=2;i<rim.length;i++) p.face(color,rim[0],rim[i-1],rim[i]);
-    }
-    p.patch(ink,s*5,11,16,2.5,4);
-    p.patch(white,s*6-2,13,16.2,2,1.5);
-  }
-  p.patch(ink,0,12,15.8,4,2);
-  if(era===1||era===2) p.patch(honey,0,12,16,2,3);
 }
 
 function fieldKit(p,era,bent) {

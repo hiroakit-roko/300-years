@@ -33,6 +33,8 @@ export const music = {
   /** ユーザー操作のタイミングで呼ぶ（自動再生制限の解除） */
   unlock() { if (!unlocked) { unlocked = true; apply(); } },
   setOn(v) { on = v; apply(); },
+  /** 映画の場面で曲を指定する（null で無音） */
+  cue(id) { want = id; apply(); },
   title() { want = 'title'; apply(); },
   era(i) { want = ERA_TRACK[i] || 'dawn'; apply(); },
   /** 侵攻中は音量を落として、太鼓と戦いの音を立たせる */

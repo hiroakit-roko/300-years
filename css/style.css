@@ -228,11 +228,6 @@ span.big { font-size: 40px; min-width: 0; min-height: 0; background: none; borde
 #quest[data-tool]:not([data-tool=""]):hover { border-color: #7db7ff; }
 #tip.shake { animation: shake 0.3s; }
 @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-#flash { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; z-index: 40; animation: flash 3.6s ease-out forwards; text-shadow: 0 4px 30px #000; }
-#flash img { width: min(620px, 86vw); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 18px; border: 2px solid var(--gold); box-shadow: 0 18px 60px #000c; background: #111; }
-#flash div { display: flex; align-items: center; gap: 12px; }
-#flash span { font-size: 54px; line-height: 1; }
-#flash b { font-size: 40px; letter-spacing: 0.15em; color: var(--gold); }
 @keyframes flash { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); } 9% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } 15% { transform: translate(-50%, -50%) scale(1); } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -60%) scale(1); } }
 
 /* ---- 労働配分・移民船 ---- */
@@ -276,7 +271,6 @@ span.big { font-size: 40px; min-width: 0; min-height: 0; background: none; borde
 .dots { display: flex; gap: 6px; }
 .dots i { width: 7px; height: 7px; border-radius: 50%; background: #fff3; }
 .dots i.on { background: var(--gold); }
-#flash p { margin: 0; max-width: min(600px, 84vw); padding: 8px 14px; border-radius: 12px; background: #10141ccc; font-size: 15px; text-align: center; text-shadow: none; }
 
 .toast.story { border-color: #b9a2ff; max-width: 320px; font-size: 14px; line-height: 1.5; background: #1a1830f0; }
 .tl { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin: 8px 0 2px; font-size: 12px; color: var(--dim); }
@@ -387,7 +381,6 @@ body.cine #btnHeat { display: none; }
 
 /* 時代の絵が出ている間：まわりの表示を薄くする（絵・時代名・独白に、資源や通知の文字を重ねない） */
 #top, #side, #toasts, #army, #crisis, #raid, #info, #coach, #raidArrow { transition: opacity 0.35s; }
-body.flashing #top, body.flashing #side, body.flashing #toasts, body.flashing #army, body.flashing #crisis, body.flashing #raid, body.flashing #info, body.flashing #coach, body.flashing #raidArrow { opacity: 0.08; }
 
 /* 敵の拠点の帯：いちばん近い拠点の耐久 */
 #raid .hpbar { display: inline-block; width: 54px; height: 6px; border-radius: 3px; background: rgba(0,0,0,0.45); overflow: hidden; vertical-align: middle; }
@@ -586,7 +579,6 @@ body.cine #dis { display: none; }
 #alerts { position: fixed; z-index: 12; top: max(86px, var(--topB, 86px)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: calc(100vw - 16px); pointer-events: none; transition: opacity 0.35s; }
 #alerts > * { position: static !important; transform: none !important; margin: 0 !important; max-width: 100% !important; box-sizing: border-box; pointer-events: auto; }
 #alerts > [hidden] { display: none !important; }
-body.flashing #alerts { opacity: 0.08; }
 body.cine #alerts { opacity: 0; pointer-events: none; }
 @media (max-width: 720px) {
   #alerts { top: auto; bottom: max(205px, var(--lowB, 0px)); left: 8px; right: 8px; transform: none; width: auto; max-width: none; }
@@ -662,3 +654,63 @@ body.cine #alerts { opacity: 0; pointer-events: none; }
 #btnTech.busy { background-image: linear-gradient(0deg, #ffd16655 var(--lab), transparent var(--lab)); border-color: #ffd166; }
 .tn .row.cost .tm { margin-left: auto; }
 .tn .row.fx { overflow: hidden; max-height: 40px; }
+
+/* ================= 映画（カットシーン） ================= */
+#film { position: fixed; inset: 0; z-index: 60; cursor: pointer; color: #fff; font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; overflow: hidden; }
+body.filming #hud, body.filming #title, body.filming #tech, body.filming #modal, body.filming #lore { visibility: hidden; }
+#film .fsub { position: absolute; left: 6%; right: 6%; bottom: calc(11% + 18px); text-align: center; font-size: clamp(17px, 2.1vw, 32px); line-height: 1.7; letter-spacing: 0.08em; text-shadow: 0 0 14px #000c, 0 2px 5px #000d, 0 0 2px #000; opacity: 0; }
+#film .fsub.on { animation: fsub 0.7s ease-out both; }
+#film .fcount { position: absolute; left: 0; right: 0; top: 68%; text-align: center; font-size: clamp(28px, 4.6vw, 76px); letter-spacing: 0.06em; font-variant-numeric: tabular-nums; text-shadow: 0 0 34px #6fd0ffcc, 0 2px 14px #000b; }
+#film .fcount:empty { display: none; }
+#film .fcard { position: absolute; left: 0; right: 0; top: 40%; text-align: center; opacity: 0; transition: opacity 0.9s; pointer-events: none; text-shadow: 0 2px 20px #000c, 0 0 5px #0009; }
+#film .fcard.on { opacity: 1; }
+#film .fcard b { display: block; font-weight: 500; font-size: clamp(36px, 6.6vw, 108px); line-height: 1.2; letter-spacing: 0.1em; animation: ftrack 5s cubic-bezier(0.1, 0.7, 0.2, 1) both; }
+#film .fcard small { display: block; font-size: clamp(14px, 1.6vw, 24px); letter-spacing: 0.24em; margin-bottom: 0.5em; opacity: 0.92; }
+#film .fcard.left { left: 7%; right: auto; top: auto; bottom: 19%; text-align: left; }
+#film .fcard.left b { font-size: clamp(32px, 4.6vw, 76px); }
+#film .fcard.low { top: auto; bottom: 18%; }
+#film .fcard.low b { font-size: clamp(26px, 3.6vw, 58px); }
+#film .fcard.high { top: 19%; }
+#film .fcard.logo b { font-family: "Hoefler Text", "Didot", "Times New Roman", serif; font-size: clamp(50px, 10vw, 164px); letter-spacing: 0.05em; }
+#film .fcard.logo { top: 30%; }
+#film .fcard.era { top: 21%; }
+#film .fgo { position: absolute; right: 22px; bottom: 18px; display: flex; align-items: center; gap: 16px; font: 13px system-ui, sans-serif; opacity: 0.75; }
+#film .fgo .fhint { opacity: 0.7; }
+#film .fgo button { padding: 8px 16px; border-radius: 999px; border: 1px solid #ffffff66; background: #0006; font-size: 13px; }
+#film .fgo button:hover { background: #fff3; }
+body.filmhold #film { pointer-events: none; }
+body.filmhold #film .fgo { display: none; }
+@keyframes fsub { from { opacity: 0; transform: translateY(6px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes ftrack { from { letter-spacing: 0.02em; filter: blur(8px); } 25% { filter: none; } to { letter-spacing: 0.1em; } }
+@media (max-width: 720px) { #film .fgo { right: 12px; bottom: 10px; } #film .fgo .fhint { display: none; } #film .fsub { bottom: 13%; } }
+@media (prefers-reduced-motion: reduce) { #film .fcard b, #film .fsub.on { animation-duration: 0.01s; } }
+#film .fcard.hi { top: 13%; } #film .fcard.hi b { font-size: clamp(40px, 7vw, 116px); }
+body.cin #hud, body.cin #tech, body.filmhold #title { visibility: hidden; }
+.fveil { position: fixed; inset: 0; z-index: 59; background: #000; pointer-events: none; animation: fveil 1.1s ease-in-out both; }
+@keyframes fveil { to { opacity: 0; } }
+/* 結末：最後のカットを見せたまま、右に結果 */
+body.filmhold #modal { z-index: 61; background: linear-gradient(90deg, #0000 35%, #060810d9 100%); backdrop-filter: none; place-items: center end; padding-right: max(14px, 5vw); }
+body.filmhold #modalBox { max-width: 460px; background: #0c101ab8; backdrop-filter: blur(12px); animation: lup 1.1s ease-out both; }
+.story.end p { font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; font-size: 17px; line-height: 1.95; text-align: left; }
+@media (max-width: 720px) { body.filmhold #modal { place-items: end center; padding: 14px; background: linear-gradient(180deg, #0000 25%, #060810e0 90%); } }
+/* タイトル：後ろで時の大河の空撮が流れる */
+#title { background: radial-gradient(70% 60% at 50% 46%, #0508108c 0%, #0508101f 60%, #0000 100%), linear-gradient(180deg, #05081040 0%, #0000 30%, #0000 55%, #050810b8 100%); }
+#titleBox { gap: 20px; margin-top: -4vh; }
+#titleBox h1 { font-family: "Hoefler Text", "Didot", "Times New Roman", serif; font-weight: 500; font-size: clamp(58px, 13vw, 176px); line-height: 1; letter-spacing: 0.04em; white-space: nowrap; color: #fff; text-shadow: 0 6px 50px #000a, 0 0 70px #ffcf8a66; animation: tlogo 3.4s cubic-bezier(0.1, 0.7, 0.2, 1) both; }
+#tagline { margin: 0 0 12px; font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; font-size: clamp(14px, 1.5vw, 20px); letter-spacing: 0.12em; line-height: 1.9; animation: lup 1.4s 1.2s both; }
+#startRow { justify-content: center; animation: lup 1.2s 1.8s both; }
+#title .cta { border-radius: 4px; background: #fff3d6; font-size: 18px; letter-spacing: 0.12em; box-shadow: 0 8px 40px #0008; }
+#title .cta.ghost { background: #0007; border: 1px solid #ffffff66; font-size: 15px; letter-spacing: 0.04em; }
+#titleYear { position: absolute; left: 0; right: 0; bottom: max(20px, 4vh); text-align: center; font: 15px "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; color: #ffffffd9; text-shadow: 0 1px 10px #000; }
+#titleYear b { margin-right: 1.4em; font-weight: 600; }
+@keyframes tlogo { from { opacity: 0; letter-spacing: -0.02em; filter: blur(14px); } to { opacity: 1; letter-spacing: 0.04em; filter: none; } }
+/* 発明：場面の下に、字幕のように説明を置く */
+#lore { background: linear-gradient(180deg, #0000 38%, #05070dd9 82%, #05070df5 100%); backdrop-filter: none; place-items: end center; }
+#lore::before { display: none; }
+#loreBox { background: none; border: 0; box-shadow: none; max-width: 900px; border-radius: 0; animation: lup 0.9s 0.2s both; overflow: visible; }
+#loreBox .lcap { position: static; padding: 0 22px 6px; }
+#loreBox .lring { width: 60px; height: 60px; } #loreBox .lring span { font-size: 32px; }
+#loreBox h2 { font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; font-weight: 600; }
+#loreBox .ltext { text-shadow: 0 1px 6px #000; }
+#loreBox .lbody { max-height: 44vh; overflow-y: auto; }
+@media (max-width: 720px) { #lore { background: linear-gradient(180deg, #0000 25%, #05070de6 60%, #05070df5 100%); } #loreBox .lcap { padding: 0 14px 4px; } }

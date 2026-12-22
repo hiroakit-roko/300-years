@@ -50,7 +50,7 @@ export class View {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowEnd, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, lowEnd ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.scene = new THREE.Scene();
@@ -1104,6 +1104,13 @@ export class View {
     const ms = (this.paceT / this.paceN) * 1000; this.paceT = 0; this.paceN = 0;
     const pr = this.renderer.getPixelRatio();
     if (ms > 25 && pr > 1) { this.renderer.setPixelRatio(Math.max(1, pr - 0.25)); this.resize(); }
+    else if (ms > 25) this.post = null;   /* それでも追いつかなければ、光の仕上げをやめる */
+  }
+  /** 盤面を描く。post があれば、灯りのにじみ・色の調子・周辺の落ちを付ける（眺めるモードでは、映しているもの以外をぼかす） */
+  #draw() {
+    if (!this.post) return this.renderer.render(this.scene, this.camera);
+    const n = this.night || 0, c = !!this.cine;
+    this.post.render(this.scene, this.camera, { bloom: 0.3 + 0.5 * n, bloomT: 1 - 0.1 * n, vignette: 0.2 + 0.14 * n + (c ? 0.12 : 0), grain: 0, saturation: 0.95 - 0.1 * n, contrast: 1.03, exposure: 1.22 - 0.2 * n, tint: [1.035 - 0.17 * n, 1 - 0.05 * n, 0.955 + 0.2 * n], aperture: c ? 0.4 : 0, focus: this.camera.position.distanceTo(this.controls.target) }, this.time);
   }
   update(dt, speed) {
     this.time += dt; this.#pace(dt);
@@ -1424,11 +1431,11 @@ export class View {
       const jx = (Math.random() - 0.5) * k, jy = (Math.random() - 0.5) * k;
       this.camera.position.x += jx; this.camera.position.y += jy;
       this.shakeV *= Math.exp(-4 * dt);
-      this.renderer.render(this.scene, this.camera);
+      this.#draw();
       this.camera.position.x -= jx; this.camera.position.y -= jy;
       return;
     }
-    this.renderer.render(this.scene, this.camera);
+    this.#draw();
   }
 
   /** WASD/矢印キーでの移動 */

@@ -3,6 +3,8 @@ import * as S from './sim.js';
 import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS } from './data.js';
 import * as Bt from './battle.js';
 import * as Fog from './fog.js';
+import { Cinema } from './cinema.js';
+import { introFilm, eraFilm, inventFilm, winFilm, timeFilm, loseFilm, titleFilm } from './films.js';
 import * as Dz from './disaster.js';
 /* 置くときの印：🌊 洪水で浸かる／🏜️ 干ばつで枯れる／🤒 井戸がなく病がうつる／🛣️ 道の効き目／📉 恐慌で止まる（道で遠い）／♨️ 火のそばで吹雪でも凍らない */
 /* 街ができた・育った瞬間：敷石の色の粉と印、煉瓦と小銭の音 */
@@ -53,6 +55,7 @@ const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); 
 
 const meta = Object.assign({ lp: 0, unlocked: ['chief'], best: 0, runs: 0, wins: 0, leader: 'chief', diff: 1, sound: true, tut: true }, readJSON(META) || {});
 const view = new View($('#view'));
+const cin = new Cinema(view);   /* 映画（導入・時代の変わり目・発明・結末・タイトルの空撮） */
 /* 名所が建った：粉と音 */
 /* 荷を下ろしたとき：カメラの近くなら、その荷の音（間をあける） */
 let haulAt = 0;
@@ -789,9 +792,17 @@ function openTech() {
 
 /** 時代が進んだときの祝い（行列・花火・時代の絵・曲の切り替え・特性の選択） */
 function celebrateEra() {
-  setTimeout(() => { if (s && !s.over) parade(); }, 4500); hayashiAt = performance.now() + 9600;
-  Bt.onEra(s); sfx.era(); view.fireworks(10); view.stage.celebrate(60); setTimeout(() => sfx.festival(), 3400);
-  eraFlash(); music.era(s.era); holdModal = performance.now() + 3300; setTimeout(() => s && showPending(), 3350);
+  /* 到達した年と、自己最速との差 */
+  const e = s.era, ey = s.eraAt?.[e], eb = meta.eraAt?.[e], st = s, when = ey == null ? '' : `${ey}年目${eb != null && ey < eb ? `　自己最速 ▲${eb - ey}年` : ''}`;
+  holdModal = Infinity; hushWorld();
+  /* 時の大河を次の時代へ渡る映画。終わったら、盤面でお祝い */
+  cin.play(eraFilm(e, when), { done: () => {
+    if (s !== st) return;
+    cin.lift(); voice.hush(); holdModal = performance.now() + 2600; music.era(s.era);
+    Bt.onEra(s); view.fireworks(10); view.stage.celebrate(60); setTimeout(() => sfx.festival(), 900);
+    if (ey != null && eb != null && ey < eb) setTimeout(() => { sfx.quest?.(); view.burst?.(s.cx, s.cy, 30, '#ffd166'); }, 700);
+    setTimeout(() => { if (s && !s.over) parade(); }, 2600); hayashiAt = performance.now() + 7600; setTimeout(() => s === st && showPending(), 2650);
+  } });
 }
 
 // ---------- 技術の発明：主人公が、その技術の歴史（前半）と、この集落で何ができるようになるか（後半）を語る ----------
@@ -802,9 +813,9 @@ function showLore(id, after) {
   loreAfter = after || null;
   const unl = Object.values(B).filter((d) => d.tech === id), fx = fxWords(t.fx);
   const got = [...unl.map((d) => `<span class="chip">🔓 ${d.icon} ${d.name}</span>`), ...fx.map((w) => `<span class="chip">${w}</span>`)].join('');
-  /* 上に絵（その技術の場面）、絵の下端に名前。絵が無ければ時代の絵 */
-  const sparks = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37 + 11) % 100}%;animation-delay:${(i * 0.37) % 3}s;animation-duration:${3 + (i % 4) * 0.7}s"></i>`).join('');
-  setHTML($('#loreBox'), `<div class="lart"><img src="img/tech/${id}.jpg" alt="" onerror="this.onerror=null;this.src='img/era-${t.era}.jpg'"><div class="lflash"></div><div class="lsparks">${sparks}</div><div class="lcap"><div class="lring"><span>${t.icon}</span></div><div class="lttl"><div class="lera"><b>発明</b>${ERAS[t.era].icon} ${ERAS[t.era].name}</div><h2>${t.name}</h2></div><div class="lwhen">${L.when}</div></div></div><div class="lbody"><p class="ltext">${L.text}</p>${L.use ? `<p class="ltext luse">${L.use}</p>` : ''}${got ? `<div class="lgot">${got}</div>` : ''}<div class="lrow"><button class="cta" data-lore="ok">▶</button></div></div>`);
+  /* 後ろに 3D の場面（新しい建物が立ち上がる）。窓は下に寄せて、場面を隠さない */
+  setHTML($('#loreBox'), `<div class="lcap"><div class="lring"><span>${t.icon}</span></div><div class="lttl"><div class="lera"><b>発明</b>${ERAS[t.era].icon} ${ERAS[t.era].name}</div><h2>${t.name}</h2></div><div class="lwhen">${L.when}</div></div><div class="lbody"><p class="ltext">${L.text}</p>${L.use ? `<p class="ltext luse">${L.use}</p>` : ''}${got ? `<div class="lgot">${got}</div>` : ''}<div class="lrow"><button class="cta" data-lore="ok">▶</button></div></div>`);
+  hushWorld(); cin.play(inventFilm(id), { quiet: true, bars: 0 });
   $('#lore').hidden = false;
   /* 発明の音と絵の出るところを先に聞かせてから、朗読を始める（朗読が始まるとほかの音は小さくなる） */
   if (voice.narrating) voice.narrate(id); else setTimeout(() => voice.narrate(id), 1400);
@@ -812,20 +823,18 @@ function showLore(id, after) {
 /** 窓を閉じる。朗読は止めない（続きは 🎙️ で飛ばせる） */
 function closeLore() {
   if ($('#lore').hidden) return;
-  $('#lore').hidden = true;
+  $('#lore').hidden = true; cin.stop(); cin.lift();
   const f = loreAfter; loreAfter = null; if (f) f();
 }
 voice.onstate = () => { const b = $('#btnNarr'); b.hidden = !voice.nowId; /* いま読んでいる技術の印を添える */ b.innerHTML = voice.nowId && TECHS[voice.nowId] ? `🎙️<small>${TECHS[voice.nowId].icon}</small>` : '🎙️'; b.classList.toggle('on', !!voice.nowId); b.dataset.n = voice.queue.length || ''; music.battle(!!voice.nowId, 'voice'); sfx.duck(!!voice.nowId); };
 
 // ---------- モーダル ----------
 let holdModal = 0;
+/** 導入の映画。見終えるか、飛ばすと始まる */
 function showIntro() {
-  const p = STORY.intro[s.intro];
-  $('#modal').hidden = !p;
-  if (!p) { if ($('#modalBox').dataset.key.startsWith('intro')) voice.hush(); $('#modalBox').dataset.key = ''; return; }
-  if ($('#modalBox').dataset.key !== 'intro' + s.intro) { sfx.story(); voice.tell('story_intro_' + s.intro); }
-  $('#modalBox').dataset.key = 'intro' + s.intro;
-  $('#modalBox').innerHTML = `<div class="story"><img src="${p.img}" alt=""><p>${p.text}</p></div><div class="opts sb"><button class="opt sm" data-story="skip">スキップ</button><span class="dots">${STORY.intro.map((_, i) => `<i class="${i === s.intro ? 'on' : ''}"></i>`).join('')}</span><button class="opt go" data-story="next">▶</button></div>`;
+  if (cin.active && !cin.quiet) return;
+  const st = s; hushWorld();
+  cin.play(introFilm(view.renderer), { done: () => { if (s !== st) return; delete s.intro; cin.lift(1.6); music.era(s.era); setTimeout(() => { if (s === st && s.era === 0) voice.tell('story_era_0'); }, 1600); renderAll(); save(); showPending(); } });
 }
 function showPending() {
   if (s.intro != null) return showIntro();
@@ -853,10 +862,10 @@ function showPending() {
 
 function showEnd() {
   const sc = S.score(s), win = s.over === 'win';
-  if (!s.endSaid) { s.endSaid = 1; const wi = STORY.winBy.findIndex(([y]) => S.age(s) < y); setTimeout(() => voice.tell(win ? 'story_win_' + (wi < 0 ? 1 : wi) : s.over === 'time' ? 'story_time_' + s.era : 'story_lose'), 900); }
+s.endSaid = 1;
   // 時代ごとの自己最速（到達した年）と比べる。記録の更新は一度だけ
   const prevBest = (s.recBase ||= [...(meta.eraAt || [])]);
-  const end = win ? { ...STORY.win, text: (STORY.winBy.find(([y]) => S.age(s) < y) || [0, STORY.win.text])[1] } : { img: `img/era-${s.era}.jpg`, text: s.over === 'time' ? STORY.time[s.era] : STORY.lose };
+  const end = win ? { ...STORY.win, text: (STORY.winBy.find(([y]) => S.age(s) < y) || [0, STORY.win.text])[1] } : { text: s.over === 'time' ? STORY.time[s.era] : STORY.lose };
   // 寿命が尽きた結末：花のついた石板が残っていれば、一文そえる
   if (s.over === 'time' && (s.mementos || []).some((m) => memStage(m) > 0)) end.text += ' ' + STORY.timeSlab;
   /* この世界に残したもの：いちばん目立つもの1つを一文で（負けた結末にはそえない） */
@@ -873,15 +882,21 @@ function showEnd() {
     writeJSON(META, meta);
     localStorage.removeItem(SAVE);
   }
+  /* 結末の映画。最後のカットの上に、結果の札を出す */
+  const said = win ? (STORY.winBy.find(([y]) => S.age(s) < y) || [0, STORY.win.text])[1] : s.over === 'time' ? STORY.time[s.era] : STORY.lose, wi = STORY.winBy.findIndex(([y]) => S.age(s) < y);
+  hushWorld(); $('#modal').hidden = true;
+  cin.play(win ? winFilm(view.renderer, wi < 0 ? 1 : wi, s.era, said, S.age(s)) : s.over === 'time' ? timeFilm(s.era, said) : loseFilm(view.renderer, s.era, said), { onHold: () => showResult(end, win, sc, prevBest) });
+}
+function showResult(end, win, sc, prevBest) {
   $('#modal').hidden = false;
   $('#modalBox').dataset.key = 'end';
-  $('#modalBox').innerHTML = `<div class="story end"><img src="${end.img}" alt=""><p>${end.text}</p></div><div class="mh ${win ? 'good' : 'bad'}"><b>${ERAS[s.era].icon} ${ERAS[s.era].name} · ${Math.floor(S.age(s))}年目</b></div>
+  $('#modalBox').innerHTML = `<div class="story end"><p>${end.text}</p></div><div class="mh ${win ? 'good' : 'bad'}"><b>${ERAS[s.era].icon} ${ERAS[s.era].name} · ${Math.floor(S.age(s))}年目</b></div>
     <div class="tl">${(s.eraAt || [0]).map((y, i) => (y == null ? '' : `<span${i > 0 && prevBest[i] != null && y < prevBest[i] ? ' class="rec"' : ''}><i>${ERAS[i].icon}</i>${y}年${i > 0 && prevBest[i] != null && y !== prevBest[i] ? `<small class="${y < prevBest[i] ? 'up' : 'dn'}">${y < prevBest[i] ? '▲' : '▼'}${Math.abs(y - prevBest[i])}</small>` : i > 0 && prevBest[i] == null ? '<small class="up">★</small>' : ''}</span>`)).join('')}</div>
     <div class="ks ctr">${sc.parts.map((p) => `<span class="k">${p.icon} ${fmt(p.v)}</span>`).join('')}</div>
     <div class="score">${fmt(sc.total)}<small>🏆 ${fmt(meta.best)}</small></div>
     <div class="lp">⭐ +${sc.lp}</div>
     <div class="opts"><button class="opt" data-end="1">↻</button></div>`;
-  (win ? sfx.era : sfx.warn)();
+  if (win) sfx.era();
 }
 
 function showMenu() {
@@ -907,13 +922,18 @@ function renderTitle() {
   bc.hidden = !(sv && sv.v === S.SAVE_V && !sv.over);
   if (!bc.hidden) bc.querySelector('span').textContent = `${ERAS[sv.era].icon} 寿命 あと${S.yearsLeft(sv)}年`;
 }
+/** 映画のあいだ、盤面の地の音を止める */
+function hushWorld() { sfx.ambient({ active: false }); if (s) setHoverOff(); }
+const setHoverOff = () => { view.setHover(null); $('#tip').hidden = true; $('#hint').hidden = true; };
+/** タイトルの後ろで、八つの時代を空から渡っていく */
+function playTitle() { cin.play(titleFilm((e, y) => { const t = $('#titleYear'), h = `<b>${ERAS[e].name}</b>${y}`; if (t.dataset.h !== h) { t.dataset.h = h; t.innerHTML = h; } }), { quiet: true, bars: 0, done: () => { if (!s) playTitle(); } }); }
 function toTitle() {
   clearSmoke(); clearLights(); wasNight = null; view.auraExtra = []; view.showAura([], null); view.haul.reset(); view.stage.reset();
   setCine(false);   /* 眺めるモードのまま戻ると、カメラが消えた盤面を追い続ける */
   s = null; ending = false;
   $('#hud').hidden = true; $('#modal').hidden = true; $('#tech').hidden = true;
   $('#title').hidden = false;
-  renderTitle();
+  renderTitle(); playTitle();
 }
 // ---------- チュートリアル ----------
 // go: 押してほしい場所（CSSセレクタ）を返す / done: 達成判定（無ければ「次へ」ボタン）
@@ -963,6 +983,7 @@ function renderCoach() {
 }
 
 function startGame(state) {
+  cin.stop();
   s = state; sandLeft = 0; burnArm = null; clearSmoke(); clearLights(); wasNight = null; view.auraExtra = [];
   S.recalc(s);
   Bt.init(s); Bt.events.length = 0; selU = []; selE = null;
@@ -971,8 +992,8 @@ function startGame(state) {
   view.setGhost(null); view.showSites([]); view.setHover(null); view.setShip(S.shipFrac(s));
   $('#title').hidden = true; $('#hud').hidden = false;
   music.era(s.era);
-  if (STORY.era[s.era]) { const er = s.era; setTimeout(() => { if (s && s.era === er) voice.tell('story_era_' + er); }, 1600); }
-  if (s.era < ERAS.length - 1) new Image().src = `img/era-${s.era + 1}.jpg`;
+  if (STORY.era[s.era] && s.intro == null) { const er = s.era; setTimeout(() => { if (s && s.era === er && !cin.active) voice.tell('story_era_' + er); }, 1600); }
+  if (s.intro == null) cin.lift();
   setSpeed(1);
   renderAll();
   showPending();
@@ -1097,22 +1118,6 @@ function parade() {
     for (const j of [...seen, ...fun]) { const at = 300 + 250 * k++; for (const w of [0, 900, 1800]) setTimeout(() => view.cheer(j % s.w, (j / s.w) | 0), at + w); }
   }
   return n;
-}
-let flashT = 0;
-function eraFlash() {
-  const f = $('#flash'), e = ERAS[s.era];
-  // 到達した年と、自己最速との差
-  const ey = s.eraAt?.[s.era], eb = meta.eraAt?.[s.era];
-  const when = ey == null ? '' : `<em class="when">⏳ ${ey}年${eb == null ? '' : ey < eb ? ` <i class="up">▲${eb - ey}</i>` : ey > eb ? ` <i class="dn">▼${ey - eb}</i>` : ''}</em>`;
-  if (ey != null && eb != null && ey < eb) setTimeout(() => { sfx.quest?.(); view.burst?.(s.cx, s.cy, 30, '#ffd166'); }, 1500);   // 自己最速を更新
-  f.innerHTML = `<img src="img/era-${s.era}.jpg" alt=""><div><span>${e.icon}</span><b>${e.name}</b>${when}</div>${STORY.era[s.era] ? `<p>${STORY.era[s.era]}</p>` : ''}`;
-  if (STORY.era[s.era]) { const er = s.era; setTimeout(() => { if (s && s.era === er) voice.tell('story_era_' + er); }, 1600); }
-  if (s.era < ERAS.length - 1) new Image().src = `img/era-${s.era + 1}.jpg`;
-  f.hidden = false;
-  f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
-  // 時代の絵と名前が出ている間は、下の表示を薄くして文字を重ねない
-  document.body.classList.add('flashing');
-  clearTimeout(flashT); flashT = setTimeout(() => { f.hidden = true; document.body.classList.remove('flashing'); }, 3600);
 }
 // 道・家・祭りの場を建てるあいだ、行列の通り道を地面に示す
 function routeHint() {
@@ -1272,7 +1277,6 @@ document.addEventListener('click', (e) => {
   if (d.tut) { meta.tut = d.tut === '1'; writeJSON(META, meta); sfx.click(); return renderTitle(); }
   if (t.id === 'btnStart') { sfx.era(); /* タイトルでは何も選ばせない：指導者は最初の1人、難しさは普通。チュートリアルは初回だけ（スキップできる） */
     const ns = S.newGame({ leader: 'chief', diff: 1 }); if (meta.tut) ns.tut = { i: 0 }; meta.tut = false; writeJSON(META, meta); ns.intro = 0; return startGame(ns); }
-  if (d.story) { sfx.click(); if (d.story === 'skip' || s.intro + 1 >= STORY.intro.length) delete s.intro; else s.intro++; showIntro(); renderAll(); return save(); }
   if (d.coach) { sfx.click(); if (d.coach === 'skip') s.tut = null; else tutNext(); renderCoach(); return save(); }
   if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.click(); startGame(sv); } return; }
   if (!s) return;
@@ -1365,6 +1369,7 @@ const FOE_HUMAN = new Set(['raider', 'raider_spear', 'horseman', 'brigand', 'reb
 let prevSpeed = 1;   /* 一時停止の前の速さ（Space で戻す） */
 const closeTech = () => { $('#tech').hidden = true; burnArm = null; armedTech = null; };
 addEventListener('keydown', (e) => {
+  if (cin.active && !cin.quiet) { const k = keyOf(e); if (!cin.S.hold && (k === 'escape' || k === ' ' || k === 'enter')) { e.preventDefault(); if (!e.repeat) k === 'escape' ? cin.skip() : cin.next(); } return; }   /* 映画：Esc で飛ばす、Space・Enter で次の場面へ */
   if (!s) return;
   const k = keyOf(e);
   /* いちばん手前の窓だけがキーを受ける */
@@ -1515,7 +1520,7 @@ function showHint(el) {
 let touchTap = false, armedTech = null;
 addEventListener('pointerdown', (e) => { touchTap = e.pointerType === 'touch'; if (!e.target.closest?.('[data-tech]')) { armedTech = null; if (touchTap) $('#hint').hidden = true; } }, true);
 // ---------- ループ ----------
-let last = performance.now(), warm = 0;
+let last = performance.now();
 let edge = null;
 addEventListener('pointermove', (e) => { edge = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY, map: e.target === $('#view') && !(e.buttons & 1), held: e.buttons !== 0 } : null; });
 /* カーソルが窓の外へ出ても、出た向きへ動かし続ける（戻ってくるか、6秒たつまで） */
@@ -1525,8 +1530,7 @@ function frame(now) {
   requestAnimationFrame(frame);   // 先に次の予約を入れ、途中で例外が出ても進行が止まらないようにする
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  /* タイトルのあいだは、絵に隠れて見えない3Dを描かない */
-  if (!s && !$('#title').hidden && (warm = warm + 1) > 30) return;   /* 最初の数十フレームだけは描いて、絵の準備（シェーダー）を済ませておく */
+  if (cin.active) return cin.update(dt);   /* 映画のあいだは、盤面を描かず、時間も進めない */
   if (s) {
     /* 選択待ちが残っているのに窓が出ていなければ、出す */
     if (s.pend.length && $('#modal').hidden && !s.over && $('#lore').hidden && performance.now() >= holdModal) showPending();
@@ -1660,11 +1664,12 @@ $('#btnSound').textContent = meta.sound ? '🔊' : '🔇';
 music.setOn(meta.sound); sfx.setOn(meta.sound); voice.setOn(meta.sound); voice.init();
 addEventListener('pointerdown', () => music.unlock(), { once: true });
 addEventListener('keydown', () => music.unlock(), { once: true });
-renderTitle();
+renderTitle(); playTitle();
 requestAnimationFrame(frame);
+setTimeout(() => { if (!s) view.renderer.compileAsync(view.scene, view.camera).catch(() => {}); }, 2500);   /* 盤面の絵の準備を、タイトルのあいだに済ませる */
 
 // デバッグ用フック
-window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, nearSlab: (x, y) => nearSlab(x, y), get hover() { return lastHov; }, get visitN() { return visitN; }, get dayCues() { return dayCues; }, set cueAt(v) { cueAt = v; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame };
+window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, nearSlab: (x, y) => nearSlab(x, y), get hover() { return lastHov; }, get visitN() { return visitN; }, get dayCues() { return dayCues; }, set cueAt(v) { cueAt = v; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame, cin, showEnd, showLore, celebrateEra };
 
 /* 下のカード（建物の説明・選んだ建物）の上端を CSS へ渡す：スマホ幅で危機の帯が重ならないように */
 { const els = [$('#card'), $('#info')].filter(Boolean);

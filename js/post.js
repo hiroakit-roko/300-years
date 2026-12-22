@@ -1,0 +1,105 @@
+// 映画のような仕上げ：明るい所のにじみ・ピントのぼけ・色調・周辺減光・上下の黒帯・暗転。
+// 盤面（render.js）とカットシーン（cinema.js）で同じものを使う。
+import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+// ピント：奥行きから錯乱円を求め、渦巻き状に集めてぼかす
+const DOF = {
+  uniforms: { tColor: { value: null }, tDepth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, focus: { value: 5 }, aperture: { value: 0 }, texel: { value: new THREE.Vector2() }, maxR: { value: 14 } },
+  vertexShader: VERT,
+  fragmentShader: `
+    varying vec2 vUv; uniform sampler2D tColor, tDepth; uniform float near, far, focus, aperture, maxR; uniform vec2 texel;
+    float dist(vec2 u){ float z = texture2D(tDepth, u).x * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
+    float coc(float d){ return clamp(aperture * abs(d - focus) / max(d, 0.001), 0.0, 1.0) * maxR; }
+    void main(){
+      float dc = dist(vUv), rc = coc(dc);
+      vec3 acc = texture2D(tColor, vUv).rgb; float w = 1.0;
+      for (int i = 1; i < 44; i++) {
+        float k = float(i), r = sqrt(k / 44.0) * maxR, a = k * 2.399963;
+        vec2 u = vUv + vec2(cos(a), sin(a)) * r * texel;
+        float d = dist(u), c = coc(d);
+        if (d > dc) c = min(c, rc * 2.0);            /* 奥のぼけが、手前のくっきりした物に乗らないように */
+        float q = smoothstep(r - 1.5, r + 1.5, c);
+        acc += min(texture2D(tColor, u).rgb, vec3(12.0)) * q; w += q;
+      }
+      gl_FragColor = vec4(acc / w, 1.0);
+    }`,
+};
+
+const FINAL = {
+  uniforms: {
+    tColor: { value: null }, time: { value: 0 }, exposure: { value: 1 }, vignette: { value: 0.3 }, grain: { value: 0.03 }, aberration: { value: 0 },
+    saturation: { value: 1 }, contrast: { value: 1 }, lift: { value: new THREE.Color(0, 0, 0) }, tint: { value: new THREE.Color(1, 1, 1) },
+    fade: { value: 0 }, fadeColor: { value: new THREE.Color(0, 0, 0) }, bars: { value: 0 }, aspect: { value: 1.78 }, radial: { value: 0 },
+  },
+  vertexShader: VERT,
+  fragmentShader: `
+    varying vec2 vUv; uniform sampler2D tColor; uniform float time, exposure, vignette, grain, aberration, saturation, contrast, fade, bars, aspect, radial; uniform vec3 lift, tint, fadeColor;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    vec3 aces(vec3 v){   /* three.js の ACESFilmicToneMapping と同じ式 */
+      const mat3 A = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+      const mat3 B = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+      v = A * (v / 0.6); v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); return clamp(B * v, 0.0, 1.0); }
+    vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+    void main(){
+      vec2 q = vUv - 0.5; vec3 c;
+      if (radial > 0.001) { c = vec3(0.0); for (int i = 0; i < 12; i++) c += texture2D(tColor, 0.5 + q * (1.0 - radial * float(i) / 12.0)).rgb; c /= 12.0; }
+      else c = texture2D(tColor, vUv).rgb;
+      if (aberration > 0.0001) { c.r = texture2D(tColor, 0.5 + q * (1.0 - aberration)).r; c.b = texture2D(tColor, 0.5 + q * (1.0 + aberration)).b; }
+      c = srgb(aces(c * exposure * tint));
+      c = (c - 0.5) * contrast + 0.5;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, saturation) + lift * (1.0 - l);
+      c *= 1.0 - vignette * smoothstep(0.25, 0.95, length(q * vec2(min(aspect, 1.9) / 1.35, 1.1)) * 1.25);
+      c += (hash(vUv * 917.0 + fract(time) * 13.0) - 0.5) * grain;
+      c = mix(c, fadeColor, fade);
+      if (bars > 0.0005) c *= step(bars, vUv.y) * step(bars, 1.0 - vUv.y);
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }`,
+};
+
+const mat = (d) => new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(d.uniforms), vertexShader: d.vertexShader, fragmentShader: d.fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
+
+/** 仕上げの既定値。シーンごとに必要な所だけ上書きする */
+export const LOOK = { bloom: 0.35, bloomR: 0.6, bloomT: 1.0, aperture: 0, focus: 6, exposure: 1, vignette: 0.3, grain: 0.025, aberration: 0, saturation: 1.05, contrast: 1.03, lift: [0, 0, 0], tint: [1, 1, 1], fade: 0, fadeColor: [0, 0, 0], bars: 0, radial: 0 };
+
+export class Post {
+  constructor(renderer, samples = 4) {
+    this.r = renderer; this.samples = samples;
+    this.dof = mat(DOF); this.fin = mat(FINAL);
+    this.qDof = new FullScreenQuad(this.dof); this.qFin = new FullScreenQuad(this.fin);
+    this.size = new THREE.Vector2();
+  }
+  #fit() {
+    const s = this.r.getDrawingBufferSize(new THREE.Vector2());
+    if (this.a && s.equals(this.size)) return;
+    this.size.copy(s);
+    this.a?.depthTexture.dispose(); this.a?.dispose(); this.b?.dispose();
+    const w = Math.max(2, s.x), h = Math.max(2, s.y), o = { type: THREE.HalfFloatType, depthBuffer: false };
+    this.a = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.samples, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
+    this.b = new THREE.WebGLRenderTarget(w, h, o);
+    if (!this.bloom) this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.4, 0.6, 1);
+    this.bloom.setSize(w, h);
+    this.dof.uniforms.texel.value.set(1 / w, 1 / h); this.dof.uniforms.maxR.value = Math.max(6, h / 64);
+    this.fin.uniforms.aspect.value = w / h;
+  }
+  render(scene, camera, look = LOOK, time = 0) {
+    this.#fit();
+    const r = this.r, L = { ...LOOK, ...look };
+    r.setRenderTarget(this.a); r.clear(); r.render(scene, camera);
+    let src = this.a;
+    if (L.aperture > 0.001) {
+      const u = this.dof.uniforms; u.tColor.value = this.a.texture; u.tDepth.value = this.a.depthTexture;
+      u.near.value = camera.near; u.far.value = camera.far; u.focus.value = L.focus; u.aperture.value = L.aperture;
+      r.setRenderTarget(this.b); this.qDof.render(r); src = this.b;
+    }
+    if (L.bloom > 0.001) { this.bloom.strength = L.bloom * 0.5; this.bloom.radius = L.bloomR; this.bloom.threshold = L.bloomT; this.bloom.render(r, null, src, 0, false); }
+    const f = this.fin.uniforms; f.tColor.value = src.texture; f.time.value = time;
+    for (const k of ['exposure', 'vignette', 'grain', 'aberration', 'saturation', 'contrast', 'fade', 'bars', 'radial']) f[k].value = L[k];
+    f.lift.value.fromArray(L.lift); f.tint.value.fromArray(L.tint); f.fadeColor.value.fromArray(L.fadeColor);
+    r.setRenderTarget(null); this.qFin.render(r);
+  }
+}
