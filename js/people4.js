@@ -507,9 +507,9 @@ function streamer(r,hand,s,c) {
   const tail=r.joint(fold,'tail',s*5,6,-34);
   if(HI) {
     // なめらかにねじれるリボン。先は燕尾に割る
-    const strip=(p,C,E,w0,w1,twist,end)=>{ const n=14, at=(i,k)=>{ const t=i/n, q=E.map((e,j)=>e*t+[0,0,0][j]), b=sin(PI*t), W=(w0+(w1-w0)*t)*k, a=twist*b; return [q[0]+W*cos(a),q[1]+7*b*(end?1:.6)-W*sin(a)*.4,q[2]-5*b+W*sin(a)*.7]; };
+    const strip=(p,C,E,w0,w1,twist,end,T0,T1)=>{ const n=14, at=(i,k)=>{ const t=i/n, u=t*t, q=E.map((e,j)=>(u*t-2*u+t)*T0[j]+(3*u-2*u*t)*e+(u*t-u)*T1[j]), b=sin(PI*t)**2, W=(w0+(w1-w0)*t)*k, a=twist*b; return [q[0]+W*cos(a),q[1]-W*sin(a)*.4,q[2]+W*sin(a)*.7]; };
       for(let i=0;i<n;i++) for(let j=0;j<4;j++) { const k=-1+j/2, C1=shade(j===0||j===3?lemon:C,.92+.1*sin(i*.7+j)); let a=at(i,k), b=at(i,k+.5), d=at(i+1,k+.5), e=at(i+1,k); if(end&&i>n-5) { const cut=(q,u)=>{ const f=(1-Math.abs(u))*(i>n-2?1:.0); return [q[0]-E[0]/n*f*3,q[1]-E[1]/n*f*3,q[2]-E[2]/n*f*3]; }; if(i===n-1) { d=cut(d,k+.5); e=cut(e,k); } } p.sheet(C1,a,b,d,e); } };
-    r.dress(hand,p=>strip(p,c,[s*9,41,-17],5,11,.7*s,false)); r.dress(fold,p=>strip(p,c,[s*5,6,-34],11,12,-.8*s,false)); r.dress(tail,p=>strip(p,c,[s*7,-32,-43],12,9,.9*s,true));
+    r.dress(hand,p=>strip(p,c,[s*9,41,-17],5,11,.7*s,false,[s*4,46,4],[s*7,24,-26])); r.dress(fold,p=>strip(p,c,[s*5,6,-34],11,12,-.8*s,false,[s*7,24,-26],[s*6,-13,-39])); r.dress(tail,p=>strip(p,c,[s*7,-32,-43],12,9,.9*s,true,[s*6,-13,-39],[s*8,-44,-34]));
   } else {
   r.dress(hand,p=>{
     p.sheet(c,[-4,0,-3],[4,0,3],[s*6+10,26,6],[s*6-10,26,-6]);

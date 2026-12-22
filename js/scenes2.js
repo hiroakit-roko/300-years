@@ -4,6 +4,11 @@ import { HI, organic, organicBands, crease, crafted, detail, roundRings, roundSe
 import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
+import { muffler, stream } from './garb.js';
+import { shade } from './fine.js';
+import { figStrip } from './figure.js';
+import { orb } from './season.js';
+import { rope as cord } from './fine.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -680,6 +685,17 @@ function parade(r,v) {
 }
 
 function fruit(p,x,y,z,c) {
+  if(HI) {   // へたのまわりがくぼんだ丸い実と、軸、葉
+    const h0=p.hard; p.hard=true;
+    orb(p,i=>shade(c,1+.1*sin(i*1.9)),x,y,z,13,12.4,13,24,14,(a,v)=>1-.3*Math.max(0,v-1)**1.2-.16*Math.max(0,-v-1.1)+.02*cos(a*5)*Math.abs(sin(v)));
+    cord(p,oak,[[x,y+7,z],[x+.6,y+12,z],[x+2,y+16,z+.6]],.9,6);
+    for(let i=0;i<5;i++) for(const s of sides) {
+      const q=(t,e)=>[x+1+11*t,y+12+5*sin(t*2.4)-1.2*e,z+s*e*3.6*sin(PI*Math.min(1,t*.92+.06))], a=[q(i/5,0),q(i/5,1),q(i/5+.2,1),q(i/5+.2,0)];
+      p.face(shade(green,s>0?1.1:.88),...a); p.face(shade(green,.8),...a.reverse());
+    }
+    p.hard=h0;
+    return;
+  }
   p.profile(c,x,z,6,[[y-10,6],[y+2,13],[y+11,8]]);
   p.beam(green,[x,y+10,z],[x+10,y+16,z+2],4,0,3);
 }
@@ -693,7 +709,15 @@ function marketStall(r,v) {
     }
     p.box(oak,0,208,-148,322,12,12);
     // Each stripe has a high seam, a soft trough and a scalloped drop.
-    for(let i=-3;i<=3;i++) {
+    if(HI) {   // 日よけ：骨のあいだでたわむ布と、半円を連ねた垂れ
+      const N=70, M=12, h0=p.hard, col=i => Math.floor(i/10)%2 ? stripe:white;
+      const top=(i,j) => { const x=-175+350*i/N, v=j/M, sag=Math.abs(sin(PI*i/10)); return [x,233-35*v-6*sin(PI*v)*(.3+.7*sag)-5*sag*v,-181+188*v]; };
+      const drop=(i,j) => { const [x,y,z]=top(i,M), e=Math.abs(sin(PI*i/10)); return [x,y-j/4*(11+16*e**.7),z+1.4*sin(j*1.1)+1.2*e*j/4]; };
+      p.hard=true;
+      const cloth=(f,n,m) => { for(let i=0;i<n;i++) for(let j=0;j<m;j++) { const q=[f(i,j),f(i,j+1),f(i+1,j+1),f(i+1,j)], k=shade(col(i),.97+.05*sin(PI*(i%10+.5)/10)); p.face(k,...q); p.face(shade(k,.74),...q.reverse()); } };
+      cloth(top,N,M); cloth(drop,N,4);
+      p.hard=h0;
+    } else for(let i=-3;i<=3;i++) {
       const x=50*i, c=i%2?stripe:white;
       const fold=(dx,h)=>[[x+dx,228+h,-181],[x+dx,192+h,7],[x+dx,175+h,8]];
       const l=fold(-25,0), m=fold(0,-6), b=fold(25,0);
@@ -720,6 +744,7 @@ function marketStall(r,v) {
   const buyer=person(r,'buyer',58,88,PI,v+2,{style:'straw',skirt:true,free:'L'});
   const kid=person(r,'customer',-89,94,PI-.36,v+1,{child:true,free:'LR'});
   r.dress(seller.body,p=>{
+    if(HI) { figStrip(p,bone,[[0,38],[0,-9]],[22,32],4); figStrip(p,wood,[[0,8],[0,-2]],16,5); for(const s of sides) figStrip(p,bone,[[s*14,52],[s*9,37]],3.4,3.2); return; }
     p.face(bone,[-17,-9,19],[17,-9,19],[12,38,17],[-12,38,17]);
     p.patch(wood,0,12,19,21,10);
   });
@@ -766,10 +791,10 @@ function childrenPlay(r,v) {
   for(let i=0;i<3;i++) {
     const angle=i*1.67, radius=i===1?164:144;
     const a=person(r,'runner',0,0,angle+PI/2,i+v,{parent:ring,child:true,style:i===1?'bun':'',free:'LR'});
-    r.dress(a.body,p=>p.profile(bone,0,0,6,[[46,21,17],[53,22,18],[56,13,12]],false));
+    r.dress(a.body,p=>HI ? muffler(p,bone,false):p.profile(bone,0,0,6,[[46,21,17],[53,22,18],[56,13,12]],false));
     const scarf=r.joint(a.body,'scarf',0,49,-13);
     r.dress(scarf,p=>{
-      for(const s of sides) p.beam(bone,[s*5,0,0],[s*9,4,-32+s*6],5,3);
+      for(const s of sides) HI ? stream(p,shade(bone,s>0 ? 1:.88),38-s*6,s*8,4.4) : p.beam(bone,[s*5,0,0],[s*9,4,-32+s*6],5,3);
     });
     a.act(t=>{
       const u=12*t+i*2, swing=sin(u), turn=2.8*t+i, d=radius+14*sin(turn);

@@ -7,6 +7,8 @@ import { pool } from './refine.js';
 import * as Sea from './season.js';
 import { figFace, figSmile, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
+import { muffler, stream } from './garb.js';
+import { shade } from './fine.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -395,6 +397,7 @@ function step(a,phase,stride,lift,weight=1) {
 
 function scarf(r,a,c) {
   r.dress(a.body,p=>{
+    if(HI) return muffler(p,c,true,true);
     p.profile(c,0,0,6,[[45,21,17],[52,23,18],[56,13,12]],false);
     p.beam(c,[10,49,-13],[17,19,-22],8,5,4,'end');
     p.face(c,[-12,49,16],[0,35,18],[12,49,16]);
@@ -508,9 +511,9 @@ function kite(r,v) {
   const accent=[red,teal,plum][v];
   const a=person(r,'runner',-57,50,-.86,v+2,{child:true,style:'bun',free:'L'});
   const scarfEnd=r.joint(a.body,'streaming scarf',0,49,-12);
-  r.dress(a.body,p=>p.profile(accent,0,0,6,[[45,21,17],[52,23,18],[56,13,12]],false));
+  r.dress(a.body,p=>HI ? muffler(p,accent,false):p.profile(accent,0,0,6,[[45,21,17],[52,23,18],[56,13,12]],false));
   r.dress(scarfEnd,p=>{
-    for(const s of sides) p.beam(accent,[s*5,0,0],[s*11,4,-67+s*9],7,4);
+    for(const s of sides) HI ? stream(p,shade(accent,s>0 ? 1:.88),66-s*9,s*11,6) : p.beam(accent,[s*5,0,0],[s*11,4,-67+s*9],7,4);
   });
   r.dress(a.right,p=>p.beam(wood,[-16,0,0],[16,0,0],5));
   const string=r.joint(a.base,'string'), length=494;
@@ -1214,6 +1217,16 @@ function cheerPair(r,v) {
 function flag(p,s,color) {
   p.beam(wood,[0,-12,0],[0,43,0],4);
   p.box(gold,0,44,0,8,8,8);
+  if(HI) {   // 風をはらんで先細りになる小旗
+    const main = color===red ? gold : red, h0=p.hard, at=(i,j) => { const u=i/16, e=j/6-.5; return [s*(1+45*u),26+30*e*(1-.93*u)-2.5*sin(u*2.6),4.6*u*sin(u*7+e*1.4)]; };
+    p.hard=true;
+    for(let i=0;i<16;i++) for(let j=0;j<6;j++) {
+      const q=[at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)], k=shade(i<4 ? main:color,1+.13*cos(i/16*7));
+      p.face(k,...q); p.face(k,...q.reverse());
+    }
+    p.hard=h0;
+    return;
+  }
   const a = [0,42,0], b = [0,10,0], c = [s*10,14,6], d = [s*10,38,6];
   const tip = [s*44,26,-3], stripe = color===red ? gold : red;
   p.face(stripe,a,b,c,d);

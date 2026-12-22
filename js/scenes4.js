@@ -5,6 +5,7 @@ import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameif
 import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
+import { muffler } from './garb.js';
 
 const span=(eraMin,eraMax,radius,district)=>({eraMin,eraMax,radius,district});
 export const DISTRICT_SCENES = {
@@ -393,6 +394,7 @@ function step(a,phase,stride,lift,weight=1) {
 
 function scarf(r,a,c) {
   r.dress(a.body,p=>{
+    if(HI) return muffler(p,c,true,true);
     p.profile(c,0,0,6,[[45,21,17],[52,23,18],[56,13,12]],false);
     p.beam(c,[10,49,-13],[17,19,-22],8,5,4,'end');
     p.face(c,[-12,49,16],[0,35,18],[12,49,16]);

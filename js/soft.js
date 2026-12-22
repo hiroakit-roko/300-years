@@ -64,6 +64,16 @@ export function aimPalm(hand, lower, s) {
   d.set(0, -1, 0).applyQuaternion(lower.quaternion); const u = sm(d.y * 1.6 + 0.1); n.set(-s * (1 - u), 0, u + 0.05); n.addScaledVector(d, -n.dot(d)).normalize(); X.copy(n).multiplyScalar(-s); Y.copy(d).negate(); Z.crossVectors(X, Y); hand.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z));
 }
 
+// ---------- マント ----------
+/** 胴の形のうち [from,to) を占めるマントに、横波2つと、後ろへ流れる分の3つのずれを付ける */
+export function capeMorph(g, [from, to], top, length) {
+  const P = g.attributes.position, D = [0, 1, 2].map(() => new Float32Array(P.count * 3));
+  for (let i = from; i < to; i++) { const x = P.getX(i), v = clamp((top - P.getY(i)) / length), z = P.getZ(i); if (z > 6 || v <= 0) continue; const w = v * v, a = 4.6 * v + x * 0.055; D[0][i * 3 + 2] = -5 * w * cos(a); D[1][i * 3 + 2] = 5 * w * sin(a); D[0][i * 3] = 2.4 * w * sin(a); D[1][i * 3] = 2.4 * w * cos(a); D[2][i * 3 + 1] = 13 * w; D[2][i * 3 + 2] = -34 * w; }
+  return morph(g, D);
+}
+/** マントの動き。at はずれの並びの先頭、go が進む・打ち込む勢い（0〜1） */
+export function swayCape(m, at, t, go) { const w = m?.morphTargetInfluences; if (!w || w.length < at + 3) return; const q = m.userData, a = (go ? 6.4 : 1.7) * t, k = 0.3 + 0.8 * go; w[at] = k * sin(a); w[at + 1] = k * cos(a); q.lift = (q.lift ?? 0) + (go - (q.lift ?? 0)) * 0.08; w[at + 2] = q.lift * (0.75 + 0.15 * sin(a * 0.7)); }
+
 // ---------- 旗 ----------
 /** 三角形の並びを、辺が e より短くなるまで割る。辺ごとの判断なので、すき間は開かない */
 export function split(pos, col, e) {

@@ -1,8 +1,8 @@
 // Hina's ribbon on a town child. Same +Z forward, hip and scale as life2.
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
-import { bevelBox, shade } from './fine.js';
-import { figFace, figHead, figHair, figBeard, figHand, figShoe, figStrip, figPleats, shifted } from './figure.js';
+import { bevelBox, shade, rope } from './fine.js';
+import { figFace, figHead, figHair, figBeard, figHand, figShoe, figStrip, figPleats, shifted, bz } from './figure.js';
 import { figLoose, digits, flex } from './soft.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
@@ -142,7 +142,11 @@ function face(p) {
       return [w*r*sin(a),Y,d*r*f-1];
     }));
     const c=[hair,0x2a2032,0x443449,hair,0x3b2c3f,0x2e2335];
-    p.hard=true; p.loft((k,i)=>c[(i*5)%6],rows,'end'); p.hard=false; return;
+    p.hard=true; p.loft((k,i)=>c[(i*5)%6],rows,'end');
+    // 髪の厚み。横から見ても、裏が抜けて細い線にならない
+    const skinny=rows.slice(0,5).map(R=>R.map(([x,y,z])=>[x*.9,y+.2,(z+1)*.9-1]));
+    for(let i=0;i<n;i++) { const j=(i+1)%n; p.face(0x241b2b,rows[0][j],rows[0][i],skinny[0][i],skinny[0][j]); for(let k=0;k<4;k++) p.face(0x241b2b,skinny[k][j],skinny[k][i],skinny[k+1][i],skinny[k+1][j]); }
+    p.hard=false; return;
   }
   p.loft(hair,[ring(-1,13,15),ring(9,15,16),ring(20,14,16),ring(26,8,9)],'end');
 }
@@ -247,6 +251,17 @@ function clothes(p,era,{dress,trim}) {
     p.profile(trim,0,0,6,[[40,25,18,1],[49,26,16],[54,13,11]],false);
     if(!HI) p.face(white,[-10,49,15],[0,32,16],[10,49,15]);
     if(era===2) p.diamond(gold,0,37,HI ? 19:17,7,10);
+    else if(HI) {   // 胸当ての編み上げ：鳩目と、互いちがいに渡したひも
+      const h0=p.hard, at=(s,j,o)=>{ const y=36-j*5; return [s*(6.4-j*.5),y,bz(6,y)+o]; };
+      p.hard=true;
+      for(let j=0;j<5;j++) for(const s of sides) {
+        const a=at(s,j,2.4), b=at(-s,j+1,2.4);
+        if(j<4) rope(p,trim,[a,[0,(a[1]+b[1])/2,bz(0,(a[1]+b[1])/2)+(s>0?3.6:2.9)],b],.75,6);
+        rope(p,gold,Array.from({length:9},(_,i)=>[a[0]+1.3*cos(i*PI/4),a[1]+1.3*sin(i*PI/4),a[2]]),.45,5);
+      }
+      for(const s of sides) { rope(p,trim,Array.from({length:9},(_,i)=>{ const t=i/8; return [s*(1+6*sin(PI*t)),37+3*sin(2*PI*t),bz(3,37)+3.4]; }),.7,6); rope(p,trim,[[s*.6,37,bz(0,37)+3.4],[s*3,33,bz(3,33)+3.8],[s*2.4,28,bz(3,28)+4]],.65,6); }
+      p.hard=h0;
+    }
     else for(const s of sides) p.beam(trim,[s*7,32,16],[-s*6,17,15],2,2,4,false);
   } else if(era===4) {
     if(HI) {   // 前掛け・胸当て・肩ひもを、体の丸みに沿わせる
