@@ -1,7 +1,7 @@
 // Dimensions in thousandths of a tile. The open side faces +Z.
 import * as THREE from 'three';
 import { trim } from './models.js';
-import { fineLoft, kindAttr } from './refine.js';
+import { fineLoft, kindAttr, dress } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
 export const OUTPOSTS = {
@@ -141,6 +141,8 @@ export function createOutpost(id) {
   if (!cache.has(key)) {
     const body = new Part(), light = new Part();
     const {banner,at} = builders[key](body,light);
+    if (key==='outpost_stake') dress(body,14);
+    if (key==='outpost_beacon') dress(body,9,30);
     cache.set(key,{body:body.geometry(),banner,light:light.geometry(),at});
   }
   const {body,banner,light,at} = cache.get(key);

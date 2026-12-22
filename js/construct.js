@@ -1,7 +1,7 @@
 // Dimensions in thousandths of a tile. Entrances and walking figures face +Z.
 import * as THREE from 'three';
 import { crafted, crease, HI, flameify } from './detail.js';
-import { fineLoft, kindAttr } from './refine.js';
+import { fineLoft, kindAttr, dress } from './refine.js';
 import { crewBody, crewLeg, crewArm, boulder, thatch } from './relics.js';
 
 export const SITES = {
@@ -109,6 +109,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    if (this.gray) dress(this,this.gray);
     kindAttr(this,g);
     crease(g,44);
     if (this.poses) {
@@ -133,6 +134,8 @@ function model(key,build,height) {
     const joints = [];
     function part(name,options={}) {
       const shape = new Part();
+      if (key==='site_modern') shape.gray = 11;       // 仮設小屋や基礎はコンクリートと鉄板
+      if (key==='site_future') shape.gray = 9;
       joints.push({name,shape,...options});
       return shape;
     }
@@ -150,6 +153,7 @@ function model(key,build,height) {
     mesh.castShadow = mesh.receiveShadow = material===matte;
     mesh.position.set(x,y,z);
     mesh.rotation.y = turn;
+    if (name==='flames') flameify(mesh);
     rig[parent].add(mesh);
     rig[name] = mesh;
     if (from!=null || move) updates.push({mesh,joint});

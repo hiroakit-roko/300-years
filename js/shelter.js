@@ -1,7 +1,7 @@
 // Dimensions in thousandths of a tile. The entrance faces +Z.
 import * as THREE from 'three';
 import { trim } from './models.js';
-import { fineLoft, kindAttr } from './refine.js';
+import { fineLoft, kindAttr, dress } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
 export const SHELTERS = {
@@ -89,6 +89,7 @@ export function createShelter(id) {
     const body = new Part(), door = new Part(), light = new Part();
     const flag = new Part(), bell = new Part();
     builders[key](body,door,light,flag,bell);
+    if (key==='shelter_bunker') dress(body,11);
     cache.set(key,{
       body: body.geometry(), door: door.geometry(), light: light.geometry(),
       flag: flag.positions.length ? flag.geometry() : null,

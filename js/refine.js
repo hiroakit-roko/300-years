@@ -19,6 +19,12 @@ const METAL = new Set([0x414958, 0x8698a9, 0xc2d1db, 0x465062, 0x68778a, 0x9fadc
 export const addMetal = (...c) => c.forEach((v) => METAL.add(v));
 /** 面ごとの質感の指定（p.kinds=[始め,終わり,種類]）を、形に書き込む */
 export function kindAttr(p, g) { if (!p.kinds) return; const n = g.attributes.position.count, d = new Float32Array(n * 4); for (const [a, b, k] of p.kinds) for (let i = a; i < b; i++) d[i * 4 + 3] = k; g.setAttribute('dl', new g.attributes.position.constructor(d, 4)); }
+/** 灰色の面を一括で別の質感にする。色だけで決めると、岩・コンクリート・装甲板にも石積みの目地が出てしまうため */
+export function dress(p, kind, above = -1e9) {
+  const out = [], P = p.positions, K = p.colors; for (let i = 0, n = P.length / 3; i < n; i += 3) { const r = K[i * 3], g = K[i * 3 + 1], b = K[i * 3 + 2], mx = max(r, g, b), mn = min(r, g, b);
+    if (g > r * 1.05 && g > b * 1.2 || (mx - mn) / max(mx, 0.001) >= (b > r ? 0.52 : 0.4) || min(P[i * 3 + 1], P[i * 3 + 4], P[i * 3 + 7]) < above) continue; const q = out.at(-1); if (q && q[1] === i) q[1] = i + 3; else out.push([i, i + 3, kind]); }
+  p.kinds = [...out, ...(p.kinds || [])]; return p;
+}
 /** だ円の輪：縦横をそろえてから丸くし、元のつぶれ方に戻す */
 function oval(rings, m) { const K = [], S = rings.map((r) => { const c = mid(r); if (max(...r.map((v) => abs(v[1] - c[1]))) > 0.5) return null; const xx = r.reduce((a, v) => a + (v[0] - c[0]) ** 2, 0), zz = r.reduce((a, v) => a + (v[2] - c[2]) ** 2, 0); if (xx < 1e-6 || zz < 1e-6) return null; const k = Math.sqrt(xx / zz); K.push([c[2], k]); return r.map((v) => [v[0], v[1], c[2] + (v[2] - c[2]) * k]); }); if (S.some((r) => !r) || K.some((k) => k[1] < 0.4 || k[1] > 2.5)) return null; const q = roundRings(S, m); return q && q.map((r, i) => r.map((v) => [v[0], v[1], K[i][0] + (v[2] - K[i][0]) / K[i][1]])); }
 let deep = 0;

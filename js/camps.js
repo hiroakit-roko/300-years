@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { trim } from './models.js';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 import { bevelBox, skull, rope } from './fine.js';
+import { dress, kindAttr } from './refine.js';
 import { smokeBall, softMaterial } from './storm.js';
 import { flameify, createFlame } from './detail.js';
 const haze = softMaterial(false,1.2);
@@ -102,6 +103,7 @@ class Part {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     geo.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    kindAttr(this,geo);
     crease(geo,48);
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
@@ -141,6 +143,8 @@ function build(id,tier) {
       glow.box(red,34*s,22,z,83,4,21,0,s*.46);
     height = ({den,warcamp,fort,outpost,hive})[id](part,base,glow);
     burn(part,[-130,-98,-178,-151,-99][tier],21,[263,220,352,230,223][tier]);
+    // 洞窟とたき火の石は自然の岩、詰所と巣は鉄板。石積みの目地は砦だけに残す。
+    if (tier!==2) for (const j of joints) if (!j.glow) dress(j.shape,tier<2 ? 14 : 9);
   }
   return {height,joints:joints.map(({shape,...joint}) => ({...joint,geo:shape.finish()}))};
 }

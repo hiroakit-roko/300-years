@@ -1,7 +1,7 @@
 // One-tile guard posts. Dimensions in thousandths of a tile, gate facing +Z.
 import * as THREE from 'three';
 import { trim } from './models.js';
-import { fineLoft, kindAttr } from './refine.js';
+import { fineLoft, kindAttr, dress } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
 const eras = {
@@ -9,8 +9,8 @@ const eras = {
   classical:  {name:'石造りの詰所', build:classical, ground:0xd7b77d},
   medieval:   {name:'衛兵の番所', build:medieval, ground:0xb19a76},
   industrial: {name:'煉瓦の兵舎', build:industrial, ground:0x998879, paved:true},
-  modern:     {name:'野営基地', build:modern, ground:0xa4b0b6, paved:true},
-  future:     {name:'前線基地', build:future, ground:0x556c83, paved:true},
+  modern:     {name:'野営基地', build:modern, ground:0xa4b0b6, paved:true, tech:1},
+  future:     {name:'前線基地', build:future, ground:0x556c83, paved:true, tech:2},
 };
 const roles = {
   melee:   {name:'近接兵', build:melee},
@@ -126,9 +126,10 @@ function build(era,role) {
   const body=new Part(), flag=new Part(), tail=new Part(), lamp=new Part();
   yard(body,era);
   era.build(body);
-  role.build(body,era.paved);
+  role.build(body,era.paved,era.tech || 0);
   standard(body,flag,tail,era.paved);
   beacon(body,lamp,era.paved);
+  if (era.tech) dress(body,era.tech>1 ? 9 : 11,30);
   return {body:body.geometry(), flag:flag.geometry(), tail:tail.geometry(), lamp:lamp.geometry()};
 }
 
@@ -420,7 +421,61 @@ function crate(p,x,z,paved) {
   p.front(gold,x,42,z+53,47,19);
 }
 
-function melee(p,paved) {
+// 銃を立てた架台・盾・標的（産業の時代から先）
+function arms(p,tech) {
+  p.box(iron,-216,22,150,286,28,120);
+  p.box(steel,-216,38,150,270,8,104);
+  for (const s of signs) p.rod(iron,[-216+s*134,30,132],[-216+s*134,226,120],10);
+  p.box(steel,-216,208,122,286,22,26);
+  for (let i=0; i<5; i++) {
+    const x=-316+i*50, at=(y,o=0) => [x,y,184-y*.24+o];
+    const wood=tech ? shade : bark;
+    // 床尾・機関部・握り・弾倉・銃身・照星
+    p.loft(wood,[rect(x,42,176,17,44),rect(x,74,168,16,36),rect(x,112,158,15,25)],wood,wood);
+    p.loft(tech>1 ? white : iron,[rect(x,110,157,19,33),rect(x,184,139,19,29)],iron,iron);
+    p.rod(shade,at(116,20),at(92,46),7);
+    if (tech) p.rod(tech>1 ? cyan : iron,at(150,12),at(132,50),9);
+    p.loft(wood,[rect(x,182,139,17,27),rect(x,240,126,14,21)],wood,wood);
+    p.rod(steel,at(176),at(tech ? 276 : 292),5,6,silver);
+    p.rod(iron,at(262),at(276),8,6,shade);
+    p.box(iron,x,262,132,4,15,5);
+    if (!tech) p.loft(silver,[rect(x+9,280,117,4,9),rect(x+9,352,100,3,2)],white);
+  }
+  // 持ち手の縁とのぞき窓のある大盾
+  const face=(z,k) => [[-88,-132],[-88,112],[-58,146],[58,146],[88,112],[88,-132],[60,-150],[-60,-150]].reverse()
+    .map(([x,y]) => [-24+x*k*.78,12+(150+y*k)*.78,z-(x*x)*.0032-(y+150)*.1]);
+  p.loft([navy,tech>1 ? white : steel],[face(256,1),face(266,1),face(268,.93)],tech>1 ? white : blue,shade);
+  p.box(shade,-24,186,247,74,28,9);
+  p.box(tech>1 ? cyan : glass,-24,186,251,64,20,8);
+  p.face(gold,[[-24,70,262],[2,106,257],[-24,142,252],[-50,106,257]]);
+  p.face(tech>1 ? navy : white,[[-24,84,262],[-8,106,259],[-24,128,256],[-40,106,259]]);
+  for (const s of signs) for (const y of [40,110,180]) p.box(silver,-24+s*56,y,257-(y-12)*.128,7,7,8);
+  // 標的：産業＝わら人形、現代＝防弾着を着せた胴、未来＝強化服の立て台
+  p.block(iron,156,8,197,132,24,121);
+  p.box(gold,156,33,197,112,5,101);
+  p.rod(steel,[156,30,197],[156,212,197],13,8);
+  const torso=tech ? [[92,48],[118,53],[176,72],[214,64],[232,28]] : [[86,44],[104,56],[184,66],[222,40]];
+  const oval=(y,r,d=.66,k=8) => ring(156,y,197,r,k).map(([x,,z]) => [x,y,197+(z-197)*d]);
+  p.loft(tech>1 ? white : tech ? 0x3c4a3c : 0xc9a257,torso.map(([y,r]) => oval(y,r)),tech ? shade : pine,shade);
+  p.loft(tech>1 ? navy : tech ? 0xb98d68 : cream,[oval(232,20,1),oval(246,36,1),oval(276,40,1),oval(300,18,1)],tech>1 ? navy : tech ? 0xb98d68 : cream);
+  if (tech) {
+    p.loft(tech>1 ? white : 0x4c5b48,[oval(266,43,1.02),oval(290,38,1.02),oval(309,16,1)],tech>1 ? white : 0x4c5b48,shade);
+    p.box(tech>1 ? cyan : shade,156,264,235,54,14,12);
+    for (const s of signs) {
+      p.box(tech>1 ? navy : 0x2f3b30,156+s*32,214,197,20,16,84);
+      p.box(tech>1 ? navy : 0x2f3b30,156+s*31,128,242,40,30,16);
+      p.box(gold,156+s*31,136,251,30,4,3);
+      p.loft(tech>1 ? white : 0x4c5b48,[ring(156+s*82,176,197,20,8),ring(156+s*84,204,197,27,8),ring(156+s*78,224,197,14,8)],tech>1 ? white : 0x4c5b48,shade);
+    }
+    p.box(tech>1 ? cyan : steel,156,180,243,46,34,10);
+  } else {
+    for (const y of [108,142,176]) p.loft(rope,[oval(y,64,.7),oval(y+7,64,.7)],rope,rope);
+    p.box(bark,156,196,197,204,15,18);
+  }
+}
+
+function melee(p,paved,tech) {
+  if (paved) return arms(p,tech);
   const frame=paved ? iron : bark;
   for (const x of [-326,-106]) {
     p.block(frame,x,8,113,27,179,32);
@@ -520,7 +575,61 @@ function mounted(p,paved) {
   }
 }
 
-function siege(p,paved) {
+// 自走砲（現代）と、浮いて走る電磁砲（未来）
+function heavy(p,tech) {
+  const X=-216, Z=205, hull=tech>1 ? white : 0x556650, dark=tech>1 ? navy : 0x39463a;
+  const disk=(x,y,z,r,n=12) => ring(0,0,0,r,n).map(([a,,b]) => [x,y+b,z+a]);
+  for (const s of signs) {
+    const x=X+s*88;
+    if (tech>1) for (const z of [Z-92,Z+92]) {
+      p.loft([shade,navy,white,white],[ring(x,16,z,30,12),ring(x,26,z,46,12),ring(x,44,z,48,12),ring(x,66,z,34,12),ring(x,74,z,18,12)],silver,cyan);
+      p.loft(cyan,[ring(x,29,z,50,12),ring(x,35,z,50,12)],cyan,cyan);
+      p.box(iron,x-s*26,64,z,46,20,34);
+    } else {
+      const track=(u,k=1) => [[84,-118],[84,118],[58,148],[12,112],[12,-112],[58,-148]].map(([y,z]) => [u,48+(y-48)*k,Z+z*k]);
+      p.loft(shade,[track(x-21),track(x+21)],iron,iron);
+      for (let i=0; i<11; i++) for (const y of [10,87]) p.box(iron,x,y,Z-112+i*22.4,48,6,12);
+      for (let i=0; i<5; i++) {
+        const z=Z-96+i*48, out=x+s*21, a=Math.min(out,out+s*8), b=Math.max(out,out+s*8);
+        p.loft(dark,[disk(a,38,z,23),disk(b,38,z,23)],dark,dark);
+        p.loft(steel,[disk(Math.min(out,out+s*12),38,z,9,8),disk(Math.max(out,out+s*12),38,z,9,8)],silver,silver);
+      }
+      p.box(hull,x,94,Z,54,9,286);
+    }
+  }
+  p.loft([dark,hull,hull],[rect(X,48,Z,126,250),rect(X,84,Z,142,286),rect(X,108,Z-8,146,264),rect(X,122,Z-16,128,224)],hull,shade);
+  for (let i=0; i<5; i++) p.box(shade,X,124,Z-112+i*13,92,4,6);
+  // 砲塔
+  p.loft(iron,[ring(X,120,Z-4,58,16),ring(X,130,Z-4,58,16)],iron);
+  p.loft([hull,hull,dark],[rect(X,130,Z-14,126,150),rect(X,176,Z-20,118,138),rect(X,196,Z-30,88,98)],hull,shade);
+  p.loft(dark,[ring(X-24,196,Z-34,20,12),ring(X-24,204,Z-34,20,12)],hull);
+  p.box(steel,X+26,200,Z-46,30,8,26);
+  p.box(tech>1 ? cyan : glass,X-24,206,Z-18,24,9,7);
+  p.rod(iron,[X+46,190,Z-74],[X+50,300,Z-84],2.4,5);
+  p.box(shade,X,160,Z+58,52,44,28);
+  if (tech>1) {
+    for (const s of signs) p.rod(steel,[X+s*15,164,Z+60],[X+s*15,238,Z+226],9,6,cyan);
+    for (let i=0; i<6; i++) { const k=i/6+.05; p.box(i%2 ? navy : cyan,X,164+74*k,Z+60+166*k,50,20,11); }
+  } else {
+    const at=k => [X,164+76*k,Z+60+172*k];
+    p.rod(dark,at(0),at(.36),20,12);
+    p.rod(iron,at(.3),at(1),12,12,shade);
+    p.rod(steel,at(.56),at(.66),18,12,steel);
+    p.rod(iron,at(.9),at(1.02),19,10,shade);
+  }
+  p.box(gold,X,102,Z+137,70,14,8);
+  for (const s of signs) p.box(tech>1 ? cyan : cream,X+s*50,102,Z+137,20,16,9);
+  // 砲弾の台／蓄電筒
+  p.block(iron,150,8,190,190,22,178);
+  for (const s of signs) p.box(gold,150+s*88,32,190,10,5,170);
+  for (const x of [100,150,200]) for (const z of [146,196,246]) {
+    if (tech>1) p.loft([steel,cyan,white,navy,steel],[[30,20],[52,20],[62,20],[122,20],[134,20],[146,13]].map(([y,r]) => ring(x,y,z,r,10)),cyan);
+    else p.loft([bronze,gold,dark,gold,dark],[[30,19],[82,19],[88,19],[128,18],[134,18],[184,3]].map(([y,r]) => ring(x,y,z,r,10)),dark);
+  }
+}
+
+function siege(p,paved,tech) {
+  if (tech) return heavy(p,tech);
   const frame=paved ? iron : oak;
   p.box(frame,-222,84,160,167,33,212);
   for (const x of [-318,-126]) {
