@@ -88,18 +88,18 @@ function wood(p) {
   for (let i=0; i<=10; i++) {
     const x = i*100-500;
     const a = Math.max(-500,x-47), b = Math.min(500,x+47);
-    p.face(boards[i%boards.length],rect((a+b)/2,30,0,b-a,500));
+    { const from = p.positions.length/3; p.face(boards[i%boards.length],rect((a+b)/2,30,0,b-a,500)); if (HI) (p.kinds ||= []).push([from,p.positions.length/3,9]); }
     if (i<10) p.face(oak,rect(b+3,30,0,6,500));
   }
 
   // At each joint two half logs and two half crossbeams form one support.
   for (const x of [-500,0,500]) {
     p.box(bark,x ? Math.sign(x)*484 : 0,-46,0,x ? 32 : 64,32,558);
-    const corners = x<0 ? [0,1,2,3] : x>0 ? [3,4,5,0] : [0,1,2,3,4,5];
+    const corners = HI ? Array.from({length:18},(_,i) => i/3) : x<0 ? [0,1,2,3] : x>0 ? [3,4,5,0] : [0,1,2,3,4,5];
     for (const s of signs) {
       const rings = [-350,69,85,99].map(y => corners.map(i => {
         const a = i*Math.PI/3;
-        return [x+32*Math.sin(a),y,s*263+32*Math.cos(a)];
+        return [(HI && x ? Math.sign(x)*466 : x)+32*Math.sin(a),y,s*263+32*Math.cos(a)];
       }));
       p.loft([bark,rope,bark],rings,0xe2a760,oak);
     }
@@ -111,7 +111,7 @@ function wood(p) {
       const x = i*125-500;
       return [[x,y+8,z],[x,y,z+8],[x,y-8,z],[x,y,z-8]];
     });
-    p.loft(rope,cable,null,null);
+    const from = p.positions.length/3; p.loft(rope,cable,null,null); if (HI) (p.kinds ||= []).push([from,p.positions.length/3,9]);
   }
 }
 

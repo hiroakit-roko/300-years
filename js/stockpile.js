@@ -161,6 +161,13 @@ function timber(era) {
     const x = (i-(n-1)/2)*width;
     p.box([cedar,0xd78c42,pine][i],x,0,0,width-2,28,292-i*3,i===1?straw:pine);
   }
+  if (HI) {   // 製材した角材：流れる木目と、小口の年輪
+    const q = fine(p);
+    for (let i=0;i<n;i++) { const x=(i-(n-1)/2)*width, c=[cedar,0xd78c42,pine][i], W=width-2, L=146-i*1.5;
+      for (let k=0;k<4;k++) { const u=(k-1.5)*W*.21; for (const y of [28]) rope(q,shade(i===1?straw:pine,.8),Array.from({length:17},(_,j) => { const z=(j/8-1)*(L-7); return [x+u+W*.05*sin(z*.03+k*2+i),y+.1,z]; }),t => .15+.45*sin(PI*t),4); }
+      for (const f of sides) for (let k=0;k<4;k++) rope(q,shade(c,.62),Array.from({length:13},(_,j) => { const a=j/12*PI, r=(k+1)*W*.105, v=Math.min(1,22/(W*.42)); return [x+W*.08+r*cos(a),3+r*v*sin(a),f*(L+.15)]; }),.42,4); }
+    p.kinds = [[0,p.positions.length/3,9],...(p.kinds||[])];
+  }
   if (modern && HI) for (const s of sides) for (const f of sides) for (const dz of [-5,5]) crateBolt(p,f*61.5,14,s*93+dz);
   if (modern) {
     for (const s of sides) {
@@ -203,6 +210,7 @@ function masonry(era) {
     p.loft([steel,0xaebaca],[rect(0,30,0,98,112),rect(0,45,0,116,127),
       rect(0,58,0,94,105)],silver);
     p.face(steel,rect(0,59,0,15,105));
+    if (HI) p.kinds = [[0,p.positions.length/3,9]];
   }
   const g = p.geometry(), paired = era<2 || era>=6;
   return Array.from({length:6},(_,i)=>{
@@ -280,7 +288,7 @@ function provisions(era) {
   }
   if (era<4) {
     const p = new Part(), jar = pottery(true);
-    if (HI) flourSack(p,leaf); else {
+    if (HI) { flourSack(p,leaf); p.kinds = [[0,p.positions.length/3,13]]; } else {
     p.loft([0xd5a342,0xf5c86c],[rect(0,0,0,93,153),rect(0,23,0,119,190),
       rect(0,45,0,94,154)],straw);
     p.face(leaf,rect(0,46,0,25,153));
@@ -301,6 +309,7 @@ function provisions(era) {
   p.face(leaf,rect(0,57,26,11,37));
   p.face(leaf,[[4,57,17],[33,57,3],[42,57,-43],[6,57,-21]]);
   p.face(0x76ab2b,[[-4,57,22],[-7,57,-10],[-42,57,-24],[-35,57,8]]);
+  if (HI) p.kinds = [[0,p.positions.length/3,9]];
   const g = p.geometry();
   return Array.from({length:6},(_,i)=>row(g,Math.floor(i/2)*58,0,i%2?70:-70));
 }
@@ -316,14 +325,26 @@ function cargo(food) {
     p.face(cream,rect(0,h,11,17,44));
     p.face(cream,[[-29,h,-8],[29,h,-8],[0,h,-42]]);
   }
-  b.loft([cedar,slate,food?0xc3843e:plum,slate,oak],
+  if (HI) {   // 胴のふくらんだ樽：一枚ずつの板、鉄のたが、へこんだふた、栓
+    const N = 18, m = 10, R = v => 37+11.5*Math.sin(Math.PI*v), wood = food?0xb87a3a:0x7a4a86, q = fine(b);
+    const at = (i,k,o) => { const a = (i+o)/N*2*PI, r = R(k/m)-(o<.1||o>.9 ? 1.1 : 0); return [r*sin(a),top*k/m,r*Math.cos(a)]; }, O = [0,.07,.35,.65,.93,1];
+    for (let i=0;i<N;i++) for (let k=0;k<m;k++) for (let o=0;o<5;o++) q.face(shade(wood,(o===0||o===4 ? .55 : 1)*(.86+.2*Math.abs(sin(i*2.7)))),at(i,k,O[o]),at(i,k,O[o+1]),at(i,k+1,O[o+1]),at(i,k+1,O[o]));
+    b.kinds = [[0,b.positions.length/3,1]]; const from = b.positions.length/3;
+    const disc = (r,y) => Array.from({length:36},(_,i) => [r*sin(i/36*2*PI),y,r*Math.cos(i/36*2*PI)]), lip = [disc(37,top),disc(33.5,top+.6),disc(33,top-4)];
+    for (let k=0;k<2;k++) for (let i=0;i<36;i++) { const j=(i+1)%36; q.face(shade(wood,k ? .6 : 1.15),lip[k][i],lip[k][j],lip[k+1][j],lip[k+1][i]); }
+    b.face(food?straw:pine,disc(33.5,top-4)); for (let i=-2;i<=2;i++) { const w=Math.sqrt(33*33-i*i*169); rope(q,shade(wood,.55),[[i*13+6,top-3.6,-w*.9],[i*13+6,top-3.6,w*.9]],.5,4); }
+    for (const v of [.07,.24,.76,.93]) { const y=top*v, r=R(v)+.9, h=top*.027, L=[[r-1,y-h],[r+.9,y-h],[r+.9,y+h],[r-1,y+h]].map(([a,e]) => disc(a+(v<.5 ? e-y : y-e)*.12,e)); for (let k=0;k<3;k++) for (let i=0;i<36;i++) { const j=(i+1)%36; q.face(k===1 ? 0x59657a : 0x343c4c,L[k][i],L[k][j],L[k+1][j],L[k+1][i]); } for (const g of [.2,.36]) rope(q,0xaebaca,[[(r+.4)*sin(g),y,(r+.4)*Math.cos(g)],[(r+2.2)*sin(g),y,(r+2.2)*Math.cos(g)]],1.3,8); }
+    rope(q,0x5a3218,[[0,top*.5,47],[0,top*.5,53]],4.2,12);
+    b.kinds.push([from,b.positions.length/3,9]); p.kinds = [[0,p.positions.length/3,9],...(p.kinds||[])];
+  } else b.loft([cedar,slate,food?0xc3843e:plum,slate,oak],
     [[0,37],[17,46],[28,48],[top-14,48],[top,44],[top,37]]
       .map(([y,r])=>ring(0,y,0,r,r,6)),food?straw:pine);
+  const lid = HI ? top-2.6 : top+1;
   if (!food) {
-    b.face(cream,rect(0,top+1,6,13,31));
-    b.face(cream,[[-21,top+1,-7],[21,top+1,-7],[0,top+1,-29]]);
+    b.face(cream,rect(0,lid,6,13,31));
+    b.face(cream,[[-21,lid,-7],[21,lid,-7],[0,lid,-29]]);
   } else {
-    b.face(leaf,[[0,top+1,29],[20,top+1,-6],[0,top+1,-30],[-20,top+1,2]]);
+    b.face(leaf,[[0,lid,29],[20,lid,-6],[0,lid,-30],[-20,lid,2]]);
   }
   const crate = p.geometry(), barrel = b.geometry();
   return [row(crate,0),row(barrel,0,0,-104),row(crate,h),row(barrel,0,0,104),

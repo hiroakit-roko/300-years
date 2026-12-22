@@ -168,7 +168,7 @@ export function createOutpost(id) {
     const body = new Part(), light = new Part();
     const {banner,at} = builders[key](body,light);
     if (key==='outpost_stake') dress(body,14);
-    if (key==='outpost_beacon') dress(body,9,30);
+    if (key==='outpost_beacon') { dress(body,9,30); if (HI) body.kinds = [[0,body.positions.length/3,9]]; }
     cache.set(key,{body:body.geometry(),banner,light:light.geometry(),at});
   }
   const {body,banner,light,at} = cache.get(key);

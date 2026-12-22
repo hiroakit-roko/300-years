@@ -4,6 +4,8 @@ import { trim as finish } from './models.js';
 import { split, ripple } from './soft.js';
 import { HI } from './detail.js';
 import { fineLoft, kindAttr, pool as wet } from './refine.js';
+import { rope as cord } from './fine.js';
+import { figHead, figHair, figBeard, figHand, figPalm, figLimb, figShoe, shifted } from './figure.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
 export const TOWNHALLS = {
@@ -418,11 +420,14 @@ function classical(p,f,part) {
   p.block(0xc4aa85,x,54,z,193,187,182);
   p.box(ivory,x,261,z,235,42,224);
   p.front(bronze,x,105,z+92,131,76);
-  p.turn([copper,0x28685d,copper],x,z,7,[[282,82],[410,51],[499,72],[527,32]],copper);
-  p.turn([copper,0x6eb99d],x,z,6,[[517,26],[581,52],[615,34]],copper);
-  p.rod(copper,[x-47,488,z],[x-134,626,z+19],23,5,copper);
-  p.rod(copper,[x+48,491,z],[x+91,401,z+39],26,5,copper);
-  p.rod(gold,[x+86,418,z+62],[x+39,499,z+91],14,5,cream);
+  if (HI) orator(p,x,282,z);
+  else {
+    p.turn([copper,0x28685d,copper],x,z,7,[[282,82],[410,51],[499,72],[527,32]],copper);
+    p.turn([copper,0x6eb99d],x,z,6,[[517,26],[581,52],[615,34]],copper);
+    p.rod(copper,[x-47,488,z],[x-134,626,z+19],23,5,copper);
+    p.rod(copper,[x+48,491,z],[x+91,401,z+39],26,5,copper);
+    p.rod(gold,[x+86,418,z+62],[x+39,499,z+91],14,5,cream);
+  }
 
   p.block(marble,0,12,479,293,44,293,ivory);
   p.turn([bronze,marble,gold,bronze],0,479,8,[[56,119],[86,89],[220,69],[230,155],[286,170]],oak);
@@ -437,8 +442,43 @@ function classical(p,f,part) {
   }
 }
 
+// 緑青の銅像：ひだの深い長衣に肩布、月桂冠、片手を挙げて巻物を抱える弁論家
+function orator(p,x,y,z) {
+  const S = 2.02, from = p.positions.length/3, lum = c => (((c>>16)&255)*.3+((c>>8)&255)*.59+(c&255)*.11)/255;
+  const mix = (a,b,t) => [16,8,0].reduce((v,s) => v | (Math.round(((a>>s)&255)*(1-t)+((b>>s)&255)*t)<<s),0);
+  const q = {hard:true,noDigits:true,face:(c,...v) => p.face(mix(0x1c5348,0x74c4ae,Math.min(1,Math.max(0,lum(c)))),v.map(([a,b,d]) => [x+a*S,y+b*S,z+d*S]))};
+  const base = 0x9a9a9a, sm = (a,b,t) => { const u=Math.min(1,Math.max(0,(t-a)/(b-a))); return u*u*(3-2*u); };
+  // 長衣。すそへ深くなるひだを、左右で流れを変えて刻む
+  const body = [[1,27,21],[5,26,20],[30,23,17.5],[58,20.5,15.5],[74,18,13.6],[84,18.6,14],[100,22.5,15.4],[112,24,14.4],[120,21,12],[126,12,8.6],[131,7.4,7],[139,6.6,6.6]], n = 84;
+  const rows = []; for (let i=0; i<body.length-1; i++) for (let k=0; k<3; k++) { const t=k/3, a=body[i], b=body[i+1]; rows.push(a.map((v,j) => v+(b[j]-v)*t)); } rows.push(body.at(-1));
+  const fold = (a,h) => (1-sm(66,118,h))*(.62*sin(a*13+.9*sin(a*2+h*.02))+.38*sin(a*21+h*.03+1.3));
+  const at = rows.map(([h,w,d]) => Array.from({length:n},(_,i) => { const a=i/n*2*PI, f=1+.085*fold(a,h), hip=2.2*sm(20,66,h)*(1-sm(84,120,h)); return [sin(a)*w*f+hip,h,cos(a)*d*f+2.4*sm(0,30,h)*(1-sm(50,80,h))*Math.max(0,sin(a+.5))]; }));
+  for (let r=0; r<at.length-1; r++) for (let i=0; i<n; i++) { const j=(i+1)%n, g=.5+.4*fold((i+.5)/n*2*PI,rows[r][0]), v=Math.round(255*g); q.face(v<<16|v<<8|v,at[r][i],at[r][j],at[r+1][j],at[r+1][i]); }
+  // 左肩から右腰へ回る肩布。何本もの折り目を重ねる
+  const girth = h => { let i=0; while (i<body.length-2 && body[i+1][0]<h) i++; const a=body[i], b=body[i+1], t=(h-a[0])/(b[0]-a[0]); return [a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]; };
+  for (let k=0; k<9; k++) {
+    const P = Array.from({length:41},(_,i) => { const a=i/40*2*PI, h=88+30*sin(a+.35)-k*4.6*(1.05-.55*sin(a+.35))+1.1*sin(a*7+k), [w,d]=girth(Math.min(119,Math.max(4,h))); return [sin(a)*(w+1.7),h,cos(a)*(d+1.7)]; });
+    cord(q,k%2 ? 0x707070 : 0xc2c2c2,P,t => 2.5+.5*sin(t*19+k),7);
+  }
+  for (let k=0; k<6; k++) cord(q,k%2 ? 0x6a6a6a : 0xb8b8b8,[[17+k*1.6,119-k,8-k*3],[23+k*1.2,96,11-k*3.4],[24+k*1.3,66,11-k*3.2],[23+k*1.7,40-k*2.4,10-k*3]],t => 1.9+1.2*t,7);
+  // 挙げた右腕と、巻物を抱える左腕
+  figLimb(q,0xa8a8a8,[-20,115,1],[-40,128,7],[[0,7.2],[.35,6.9],[1,5]]); figLimb(q,0xb0b0b0,[-40,128,7],[-45,155,14],[[0,5.1],[.3,5.4],[1,3.4]]);
+  for (let k=0; k<4; k++) cord(q,k%2 ? 0x777777 : 0xc0c0c0,Array.from({length:13},(_,i) => { const a=i/12*2*PI; return [-27-k*2+1.5*cos(a)-3*sin(a)*.6,119.4+k*1.3+7.6*sin(a),3+k*.6+7.6*cos(a)]; }),1.3,6);
+  shifted(q,-46,158,15,o => { const f=o.face; const k=.78; figPalm({hard:true,face:(c,...v) => f.call(o,c,...v.map(([a,b,d]) => [a*k,d*k,-b*k+2]))},0xb4b4b4,1,1); });
+  figLimb(q,0x8c8c8c,[20,114,1],[29,90,7],[[0,7.6],[.4,7.2],[1,5.6]]); figLimb(q,0xb0b0b0,[29,90,7],[15,94,23],[[0,5.6],[.4,5.2],[1,3.5]]);
+  shifted(q,13,95,24,o => figHand(o,0xb4b4b4,1,.8));
+  figLimb(q,0xd8d8d8,[12,80,25],[14,112,23],[[0,3.4],[1,3.4]],16); for (const h of [84,108]) cord(q,0x555555,Array.from({length:17},(_,i) => { const a=i/16*2*PI; return [12+(h-80)/16+3.7*sin(a),h,25-(h-80)/16+3.7*cos(a)]; }),.6,5);
+  // 頭・ひげ・月桂冠
+  shifted(q,0,135,1.5,o => { figHead(o,0xb0b0b0,0x606060,{eye:0x8a8a8a}); figHair(o,0x8a8a8a,{seed:3}); for (let i=0; i<26; i++) { const u=i/25*2-1, c=Math.cos(u*1.35), X=12*sin(u*1.35); for (let j=0; j<2; j++) cord(o,(i+j)%2 ? 0x6e6e6e : 0x9c9c9c,[[X*.95,3.6+5.4*u*u+j*-1.6,11.2*c+.4],[X*.9,-.5+4*u*u-j*2,12*c+.9],[X*.72+1.2*sin(i*2.1),-5.4+6*u*u-j*2.6,10.6*c+.8]],t => 1.5*(1-t)+.35,5); }
+    for (const s of signs) cord(o,0x7c7c7c,[[0,7,13.2],[s*2.6,6.4,12.9],[s*4.6,4,11.6]],t => 1.05-.5*t,5);
+    for (const s of signs) for (let i=0; i<9; i++) { const a=.35+i*.27, X=s*sin(a)*13.4, Z=cos(a)*14.2, T=[X*1.12-s*3.4*cos(a),21.5+(i%2)*2.4,Z*1.12+3.4*sin(a)]; for (const u of [-1,1]) { cord(o,u>0 ? 0xe2e2e2 : 0xbcbcbc,[[X,18.6,Z],[(X+T[0])/2,20+u*1.6,(Z+T[2])/2],[T[0],T[1]+u*1.6,T[2]]],t => 1.3*sin(PI*Math.min(1,t*.86+.14))+.08,5); } } });
+  for (const s of signs) { figLimb(q,0xb4b4b4,[s*10,5,12],[s*10,3.4,27],[[0,6.6],[.6,5.6],[1,3.6]]); for (let i=0; i<5; i++) cord(q,0xc4c4c4,[[s*(5.6+i*2.2),3.6,26],[s*(5.4+i*2.3),2.2,31.5-Math.abs(i-(s>0 ? 1 : 3))*.9]],1.5,6); for (const d of [15,21]) cord(q,0x5c5c5c,[[s*10-6.6,2,d],[s*10-4,8.6,d],[s*10,10.6,d-.5],[s*10+4,8.6,d],[s*10+6.6,2,d]],.9,5); }
+  (p.kinds ||= []).push([from,p.positions.length/3,9]);
+}
+
 // Clock and arched openings face out from the tower.
 function clock(p,part,y,z,r) {
+  const from = p.positions.length/3;
   p.loft(bronze,[disc(0,y,z,r,16),disc(0,y,z+21,r,16)],gold);
   p.face(ivory,disc(0,y,z+23,r*.88,16));
   for (let i=0; i<12; i++) {
@@ -449,6 +489,7 @@ function clock(p,part,y,z,r) {
   part('hour',0,y,z+27).front(shade,0,-12,0,19,r*.58);
   part('minute',0,y,z+30).front(navy,0,-14,0,12,r*.83);
   p.face(bronze,disc(0,y,z+33,15,7));
+  if (HI) (p.kinds ||= []).push([from,p.positions.length/3,9]);   // 塗りの文字盤
 }
 
 function arch(x,y,z,r,h,n=6) {

@@ -403,13 +403,29 @@ function totem(p,x,z,y) {
   for (let i=-1; i<=1; i++) p.box(bone,x+17*i,y-48,z+34,12,32,16);
 }
 
+/** 大きな平面のままの岩を細かく割り、位置で決まるゆらぎで押し引きして、崖のような肌にする */
+function crag(p,from,cx,cy,cz,amp=20,cave=false) {
+  if (!HI) return; const P=p.positions.splice(from*3), C=p.colors.splice(from*3);
+  const push = v => { const [x,y,z]=v, n=sin(x*.021+1.7*sin(z*.017+y*.011))*sin(y*.026+z*.019)+.55*sin(x*.057+y*.043+2*sin(z*.05))+.4*Math.abs(sin(x*.09-z*.075+y*.06)), d=[x-cx,(y-cy)*.6,z-cz], l=Math.hypot(...d)||1, k=amp*(n-.35)*Math.min(1,Math.max(0,(y-18)/50)); const o=[x+d[0]/l*k,Math.max(8,y+d[1]/l*k),z+d[2]/l*k]; if (cave && o[2]>-60) { const m=Math.max(0,1-(o[0]/185)**4)*Math.max(0,Math.min(1,(300-o[1])/40)); o[2]=o[2]*(1-m)-60*m; } return o; };
+  for (let i=0; i<P.length; i+=9) {
+    const [a,b,c]=[0,3,6].map(o => [P[i+o],P[i+o+1],P[i+o+2]]), e=Math.max(...[[a,b],[b,c],[c,a]].map(([u,v]) => Math.hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2])));
+    // 隣の面と点が合うよう、分け方は一定にする
+    const N=e>70 ? 12 : 4, at=(u,v) => push(a.map((q,j) => q+(b[j]-q)*u/N+(c[j]-q)*v/N));
+    const tri=(...t) => { const m=t[0].map((_,j) => (t[0][j]+t[1][j]+t[2][j])/3), s=.8+.24*Math.abs(sin(m[1]*.05+1.4*sin(m[0]*.013+m[2]*.017)))+.1*sin(m[0]*.12+m[2]*.09); for (const v of t) { p.positions.push(...v); p.colors.push(C[i]*s,C[i+1]*s,C[i+2]*s); } };
+    for (let u=0; u<N; u++) for (let v=0; v<N-u; v++) { tri(at(u,v),at(u+1,v),at(u,v+1)); if (u+v<N-1) tri(at(u+1,v),at(u+1,v+1),at(u,v+1)); }
+  }
+}
+
 function den(part,p,g) {
-  const stone = [soot,rock,0x695863,0x988680];
+  const stone = [soot,rock,0x695863,0x988680]; let at0 = p.positions.length/3;
   p.profile((k,i) => stone[(k+i)%4],0,-166,8,
     [[20,353,302],[235,323,260],[353,190,173,-21],[401,94,87,-38]]);
+  crag(p,at0,0,60,-166,34,true);
   for (const s of sides) {
+    at0 = p.positions.length/3;
     p.profile((k,i) => stone[(i+k+1)%4],s*278,-30,6,
       [[20,174,226],[163,151,189,-21],[286+39*s,81,119,-63]]);
+    crag(p,at0,s*278,40,-30,26);
     for (let i=0; i<3; i++) {
       const x = s*(385-i*34), z = -198+i*84;
       p.beam(bone,[x,45,z],[x+51*s,238+i*47,z-37],39,0,5);
@@ -428,19 +444,32 @@ function den(part,p,g) {
     [71,258,99],[151,169,143],[168,21,194]];
   const rim = [[-263,20,215],[-232,212,165],[-114,333,91],
     [135,321,102],[239,203,178],[274,20,208]];
+  if (HI) for (let i=0; i<5; i++) {   // 奥へ暗くなる洞の内壁
+    const a = arch[i], b = arch[i+1], n = 6, k = (v,t) => [v[0]*(1-.5*t),21+(v[1]-21)*(1-.35*t),v[2]-14-t*110];
+    for (let j=0; j<n; j++) for (let m=0; m<4; m++) { const A=j/n, B=(j+1)/n, q=(u,t) => { const v=a.map((c,o) => c+(b[o]-c)*u), w=k(v,t), e=t<1 ? 5*sin(v[0]*.09+v[1]*.07+t*9) : 0; return m||t ? [w[0]+e,Math.max(21,w[1]+e),w[2]] : v; }; p.face(shade(0x5a4c56,.62*(1-m/4)**1.6),q(A,(m+1)/4),q(B,(m+1)/4),q(B,m/4),q(A,m/4)); }
+    p.face(0x030204,[0,21,70],k(b,1),k(a,1));
+  }
+  at0 = p.positions.length/3;
   for (let i=0; i<5; i++) {
     const a = arch[i], b = arch[i+1], c = rim[i], d = rim[i+1];
-    p.face(black,[0,21,194],b,a);
+    if (!HI) p.face(black,[0,21,194],b,a);
     p.face(stone[(i+1)%4],a,b,d,c);
     p.face(coal,c,d,[d[0],d[1],d[2]-114],[c[0],c[1],c[2]-114]);
   }
+  crag(p,at0,0,100,60,16);
   for (const s of sides) {
-    p.beam(bone,[s*101,249,119],[s*96,154,178],24,0,5);
-    g.box(ember,s*47,123,162,59,24,9,-.36,0,s*.26);
-    g.patch(gold,s*47,125,171,8,17);
+    p.beam(bone,[s*101,249,119],[s*96,154,178],24,0,HI ? 16 : 5);
+    if (HI) {   // 吊り上がった、縦の瞳の目
+      const lid = (u,k,z) => { const x=u*33, y=s*u<0 ? -8*u*s*-1 : 0, h=k*13*Math.sqrt(Math.max(0,1-u*u))*(k>0 ? .72 : 1), c=Math.cos(s*.3), n=sin(s*.3); return [s*47+x*c-h*n,121+x*n+h*c,z]; };
+      const N=16; for (let i=0; i<N; i++) { const a=i/N*2-1, b=(i+1)/N*2-1; g.face(Math.abs(a+b)/2>.62 ? 0xb01c18 : ember,lid(a,-1,150),lid(b,-1,150),lid(b,1,148),lid(a,1,148)); g.face(gold,...[[a,-1],[b,-1],[b,1],[a,1]].map(([u,k]) => { const v=lid(u*.42,k,151.5), m=lid(0,0,151.5); return [m[0]+(v[0]-m[0]),m[1]+(v[1]-m[1])*.82,151.5]; })); g.face(0x120405,...[[a,-1],[b,-1],[b,1],[a,1]].map(([u,k]) => { const m=lid(0,0,153), q=Math.sqrt(Math.max(0,1-u*u)); return [m[0]+u*3.4,m[1]+k*10*q,153]; })); }
+    } else {
+      g.box(ember,s*47,123,162,59,24,9,-.36,0,s*.26);
+      g.patch(gold,s*47,125,171,8,17);
+    }
   }
   const crown = part('crown',-212,179,-65);
   crown.profile((k,i) => stone[(i+2)%4],167,-115,6,[[50,219,185],[222,148,146],[276,78,66]]);
+  crag(crown,0,0,60,-115,24);
   banner(part,crown,0,0,0,519,true);
   firePit(part,p,123,287,true);
   return 698;

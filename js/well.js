@@ -218,7 +218,13 @@ function stone(p) {
   return hanging(-42,477,-88,254);
 }
 
+// 塗った鉄と布：石や木の目を出さない
 function hydrant(p) {
+  fittings(p);
+  if (HI) p.kinds = [[0,p.positions.length/3,9],...(p.kinds || [])];
+}
+
+function fittings(p) {
   const red = 0xed3827, crimson = 0xa91f20, brass = 0xffbb3c;
   const x = 127, z = -121;
   // Cross-braced stand under the open, banded steel tank.

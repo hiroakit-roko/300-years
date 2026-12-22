@@ -209,6 +209,11 @@ function earth(p,grass) {
   const soil = [0xbd793e,0xd79550,0xa96335,0xc68a42,0xe2a85d];
   for (let i=0; i<4; i++) {
     let prev = rows.map(row => row[i]);
+    // 土手の色と凹凸を、区切りを見せずに少しずつ変える
+    if (HI) { const N = 26, tone = (a,b,t) => [16,8,0].reduce((v,s) => v | (Math.round(((a>>s)&255)*(1-t)+((b>>s)&255)*t)<<s),0), w = (a,o) => .5+.32*sin(a*5.1+o)+.18*sin(a*11.7+2*o);
+      for (let j=1; j<=N; j++) { const next = rows.map(row => edge(row,i,j/N)), a = i+j/N, m = i+(j-.5)/N; if (j<N) { next[1][1] += 4*sin(a*19)+2*sin(a*43); next[2][1] += 4*cos(a*23)+2*sin(a*51); }
+        const c = [tone(0xa8662f,0xc88843,w(m,0)),tone(0xb9782f,0xd9a058,w(m,2)),tone(0x95552c,0xb06c3c,w(m,4)),0x804626]; for (let k=0; k<4; k++) p.face(c[k],[prev[k],next[k],next[k+1],prev[k+1]]); prev = next; }
+      continue; }
     for (let j=1; j<=5; j++) {
       const next = rows.map(row => edge(row,i,j/5));
       const n = i*5+j;
@@ -252,10 +257,12 @@ function earth(p,grass) {
 
 /** 縁石：一つずつ形の違う石を二段に積む */
 function copings(p,blocks,mortar) {
+  const from = p.positions.length/3;
   p.loft(mortar,[square(0,494),square(66,494),square(66,441),square(12,441)]);
   for (let f=0; f<4; f++) { const a = f*PI/2, put = (u,v) => [u*cos(a)+v*sin(a),v*cos(a)-u*sin(a)];
     for (let row=0; row<3; row++) { const n = row===2 ? 9 : 11, y0 = row===2 ? 50 : row*25+1, y1 = row===2 ? 81 : y0+23; let u = -500; for (let i=0; i<n; i++) { const w = i===n-1 ? 500-u : 1000/n*(.82+.36*R.hash(i,row*7+f)), e = row===2 ? [433,500] : [472,500], k = R.hash(i*3+f,row), v1 = e[1]-(row===2 ? 0 : 3*k), c = R.shade(blocks[Math.floor(k*5)],.9+.18*R.hash(i,f+row)); const sq = (y,g) => [[u+1.5+g,v1-g],[u+w-1.5-g,v1-g],[u+w-1.5-g,e[0]+g],[u+1.5+g,e[0]+g]].map(([s,t]) => { const [x,z] = put(s,t); return [x,y,z]; }); if (row<2 || Math.abs(u+w/2)<500) p.loft(c,[sq(y0,0),sq(y1+3*(k-.5),0)],c); u += w; } }
     for (let i=0; i<11; i++) { const u = -480+i*88, q = (y,v,d) => { const [x,z] = put(u+d,v); return [x,y,z]; }; p.loft(R.shade(blocks[i%5],.8),[[q(12,441,2),q(12,441,84),q(12,436,84),q(12,436,2)],[q(49,441,2),q(49,441,84),q(49,436,84),q(49,436,2)]],blocks[i%5]); } }
+  (p.kinds ||= []).push([from,p.positions.length/3,14]);   // 一つずつ積んだ石なので、目地は描かず石肌だけ
 }
 function mossy(p,grass) {
   const q = R.via(p); for (let i=0; i<70; i++) { const e = i%4, t = (R.hash(i,1)-.5)*960, d = R.hash(i,2)>.5 ? 498 : 437, x = e===0 ? t : e===1 ? d : e===2 ? t : -d, z = e===0 ? d : e===1 ? t : e===2 ? -d : t; R.orb(q,R.shade([0x5f7f3a,0x7a9648,0x4d6b34][i%3],.9+.2*R.hash(i)),x,78,z,6+9*R.hash(i,4),3.5,5+7*R.hash(i,5),9,5); }

@@ -98,7 +98,7 @@ class Part {
       for(let i=start;i<end;i++) {
         indices[4*i]=index;
         weights[4*i]=1;
-        const h=(p.getY(i)-min)/(max-min || 1);
+        const h=HI ? .56 : (p.getY(i)-min)/(max-min || 1);   // 部品ごとの濃淡は、関節に段差の輪を作る
         const shade=.81+.23*h+.11*norm.getY(i)+.035*norm.getX(i);
         for(let j=0;j<3;j++) this.colors[3*i+j]*=shade;
       }
@@ -335,13 +335,13 @@ function build(era) {
     const arm=s<0 ? 'armL':'armR', wrist=s<0 ? 'wristL':'wristR';
     joint(arm,'body',25*s,46,0,p=>{
       const puff=era===3 ? white:sleeve;
-      p.profile(HI ? [sleeve,sleeve,sleeve,puff,puff,puff,puff]:[sleeve,puff,puff,puff,puff],0,0,5,
-        HI ? [[-36,2.2],[-34.4,4.4],[-30.5,5.7],[-22,era===3 ? 9:6.4],[-9,era===3 ? 11:7.4],[1,era===3 ? 9:7.2],[6,5.8,6.4,0,-s*2],[9.4,2.8,3.2,0,-s*4]]:[[-34,6.1],[-9,era===3 ? 12:8.5],[6,7,7.4,0,-s*2]]);
+      p.profile(HI ? [sleeve,sleeve,sleeve,sleeve,puff,puff,puff,puff]:[sleeve,puff,puff,puff,puff],0,0,5,
+        HI ? [[-37,2],[-35.6,4.4],[-34,5.75],[-30,5.85],[-22,era===3 ? 9:6.4],[-9,era===3 ? 11:7.4],[1,era===3 ? 9:7.2],[6,5.8,6.4,0,-s*2],[9.4,2.8,3.2,0,-s*4]]:[[-34,6.1],[-9,era===3 ? 12:8.5],[6,7,7.4,0,-s*2]]);
     });
     joint(wrist,arm,0,-31,0,p=>{
       const long=era===2 || era===4 || era===7;
       if(HI) { const c=long ? sleeve:skin; p.profile([skin,skin,long ? trim:skin,c,c,c,c],0,0,5,
-        [[-36,3.5,3.9],[-30,4.2,4.4],[-24,4.7],[-15,long ? 7.2:6.3],[-6,5.9],[0,5.1],[3.6,3.5],[5.4,1.6]]); }
+        [[-36,3.5,3.9],[-30,4.2,4.4],[-24,4.7],[-15,long ? 7.2:6.3],[-6,5.8],[0,5.75],[1.6,4.2],[2.8,1.8]]); }
       else p.profile([skin,skin,long ? trim:skin,long ? sleeve:skin],0,0,4,
         [[-37,4,5],[-30,6,7.4],[-24,5.2],[-15,long ? 8:7],[3,6.4]]);
       shifted(p,0,-36,0,q=>figLoose(q,skin,s,.92,s>0?2:0) || figHand(q,skin,s,.92));

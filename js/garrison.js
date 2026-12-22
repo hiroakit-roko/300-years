@@ -132,7 +132,9 @@ function build(era,role) {
   const body=new Part(), flag=new Part(), tail=new Part(), lamp=new Part();
   yard(body,era);
   era.build(body);
+  const from=body.positions.length/3;
   role.build(body,era.paved,era.tech || 0);
+  const till=body.positions.length/3;
   standard(body,flag,tail,era.paved);
   if (HI) {
     [flag.positions,flag.colors]=split(flag.positions,flag.colors,17);
@@ -141,6 +143,14 @@ function build(era,role) {
   }
   beacon(body,lamp,era.paved);
   if (era.tech) dress(body,era.tech>1 ? 9 : 11,30);
+  if (HI) {   // 天幕・毛布は布、金の飾りと十字は塗装。石の目地や草むらの柄を出さない
+    const C=body.colors, out=[]; for (let i=0; i<C.length/3; i+=3) {
+      const r=C[i*3], g=C[i*3+1], b=C[i*3+2], own=i>=from && i<till;
+      const k=r>.7 && g>.3 && b<.1 || own && g>r*2 && g>b*1.6 ? 9 : own && role===roles.support && Math.min(r,g,b)>.4 ? 13 : own && era.paved && role!==roles.support ? 9 : 0;
+      if (!k) continue; const q=out.at(-1); if (q && q[1]===i && q[2]===k) q[1]=i+3; else out.push([i,i+3,k]);
+    }
+    body.kinds=[...(body.kinds || []),...out];
+  }
   return {body:body.geometry(), flag:flag.geometry(), tail:HI ? null:tail.geometry(), lamp:lamp.geometry()};
 }
 
@@ -197,7 +207,8 @@ function standard(p,flag,tail,paved) {
   p.block(paved ? steel : bark,x,8,z,87,62,87);
   p.loft([paved ? iron : oak,gold,paved ? silver : timber,blue,gold],
     [[70,22],[119,19],[136,19],[697,13],[717,18],[733,18]].map(([y,r]) => ring(x,y,z,r,6)),gold);
-  p.loft(gold,[rect(x,733,z,33,33),rect(x,mastHeight,z,4,4)],gold);
+  if (HI) { const from=p.positions.length/3, h0=p.hard; p.hard=true; p.loft(gold,[[731,10],[734,15],[738,17],[742,15],[745,9],[748,9],[752,12],[mastHeight-4,6],[mastHeight+8,1]].map(([y,r]) => ring(x,y,z,r,20)),gold,gold); p.hard=h0; (p.kinds ||= []).push([from,p.positions.length/3,9]); }
+  else p.loft(gold,[rect(x,733,z,33,33),rect(x,mastHeight,z,4,4)],gold);
   // The white diamond and gold piping match the soldiers' shields.
   flag.front(blue,-82,-70,0,164,140);
   for (const s of signs) {
@@ -400,7 +411,7 @@ function modern(p) {
   // Lightweight corrugated hangar with an overhead shutter and radio aerial.
   const arch=(z,r) => {
     const a=[[-r,8,z],[r,8,z]];
-    for (let i=0; i<=8; i++) a.push([r*cos(i*PI/8),151+(r-139)*sin(i*PI/8),z]);
+    const n=HI ? 32 : 8; for (let i=0; i<=n; i++) a.push([r*cos(i*PI/n),151+(r-139)*sin(i*PI/n),z]);
     return a;
   };
   p.loft(slate,[arch(-405,342),arch(-34,342)],steel,steel);
@@ -495,6 +506,7 @@ function arms(p,tech) {
   p.block(iron,156,8,197,132,24,121);
   p.box(gold,156,33,197,112,5,101);
   p.rod(steel,[156,30,197],[156,212,197],13,8);
+  const from=p.positions.length/3;
   const torso=tech ? [[92,48],[118,53],[176,72],[214,64],[232,28]] : [[86,44],[104,56],[184,66],[222,40]];
   const oval=(y,r,d=.66,k=8) => ring(156,y,197,r,k).map(([x,,z]) => [x,y,197+(z-197)*d]);
   p.loft(tech>1 ? white : tech ? 0x3c4a3c : 0xc9a257,torso.map(([y,r]) => oval(y,r)),tech ? shade : pine,shade);
@@ -509,6 +521,7 @@ function arms(p,tech) {
       p.loft(tech>1 ? white : 0x4c5b48,[ring(156+s*82,176,197,20,8),ring(156+s*84,204,197,27,8),ring(156+s*78,224,197,14,8)],tech>1 ? white : 0x4c5b48,shade);
     }
     p.box(tech>1 ? cyan : steel,156,180,243,46,34,10);
+    if (HI) (p.kinds ||= []).push([from,p.positions.length/3,tech>1 ? 9 : 13]);   // 布の戦闘服・強化服の塗装
   } else {
     for (const y of [108,142,176]) p.loft(rope,[oval(y,64,.7),oval(y+7,64,.7)],rope,rope);
     p.box(bark,156,196,197,204,15,18);
@@ -554,13 +567,19 @@ function ranged(p,paved) {
     if (paved) {
       p.box(iron,x,y,z,2*r,2*r+24,31);
       p.front(white,x,y-r,z+17,2*r-21,2*r);
+      if (HI) {   // 人の形の標的紙：頭と、なで肩の胴
+        p.face(slate,disc(x,y+.55*r,z+18,.27*r,28)); p.face(slate,[[x-.12*r,y+.2*r,z+18],[x+.12*r,y+.2*r,z+18],[x+.12*r,y+.36*r,z+18],[x-.12*r,y+.36*r,z+18]]);
+        const L = Array.from({length:9},(_,i) => { const a=i/8*PI/2; return [.3+.32*sin(a),-.02+.26*cos(a)]; });
+        p.face(slate,[[-.56,-.78],[.56,-.78],...L.slice().reverse(),...L.map(([u,v]) => [-u,v])].map(([u,v]) => [x+u*r,y+v*r,z+18]));
+      } else {
       p.front(slate,x,y-r*.74,z+18,1.24*r,1.07*r);
       p.face(slate,disc(x,y+.41*r,z+18,.39*r,8));
+      }
     } else {
       p.loft(pine,[disc(x,y,z-33,r,12),disc(x,y,z+16,r,12)],cream,timber);
     }
     const rings=paved ? [gold,shade,gold] : [oak,white,blue,white,gold];
-    rings.forEach((c,i) => p.face(c,disc(x,y,z+19+i,r*(rings.length-i)*.16,12)));
+    rings.forEach((c,i) => p.face(c,disc(x,y,z+19+i,r*(rings.length-i)*.16,HI ? 40 : 12)));
   }
   crate(p,-231,302,paved);
   if (!paved) for (let i=0; i<4; i++) {

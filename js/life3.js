@@ -132,6 +132,19 @@ function axle(x,y,z,r,n) {
 
 // Clipped corners, with independent widths, front and rear overhangs at each height.
 function shell(p,c,rows,cut=7,caps=true) {
+  if(HI) {   // 四隅は丸く曲げ、屋根の肩もプレスした鉄板のように丸める
+    const last=rows.length-1, [y0,w0,a0,b0]=rows[last-1], [y1,w1,a1,b1]=rows[last], roof=y1>y0 && w1<w0 && caps!=='start';
+    if(roof) {
+      rows=[...rows.slice(0,last)]; const base=typeof c==='function' ? null : Array.isArray(c) ? c : Array(last).fill(c);
+      for(let i=1;i<=5;i++) { const u=i/5*Math.PI/2, s=Math.sin(u), q=Math.cos(u); rows.push([y0+(y1-y0)*s,w1+(w0-w1)*q,a1+(a0-a1)*q,b1+(b0-b1)*q]); }
+      if(base) c=[...base,...Array(4).fill(base[last-1])];
+    }
+    const N=6, bend=(u,v,k)=>Array.from({length:N+1},(_,i)=>{ const t=i/N, s=1-t; return u.map((e,j)=>s*s*e+2*s*t*k[j]+t*t*v[j]); });
+    p.loft(c,rows.map(([y,w,a,b])=>[
+      ...bend([w-cut,y,b],[w,y,b-cut],[w,y,b]), ...bend([w,y,a+cut],[w-cut,y,a],[w,y,a]),
+      ...bend([cut-w,y,a],[-w,y,a+cut],[-w,y,a]), ...bend([-w,y,b-cut],[cut-w,y,b],[-w,y,b])
+    ]),caps); return;
+  }
   p.loft(c,rows.map(([y,w,a,b])=>[
     [w-cut,y,b],[w,y,b-cut],[w,y,a+cut],[w-cut,y,a],
     [cut-w,y,a],[-w,y,a+cut],[-w,y,b-cut],[cut-w,y,b]

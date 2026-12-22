@@ -114,7 +114,7 @@ class Part {
     g.computeBoundingSphere();
     const {min,max}=g.boundingBox, norm=g.attributes.normal;
     for(let i=0;i<p.count;i++) {
-      const h=(p.getY(i)-min.y)/(max.y-min.y || 1);
+      const h=HI ? .56 : (p.getY(i)-min.y)/(max.y-min.y || 1);   // 部品ごとの濃淡は、関節に段差の輪を作る
       const shade=.81+.23*h+.11*norm.getY(i)+.035*norm.getX(i);
       for(let j=0;j<3;j++) this.colors[3*i+j]*=shade;
     }
