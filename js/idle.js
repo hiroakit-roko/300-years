@@ -5,6 +5,7 @@ import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, rope, shade } from './fine.js';
 import { orb } from './season.js';
 import { boulder } from './relics.js';
+import { hat as fineHat, straw, helmet } from './garb.js';
 import { figFace, figHead, figHair, figBeard, figHand, figLimb, figShoe, figCoat, figCuff, figStrip, figWrap, figFringe, shifted } from './figure.js';
 
 export const IDLE_KINDS = ['sit', 'lean', 'squat'];
@@ -120,6 +121,7 @@ const skins=[0xefac79,0x995737,0xc68154,0xf6c59b], hairs=[oak,ink,leather,0x8745
 
 function head(p,era,skin,hair) {
   if(era===7) {
+    if(HI) { fineHat(p,'astronaut',teal); return; }
     // An amber faceplate on the white pressure hood.
     p.profile([iron,white,white],8,[[-6,14],[-1,20],[18,21],[28,13]]);
     p.profile([0xa15b25,gold],6,[[0,14,9,12],[8,20,13,13],[20,16,10,12]]);
@@ -145,6 +147,7 @@ function head(p,era,skin,hair) {
   } else if(era<3) {
     if(!era) figBeard(p,hair);
   } else if(era===3) {
+    if(HI) { straw(p); return; }
     p.profile([honey,bone,oak,honey],7,[[15,33],[18,34],[20,18],[24,18],[32,10]]);
   } else if(era===4) {
     if(HI) {   // ひさしの付いた作業帽：ふくらんだ天井、帯、留めボタン
@@ -158,6 +161,7 @@ function head(p,era,skin,hair) {
     p.profile(navy,6,[[15,15,8,17],[18,15,8,17]]);
   } else {
     const shell=era===5?gold:white;
+    if(HI) { helmet(p,shell); return; }
     p.profile([era===5?orange:teal,shell,shell],8,[[15,22,27,3],[18,23,28,3],[20,18,21],[30,11,13]]);
     p.beam(shell,[0,29,-11],[0,29,12],3);
   }

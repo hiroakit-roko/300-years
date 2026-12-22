@@ -4,7 +4,10 @@ import { HI, organic, crease, detail, roundRings } from './detail.js';
 import { bevelBox } from './fine.js';
 import { groom } from './fauna.js';
 import { robot } from './arms.js';
-import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, shifted } from './figure.js';
+import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figWrap, shifted } from './figure.js';
+import { garb, hat as fineHat, gear } from './garb.js';
+import { orb } from './season.js';
+import { rope } from './fine.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, coal=0x383540, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -198,7 +201,7 @@ const skins=[skin,0x955335,0xc68154,0xf6c59b], hairs=[oak,ink,leather,0xae6b32];
 
 // Hip at 78, knee at 42, ankle at 10. A slight stagger also reads at rest.
 // The boot and the hand are baked into their respective lower limbs in crowds.
-function legs(part,pants,boots,trim,stagger=7) {
+function legs(part,pants,boots,trim,stagger=7,long=false) {
   for(const s of sides) {
     const name=s<0?'left':'right';
     const kneeZ=2-s*stagger;
@@ -207,7 +210,10 @@ function legs(part,pants,boots,trim,stagger=7) {
     const shin=part(name+'Knee',s,-36,kneeZ,name,boots===steel?metal:cloth);
     shin.profile([boots,boots,trim],0,0,5,
       [[-42,10,16,4],[-35,9,13,2],[-29,7,8,-2],[3,8,9]]);
-    if(boots!==steel && boots!==oak) shifted(shin,0,-32,0,q=>figShoe(q,boots));
+    if(HI && boots!==steel && !long) orb(shin,pants,0,1,0,boots===oak?8.5:7.8,7,boots===oak?9.2:8.7,14,8);
+    if(boots===oak) shifted(shin,0,-32,0,q=>figWrap(q,boots));
+    else if(boots===iron && HI) for(const y of [-37,-27,-13]) rope(shin,y<-30?cyan:steel,Array.from({length:21},(_,i)=>{ const a=i*tau/20, r=y<-30?9.5:y<-20?7.5:7.8; return [r*sin(a),y,(y<-30?13.6:8.1)*cos(a)+(y<-30?2.4:y<-20?-1.6:-.8)]; }),.95,6);
+    else if(boots!==steel) shifted(shin,0,-32,0,q=>figShoe(q,boots));
   }
 }
 
@@ -252,6 +258,7 @@ function face(p,complexion,hair,wild=false,hat=false) {
 
 function headwear(p,id,c,complexion,hair) {
   if(id==='knight') {
+    if(HI && fineHat(p,id,c)) return;
     p.profile([iron,steel,ink,steel,silver],0,1,7,
       [[-2,14],[5,17,18],[11,18,20],[15,18,19],[23,16],[29,9]]);
     p.diamond(gold,0,10,20,5,24);
@@ -271,6 +278,7 @@ function headwear(p,id,c,complexion,hair) {
     return;
   }
   if(id==='astronaut') {
+    if(HI && fineHat(p,id,c)) return;
     p.profile([iron,white,white,white],0,0,8,[[-10,17],[-5,22],[9,25],[21,20],[26,11]]);
     p.barrel([iron,bronze,gold],0,7,8,[[8,24,18],[18,23,17],[27,18,13],[31,10,8]],'end');
     p.patch(white,-6,12,31.2,7,2);
@@ -279,6 +287,7 @@ function headwear(p,id,c,complexion,hair) {
   const wild=id==='caveman'||id==='hunter_p';
   const bare=wild||['villager_ancient','businessman','merchant','citizen'].includes(id);
   face(p,complexion,hair,wild,!bare);
+  if(HI && fineHat(p,id,c)) return;
 
   switch(id) {
     case 'farmer':
@@ -310,6 +319,7 @@ function headwear(p,id,c,complexion,hair) {
 }
 
 function clothes(p,id,c,shirt) {
+  if(HI && garb(p,id,c,shirt)) return;
   switch(id) {
     case 'caveman': case 'hunter_p':
       p.profile([oak,honey],0,0,7,[[35,26,18],[46,30,20],[54,15,13]],false);
@@ -330,6 +340,13 @@ function clothes(p,id,c,shirt) {
       p.diamond(gold,0,35,16,11,18);
       break;
     case 'knight': {
+      if(HI) {   // 背の外套：波うつひだと、金の縁、肩の留め金
+        const N=28, M=12, at=(i,k)=>{ const u=i/N*2-1, t=k/M; return [u*(25+13*t),50-84*t-3*Math.abs(u)*(1-t),-15-26*t**.8-(2+3.4*t)*sin(u*11+t)+10*u*u*(1-.3*t)]; };
+        for(let i=0;i<N;i++) for(let k=0;k<M;k++) { const q=[at(i,k),at(i,k+1),at(i+1,k+1),at(i+1,k)]; p.face(navy,...q); p.face(c,...q.reverse()); }
+        rope(p,gold,Array.from({length:N+1},(_,i)=>at(i,M)),1.2,5); for(const s of sides) { rope(p,gold,Array.from({length:M+1},(_,k)=>at(s<0?0:N,k)),.8,5); orb(p,gold,s*18,49,11,3.6,3.6,2.2,14,7); }
+        rope(p,gold,[[-18,49,12],[-8,45,18],[0,44,19],[8,45,18],[18,49,12]],.8,5); orb(p,gold,0,33,18.6,6,8,1.8,16,8); orb(p,c,0,33,19.8,4,6,1.4,14,7);
+        for(const s of sides) for(let j=0;j<3;j++) rope(p,silver,Array.from({length:9},(_,i)=>{ const a=-1.2+i*.3; return [s*(24-j*1),48-j*4.6+0*a,13*sin(a)]; }),2.4,6); break;
+      }
       const fold=(y,w,z)=>[[-w,y,z+9],[-w*.54,y,z-2],[0,y+3,z+3],[w*.54,y,z-2],[w,y,z+9]];
       const a=fold(49,26,-16), b=fold(-33,37,-45);
       for(let i=0;i<4;i++) {
@@ -386,7 +403,8 @@ function equipment(p,id,left,c,bend) {
   const rot=new THREE.Euler(-bend,0,0), point=new THREE.Vector3();
   const first=p.positions.length;
   for(let i=0;i<first;i+=3) point.fromArray(p.positions,i).applyEuler(rot).toArray(p.positions,i);
-  if(left) {
+  if(HI && gear(p,id,left,c)) { /* 細かい版を描いた */ }
+  else if(left) {
     if(id==='soldier') {
       p.barrel([gold,c,gold],0,0,7,[[6,27],[10,27],[13,22],[18,0]]);
     } else if(id==='monk') {
@@ -428,21 +446,25 @@ function person(part,id,v) {
   })[id]??c;
   const pants=wild?faceColor:armor?iron:suit?white:long||scientist?shirt:navy;
   const boots=armor?steel:wild?oak:suit?iron:leather;
-  legs(part,pants,boots,bot?c:knight?iron:wild?faceColor:scientist?iron:boots,child?10:guard?11:7);
+  legs(part,pants,boots,bot?c:knight?iron:wild?faceColor:scientist?iron:boots,child?10:guard?11:7,long);
   const p=part('body',0,78,0,'root',armor?metal:cloth);
   const head=part('head',0,child?51:56,2,'body',armor?metal:cloth);
   if(scientist) {
-    labCoat(p,[teal,wine,navy,0x976431][v],true,false);
-    spectacles(head,true);
+    const tie=[teal,wine,navy,0x976431][v];
+    if(HI) {
+      p.profile(white,0,0,6,[[-30,31,25],[1,25,18],[14,21,15],[39,25,17,1],[49,26,14],[54,12,10]]);
+      p.profile(faceColor,0,1,5,[[51,8],[61,8]],false);
+      garb(p,id,tie,white); face(head,faceColor,0x352838); fineHat(head,id,tie);
+    } else { labCoat(p,tie,true,false); spectacles(head,true); }
   } else {
     const belt=monk?bone:armor?iron:leather;
     p.profile([shirt,belt,guard?bronze:shirt,guard?bronze:shirt,shirt],0,0,6,
-      [[long?-38:-13,long?32:27,long?27:26],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
+      [[long?-38:-13,long?33:27,long?33:26,long?4:0],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
     p.patch(armor?c:gold,0,12,14.4,9,5);
     p.profile(bot?iron:faceColor,0,1,5,[[51,8],[61,8]],false);
     headwear(head,id,id==='noble'||monk?shirt:c,faceColor,hairs[v]);
     clothes(p,id,c,shirt);
-    if(!wild && !armor && !guard) figCoat(p,shirt,{hem:long?-38:-13,w:long?32:27,d:long?27:26,trim:belt,seed:v,open:!long && !suit && id!=='noble' && id!=='worker' && id!=='farmer'});
+    if(!wild && !armor && !guard) figCoat(p,shirt,{hem:long?-38:-13,w:long?33:27,d:long?33:26,z:long?4:0,trim:belt,seed:v,open:!long && !suit && id!=='noble' && id!=='worker' && id!=='farmer'});
   }
   const carrying=wild||guard||id==='farmer'||id==='businessman';
   const bendL=monk||guard ? .36:0, bendR=carrying ? .27:0;

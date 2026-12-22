@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
-import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figStrip, figWrap, figFringe, shifted } from './figure.js';
+import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figStrip, figWrap, figFringe, figPalm, shifted } from './figure.js';
+import { hat as fineHat, garb } from './garb.js';
 import { orb, basket as wicker } from './season.js';
 import { boulder as rock, rope, shade, hash } from './relics.js';
 
@@ -146,7 +147,7 @@ function legs(part,pants,boots,trim,long=false,stagger=7) {
     const shin=part(name+'Knee',s,-36,kneeZ,name);
     shin.profile([boots,boots,trim],0,0,5,
       [[-42,10,16,4],[-35,9,13,2],[-29,7,8,-2],[3,8,9]]);
-    if(HI && !long) orb(shin,pants,0,1,0,8.5,8,9.2,16,9);
+    if(HI && !long) orb(shin,pants,0,1,0,boots===oak?8.5:7.8,7,boots===oak?9.2:8.7,16,9);
     if(boots===leather) shifted(shin,0,-32,0,q=>figShoe(q,boots)); else if(boots===oak) shifted(shin,0,-32,0,q=>figWrap(q,boots)); else if(HI) { for(const y of [-37,-27,-13]) rope(shin,y<-30?cyan:steel,Array.from({length:21},(_,i)=>{ const a=i*tau/20, r=y<-30?9.5:y<-20?7.5:7.8; return [r*sin(a),y,(y<-30?13.6:8.1)*cos(a)+(y<-30?2.4:y<-20?-1.6:-.8)]; }),.95,6); }
   }
 }
@@ -171,6 +172,7 @@ function face(p,complexion,hair,wild=false,hat=false) {
 
 function headwear(p,id,c,complexion,hair) {
   if(id==='astronaut') {
+    if(HI && fineHat(p,id,c)) return;
     p.profile([iron,white,white,white],0,0,8,[[-10,17],[-5,22],[9,25],[21,20],[26,11]]);
     p.barrel([iron,bronze,gold],0,7,8,[[8,24,18],[18,23,17],[27,18,13],[31,10,8]],'end');
     p.patch(white,-6,12,31.2,7,2);
@@ -179,6 +181,7 @@ function headwear(p,id,c,complexion,hair) {
   const wild=id==='caveman';
   const bare=wild||id==='villager_ancient'||id==='citizen';
   face(p,complexion,hair,wild,!bare);
+  if(HI && fineHat(p,id,c)) return;
 
   switch(id) {
     case 'farmer':
@@ -195,6 +198,7 @@ function headwear(p,id,c,complexion,hair) {
 }
 
 function clothes(p,id,c,shirt,c0=shirt) {
+  if(HI && garb(p,id,c,shirt)) return;
   switch(id) {
     case 'caveman':
       if(HI) { figFringe(p,shade(c0,1.1),-12,27,26,9,40); figFringe(p,0x7d5634,40,25,18.5,8,34); figFringe(p,honey,49,24,16.5,10,36); rope(p,bone,Array.from({length:13},(_,i)=>{ const x=-12+i*2; return [x,47-9*Math.cos(x/12*1.5),19+x*x*-.03+1.5]; }),.6,5); for(let i=-2;i<=2;i++) p.beam(bone,[i*3.4,40.5+Math.abs(i)*1.6,20.6-i*i*.3],[i*3.8,34.5+Math.abs(i)*1.8,21-i*i*.3],1.5,.2,8); break; }
@@ -229,7 +233,7 @@ function clothes(p,id,c,shirt,c0=shirt) {
 
 // A single rigid skin keeps all ten life2 pivots at the cost of one draw.
 // Bake each part in the neutral pose, retaining its own colour gradient.
-function figure(id,v) {
+function figure(id,v,palm=false) {
   const joints=[], offsets={root:new THREE.Vector3()};
   function part(name,x,y,z=0,parent='root') {
     offsets[name]=new THREE.Vector3(x,y,z).add(offsets[parent]);
@@ -243,12 +247,12 @@ function figure(id,v) {
   legs(part,wild?complexion:long||suit?shirt:navy,boots,wild?complexion:boots,long);
   const p=part('body',0,78), head=part('head',0,56,2,'body');
   p.profile([shirt,leather,shirt,shirt,shirt],0,0,6,
-    [[long?-38:-13,long?32:27,long?27:26],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
+    [[long?-38:-13,long?35:27,long?37:26,long?6:0],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
   p.patch(gold,0,12,14.4,9,5);
   p.profile(complexion,0,1,5,[[51,8],[61,8]],false);
   headwear(head,id,c,complexion,hairs[v]);
   clothes(p,id,c,shirt);
-  if(!wild) figCoat(p,shirt,{hem:long?-38:-13,w:long?32:27,d:long?27:26,seed:v,open:!long && !suit});
+  if(!wild) figCoat(p,shirt,{hem:long?-38:-13,w:long?35:27,d:long?37:26,z:long?6:0,seed:v,open:!long && !suit});
   for(const s of sides) {
     const side=s<0?'L':'R', sleeve=wild?complexion:shirt, hand=suit?ink:complexion;
     part('arm'+side,25*s,46,0,'body').profile([sleeve,sleeve,suit?c:sleeve,suit?c:sleeve,suit?c:sleeve],0,0,5,
@@ -257,7 +261,7 @@ function figure(id,v) {
     const wrist=part('wrist'+side,25*s,15,0,'body');
     wrist.profile([hand,hand,wild?oak:sleeve,sleeve],0,0,4,
       [[-37,4,5],[-30,6,7.4],[-24,5.2],[-15,7.2],[3,5.9]]);
-    shifted(wrist,0,-36,0,q=>figHand(q,hand,s,.95));
+    shifted(wrist,0,-36,0,q=>palm?figPalm(q,hand,s,1.05):figHand(q,hand,s,.95));
   }
 
   const positions=[], normals=[], colors=[], indices=[], weights=[];
@@ -525,14 +529,18 @@ function freight(p,kind,era) {
   } else {
     p.box(violet,0,22,-19,63,44,38);
     p.box(gold,0,23,-19,7,45,40);
-    if(HI) { for(const e of sides) for(const g of sides) p.box(bronze,e*29.6,g<0?4:40,-1,6,7,4); p.box(white,-17,24,.6,15,10,1); for(let i=0;i<3;i++) p.box(ink,-17,27-i*3,1.2,10,1,.5); for(let i=0;i<14;i++) { const a=i*tau/14; p.beam(shade(wood,.86+.24*hash(i)),[17.6*sin(a),.6,20+17.6*cos(a)],[21.4*sin(a),24,20+21.4*cos(a)],2.1,2.1,4,false); p.beam(shade(wood,.86+.24*hash(i)),[21.4*sin(a),24,20+21.4*cos(a)],[17.6*sin(a),48.6,20+17.6*cos(a)],2.1,2.1,4,false); } }
-    p.profile([wood,iron,honey,iron,wood],0,20,6,
+    if(HI) { for(const e of sides) for(const g of sides) p.box(bronze,e*29.6,g<0?4:40,-1,6,7,4); p.box(white,-17,24,.6,15,10,1); for(let i=0;i<3;i++) p.box(ink,-17,27-i*3,1.2,10,1,.5); p.hard=true;
+      const at=(y,r)=>Array.from({length:36},(_,i)=>{ const a=tau*i/36, q=r-(i%3?0:.7); return [q*sin(a),y,20+q*cos(a)]; });   // 樽：ふくらんだ板と、鉄のたが
+      p.loft((k,i)=>shade([wood,0xb06a3a,0x8c4c2a,0xa35c32][Math.floor(i/3)%4],.94+.1*hash(Math.floor(i/3))),[at(0,17.4),at(8,20),at(16,21.6),at(25,22.2),at(34,21.6),at(42,20),at(49.6,17.6),at(49.6,15.6)],false); p.loft(shade(honey,.8),[at(49.4,15.8),at(46.6,15.6),at(46.6,.1)],false);
+      for(const [y,r] of [[6,19.8],[15,21.7],[35,21.8],[44,19.8]]) p.loft(iron,[at(y-1.7,r+.4),at(y-1.6,r+1.3),at(y+1.6,r+1.3),at(y+1.7,r+.4)],false);
+      for(let i=-2;i<=2;i++) p.beam(shade(honey,i%2?.7:.9),[i*6.2,46.8,20-Math.sqrt(230-i*i*38)],[i*6.2,46.8,20+Math.sqrt(230-i*i*38)],.35,.35,4,false); p.hard=false; }
+    else p.profile([wood,iron,honey,iron,wood],0,20,6,
       [[0,17],[9,21],[14,21],[37,21],[42,21],[49,17]],'end');
   }
 }
 
 function build(kind,era) {
-  const person=figure(outfits[era],(PORTER_KINDS.indexOf(kind)+era)%4);
+  const person=figure(outfits[era],(PORTER_KINDS.indexOf(kind)+era)%4,HI && kind==='stone' && era<2);
   const load=new Part();
   if(era<2 || (era<4 && kind!=='goods')) {
     const pose=carry(load,kind,era);
@@ -601,18 +609,18 @@ function bind(r,data,model,era) {
   const {pose,wheelZ}=model;
   const left=armSolver(r.armL,r.wristL,-1,pose.left);
   const right=armSolver(r.armR,r.wristR,1,pose.right);
-  const stride=outfits[era]==='villager_ancient' ? .34 : .44;
+  const robe=HI && outfits[era]==='villager_ancient', stride=outfits[era]==='villager_ancient' ? (robe?.28:.34) : .44;   /* 長衣は小またで、膝も深く折らない */
   let loaded=true, time=0, walking=false;
   data.animate=(t,moving)=>{
     time=t;
     walking=moving;
     const phase=t*cadence[era]*(loaded ? .86 : 1);
     const step=moving?sin(phase):0, lift=moving?cos(phase):0;
-    const reach=step*stride*(loaded ? .67 : 1), flex=loaded ? .43 : 0;
+    const reach=step*stride*(loaded ? .67 : 1), flex=loaded ? (robe?.16:.43) : 0;
     strideLeg(r.left,r.leftKnee,-reach,Math.max(0,lift),moving,flex);
     strideLeg(r.right,r.rightKnee,reach,Math.max(0,-lift),moving,flex);
     const dip=4*step*step, breath=sin(3*t);
-    r.body.position.y=(loaded?74:78)-dip+1.1*breath;
+    r.body.position.y=(loaded?(robe?77.4:74):78)-dip+1.1*breath;
     const lean=loaded ? pose.lean+.006*dip : moving ? .085 : 0;
     const roll=loaded ? pose.roll??0 : 0;
     r.body.rotation.set(lean+.018*sin(2*t),(loaded?-.06:-.13)*step,

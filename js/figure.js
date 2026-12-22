@@ -81,7 +81,7 @@ export function figHand(p, skin, s = 1, k = 1) {
 
 // ---------- 服と靴の細部（胴は腰が原点、首が 54） ----------
 const BODY = [[-34, 36, 34], [-13, 27, 21], [9, 20, 16], [15, 19, 15], [39, 24, 18], [48, 26, 15], [54, 12, 10]];
-const bz = (x, y, S = BODY) => { let i = 0; while (i < S.length - 2 && S[i + 1][0] < y) i++; const a = S[i], b = S[i + 1], t = (y - a[0]) / (b[0] - a[0]), w = lerp(a[1], b[1], t), d = lerp(a[2], b[2], t); return d * sqrt(max(0.04, 1 - (x / w) ** 2)) * 0.97; };
+export const bz = (x, y, S = BODY) => { let i = 0; while (i < S.length - 2 && S[i + 1][0] < y) i++; const a = S[i], b = S[i + 1], t = (y - a[0]) / (b[0] - a[0]), w = lerp(a[1], b[1], t), d = lerp(a[2], b[2], t); return d * sqrt(max(0.04, 1 - (x / w) ** 2)) * 0.97; };
 /** 上着：前立て・ボタン・えり・ポケット・すそのひだと縫い目・ベルトの金具 */
 export function figCoat(p, c, { hem = -13, w = 27, d = 26, z = 0, sit = false, lap = sit, trim = 0x432e28, open = true, seed = 0 } = {}) {
   if (!HI) return; const h0 = p.hard; p.hard = true; const dk = shade(c, 0.74), lt = shade(c, 1.16), S = [[hem, w, d], ...BODY.slice(2)], f = (x, y, o = 0.6) => [x, y, bz(x, y, S) + o + z * max(0, (9 - y) / (9 - hem))];
@@ -112,6 +112,12 @@ export function figStrip(p, c, pts, w, off = 2.2, hem = 0xffffff) {
 export function figWrap(p, c, top = 14) { if (!HI) return; const h0 = p.hard; p.hard = true; for (let k = 0; k < 4; k++) rope(p, shade(0xc9a06a, k % 2 ? 0.8 : 1), Array.from({ length: 19 }, (_, i) => { const a = i / 18 * TAU; return [sin(a) * (8.9 - k * 0.1), top - 9 + k * 4.6 + 1.6 * sin(a + k), cos(a) * 9.7 - 1]; }), 0.8, 5); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, x = sin(a), z = cos(a); rope(p, shade(c, i % 3 ? 1.35 : 1.7), [[x * 8.2, top + 6, z * 9 - 1], [x * 10.2, top + 3, z * 10.8 - 1], [x * 10.6, top - 2.6 - (i % 3), z * 11.2 - 1]], (t) => 2.1 * (1 - t) + 0.2, 4); } rope(p, shade(c, 0.6), Array.from({ length: 21 }, (_, i) => { const a = i / 20 * TAU; return [sin(a) * 9.8, -8.6, 3.6 + cos(a) * (cos(a) > 0 ? 15.6 : 12)]; }), 1, 5); for (const s of sides) rope(p, 0xc9a06a, [[s * 8, 1, 2], [0, -1, 13], [-s * 7, -5, 13]], 0.8, 5); p.hard = h0; }
 /** 毛皮の房。輪に沿って n 本たらす */
 export function figFringe(p, c, y, w, d, len, n = 34, z = 0) { if (!HI) return; const h0 = p.hard; p.hard = true; for (let i = 0; i < n; i++) { const a = i / n * TAU, q = 0.6 + 0.4 * abs(sin(i * 12.9)), x = sin(a), v = cos(a); rope(p, shade(c, [0.8, 1.05, 1.25, 0.95][i % 4]), [[x * w * 0.97, y + 2, z + v * d * 0.97], [x * w * 1.05, y - len * q * 0.5, z + v * d * 1.05], [x * w * 1.04, y - len * q, z + v * d * 1.04]], (t) => 2.3 * (1 - t) + 0.25, 4); } p.hard = h0; }
+/** 開いた手のひらで、下から物を支える（指先は +Z、親指は外上） */
+export function figPalm(p, skin, s = 1, k = 1) {
+  if (!HI) return false; const h0 = p.hard; p.hard = true; blob(p, skin, 0, 1.5 * k, 1.5 * k, 5.8 * k, 3 * k, 6.6 * k, 14, 8); blob(p, skin, 0, 4 * k, -3 * k, 4.4 * k, 5 * k, 4 * k, 12, 7);
+  for (let i = 0; i < 4; i++) { const x = (-4.4 + i * 2.9) * k, l = [9.5, 11.2, 11.6, 10.2][s < 0 ? 3 - i : i] * k; rope(p, i % 2 ? tint(skin, 0.05, 0x5a1a10) : skin, [[x, 1 * k, 4 * k], [x * 1.06, 0.8 * k, 4 * k + l * 0.45], [x * 1.05, 2.6 * k, 4 * k + l * 0.8], [x, 5 * k, 4 * k + l * 0.95]], (t) => (1.65 - 0.5 * t) * k, 8); blob(p, skin, x, 5.2 * k, 4 * k + l * 0.95, 1.2 * k, 1.3 * k, 1.2 * k, 7, 5); }
+  rope(p, skin, [[s * 4 * k, 2 * k, 0], [s * 7.4 * k, 4.4 * k, 3 * k], [s * 8 * k, 8 * k, 5 * k]], (t) => (2.1 - 0.7 * t) * k, 8); p.hard = h0; return true;
+}
 /** 靴（甲が原点、底 -10） */
 export function figShoe(p, c) { if (!HI) return; const h0 = p.hard; p.hard = true; const n = 18, P = (k, y) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, C0 = cos(a); return [sin(a) * 9.4 * k * (C0 > 0 ? 1 : 0.86), y, 3.6 + C0 * (C0 > 0 ? 16.4 : 13) * k]; }); band(p, 0x17120f, [P(0.96, -10.2), P(1.05, -9), P(1.05, -7.4), P(0.9, -6.6)]); rope(p, shade(c, 1.7), [...P(1.0, -6.9), P(1.0, -6.9)[0]], 0.42, 4); rope(p, shade(c, 0.6), [[-6.6, -4.6, 11], [-3.4, -2.2, 12.6], [0, -1.4, 13], [3.4, -2.2, 12.6], [6.6, -4.6, 11]], 0.6, 5); for (let i = 0; i < 3; i++) for (const s of sides) rope(p, 0xe8d8b8, [[s * 3.4, -1 + i * 2.2, 11.4 - i * 2.4], [0, 0.4 + i * 2.3, 11.4 - i * 2.4], [-s * 3.2, 1.2 + i * 2.2, 9.6 - i * 2.4]], 0.5, 4); p.hard = h0; }
 /** 腕・もも：a から b へ、両端の丸い筒。S は [割合, 半径]、c は割合ごとの色を返す関数か色 */
