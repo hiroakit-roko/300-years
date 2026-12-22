@@ -442,11 +442,19 @@ function road(part,id,v) {
       for(const z of [-153,-57]) b.beam(oak,[s*56,133,z],[s*56,195,z],7,7,4,false);
       b.beam(bronze,[s*51,108,-53],[s*51,108,117],4,4,4);
     }
-    shell(b,c,[[191,72,-167,-39],[206,56,-158,-48]],7);
+    if(HI) {   // 弓なりの屋根：板の継ぎ目・縁の金帯・通気口・鋲
+      const h0=b.hard; b.hard=true; const N=18, y=u=>191+19*Math.cos(u*PI/2)**.8, X=u=>74*u, zs=[-169,-137,-104,-71,-37];
+      for(let i=-N;i<N;i++) { const u=i/N, w=(i+1)/N; for(let k=0;k<4;k++) { b.face(shade(c,k%2?.95:1.03),[X(u),y(u),zs[k]],[X(u),y(u),zs[k+1]],[X(w),y(w),zs[k+1]],[X(w),y(w),zs[k]]); b.face(shade(c,.6),[X(w),y(w)-3,zs[k]],[X(w),y(w)-3,zs[k+1]],[X(u),y(u)-3,zs[k+1]],[X(u),y(u)-3,zs[k]]); }
+        for(const [z,f] of [[-169,-1],[-37,1]]) { const q=[[X(u),190,z],[X(w),190,z],[X(w),y(w),z],[X(u),y(u),z]]; b.face(shade(c,.85),...(f>0?q:q.reverse())); } }
+      const arc=z=>Array.from({length:25},(_,i)=>{ const u=-1+i/12; return [X(u),y(u)+.4,z]; });
+      for(const z of zs) rope(b,z===-169||z===-37?gold:shade(c,.7),arc(z),z===-169||z===-37?2:.9,6);
+      for(const s of sides) { rope(b,gold,[[s*74,191,-169],[s*74,191,-103],[s*74,191,-37]],2,6); for(let i=0;i<9;i++) b.box(bronze,s*74,187.4,-162+i*14.6,2.4,2.4,2.4); }
+      b.hard=h0; b.box(shade(c,.8),0,213,-104,34,7,46); b.box(bronze,0,217.4,-104,38,2.6,50);
+    } else shell(b,c,[[191,72,-167,-39],[206,56,-158,-48]],7);
   } else {
     shell(b,[c,glass,c],[[70,66,57,166],[112,66,58,165],[155,63,61,154],[167,60,63,151]],9,'end');
     for(const s of sides) {
-      b.beam(c,[s*65,110,154],[s*63,157,143],6,5,4,false);
+      if(HI) { const h0=b.hard; b.hard=true; rope(b,c,[[s*61,111,162],[s*60,134,156.6],[s*58,157,150.6]],3.6,10); b.hard=h0; } else b.beam(c,[s*65,110,154],[s*63,157,143],6,5,4,false);
       b.box(iron,s*72,126,143,8,24,13);
       b.box(steel,s*32,124,-166,5,105,5);
     }
@@ -464,9 +472,19 @@ function road(part,id,v) {
 
 function hover(part,id,v) {
   const p=part('chassis',0,0,0,'root',metal), c=paint[v];
-  p.barrel((k,i)=>i>=5?(k===0?iron:ink):c,0,64,10,
-    [[-128,35,11],[-91,61,23],[-37,67,31],[64,55,24],[119,42,14],[132,22,6]]);
-  p.barrel([iron,glass,sky,glass],0,75,10,[[-91,33,5],[-49,46,32],[-23,46,38],[30,44,34],[88,29,7]]);
+  const S=[[-128,35,11],[-91,61,23],[-37,67,31],[64,55,24],[119,42,14],[132,22,6]], G=[[-91,33,5],[-49,46,32],[-23,46,38],[30,44,34],[88,29,7]];
+  if(HI) {   // なめらかな胴と風防。二つが交わる線にゴムのふち
+    const at=(L,z)=>{ let i=1; while(i<L.length-1&&z>L[i][0]) i++; const a=L[i-1], b=L[i], t=(z-a[0])/(b[0]-a[0]); return [a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]; };
+    const tube=(L,y,col,n)=>{ const Z=[]; for(let i=1;i<L.length;i++) for(let k=0;k<6;k++) Z.push(L[i-1][0]+(L[i][0]-L[i-1][0])*k/6); Z.push(L.at(-1)[0]);
+      p.loft((k,i)=>col((Z[k]+Z[k+1])/2,(i+1)/n*tau),Z.map(z=>{ const [w,h]=at(L,z); return bore(0,y,z,1,n).map(([u,v])=>[u*w,y+(v-y)*h,z]); })); };
+    tube(S,64,(z,a)=>Math.sin(a)<-.12?(z<-91?iron:ink):c,56); tube(G,75,(z)=>z<-62?iron:z<30?0x3c6f8c:glass,56);
+    const h0=p.hard; p.hard=true; const edge=s=>{ const L=[]; for(let i=0;i<=44;i++) { const z=-88+i*3.9, [wg,hg]=at(G,z), [w,h]=at(S,z), f=a=>(wg*cos(a)/w)**2+((11+hg*sin(a))/h)**2-1; let lo=-.4, hi=PI/2; if(f(hi)<=0) { L.push([0,75+hg,z]); continue; } if(f(lo)>0) continue; for(let k=0;k<22;k++) { const m=(lo+hi)/2; if(f(m)>0) hi=m; else lo=m; } L.push([s*wg*cos(lo),75+hg*sin(lo)+.3,z]); } return L; };
+    for(const s of sides) { const L=edge(s); if(L.length>3) { rope(p,0x171a21,L,2.1,8); rope(p,silver,L.map(q=>[q[0]+s*2.2,q[1]-.6,q[2]]),.8,6); } }
+    p.hard=h0;
+  } else {
+  p.barrel((k,i)=>i>=5?(k===0?iron:ink):c,0,64,10,S);
+  p.barrel([iron,glass,sky,glass],0,75,10,G);
+  }
   for(const s of sides) {
     p.barrel((k,i)=>i===0||i===3?cyan:iron,s*55,53,8,
       [[-118,15,14,6],[-60,20,18],[76,14,12,-4],[112,0,0,4]]);

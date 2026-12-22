@@ -822,9 +822,20 @@ function smithy(r,v) {
     for(let i=0;i<7;i++) p.gem(ink,-120+37*sin(i*2.4),77,-52+39*cos(i*2.4),18,14,20);
     p.profile((k,i)=>k===1?iron:i%2?wood:oak,42,127,9,
       [[0,40],[26,37],[34,37],[45,36]],'end');
+    if(HI) {   // 鍛えた金床：くびれた胴、先の丸い角、鋲の穴
+      const h0=p.hard; p.hard=true; const N=40, se=(a,e)=>Math.sign(a)*Math.abs(a)**e;
+      const sec=[[45,.1,.1],[45,38,27],[49,38,27],[52,33,23],[56,20,16],[61,18.5,15],[65,24,16.5],[68,36,17.5],[70,41,18],[77,41,18],[78,40,17],[78,.1,.1]];
+      const at=(k,i)=>{ const a=i/N*tau, [y,w,d]=sec[k]; return [42+w*se(sin(a),.45),y,127+d*se(cos(a),.45)]; };
+      for(let k=0;k<sec.length-1;k++) for(let i=0;i<N;i++) p.face(k>8?0xa9b8c2:k>6?0x74838f:shade(iron,.9+.16*((i*7+k)%5)/5),at(k,i),at(k,i+1),at(k+1,i+1),at(k+1,i));
+      const M=14, H=(k,i)=>{ const u=k/M, r=Math.sqrt(1-u*u*.985), a=i/24*tau; return [80+50*u,73+3.4*u-(1-r)*1+ (cos(a)>0?5:10)*r*cos(a),127+14*r*sin(a)]; };
+      for(let k=0;k<M;k++) for(let i=0;i<24;i++) p.face(cos((i+.5)/24*tau)>.5?0x9dadb8:0x5f6e7a,H(k,i),H(k,i+1),H(k+1,i+1),H(k+1,i));
+      for(const [x,w] of [[8,3.6],[17,2]]) p.box(ink,x,78.1,127,w,.6,w);
+      p.hard=h0;
+    } else {
     p.profile(iron,42,127,4,[[45,52,31],[54,48,30],[59,21,20],[70,29,22]],false);
     p.box(steel,42,72,127,83,11,36);
     p.beam(iron,[82,68,127],[127,76,127],16,0,7);
+    }
     p.box(ink,19,79,114,12,6,34);
   });
   const wheel=r.prop('cartwheel',p=>{
