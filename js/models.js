@@ -2310,7 +2310,7 @@ const BUILDERS = {
     }
     b.beam(C.woodDark, 0.012, [-P, 0.09, -P + 0.027], [P, 0.09, -P + 0.027]);
     b.box(C.wood, 0.28, 0.035, 0.04, 0, 0.24, P);
-    b.box(C.red, 0.07, 0.07, 0.006, 0, 0.165, P + 0.022);
+    b.box(C.red, 0.07, 0.1, 0.006, 0, 0.165, P + 0.0225); b.box(C.woodDark, 0.09, 0.008, 0.01, 0, 0.261, P + 0.024); b.box(C.woodLight, 0.07, 0.008, 0.008, 0, 0.162, P + 0.0225); for (const s of [-1, 1]) b.beam(C.woodLight, 0.008, [s * 0.018, 0.194, P + 0.026], [0, 0.236, P + 0.026]);
     // barracks hall
     b.push(-0.1, 0, -0.2);
     house(b, { w: 0.5, d: 0.24, h: 0.15, rh: 0.12, wall: C.wood, roof: C.thatchDark, over: 0.03, t: 0.028 });
@@ -2359,7 +2359,7 @@ const BUILDERS = {
     b.cyl(C.thatch, 0.03, 0.026, 0.08, 0, 0.06, 0, 7);
     b.sph(C.canvas, 0.024, 0, 0.17, 0, { ws: 7, hs: 5 });
     }
-    b.cyl(C.wood, 0.03, 0.03, 0.008, 0.07, 0.13, 0.012, 8, { rx: HP, c: true });
+    b.cyl(C.wood, 0.03, 0.03, 0.008, 0.046, 0.115, 0.024, 8, { rx: HP, c: true });
     b.pop();
     // archery target
     b.push(-0.05, 0, 0.24, -0.3);
@@ -2380,8 +2380,8 @@ const BUILDERS = {
       b.cone(C.steel, 0.008, 0.03, -0.05 + i * 0.033, 0.23, -0.02, 4, { rx: -0.3, k: 'metal' });
     }
     b.pop();
-    b.cyl(C.wood, 0.035, 0.035, 0.012, 0.22, 0.05, 0.3, 10, { rx: HP - 0.3, c: true });
-    b.sph(C.steel, 0.012, 0.22, 0.052, 0.308, { ws: 6, hs: 4, k: 'metal' });
+    b.cyl(C.wood, 0.035, 0.035, 0.012, 0.36, 0.036, 0.353, HI ? 24 : 10, { rx: HP - 0.3, c: true });
+    b.sph(C.steel, 0.012, 0.36, 0.038, 0.361, { ws: 6, hs: 4, k: 'metal' });
     barrel(b, 0.36, 0.3);
     firePit(b, 0.08, 0.3, 0.6, false);
   },
@@ -2506,7 +2506,7 @@ const BUILDERS = {
     b.beam(C.steelDark, 0.008, [-0.08, 0.19, 0.42], [0.22, 0.19, 0.42], { k: 'metal' });
     for (const x of [-0.01, 0.07, 0.14]) b.beam(C.black, 0.003, [x, 0.19, 0.42], [x, 0.09, 0.38]);
     b.hcyl(C.steel, 0.02, 0.26, 0.11, 0.06, -0.2, 0, 8, { k: 'metal' });
-    b.hcyl(C.steel, 0.02, 0.2, 0.06, 0.06, 0.06, 0.6, 8, { k: 'metal' });
+    b.hcyl(C.steel, 0.02, 0.27, 0.075, 0.06, 0.08, 0.6, 8, { k: 'metal' });
   },
 
   solar(b) {
@@ -2553,7 +2553,7 @@ const BUILDERS = {
     b.torus(C.white, 0.27, 0.095, 0, y + 0.085, 0, { rx: HP, ts: 10, rs: 28, k: 'smooth', s: [1, 1, 0.92] });
     for (let i = 0; i < 10; i++) {
       const an = (i / 10) * TAU;
-      b.torus(C.steelDark, 0.1, 0.016, Math.cos(an) * 0.27, y + 0.085, Math.sin(an) * 0.27, { ry: -an + HP, ts: 5, rs: 14, k: 'metal', s: [1, 0.95, 1] });
+      b.torus(C.steelDark, 0.1, 0.016, Math.cos(an) * 0.27, y + 0.085, Math.sin(an) * 0.27, { ry: -an, ts: HI ? 10 : 5, rs: HI ? 40 : 14, k: 'metal', s: [1, 0.95, 1] });
     }
     b.torus(0, 0.27, 0.012, 0, y + 0.176, 0, { rx: HP, ts: 4, rs: 28, k: 'cyan' });
     b.torus(0, 0.368, 0.008, 0, y + 0.085, 0, { rx: HP, ts: 4, rs: 32, k: 'cyan' });

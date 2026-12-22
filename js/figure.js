@@ -99,6 +99,9 @@ export function figCoat(p, c, { hem = -13, w = 27, d = 26, z = 0, sit = false, l
   if (open) { rope(p, dk, [f(3, 17), f(3, 28), f(3, 38), f(3, 47)], 0.42, 4); for (let i = 0; i < 4; i++) blob(p, seed % 2 ? 0xf0dfb8 : 0xd8a848, 0, 20 + i * 7.4, bz(0, 20 + i * 7.4, S) + 1, 1.25, 1.25, 0.7, 8, 4); }
   /* 胸のポケット */
   for (const s of open ? [seed % 3 ? 1 : -1] : []) { const x = s * 11.5, y = 34, a = s * 0.45; bevelBox(p, dk, x, y, bz(x, y, S) + 0.5, 9, 8, 1.3, 0, a); bevelBox(p, lt, x, y + 3.6, bz(x, y + 3.6, S) + 0.9, 9.6, 2.2, 1.7, 0, a); }
+  /* 背中：中央の縫い目・肩の切り替え・腰のしわ・ベルト通し */
+  { const g = (x, y, o = 0.35) => [x, y, -bz(x, y, S) - o]; rope(p, dk, [g(0, 16.5), g(0, 24), g(0, 33), g(0, 42)], 0.42, 4); rope(p, dk, Array.from({ length: 13 }, (_, i) => { const u = i / 6 - 1; return g(u * 20.5, 42.5 + 2.6 * u * u); }), 0.5, 4); rope(p, lt, Array.from({ length: 13 }, (_, i) => { const u = i / 6 - 1; return g(u * 20.5, 43.7 + 2.6 * u * u, 0.15); }), 0.45, 4);
+    for (const s of sides) { rope(p, shade(trim, 1.5), [g(s * 7, 8.6, 0.3), g(s * 7, 12, 0.9), g(s * 7, 15.6, 0.5)], 0.9, 4); for (const [x0, y0, x1, y1, r] of [[4, 17, 6.5, 28, 0.8], [10, 17, 15, 25, 0.9], [18, 26, 8, 30, 0.6], [19, 33, 11, 37, 0.6]]) rope(p, shade(c, 0.86), [g(s * x0, y0, -0.1), g(s * lerp(x0, x1, 0.45), lerp(y0, y1, 0.55), 0.1), g(s * x1, y1, -0.1)], (t) => r * sin(PI * min(1, 0.12 + 0.88 * t)) + 0.08, 4); } }
   /* えり */
   for (const s of sides) { const A = [s * 1.5, 47, bz(1.5, 47, S) + 1.6], B = [s * 10, 44.5, bz(10, 44.5, S) + 1.8], D = [s * 11.4, 55.5, 5], E = [s * 5.5, 55.5, 10.4]; const q = [A, B, D, E]; if (s < 0) q.reverse(); p.face(lt, ...q); p.face(dk, ...q.slice().reverse()); rope(p, dk, [A, B, D], 0.5, 4); } rope(p, lt, Array.from({ length: 12 }, (_, i) => { const a = PI * 0.42 + i / 11 * PI * 1.16; return [sin(a) * 11.6, 55.2, 0.6 + cos(a) * 9.8]; }), 1.5, 5);
   /* 脇から寄るしわ */

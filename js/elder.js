@@ -242,7 +242,7 @@ function buildPair(era) {
     if(!child) joint('stick',p=>cane(p,era));
     for(const side of ['L','R']) {
       joint('thigh'+side,p=>p.profile(pants,0,0,4,[[-37,10,10],[2,12,12]],'start'));
-      joint('shin'+side,p=>p.profile(pants,0,0,4,[[-35,8,9],[3,11,11]],'end'));
+      joint('shin'+side,p=>{ p.profile(pants,0,0,4,HI?[[-35,8,9],[-22,9.8,10.6,-.8],[0,11,11]]:[[-35,8,9],[3,11,11]],'end'); if(HI) { const h=p.hard; p.hard=true; ball(p,pants,0,.2,0,8.15,8.6,8.3,20,12); p.hard=h; } });
       joint('boot'+side,p=>{
         p.profile([leather,era===7?cuff:leather],0,0,5,HI?[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]]:[[-10,10,16,4],[-3,10,15,3],[5,8,9,-1]]);
         if(era) figShoe(p,leather);

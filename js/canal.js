@@ -305,7 +305,7 @@ function stone(p,grass) {
   const plank = y => [[-198,36],[198,36],[198,-36],[-198,-36]]
     .map(([u,v]) => [328+(u+v)*Math.SQRT1_2,y,328+(v-u)*Math.SQRT1_2]);
   p.loft(bark,[plank(79),plank(99)],pine,oak);
-  if (HI) for (const s of signs) for (const d of [-14,14]) R.orb(R.via(p),iron,328+s*150+d*.7,100,328-s*150+d*.7,5,3.4,5,10,6);
+  if (HI) for (const s of signs) for (const d of [-14,14]) R.orb(R.via(p),iron,328+s*114+d*.7,100,328-s*114+d*.7,5,3.4,5,10,6);
   else for (const s of signs) p.face(iron,ring(328+s*124,101,328-s*124,9,5));
 }
 

@@ -1,7 +1,7 @@
 // One tile = 1000 model units. The barn doors face the field (+Z).
 import * as THREE from 'three';
 import { fineLoft, kindAttr } from './refine.js';
-import { cropField, sheafPair, gourd, fruitBasket, strawman, crow, soil } from './farmbits.js';
+import { cropField, sheafPair, gourd, fruitBasket, strawman, crow, soil, baleStraw, ragSleeve } from './farmbits.js';
 import { HI, crafted, flameify } from './detail.js';
 
 const {sin, cos, PI} = Math, sides = [-1,1];
@@ -109,7 +109,7 @@ function yard(p) {
 
   // Bound bales stacked two over one. Bands run over each bale and down its face.
   for (const [bx,by,c] of [[135,22,0xd79936],[275,22,0xe7b451],[202,94,0xf1bb53]]) {
-    p.box(c,bx,by+36,-326,136,72,128);
+    p.box(c,bx,by+36,-326,136,72,128); if (HI) baleStraw(p,bx,by,-326,c);
     for (const side of sides) {
       const u = bx+side*39;
       p.face(rope,rect(u,by+75,-326,9,132));
@@ -184,8 +184,8 @@ function surfaces(rows,x,z,winter) {
     }
   }
   p.box(top(0x923526),-249,winter ? 296 : 284,-300,26,18,259);
-  p.loft(edge(0xc1a04e),rect(202,167,-326,136,128),
-    rect(202,winter ? 188 : 168,-326,129,121),top(0xe8b359));
+  p.loft(edge(0xc1a04e),rect(202,winter ? 167 : 165,-326,winter ? 136 : 120,winter ? 128 : 112),
+    rect(202,winter ? 188 : 166.4,-326,winter ? 129 : 118,winter ? 121 : 110),top(0xe8b359));
   if (HI) p.loft(winter ? snow : 0xd9a244,ring(x,316,z-4,winter ? 34 : 20,9),ring(x,winter ? 334 : 319,z-4,winter ? 22 : 12,9),winter ? snow : 0xe6b75a);
   else p.loft(top(straw),ring(x,288,z,33,9),ring(x,winter ? 313 : 300,z,25,9),top(0xffcd67));
   return p;
@@ -293,6 +293,7 @@ function bird() {
 
 function sleeve() {
   const p = new Part();
+  if (HI) { ragSleeve(p); return p.geometry(); }
   p.loft(0x397fc3,rect(32,-22,0,66,40),rect(32,13,0,66,32),0x4c96d6);
   p.face(0x285597,[[48,-20,21],[68,-39,23],[65,1,20]]);
   return p.geometry();
