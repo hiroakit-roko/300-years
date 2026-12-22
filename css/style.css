@@ -94,6 +94,9 @@ body[data-tool]:not([data-tool=""]) #view { cursor: crosshair; }
 #menu .nm { font-size: 11.5px; line-height: 1.2; font-weight: 600; white-space: nowrap; }
 #menu button:hover { background: rgba(255, 255, 255, 0.1); }
 #menu button.on { border-color: var(--era); background: color-mix(in srgb, var(--era) 38%, #1a1f2a); }
+/* 建物の情報や兵の札が出ているあいだは、上の段が隠れている：どの分野も選ばれていない見た目にする（押せばその分野が開く） */
+body.infoOpen #cats button.on, body.unitOpen #cats button.on { border-color: transparent; background: none; }
+body.infoOpen #cats button.on:hover, body.unitOpen #cats button.on:hover { background: rgba(255, 255, 255, 0.1); }
 #menu [data-tool="demolish"].on { border-color: var(--ng); background: #4a2228; }
 #builds { max-width: 100%; display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px; scrollbar-width: thin; }
 .b { flex: 0 0 auto; width: 78px; padding: 6px 4px 5px; border-radius: 13px; background: var(--bg2); border: 1.5px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 1px; }
