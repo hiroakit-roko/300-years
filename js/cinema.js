@@ -37,7 +37,7 @@ export class Cinema {
   /** 黒から盤面へ、ゆっくり明ける */
   lift(sec = 1.1) { const d = el('fveil'); d.style.animationDuration = sec + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), sec * 1000); }
   /** 題字。big：大きな文字、small：添える文字 */
-  title(big, small = '', cls = '') { this.card.innerHTML = `${small ? `<small>${small}</small>` : ''}<b>${big}</b>`; this.card.className = 'fcard'; void this.card.offsetWidth; this.card.className = 'fcard on ' + cls; }
+  title(big, small = '', cls = '') { if (document.body.classList.contains('filmhold')) return;   /* 結果の札が出たあとは重ねない */ this.card.innerHTML = `${small ? `<small>${small}</small>` : ''}<b>${big}</b>`; this.card.className = 'fcard'; void this.card.offsetWidth; this.card.className = 'fcard on ' + cls; }
   untitle() { this.card.classList.remove('on'); }
   year(txt) { if (this.count.textContent !== txt) this.count.textContent = txt; }
   #pace(dt) { if (document.hidden || dt >= 0.1 || this.t < 1) { this.pT = this.pN = 0; return; } this.pT = (this.pT || 0) + dt; this.pN = (this.pN || 0) + 1; if (this.pT < 1.5) return; const ms = this.pT / this.pN * 1000; this.pT = this.pN = 0; const pr = this.r.getPixelRatio(); if (ms > 24 && pr > 0.75) { this.r.setPixelRatio(Math.max(0.75, pr - 0.25)); this.view.resize(); } }
