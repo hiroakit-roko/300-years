@@ -640,7 +640,7 @@ function paddler(part,b,c,v) {
   b.box(honey,0,24,-30,68,7,32);
   b.profile([navy,c,c,c],0,-31,7,[[25,16,14],[38,17,14],[54,16,13,1],[72,23,14,6],[80,10,9,9]]);
   for(const s of sides) {
-    if(HI) { const h0=b.hard; b.hard=true; rope(b,navy,[[s*8,32,-34],[s*11,34,-18],[s*13.4,35,-2],[s*14,33,8],[s*13.8,27.5,14],[s*13.6,23,17.4]],t=>11-3.2*t,16); rope(b,leather,[[s*13.8,28,13.6],[s*13.6,20,19.6],[s*13,10,27]],t=>7.4-1.2*t,16); b.hard=h0; }
+    if(HI) { const h0=b.hard; b.hard=true; rope(b,navy,[[s*8,32,-34],[s*11,34,-18],[s*13.4,35,-2],[s*14,33,8],[s*13.8,27.5,14],[s*13.6,23.4,17.1],[s*13.6,22.6,17.7],[s*13.6,22.4,17.9]],t=>t>.98?6.4:t>.8?8.7:11-3.2*t,20); rope(b,leather,[[s*13.8,28,13.6],[s*13.6,20,19.6],[s*13,10,27]],t=>7.4-1.2*t,16); b.hard=h0; }
     else {
     b.beam(navy,[s*10,32,-28],[s*14,33,9],11,9,5);
     b.beam(leather,[s*14,33,9],[s*13,10,27],8,6,5);
@@ -659,7 +659,7 @@ function paddler(part,b,c,v) {
     for(let i=0;i<h.positions.length;i+=3) { h.positions[i+1]+=75; h.positions[i+2]-=20; }
     b.positions.push(...h.positions); b.colors.push(...h.colors);
     const h0=b.hard; b.hard=true;
-    rope(b,leather,Array.from({length:25},(_,i)=>{ const a=i/24*tau; return [16.6*sin(a),41,-31+14.4*cos(a)]; }),2.6,8);
+    rope(b,leather,Array.from({length:35},(_,i)=>{ const a=PI+(i-.5)/33*tau; return [16.2*sin(a),41,-31+14*cos(a)]; }),2.3,10); rope(b,0xf4b842,[[-3.4,38.6,-15.2],[3.4,38.6,-15.2],[3.4,43.4,-15.2],[-3.4,43.4,-15.2],[-3.4,38.6,-15.2],[3.4,38.6,-15.2]],.8,7);
     rope(b,shade(c,.8),Array.from({length:25},(_,i)=>{ const a=i/24*tau; return [9.6*sin(a),78,-22.5+9.4*cos(a)]; }),2,8);
     b.hard=h0;
   } else b.profile([skin,skin,skin,leather],0,-20,7,[[75,7],[83,8,9,3],[89,12,12,4],[102,13,13,3],[112,7,8]]);
@@ -669,8 +669,18 @@ function paddler(part,b,c,v) {
   const a=part('paddle',0,69,-24);
   for(const s of sides) {
     const elbow=s<0?[-22,6,18]:[35,-17,12], grip=s<0?[3,9,35]:[47,-30,35];
+    if(HI) {   // 肩から丸くつながる袖と、肘のところでなめらかに曲がる腕
+      const h0=a.hard, S=[s*13,1,-1], mix=(p,q,t)=>p.map((v,k)=>v+(q[k]-v)*t); a.hard=true;
+      const bend=t=>mix(mix(mix(S,elbow,.55),elbow,t),mix(elbow,mix(elbow,grip,.45),t),t);
+      rope(a,skin,[mix(S,elbow,.3),...Array.from({length:9},(_,i)=>bend(i/8)),mix(elbow,grip,.62),mix(elbow,grip,.8),mix(elbow,grip,.97)],t=>7.3-2.7*t*t,18);
+      const L=[[-.16,.4],[-.13,4.6],[-.06,7.8],[.06,9.8],[.22,10.3],[.42,9.9],[.6,9.5],[.7,9.6]];
+      rope(a,c,L.map(([t])=>mix(S,elbow,t)),t=>L[Math.round(t*(L.length-1))][1],20);
+      rope(a,shade(c,.82),[.695,.7,.74,.76,.765].map(t=>mix(S,elbow,t)),t=>[9.4,10.1,10.1,9.4,7][Math.round(t*4)],20);
+      a.hard=h0;
+    } else {
     a.beam(c,[s*15,1,0],elbow,10,7,6);
     a.beam(skin,elbow,grip,7,5,5);
+    }
     if(HI) {
       const h=new Part(); h.hard=true;
       figHand(h,skin,s);
@@ -679,7 +689,7 @@ function paddler(part,b,c,v) {
     } else a.profile(skin,grip[0],35,5,[[grip[1]-6,4],[grip[1],7],[grip[1]+6,4]]);
   }
   if(HI) {   // 丸い柄と、薄く平たい水かき
-    rope(a,wood,[[-9,19.3,35],[-3,14,35],[30,-15.2,35],[74,-54.2,35]],t=>3.4-.5*t,12); rope(a,oak,[[-11,21,35],[-7,17.6,35]],4.4,12);
+    rope(a,wood,[[-9,19.3,35],[-3,14,35],[30,-15.2,35],[60,-41.8,35],[73,-53.3,35],[76,-56,35]],t=>t>.99?.3:3.4-.7*t,14); { const G=[[0,.3],[.12,2.6],[.4,4.2],[1,4.9],[1.6,4.6],[2,3.4]]; rope(a,oak,G.map(([d])=>[-12.4+2.6*d,22.2-2.3*d,35]),t=>G[Math.round(t*5)][1],16); }
     const h0=a.hard, D=[.748,-.663], U=[.663,.748], S=[[0,3,2.6],[8,6.4,2],[18,9.6,1.5],[30,10.8,1.2],[40,10,1.1],[46,7,.9],[48.5,2.4,.5]]; a.hard=true;
     a.loft(k=>k>=18?honey:bone,dense(S,5)[0].map(([d,w,h])=>Array.from({length:24},(_,i)=>{ const e=i/24*tau, q=w*cos(e); return [60+D[0]*d+U[0]*q,-41.8+D[1]*d+U[1]*q,35+h*sin(e)]; })));
     a.hard=h0; return;

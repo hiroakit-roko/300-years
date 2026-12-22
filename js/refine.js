@@ -18,7 +18,9 @@ function grain(put, c, r, flip) { const m = mid(r), S = [1, 0.9, 0.86, 0.68, 0.6
 const METAL = new Set([0x414958, 0x8698a9, 0xc2d1db, 0x465062, 0x68778a, 0x9fadc1, 0x3c4452, 0x7d8b9c, 0xaebaca]);
 export const addMetal = (...c) => c.forEach((v) => METAL.add(v));
 /** 面ごとの質感の指定（p.kinds=[始め,終わり,種類]）を、形に書き込む */
-export function kindAttr(p, g) { if (!p.kinds) return; const n = g.attributes.position.count, d = new Float32Array(n * 4); for (const [a, b, k] of p.kinds) for (let i = a; i < b; i++) d[i * 4 + 3] = k; g.setAttribute('dl', new g.attributes.position.constructor(d, 4)); }
+/** 木目は、三角形のいちばん長い辺の向きに走らせる（27=横, 28=縦, 29=奥行き） */
+const woodAxis = (P, i) => { let m = -1, v = 28; for (let e = 0; e < 3; e++) { const a = (i + e) * 3, b = (i + (e + 1) % 3) * 3, q = [0, 1, 2].map((k) => abs(P[a + k] - P[b + k])), l = q[0] ** 2 + q[1] ** 2 + q[2] ** 2; if (l > m) { m = l; v = 27 + q.indexOf(max(...q)); } } return v; };
+export function kindAttr(p, g) { if (!p.kinds) return; const n = g.attributes.position.count, d = new Float32Array(n * 4); for (const [a, b, k] of p.kinds) for (let i = a; i < b; i++) d[i * 4 + 3] = k === 1 ? woodAxis(p.positions, i - i % 3) : k; g.setAttribute('dl', new g.attributes.position.constructor(d, 4)); }
 /** 色ごとに質感を決める（[[種類, 色…]…]）。塗った鉄に石の目地、コンテナに草の目が出るのを防ぐ。p.kinds で個別に決めた面はそのまま */
 export function tint(p, table) {
   if (!HI) return p; const L = []; for (const [k, ...cs] of table) for (const c of cs) { const v = LIN(c); L.push([v[0], v[1], v[2], k]); }

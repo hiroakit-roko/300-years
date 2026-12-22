@@ -444,6 +444,20 @@ function gate(p) {
     const a = (i/12-.5)*PI;
     return [r*sin(a),145+r*cos(a)];
   }
+  const as = (k,f) => { const from = p.positions.length/3; f(); if (HI) (p.kinds ||= []).push([from,p.positions.length/3,k]); };
+  if (HI) as(14,() => {   // 一つずつ切り出したアーチ石。角を落とし、間に奥まった目地を見せる
+    const M = 48, ringArc = (r,z) => Array.from({length:M+1},(_,j) => [...arc(j/M*12,r),z]);
+    for (const s of signs) { const u = ringArc(156,201*s), v = ringArc(190,201*s); for (let j=0; j<M; j++) { const q = [u[j],u[j+1],v[j+1],v[j]]; p.face(0x6d665c,s>0 ? q : q.reverse()); } }
+    { const u = ringArc(156,-201), v = ringArc(156,201), o = ringArc(190,-201), w = ringArc(190,201); for (let j=0; j<M; j++) { p.face(0x6d665c,[u[j],u[j+1],v[j+1],v[j]]); p.face(0x6d665c,[o[j+1],o[j],w[j],w[j+1]]); } }
+    const N = 5;
+    for (let i=0; i<12; i++) {
+      const tone = [0xd6cbb5,0xbcae98,0xcabda6,0xc4b69e][(i*7+3)%4];
+      const loop = (g,q,z) => [...Array.from({length:N+1},(_,j) => [...arc(i+g+(1-2*g)*j/N,154+q),z]),...Array.from({length:N+1},(_,j) => [...arc(i+1-g-(1-2*g)*j/N,193-q),z])];
+      const R = [loop(.075,3.5,-206),loop(.035,0,-202),loop(.035,0,202),loop(.075,3.5,206)], n = R[0].length;
+      for (let k=0; k<3; k++) for (let j=0; j<n; j++) { const e = (j+1)%n; p.face(tone,[R[k][j],R[k][e],R[k+1][e],R[k+1][j]]); }
+      for (const k of [0,3]) for (let j=0; j<N; j++) { const q = [R[k][j],R[k][j+1],R[k][n-2-j],R[k][n-1-j]]; p.face(tone,k ? q : q.reverse()); }
+    }
+  });
   for (let i=0; i<12; i++) {
     const a = arc(i,154), b = arc(i+1,154), c = arc(i+1,192), d = arc(i,192);
     const color = i%2 ? 0xd6cbb5 : 0xbcae98;
@@ -451,15 +465,16 @@ function gate(p) {
       const wall = [a,b,[b[0],356],[a[0],356]].map(v => [...v,166*s]);
       const trim = [a,b,c,d].map(v => [...v,205*s]);
       p.face(0x888888,s>0 ? wall : wall.reverse());
-      p.face(color,s>0 ? trim : trim.reverse());
+      if (!HI) p.face(color,s>0 ? trim : trim.reverse());
     }
+    if (HI) continue;
     p.face(color,[[...a,-205],[...b,-205],[...b,205],[...a,205]]);
     p.face(color,[[...c,-205],[...d,-205],[...d,205],[...c,205]]);
   }
   p.box(0xafa795,0,363,0,326,21,382);
   for (const s of signs) {
-    p.prism(0xe6d9bc,202*s,15,[[-19,299],[19,299],[27,347],[-27,347]]);
-    for (const x of [-108,0,108]) p.box(0xbab4a8,x,394,156*s,57,41,58);
+    as(14,() => { p.prism(0xe6d9bc,202*s,15,[[-19,299],[19,299],[27,347],[-27,347]]);
+    for (const x of [-108,0,108]) p.box(0xbab4a8,x,394,156*s,57,41,58); });
 
     const x = 297*s;
     p.box(0x777578,x,182,0,286,364,385);
@@ -481,12 +496,12 @@ function gate(p) {
     p.box(0x777777,x,350,0,302,26,405);
     p.box(0xc6c1b7,x,374,0,306,23,412);
     for (const side of signs) {
-      for (const dx of [-113,0,113]) p.box(0xb1aea6,x+dx,414,167*side,72,58,72);
-      p.box(0xb1aea6,x+113*side,414,0,72,58,95);
+      as(14,() => { for (const dx of [-113,0,113]) p.box(0xb1aea6,x+dx,414,167*side,72,58,72);
+      p.box(0xb1aea6,x+113*side,414,0,72,58,95); });
       p.box(0x35363e,x,251,196*side,23,91,6);
       p.box(0xcac5ba,x,203,196*side,60,12,14);
       p.box(0xccc4b3,172*s,72,189*side,42,144,28);
-      p.box(0xb5a792,172*s,146,189*side,49,19,36);
+      as(14,() => p.box(0xb5a792,172*s,146,189*side,49,19,36));
     }
   }
 

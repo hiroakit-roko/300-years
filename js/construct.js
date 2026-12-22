@@ -88,6 +88,7 @@ class Part {
   }
 
   rod(c,a,b,r,n=4,cap=null) {
+    if (HI && n<12) n=12;   // 丸い棒はすべて丸く
     const dir = new THREE.Vector3().fromArray(b).sub(new THREE.Vector3().fromArray(a)).normalize();
     const rot = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
     const v = new THREE.Vector3();
@@ -128,6 +129,19 @@ function fraction(p,a,b) {
   return Math.max(0,Math.min(1,(p-a)/(b-a)));
 }
 
+// 木・わら・皮・縄を、色の近さで見分けて質感を決める（茶色がすべて土壁のひび割れになるのを防ぐ）。個別に決めた面はそのまま
+const EARTHY=[[1,oak,bark,timber,pine,0xc69356],[4,0xeab950,0xdba037,0xf4c972],[13,rope],[7,0xcd8050,0xd9a369,0xe9ba78],[10,0xd0ab74,0xb58a54,0x9e7851],[14,0xd2b692,0xffe6b4,0xe5c692,0xf0d4a3,0xf9e2b8,0xe2c29c,0xaa855e,0xc68d55]].flatMap(([k,...cs]) => cs.map(c => [k,new THREE.Color().setHex(c).toArray()]));
+function earthy(p,name,key) {
+  const n=p.positions.length/3, C=p.colors, out=[], roof=name.startsWith('thatch');
+  for (let i=0; i<n; i+=3) {
+    const c=[C[i*3],C[i*3+1],C[i*3+2]], l=Math.hypot(...c); let best=.1, kind=roof ? 4 : 0;
+    if (!roof) for (const [k,q] of EARTHY) { if (k===14 && key!=='site_classical' || k===7 && key!=='site_primitive') continue; const m=Math.hypot(...q), r=l/m; if (r<.6 || r>1.5) continue; const e=Math.hypot(...c.map((v,j) => v/l-q[j]/m))+.03*Math.abs(Math.log(r)); if (e<best) { best=e; kind=k; } }
+    if (!kind) continue;
+    const q=out.at(-1); if (q && q[1]===i && q[2]===kind) q[1]=i+3; else out.push([i,i+3,kind]);
+  }
+  if (out.length) p.kinds=[...out,...(p.kinds || [])];
+}
+
 // Cache only the joint descriptions and buffers. Children inherit the growth
 // of their parent, so a working hoist can be assembled along with its tower.
 function model(key,build,height) {
@@ -142,6 +156,7 @@ function model(key,build,height) {
     }
     build(part);
     if (/^site_(industrial|modern|future)$/.test(key)) for (const {shape,name} of joints) if (!name.startsWith('worker')) tint(shape,[[9,iron,steel,silver,gold,orange,0xffb51a,navy,blue,ink,0xdc8044,0x306459,0x658070,0x57748a,0x718da0],[11,0xcac9c2,0x716c6c,0xb6a798],[3,0xb8543a]]);
+    if (HI && key.startsWith('site_')) for (const {shape,name} of joints) if (!name.startsWith('worker')) earthy(shape,name,key);
     cache.set(key,joints.map(({shape,...joint}) => ({...joint,geometry:shape.geometry()})));
   }
   const group = new THREE.Group(), root = new THREE.Group(), rig = {root};
@@ -489,10 +504,11 @@ function classical(part) {
     if (s<0) {
       for (const u of signs) g.block(stone,x+u*48,65,310,92,66,142,chalk);
     } else {
-      for (let j=0; j<3; j++) for (let i=0; i<3; i++) {
+      if (HI) bricks(g,x,65,310,6,5,2,30,14,72);
+      else for (let j=0; j<3; j++) for (let i=0; i<3; i++) {
         g.block([0xb35a35,0xe38a50,0xc5633b][(i+j)%3],x+60*(i-1),65+j*25,284,57,23,88);
       }
-      for (let i=0; i<6; i++) g.block(i%2 ? terra : 0xe97540,x-75+i*30,65,366,25,47,46);
+      if (!HI) for (let i=0; i<6; i++) g.block(i%2 ? terra : 0xe97540,x-75+i*30,65,366,25,47,46);
     }
   }
   const floor = part('stylobate',{from:.15,to:.45,base:6});
@@ -558,7 +574,7 @@ function pitchedRoof(part,x,z,y,peak,w,d,colors,tile=false) {
             put(tone(c,.6),[point(u,v(k+1),2),point(u,v(k),2),point(u,v(k),10+hump(k)),point(u,v(k+1),10+hump(k+1))]);
           }
         }
-        (roof.kinds ||= []).push([from,roof.positions.length/3,tile ? 6 : 1]);
+        (roof.kinds ||= []).push([from,roof.positions.length/3,tile ? 5 : 17]);
         continue;
       }
       for (let i=1; i<10; i++) {
@@ -577,14 +593,20 @@ function pitchedRoof(part,x,z,y,peak,w,d,colors,tile=false) {
 function scaffold(p,x,z,w,y,metal) {
   const post = metal ? steel : timber, brace = metal ? silver : pine;
   for (const dx of [-w/2,0,w/2]) {
-    for (const dz of [-44,44]) p.block(post,x+dx,6,z+dz,14,y+58,14);
+    for (const dz of [-44,44]) {
+      if (HI && metal) {   // 丸い鋼管と、受けの皿・継ぎ手
+        p.rod(post,[x+dx,8,z+dz],[x+dx,y+66,z+dz],7.5,14,post); p.block(post,x+dx,6,z+dz,26,3,26);
+        for (const h of [y/2+55,y+55,y/2-14,y-14]) p.rod(gold,[x+dx,h-6,z+dz],[x+dx,h+6,z+dz],10.5,14,gold);
+      } else p.block(post,x+dx,6,z+dz,14,y+58,14);
+    }
     if (dx<w/2) {
       for (const s of signs) p.rod(brace,[x+dx,28,z+47*s],[x+dx+w/2,y,z-47*s],9);
     }
   }
   for (const h of [y/2,y]) {
-    for (const s of signs) p.box(s<0 ? pine : timber,x,h,z+s*23,w+36,14,44);
-    p.box(post,x,h+55,z+44,w+13,10,10);
+    as(p,1,() => { for (const s of signs) p.box(s<0 ? pine : timber,x,h,z+s*23,w+36,14,44); });
+    if (HI && metal) p.rod(post,[x-w/2-14,h+55,z+44],[x+w/2+14,h+55,z+44],6,14,post);
+    else p.box(post,x,h+55,z+44,w+13,10,10);
   }
   // Access ladder.
   for (const dx of [-34,34]) p.rod(post,[x+dx,6,z+118],[x+dx,y+42,z+47],7);
@@ -679,7 +701,51 @@ function medieval(part) {
   worker(part,2,405,149,-1.57,2,true);
 }
 
+// 質感の種類を決めて描く
+const as=(p,k,f) => { const from=p.positions.length/3; f(); if (HI) (p.kinds ||= []).push([from,p.positions.length/3,k]); };
+// 割った煉瓦の山・荷：1個ずつ積む
+function bricks(p,x,y,z,nx,ny,nz,w=27,h=13,d=56) {
+  const plain=p.plain; p.plain=true;
+  as(p,14,() => { for (let j=0; j<ny; j++) for (let k=0; k<nz; k++) for (let i=0; i<nx; i++) {
+    const q=(i*7+j*13+k*5)%11, u=(q%5-2)*.8;
+    p.block(tone([0xb8492f,0xa63f2a,0xc65a3a,0x98402e][q%4],.92+.03*(q%6)),x+(i-(nx-1)/2)*(w+1.6)+u,y+j*(h+1),z+(k-(nz-1)/2)*(d+2)+u*1.4,w,h,d);
+  } });
+  p.plain=plain;
+}
 function cabin(p,x,z,c) {
+  if (HI) {   // 縦板張りの詰所：波板の片流れ屋根、鎧張りの扉、桟のある窓、煙突
+    const W=155, D=181, H=137, plain=p.plain, dark=tone(c,.45); p.plain=true;
+    as(p,14,() => p.block(0x6f6a66,x,5,z,W+12,9,D+12));
+    p.block(dark,x,12,z,W-7,H-6,D-7);
+    as(p,1,() => {
+      for (const s of signs) {
+        for (let i=0; i<9; i++) { const t=tone(c,.88+.05*((i*5+(s>0?2:0))%6)); p.block(t,x+(i-4)*W/9,13,z+s*(D/2-2),W/9-1.6,H-7,4.5); }
+        for (let i=0; i<11; i++) { const t=tone(c,.88+.05*((i*4+(s>0?1:3))%6)); p.block(t,x+s*(W/2-2),13,z+(i-5)*D/11,4.5,H-7,D/11-1.6); }
+        for (const u of signs) p.block(oak,x+s*(W/2-1),12,z+u*(D/2-1),11,H-4,11);
+        for (const y of [30,118]) p.box(oak,x+s*(W/2+1.5),y,z,4,8,D-8);
+      }
+      const f=z+D/2;
+      for (let i=0; i<4; i++) p.block(tone(pine,.9+.06*(i*3%4)),x-49+i*10.4,14,f+3,9.6,100,4);
+      for (const y of [32,92]) p.box(tone(timber,.9),x-33.4,y,f+6.4,40,8,3.4);
+      p.rod(tone(timber,.9),[x-50,38,f+6.4],[x-17,86,f+6.4],4);
+      for (const s of signs) p.block(oak,x-33.4+s*24.5,13,f+3,6,107,7);
+      p.box(oak,x-33.4,121,f+3.5,57,7,8); p.block(timber,x-33.4,5,f+14,54,8,22);
+      for (const s of signs) { p.box(cream,x+34+s*26,88,f+3.5,6,56,8); p.box(cream,x+34,88+s*27,f+3.5,58,6,8); }
+      p.box(cream,x+34,58,f+7,64,5,16); p.box(cream,x+34,88,f+3,4,50,5); p.box(cream,x+34,88,f+3,50,4,5);
+    });
+    as(p,17,() => p.front(glass,x+34,62,z+D/2+1.4,50,52));
+    as(p,9,() => {
+      for (const y of [32,92]) p.box(iron,x-46,y,z+D/2+8.6,14,4,1.6);
+      p.rod(gold,[x-18,66,z+D/2+5],[x-18,66,z+D/2+11],3.2);
+      const N=96, y=(u,v) => H+24-6*v+2.6*sin(u*2*PI*15), X=u => x+(u-.5)*(W+30), Z=v => z+(v-.5)*(D+34);   // v=0 が前、奥へ低く
+      for (let i=0; i<N; i++) { const a=i/N, b=(i+1)/N, q=[[a,0],[b,0],[b,1],[a,1]].map(([u,v]) => [X(u),y(u,v),Z(1-v)]);
+        p.face(tone(steel,.92+.1*(Math.floor(a*5)%2)),q); p.face(tone(steel,.6),q.map(([a,b,c]) => [a,b-2,c]).reverse());
+        for (const v of signs) { const e=v>0 ? [q[0],q[1]] : [q[2],q[3]]; p.face(steel,[e[0],[e[0][0],e[0][1]-2,e[0][2]],[e[1][0],e[1][1]-2,e[1][2]],e[1]]); } }
+      p.rod(iron,[x+44,H-6,z-40],[x+44,H+58,z-40],8,16); p.rod(iron,[x+44,H+58,z-40],[x+44,H+63,z-40],14,16,iron); p.rod(ink,[x+44,H+4,z-40],[x+44,H+12,z-40],12,16);
+    });
+    as(p,1,() => { p.box(oak,x,H+8,z+D/2-3,W+4,20,8); for (const s of signs) p.box(oak,x+s*(W/2-3),H+6,z,8,18,D); });
+    p.plain=plain; return;
+  }
   p.block(c,x,6,z,155,137,181);
   p.block(iron,x,143,z,171,15,197,steel);
   p.front(ink,x-34,7,z+91,54,112);
@@ -708,8 +774,10 @@ function industrial(part) {
   }
   cart.block(iron,0,65,0,188,21,123);
   cart.loft(copper,[rect(0,86,0,142,96),rect(0,147,0,196,121),rect(0,147,0,179,106)],oak);
-  for (let i=0; i<3; i++) cart.block(brick,i*52-56,146,2,46,18,76);
-  for (let j=0; j<4; j++) for (let i=0; i<3; i++) {
+  if (HI) bricks(cart,0,142,0,6,2,1,24,12,72);
+  else for (let i=0; i<3; i++) cart.block(brick,i*52-56,146,2,46,18,76);
+  if (HI) { as(g,1,() => { for (const x of [-396,-338,-280]) g.block(oak,x,6,354,14,8,124); for (let i=0; i<5; i++) g.block(tone(pine,.9+.05*(i%3)),-338,14,354+(i-2)*25,172,4,22); }); bricks(g,-338,18,354,6,7,2); }
+  else for (let j=0; j<4; j++) for (let i=0; i<3; i++) {
     g.block((i+j)%2 ? brick : 0xd56440,-398+i*57+11*(j%2),6+j*27,354,54,25,117);
   }
   for (const z of [-359,56]) g.face(rope,rect(-16,7,z,471,6));
@@ -741,7 +809,7 @@ function industrial(part) {
   }
   for (let i=0; i<5; i++) crane.box(copper,338,128+73*i,11+42*i,125-i*18,13,19);
   crane.rod(iron,[308,518,235],[368,518,235],33,8,gold);
-  hoist(part,'steam winch',338,511,249,245,2,h => h.box(brick,0,-102,0,149,59,84));
+  hoist(part,'steam winch',338,511,249,245,2,h => { if (!HI) return h.box(brick,0,-102,0,149,59,84); bricks(h,0,-126,0,5,3,2,28,14,42); as(h,1,() => { for (let i=0; i<3; i++) h.box(timber,0,-129,(i-1)*30,156,6,18); }); for (const s of signs) h.box(iron,s*57,-103,0,2.4,50,90); });
   for (let i=0; i<2; i++) {
     const puff=part('steam '+i,{parent:'steam winch',material:translucent,move(m,t) {
       const age = (t*.66+i/2)%1;
@@ -762,6 +830,7 @@ function industrial(part) {
   for (let j=0; j<3; j++) {
     const y=69+j*144;
     const wall=part('brickwork '+j,{from:.45+j*.35/3,to:.45+(j+1)*.35/3,base:y});
+    if (HI) wall.plain=true;   // 段の継ぎ目に面取りの筋を出さない
     const brick=HI ? 0xb8543a : 0xaa4831;
     wall.block(brick,-16,y,-335,427,144,32);
     for (const s of signs) {
@@ -783,7 +852,7 @@ function industrial(part) {
         wall.front(navy,x,y,52,86,144);
         for (const u of signs) wall.front(glass,x+u*19,y+7,53,31,130);
         wall.front(silver,x,y+62,54,83,7);
-        wall.block(0xe6bf89,x,y+(j===2 ? 122 : 0),42,105,22,42);
+        wall.plain=false; as(wall,14,() => wall.block(HI ? 0xd9c7a8 : 0xe6bf89,x,y+(j===2 ? 122 : 0),42,105,22,42)); if (HI) wall.plain=true;
       }
     }
     if (j===2) wall.block(brick,-16,y,33,130,144,32);

@@ -426,7 +426,7 @@ function tricorn(p,x,y,z) {
 }
 
 function shield(p,wild,foe,kite) {
-  const kind=p.kind; if(HI) p.kind=wild?1:17;
+  const kind=p.kind; if(HI) p.kind=wild?28:17;
   const rim=wild?oak:foe?iron:gold, field=wild?honey:foe?coal:blue;
   const corner=[[0,-56],[35,-8],[36,31],[0,44],[-36,31],[-35,-8]], points=kite?HI?closed(corner,7):corner:null;
   const ring=(z,r)=>kite?points.map(([x,y])=>[x*r,y*r,z]):bore(0,0,z,39*r,HI?44:10);

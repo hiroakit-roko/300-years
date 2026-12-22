@@ -18,7 +18,7 @@ vec2 dB(vec2 u, vec2 s, float wob){ u.y += wob; float r = floor(u.y / s.y); u.x 
 vec4 gDetail;   /* rgb=色の倍率, a=高さ */ float gRough;
 void dDetail(vec3 base){
   float t = floor(vDl.w + 0.5); vec3 L = vDl.xyz, O = vDo, n = normalize(vDn), a = abs(n); float px = max(length(dFdx(O)), length(dFdy(O))) + 1e-6;
-  if (uDa < -0.5) { t = abs(L.x) + abs(L.y) + abs(L.z) < 1e-6 && t > 1.5 ? t : 0.0; }   /* 種類だけ指定された面（dl=0,0,0,種類） */
+  if (uDa < -0.5) { t = abs(L.x) + abs(L.y) + abs(L.z) < 1e-6 && t > 1.5 ? t : 0.0; if (t > 26.5) { L = t < 27.5 ? O.yxz : t < 28.5 ? O : O.xzy; t = 1.0; } else if (t == 4.0 || t == 12.0) L = O; }   /* 27〜29＝木目の向き（横・縦・奥行き）を決めた木。わらと樹皮は形の座標で描く */    /* 種類だけ指定された面（dl=0,0,0,種類） */
   bool kd = (uDa > 24.5 && uDa < 25.5 || uDa > 12.5 && uDa < 13.5) && t > 1.5 && dot(abs(L), vec3(1.0)) < 1e-6;   /* 毛や布の材質の中で、目・蹄・くちばし・金具など別の質感の面 */
   if (uDa > 0.5 && !kd) { t = uDa; if (dot(abs(L), vec3(1.0)) < 1e-6) L = O; if (t > 24.5 && t < 25.5) L = O * vec3(1300.0, 700.0, 330.0); }
   if (t < 0.5) { L = O; float mx = max(base.r, max(base.g, base.b)), mn = min(base.r, min(base.g, base.b)), sat = (mx - mn) / max(mx, 0.001);
@@ -39,7 +39,7 @@ void dDetail(vec3 base){
   else if (t < 11.5) { float r = dF(O * 26.0), g = dN(O * 420.0), s = dN(vec3(uv.x * 42.0, uv.y * 2.4, 2.0)); vec2 b = min(fract(uv / 0.17), 1.0 - fract(uv / 0.17)) * 0.17; float j = 1.0 - smoothstep(0.0005, 0.0014, min(b.x, b.y)); m *= (0.88 + 0.22 * r) * (0.9 + 0.18 * s) * mix(1.0, 0.94 + 0.12 * g, FAD(0.003)) * (1.0 - 0.3 * j * FAD(0.004)); h = -j * 0.0012 * FAD(0.004) + g * 0.0002 * FAD(0.003); }
   else if (t < 12.5) { vec3 q = vec3(L.x * 150.0, L.y * 24.0, L.z * 150.0); float g = dN(q), g2 = dN(q * 2.3 + 4.0), v = smoothstep(0.18, 0.62, g * 0.7 + g2 * 0.4), f = FAD(0.008); m *= mix(0.85, 0.42 + 0.78 * v, f) * (0.82 + 0.36 * big); m *= mix(vec3(1.0), vec3(0.8, 0.98, 0.66), smoothstep(0.58, 0.8, big) * 0.5); h = v * 0.0042 * f; }
   else if (t < 13.5) { float fo = dF(vec3(O.x, O.y * 0.45, O.z) * 95.0), w = sin(O.x * 5200.0) * sin(O.y * 5200.0) * 0.5 + 0.5, f = FAD(0.0009); m *= (0.84 + 0.3 * fo) * mix(1.0, 0.9 + 0.18 * w, f); h = fo * 0.0018 * FAD(0.01) + w * 0.00006 * f; }
-  else if (t < 14.5) { float r = dF(O * 46.0), g = dF(O * 170.0), v = 1.0 - smoothstep(0.0, 0.05, abs(dN(O * 21.0) - 0.5)); m *= (0.6 + 0.55 * r) * mix(1.0, 0.75 + 0.5 * g, FAD(0.006)) * (1.0 - 0.28 * v); m *= mix(vec3(1.0), vec3(0.84, 0.96, 0.7), smoothstep(0.5, 0.8, n.y) * smoothstep(0.45, 0.7, big) * 0.7); h = (r * 0.005 + g * 0.002 - v * 0.002) * FAD(0.01); }
+  else if (t < 14.5) { float r = dF(O * 46.0), g = dF(O * 170.0), v = 1.0 - smoothstep(0.0, 0.05, abs(dN(O * 21.0) - 0.5)); m *= (0.6 + 0.55 * r) * mix(1.0, 0.75 + 0.5 * g, FAD(0.006)) * (1.0 - 0.15 * v); m *= mix(vec3(1.0), vec3(0.84, 0.96, 0.7), smoothstep(0.5, 0.8, n.y) * smoothstep(0.45, 0.7, big) * 0.7); h = (r * 0.005 + g * 0.002 - v * 0.0008) * FAD(0.01); }
   else if (t < 15.5) { float r = dF(O * 190.0), g = dN(O * 2600.0); m *= vec3(0.95 + 0.1 * r, 0.92 + 0.15 * r, 0.91 + 0.16 * r) * mix(1.0, 0.97 + 0.06 * g, FAD(0.0008)); h = g * 0.00004 * FAD(0.0008); gRough = 0.92 + 0.2 * r; }
   else if (t < 16.5) { float g = dN(vec3(O.x * 1500.0, O.y * 90.0, O.z * 1500.0)), g2 = dN(vec3(O.x * 620.0, O.y * 40.0, O.z * 620.0) + 5.0), f = FAD(0.0014); m *= mix(1.0, 0.62 + 0.42 * g + 0.4 * g2, f); h = (g * 0.00022 + g2 * 0.0004) * f; gRough = 0.8 + 0.4 * g; }
   else if (t < 17.5) { float r = dF(O * 32.0); m *= 0.93 + 0.14 * r; }
