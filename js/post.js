@@ -29,30 +29,47 @@ const DOF = {
     }`,
 };
 
+/** にじみだけを作る（元の絵へは書き戻さない。FINAL で同じ量を足す）。書き戻すと、輪郭処理（MSAA）の面をもう一度まとめ直すことになって重い */
+class Glow extends UnrealBloomPass {
+  make(r, texture) {
+    const q = this._fsQuad, clear = r.autoClear, a = r.getClearAlpha(); r.getClearColor(this._oldClearColor); r.autoClear = false; r.setClearColor(this.clearColor, 0);
+    const pass = (m, to) => { q.material = m; r.setRenderTarget(to); r.clear(); q.render(r); };
+    this.highPassUniforms.tDiffuse.value = texture; this.highPassUniforms.luminosityThreshold.value = this.threshold; pass(this.materialHighPassFilter, this.renderTargetBright);
+    let from = this.renderTargetBright;
+    for (let i = 0; i < this.nMips; i++) {
+      const m = this.separableBlurMaterials[i], u = m.uniforms, H = this.renderTargetsHorizontal[i], V = this.renderTargetsVertical[i];
+      u.colorTexture.value = from.texture; u.direction.value = UnrealBloomPass.BlurDirectionX; pass(m, H);
+      u.colorTexture.value = H.texture; u.direction.value = UnrealBloomPass.BlurDirectionY; pass(m, V); from = V;
+    }
+    const c = this.compositeMaterial.uniforms; c.bloomStrength.value = this.strength; c.bloomRadius.value = this.radius; c.bloomTintColors.value = this.bloomTintColors; pass(this.compositeMaterial, this.renderTargetsHorizontal[0]);
+    r.setClearColor(this._oldClearColor, a); r.autoClear = clear; return this.renderTargetsHorizontal[0].texture;
+  }
+}
 const FINAL = {
   uniforms: {
-    tColor: { value: null }, time: { value: 0 }, exposure: { value: 1 }, vignette: { value: 0.3 }, grain: { value: 0.03 }, aberration: { value: 0 },
+    tColor: { value: null }, tGlow: { value: null }, glow: { value: 0 }, time: { value: 0 }, exposure: { value: 1 }, vignette: { value: 0.3 }, grain: { value: 0.03 }, aberration: { value: 0 },
     saturation: { value: 1 }, contrast: { value: 1 }, lift: { value: new THREE.Color(0, 0, 0) }, tint: { value: new THREE.Color(1, 1, 1) },
     fade: { value: 0 }, fadeColor: { value: new THREE.Color(0, 0, 0) }, bars: { value: 0 }, aspect: { value: 1.78 }, radial: { value: 0 }, texel: { value: new THREE.Vector2() }, sharp: { value: 0 },
   },
   vertexShader: VERT,
   fragmentShader: `
-    varying vec2 vUv; uniform sampler2D tColor; uniform float time, exposure, vignette, grain, aberration, saturation, contrast, fade, bars, aspect, radial, sharp; uniform vec2 texel; uniform vec3 lift, tint, fadeColor;
+    varying vec2 vUv; uniform sampler2D tColor, tGlow; uniform float glow, time, exposure, vignette, grain, aberration, saturation, contrast, fade, bars, aspect, radial, sharp; uniform vec2 texel; uniform vec3 lift, tint, fadeColor;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     vec3 aces(vec3 v){   /* three.js の ACESFilmicToneMapping と同じ式 */
       const mat3 A = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
       const mat3 B = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
       v = A * (v / 0.6); v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); return clamp(B * v, 0.0, 1.0); }
     vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+    vec4 px(vec2 u){ vec4 k = texture2D(tColor, u); if (glow > 0.5) k.rgb += texture2D(tGlow, u).rgb; return k; }
     void main(){
       vec2 q = vUv - 0.5; vec3 c;
-      if (radial > 0.001) { c = vec3(0.0); for (int i = 0; i < 12; i++) c += texture2D(tColor, 0.5 + q * (1.0 - radial * float(i) / 12.0)).rgb; c /= 12.0; }
-      else c = texture2D(tColor, vUv).rgb;
+      if (radial > 0.001) { c = vec3(0.0); for (int i = 0; i < 12; i++) c += px(0.5 + q * (1.0 - radial * float(i) / 12.0)).rgb; c /= 12.0; }
+      else c = px(vUv).rgb;
       if (sharp > 0.001 && radial <= 0.001) {   /* 画面より粗く描いたとき、引き伸ばしで眠くなるぶんだけ輪郭を立てる。隣より明るく・暗くはしすぎない */
-        vec3 a = texture2D(tColor, vUv + vec2(texel.x, 0.0)).rgb, b = texture2D(tColor, vUv - vec2(texel.x, 0.0)).rgb, d = texture2D(tColor, vUv + vec2(0.0, texel.y)).rgb, e = texture2D(tColor, vUv - vec2(0.0, texel.y)).rgb;
+        vec3 a = px(vUv + vec2(texel.x, 0.0)).rgb, b = px(vUv - vec2(texel.x, 0.0)).rgb, d = px(vUv + vec2(0.0, texel.y)).rgb, e = px(vUv - vec2(0.0, texel.y)).rgb;
         a /= 1.0 + a; b /= 1.0 + b; d /= 1.0 + d; e /= 1.0 + e; vec3 m = c / (1.0 + c), lo = min(m, min(min(a, b), min(d, e))), hi = max(m, max(max(a, b), max(d, e)));
         m = clamp(m + (m - (a + b + d + e) * 0.25) * sharp, lo * 0.94, min(hi * 1.05, vec3(0.985))); c = m / (1.0 - m); }
-      if (aberration > 0.0001) { c.r = texture2D(tColor, 0.5 + q * (1.0 - aberration)).r; c.b = texture2D(tColor, 0.5 + q * (1.0 + aberration)).b; }
+      if (aberration > 0.0001) { c.r = px(0.5 + q * (1.0 - aberration)).r; c.b = px(0.5 + q * (1.0 + aberration)).b; }
       c = srgb(aces(c * exposure * tint));
       c = (c - 0.5) * contrast + 0.5;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -86,7 +103,7 @@ export class Post {
     /* 画素の細かい画面では、輪郭の処理は2倍で足りる */
     this.a = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.r.getPixelRatio() >= 1.4 ? Math.min(2, this.samples) : this.samples, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
     this.b = new THREE.WebGLRenderTarget(w, h, o);
-    if (!this.bloom) this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.4, 0.6, 1);
+    if (!this.bloom) this.bloom = new Glow(new THREE.Vector2(w, h), 0.4, 0.6, 1);
     this.bloom.setSize(w >> 1, h >> 1);   /* にじみは半分の細かさで足りる */
     this.dof.uniforms.texel.value.set(1 / w, 1 / h); this.dof.uniforms.maxR.value = Math.max(6, h / 64);
     this.fin.uniforms.aspect.value = w / h; this.fin.uniforms.texel.value.set(1 / w, 1 / h); this.fin.uniforms.sharp.value = Math.min(0.9, 0.12 + 1.1 * Math.max(0, 1 - this.r.getPixelRatio() / Math.min(2, devicePixelRatio)));
@@ -94,15 +111,17 @@ export class Post {
   render(scene, camera, look = LOOK, time = 0) {
     this.#fit();
     const r = this.r, L = { ...LOOK, ...look };
-    r.setRenderTarget(this.a); r.clear(); r.render(scene, camera);
-    let src = this.a;
+    this.a.resolveDepthBuffer = L.aperture > 0.001;   /* 奥行きは、ピントをぼかす時だけ使う */
+    r.setRenderTarget(this.a); if (!r.autoClear) r.clear(); r.render(scene, camera);   /* 消すのは render の中の1度だけ */
+    let src = this.a, glow = null;
     if (L.aperture > 0.001) {
       const u = this.dof.uniforms; u.tColor.value = this.a.texture; u.tDepth.value = this.a.depthTexture;
       u.near.value = camera.near; u.far.value = camera.far; u.focus.value = L.focus; u.aperture.value = L.aperture;
       r.setRenderTarget(this.b); this.qDof.render(r); src = this.b;
     }
-    if (L.bloom > 0.001) { this.bloom.strength = L.bloom * 0.5; this.bloom.radius = L.bloomR; this.bloom.threshold = L.bloomT; this.bloom.render(r, null, src, 0, false); }
-    const f = this.fin.uniforms; f.tColor.value = src.texture; f.time.value = time;
+    if (L.bloom > 0.001) { this.bloom.strength = L.bloom * 0.5; this.bloom.radius = L.bloomR; this.bloom.threshold = L.bloomT;
+      glow = this.bloom.make(r, src.texture); }
+    const f = this.fin.uniforms; f.tColor.value = src.texture; f.tGlow.value = glow; f.glow.value = glow ? 1 : 0; f.time.value = time;
     for (const k of ['exposure', 'vignette', 'grain', 'aberration', 'saturation', 'contrast', 'fade', 'bars', 'radial']) f[k].value = L[k];
     f.lift.value.fromArray(L.lift); f.tint.value.fromArray(L.tint); f.fadeColor.value.fromArray(L.fadeColor);
     r.setRenderTarget(null); this.qFin.render(r);
