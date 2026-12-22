@@ -27,10 +27,18 @@ export class Cinema {
     this.stop(true); this.firm = firm; this.shots = film; this.done = done; this.quiet = quiet; this.barsTo = bars; this.bars = quiet ? bars : this.bars || 0; this.i = -1; this.onHold = onHold; this.jolt = 0; this.time = 0; this.boardPR = this.view.prMax; if (this.pr) { this.view.prMax = this.pr; this.view.resize(); }
     this.ui.hidden = quiet; document.body.classList.toggle('filming', !quiet); document.body.classList.add('cin'); this.snow = this.view.snowU.value; this.view.snowU.value = 0; this.#cut(0);
   }
+  /** 最初の場面を、映す前に用意する（舞台を作る → シェーダーを裏で組み立てる → 黒いまま1回描く）。on(進み 0〜1) */
+  async warm(film, on = () => {}) {
+    const S = film[0], o = S.set(), r = this.r, C = this.cam, T = this.post.a; await on(0.5);
+    C.position.set(0, 2, 6); C.lookAt(0, 1.4, 0); C.updateMatrixWorld();
+    const t = r.getRenderTarget(); let wait; if (T) r.setRenderTarget(T); try { wait = r.compileAsync(o.scene, C); } finally { r.setRenderTarget(t); }
+    await Promise.race([wait, new Promise((q) => setTimeout(q, 12000))]); await on(0.85);
+    this.post.render(o.scene, C, { ...LOOK, fade: 1, focus: 6 }, 0); await on(1);
+  }
   #cut(i) {
     const S = this.shots[i]; if (!S) return this.#end(); this.i = i; this.S = S; this.t = 0; this.cue = 0; this.subK = -1; this.sayK = 0; this.talk = null; this.cues = (S.cues || []).slice().sort((a, b) => a[0] - b[0]);
     const was = this.o; this.o = S.set(); (this.ease ||= new Ease()).reset(this.o.scene); if (was && was !== this.o && !was.shared && !this.shots.slice(i).some((q) => q.sc && q.sc === was.sc)) disposeSet(was);
-    this.sub.textContent = ''; this.sub.classList.remove('on'); if (!S.holdCard) { this.card.className = 'fcard'; this.card.innerHTML = ''; } this.count.textContent = ''; S.enter?.(this.o, this);
+    this.sub.textContent = ''; this.sub.classList.remove('on'); if (!S.holdCard) { this.card.className = 'fcard'; this.card.innerHTML = ''; } this.count.textContent = ''; S.enter?.(this.o, this); this.o.scene.traverse((h) => h.userData.snap?.());
   }
   /** 次の区切りへ（一回のクリック） */
   next() { if (!this.shots) return; const S = this.S; if (S.hold || this.time < 1.2 || this.t < 0.6) return;   /* 読み込みの黒い画面で押したぶんや、続けざまの押しすぎでは進めない（this.time は絵が出ているあいだだけ進む） */ let j = this.i + 1; while (this.shots[j] && !this.shots[j].ch) j++; if (!this.shots[j] && this.firm) return;   /* 導入は、押しただけでは終わらせない。終えるのは「スキップ」だけ */ voice.hush(); if (!this.shots[j]) return this.skip(); this.#cut(j); }

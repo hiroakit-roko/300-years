@@ -1031,7 +1031,8 @@ let holdModal = 0;
 function showIntro() {
   if (cin.active && !cin.quiet) return;
   const st = s; hushWorld();
-  cin.play(introFilm(view.renderer), { firm: true, done: () => { if (s !== st) return; delete s.intro; cin.lift(1.6); music.era(s.era); setTimeout(() => { if (s === st && s.era === 0) voice.tell('story_era_0'); }, 1600); renderAll(); save(); showPending(); } });
+  const film = film0 || introFilm(view.renderer); film0 = null;
+  cin.play(film, { firm: true, done: () => { if (s !== st) return; delete s.intro; cin.lift(1.6); music.era(s.era); setTimeout(() => { if (s === st && s.era === 0) voice.tell('story_era_0'); }, 1600); renderAll(); save(); showPending(); } });
 }
 function showPending() {
   if (s.intro != null) return showIntro();
@@ -1180,6 +1181,22 @@ function renderCoach() {
   Object.assign(ring.style, { left: r.left - 5 + 'px', top: r.top - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' });
 }
 
+/** 押してから始まるまで：すぐにロード中の画面を出し、準備を小分けに進めて、最初の絵が描けてから消す。
+    回る輪は CSS の transform だけで動かすので、準備で処理が詰まっても止まらない */
+let loading = false, film0 = null;
+const painted = () => new Promise((r) => { let n = 0; const go = () => { if (!n++) r(); }; requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 200); });   /* 裏のタブでは描画が止まるので、時間でも進む */
+async function launch(make) {
+  if (loading) return; loading = true;
+  const L = $('#loading'), bar = L.querySelector('.ldbar b'), on = (k) => { bar.style.transform = `scaleX(${k})`; return painted(); };
+  L.classList.remove('off'); L.hidden = false; bar.style.transform = 'scaleX(0)';
+  try {
+    await on(0.06); await humans; cin.stop(); await on(0.15);
+    const st = make();
+    if (st.intro != null) try { film0 = introFilm(view.renderer); await cin.warm(film0, (k) => on(0.15 + k * 0.7)); } catch (e) { console.warn('warm', e); film0 = null; }
+    startGame(st); await on(0.95);
+  } finally { loading = false; }
+  await painted(); await on(1); L.classList.add('off'); setTimeout(() => { if (!loading) L.hidden = true; }, 500);
+}
 function startGame(state) {
   cin.stop();
   s = state; sandLeft = 0; burnArm = null; clearSmoke(); clearLights(); wasNight = null; view.auraExtra = [];
@@ -1482,9 +1499,9 @@ document.addEventListener('click', (e) => {
   if (d.diff) { meta.diff = +d.diff; writeJSON(META, meta); sfx.click(); return renderTitle(); }
   if (d.tut) { meta.tut = d.tut === '1'; writeJSON(META, meta); sfx.click(); return renderTitle(); }
   if (t.id === 'btnStart') { sfx.begin(); /* タイトルでは何も選ばせない：指導者は最初の1人、難しさは普通。チュートリアルは初回だけ（スキップできる） */
-    const ns = S.newGame({ leader: 'chief', diff: 1 }); if (meta.tut) ns.tut = { i: 0 }; meta.tut = false; writeJSON(META, meta); ns.intro = 0; return startGame(ns); }
+    const ns = S.newGame({ leader: 'chief', diff: 1 }); if (meta.tut) ns.tut = { i: 0 }; meta.tut = false; writeJSON(META, meta); ns.intro = 0; return launch(() => ns); }
   if (d.coach) { sfx.click(); if (d.coach === 'skip') s.tut = null; else tutNext(); renderCoach(); return save(); }
-  if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.begin(0.55); startGame(sv); } return; }
+  if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.begin(0.55); launch(() => sv); } return; }
   if (t.id === 'btnFull' || t.id === 'btnFullT') { sfx.click(); return toggleFull(); }
   if (t.id === 'btnSound' || t.id === 'btnSoundT') { meta.sound = !meta.sound; writeJSON(META, meta); music.setOn(meta.sound); sfx.setOn(meta.sound); voice.setOn(meta.sound); for (const q of ['#btnSound', '#btnSoundT']) $(q).textContent = meta.sound ? '🔊' : '🔇'; return; }
   if (!s) return;
@@ -1753,7 +1770,7 @@ function frame(now) {
   /* 120Hz などの画面でも、描くのは毎秒およそ60回まで。窓を開いて止まっているあいだは、後ろの盤面を30回に落とす */
   if (now - last < (!cin.active && (!$('#modal').hidden || !$('#tech').hidden) ? 30 : 12.5)) return;
   const dt = Math.min(0.1, (now - last) / 1000);
-  last = now;
+  last = now; if (loading) return;   /* 始まる前の準備中は、何も描かない */
   if (s && !s.over) { const id = s.labDone?.at(-1) || s.lab?.id; if (id) prep.want(id); prep.step(!$('#tech').hidden || !$('#modal').hidden, !!s.labDone?.length); } else prep.drop();
   if (cin.active) return cin.update(dt);   /* 映画のあいだは、盤面を描かず、時間も進めない */
   if (s) {
@@ -1895,7 +1912,8 @@ const openGate = () => { music.unlock(); if (!document.body.classList.contains('
 for (const k of ['pointerup', 'click', 'keydown']) addEventListener(k, openGate);
 renderTitle();
 /* 人体の形を読み終えてからタイトルの空撮を始める。遅い回線では先に始める */
-Promise.race([loadHumans().catch((e) => console.warn('people.bin', e)), new Promise((r) => setTimeout(r, 6000))]).then(() => { if (!s) playTitle(); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('air'))); });
+const humans = Promise.race([loadHumans().catch((e) => console.warn('people.bin', e)), new Promise((r) => setTimeout(r, 6000))]);
+humans.then(() => { if (!s && !loading) playTitle(); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('air'))); });
 requestAnimationFrame(frame);
 setTimeout(() => { if (!s) view.renderer.compileAsync(view.scene, view.camera).catch(() => {}); }, 2500);   /* 盤面の絵の準備を、タイトルのあいだに済ませる */
 
