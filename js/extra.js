@@ -507,6 +507,7 @@ function dirt(p) {
 
 function stone(p) {
   const mortar = 0x696867;
+  if (HI) { road(p,mortar,0xa8a398); return; }   // 目地は石の質感が描く。面を割ると目地が二重になる
   road(p,mortar,null);
   const colors = [0xaaa69b,0x989694,0xb3afa6,0xa4a19e,0xa19f99];
   // Tile the top plane with stones and joints, including half joints at the edges.

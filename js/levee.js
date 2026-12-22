@@ -4,6 +4,7 @@ import { trim } from './models.js';
 import { fineLoft, kindAttr, dress } from './refine.js';
 import { organic, organicBands, crease, crafted, detail, roundRings, HI } from './detail.js';
 import { bag } from './flag.js';
+import { rope as cord, shade as tone } from './fine.js';
 const fine = p => ({hard:true,face:(c,...v) => p.face(c,v)});
 
 export const LEVEES = {
@@ -185,6 +186,14 @@ function wattle(p,x,z) {
     const u = x+i*94, h = 308+Math.round(11*sin(i*4+x));
     p.loft(bark,[ring(u,123,z,26,4),ring(u,h,z,23,4)],pine);
   }
+  if (HI) {   // しなる柳の枝を、杭の表と裏へ交互に通す
+    for (let j=0; j<6; j++) {
+      const sg = j%2 ? 1 : -1, y = 186+j*17, P = [];
+      for (let i=0; i<=28; i++) { const u = -36+354*i/28; P.push([x+u,y+3*sin(u*.021+j*2),z+sg*27*cos(u/94*PI)]); }
+      cord(fine(p),tone(j%3===1 ? timber : 0xd99550,.88+.05*(j%4)),P,7.6,8);
+    }
+    return;
+  }
   // The willow rods pass alternately in front of and behind each stake.
   for (let j=0; j<3; j++) {
     const y = 191+j*33;
@@ -230,6 +239,7 @@ function earth(p,light,grass) {
       const u = x+11*i, v = z+14*sin(i*3.7);
       const blade = [[u-12,177,v+5],[u+12,177,v-5],[u+i*17,239+24*cos(i+x),v+i*8]];
       const c = [0x4f882b,0xc2da4c,0x80af29,0xe0e65e,0x58952b][i+2];
+      if (HI) { for (let e=0; e<3; e++) { const bx = u+7*sin(e*2.3+i), bz = v+9*cos(e*1.9+x), h = 46+20*Math.abs(sin(i*3+e*5+x)), lx = 26*sin(i*2.1+e*4+z), lz = 20*cos(i*1.7+e*3+x), at = (k,m) => { const t = k/5, w = 2.6*(1-t**1.8); return [bx+lx*t*t+m*w,179+h*(t-.15*t*t*t),bz+lz*t*t+m*w*.4]; }; for (let k=0; k<5; k++) grass.face(tone(c,.55+.13*k),[at(k,-1),at(k,1),at(k+1,1),at(k+1,-1)]); } continue; }
       grass.face(c,blade);
     }
   }

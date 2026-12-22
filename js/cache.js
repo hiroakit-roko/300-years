@@ -411,7 +411,8 @@ function treasure(p,light) {
   p.box(oak,0,99,87,13,24,6);
 
   // Cross-section from the hinge to the lip, then back over the curved boards.
-  const lid = x => [[0,0],[210,0],[210,32],[178,62],[115,79],[57,70],[0,35]]
+  const bow = Array.from({length:21},(_,i) => { const t = PI*i/20; return [105+105*cos(t),32+47*sin(t)**.85]; });   // かまぼこ形のふた
+  const lid = x => (HI ? [[0,0],[210,0],...bow] : [[0,0],[210,0],[210,32],[178,62],[115,79],[57,70],[0,35]])
     .map(([u,v]) => [x,130+u*.87+v*.49,-144+u*.49-v*.87]);
   const ends = [169,130,96,-96,-130,-169].map(lid);
   const plank = [bark,pine,timber,bark,timber,bark,oak];
@@ -419,7 +420,7 @@ function treasure(p,light) {
     const a = ends[i], b = ends[i+1];
     for (let j=0; j<a.length; j++) {
       const k = (j+1)%a.length;
-      p.face(i%2 ? iron : plank[j],[a[j],a[k],b[k],b[j]]);
+      p.face(i%2 ? iron : HI ? (j<2 ? plank[j] : j>21 ? oak : shade([bark,timber,pine][Math.floor((j-2)/4)%3],(j-2)%4===3 ? .7 : 1)) : plank[j],[a[j],a[k],b[k],b[j]]);
     }
   }
   p.face(bark,ends[0].slice().reverse());
@@ -434,10 +435,14 @@ function treasure(p,light) {
   }
 
   // A diadem with a turquoise cabochon rises from the coins.
-  p.loft([brass,0xea9413],[rect(0,112,-33,293,164),rect(0,155,-34,277,157),
+  if (HI) {   // 箱の中は、ゆるく盛り上がった金貨の山
+    const top = (x,z) => 134+58*Math.max(0,1-(x/165)**2-((z+40)/112)**2)**.7, N = 24, M = 14, at = (i,j) => { const x = -146+292*i/N, z = -115+164*j/M; return [x,top(x,z)-5,z]; };
+    for (let i=0; i<N; i++) for (let j=0; j<M; j++) p.face(shade(0xb87a18,.8+.3*R.hash(i,j)),[at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)]);
+    for (let i=0; i<84; i++) { const x = 272*(R.hash(i,11)-.5), z = -35+142*(R.hash(i,12)-.5), y = top(x,z); R.coin(p,x,y+1+3*R.hash(i,13),z,15+4*R.hash(i,14),(z+40)*.004+.7*(R.hash(i,15)-.5),6.28*R.hash(i,16),i); }
+  } else p.loft([brass,0xea9413],[rect(0,112,-33,293,164),rect(0,155,-34,277,157),
     rect(-17,196,-59,173,67)],gold);
   const crown = [[-72,180,-11],[-38,179,4],[0,178,8],[38,179,4],[72,180,-11]];
-  if (HI) R.crown(p,0,186,-22,62);
+  if (HI) { const n = p.positions.length/3; R.crown(p,0,186,-22,62); (p.kinds ||= []).push([n,p.positions.length/3,9]); }
   else for (let i=0; i<4; i++) {
     const a = crown[i], b = crown[i+1];
     const high = ([x,y,z]) => [x*1.16,y+98-Math.abs(x%72)*.76,z-19];
@@ -454,6 +459,11 @@ function treasure(p,light) {
   }
   // Banks of sand partly cover the base and a small spill of doubloons.
   for (const [x,z,w,d,h] of [[-155,-64,122,220,66],[162,-36,110,182,46],[-69,83,195,99,34]]) {
+    if (HI) {   // なだらかにくずれた砂の山
+      const N = 40, M = 12, at = (i,k) => { const a = i/N*2*PI, t = k/M, r = (1-t)*(1+.09*sin(a*3+x)+.05*sin(a*7+z)); return [x+w*.56*r*sin(a),h*(sin(t*PI/2)**1.5)*(1+.05*sin(a*5+k)*(1-t)),z+d*.56*r*cos(a)]; };
+      for (let k=0; k<M; k++) for (let i=0; i<N; i++) p.face(shade(0xc28c50,.92+.14*k/M+.05*sin(i*1.3+k*2.1)),k===M-1 ? [at(i,k),at(i+1,k),at(0,M)] : [at(i,k),at(i+1,k),at(i+1,k+1),at(i,k+1)]);
+      continue;
+    }
     const base = rect(x,0,z,w,d);
     base[0][2] -= 41;
     base[2][0] -= 35;

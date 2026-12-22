@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { trim } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
-import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { organic, organicBands, crease, crafted, detail, roundRings, HI } from './detail.js';
 
 const builders = { bridge_wood: wood, bridge_stone: stone, bridge_steel: steel };
 export const BRIDGES = Object.fromEntries(Object.keys(builders).map(id => [id, true]));
@@ -120,7 +120,8 @@ function stone(p) {
   const colors = [0xaaa69b,0x989694,0xb3afa6,0xa4a19e,0xa19f99];
   p.box(mortar,0,27,0,1000,6,540,null);
   // Paving and joints partition the same plane. Offset rows cross the tile edge.
-  for (let row=0; row<4; row++) {
+  if (HI) p.face(0xa8a398,rect(0,30,0,1000,500));   // 目地は石の質感が描くので、面は一枚にする（二重の目地を防ぐ）
+  else for (let row=0; row<4; row++) {
     const z = row*125-187.5;
     for (const s of signs) p.face(mortar,rect(0,30,z+s*60,1000,5));
     if (row%2===0) p.face(mortar,rect(-497.5,30,z,5,115));
@@ -138,9 +139,11 @@ function stone(p) {
     const a = (i/11-.5)*Math.PI;
     return [rx*Math.sin(a),-175+ry*Math.cos(a)];
   }
-  for (let i=0; i<11; i++) {
-    const a = arc(i,405,178), b = arc(i+1,405,178);
-    const c = arc(i+1,450,199), d = arc(i,450,199);
+  const fineArc = HI ? 4 : 1;
+  for (let j=0; j<11*fineArc; j++) {
+    const i = Math.floor(j/fineArc), u = j/fineArc, v = (j+1)/fineArc;
+    const a = arc(u,405,178), b = arc(v,405,178);
+    const c = arc(v,450,199), d = arc(u,450,199);
     const color = i===5 ? cap : i%2 ? 0xbcae98 : 0xd6cbb5;
     for (const s of signs) {
       const rim = [a,b,c,d].map(v => [...v,267*s]);

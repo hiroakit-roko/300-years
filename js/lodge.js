@@ -583,11 +583,12 @@ function modern(p,part) {
   const mixer=part('mixer',-273,189,224);
   const drum=[[-104,56],[-39,109],[-19,109],[32,109],[98,71],[113,71],[113,55],[55,71]];
   mixer.loft([orange,iron,gold,orange,lemon,steel,iron],
-    drum.map(([z,r]) => disc(0,0,z,r,10)),iron,steel);
+    drum.map(([z,r]) => disc(0,0,z,r,HI?40:10)),iron,steel);
   for (let i=0; i<3; i++) {
     const a=i*PI*2/3;
     mixer.rod(cream,[108*cos(a),108*sin(a),-16],[108*cos(a),108*sin(a),28],8);
   }
+  mixer.kinds=[[0,mixer.positions.length/3,9]];   // 内側も含めて鋼板の肌
   for (const s of signs) {
     const x=-273+s*116;
     p.rod(navy,[x,37,163],[x,197,224],16);

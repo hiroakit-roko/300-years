@@ -90,8 +90,6 @@ export const wingBase = (p, s, c, dark, big) => hard(p, () => {
   rope(p, (i, j) => shade(c, 0.94 + 0.1 * noise(i, j)), Array.from({ length: 19 }, (_, i) => { const q = lead(i / 18); q[2] -= 1.6; return q; }), (t) => 3.4 - 2.3 * t, 9);
   const N = 18, M = 4, at = (i, j) => { const t = i / N, a = lead(t), b = back(t), k = j / M; return [a[0], a[1] + (b[1] - a[1]) * k + 1.6 * sin(k * PI) * (1 - 0.6 * t), a[2] - 1.6 + (b[2] - a[2] + 1.6) * k]; };
   for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]; if (s > 0) q.reverse(); const k = 0.92 + 0.14 * noise(i, j); p.face(shade(c, k), ...q.slice().reverse()); p.face(shade(c, k * 0.8), ...q.map((v) => [v[0], v[1] - 1.5, v[2]])); }
-  for (let r = 0; r < 2; r++) for (let i = 0; i < 15; i++) { const t = (i + 0.5 * r) / 15.5, a = lead(t); quill(p, shade(c, 0.88 + 0.22 * noise(i, r + 4)), [a[0], a[1] + 1.7 - 0.2 * r, a[2] - 2 - 4 * r], [-s * 1.5, 0.2, -7], [1, 0, 0], 1.9); }
-  for (let i = 0; i < 7; i++) { const a = lead(0.97), g = 0.1 + i * 0.2; quill(p, shade(dark, 0.88 + 0.06 * i), [a[0] - s * i * 1.1, a[1] - 0.3 - 0.12 * i, a[2] - 2 - i * 0.9], [s * (19 - i * 1.4) * cos(g), 0.6, -(19 - i * 0.8) * sin(g) - 5], [s * sin(g), 0, cos(g)], 1.9, 1.2); }
 });
 
 /** 鳥の頭：上下に分かれたくちばし、鼻の穴、まぶたのある目。鷲は先が鉤に曲がる */

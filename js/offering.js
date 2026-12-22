@@ -164,6 +164,16 @@ function drawing() {
 
 function cloth(dye) {
   const p = new Part();
+  if (HI) {   // ふろしき：四すみをまとめて結んだ、しわの寄る包み
+    const q=via(p), N=72, M=16, R=(a,w,d,e)=>[w*Math.sign(sin(a))*Math.abs(sin(a))**e,d*Math.sign(cos(a))*Math.abs(cos(a))**e];
+    const at=(k,i)=>{ const v=k/M, a=i/N*tau, y=v<.3?v/.3*22:22+20*Math.sin((v-.3)/.7*PI/2), s=v<.3?1+.05*sin(v/.3*PI):Math.cos((v-.3)/.7*PI/2)**.62, fold=1+(.03+.13*Math.max(0,v-.4))*sin(a*4+PI/2+6*v)*.7+.02*sin(a*11+k), [x,z]=R(a,64*s*fold,44*s*fold,.55+.4*v); return [x,Math.max(.4,y+1.6*v*sin(a*8)),z]; };
+    for (let k=0;k<M;k++) for (let i=0;i<N;i++) { const m=Math.abs(sin((i+.5)/N*tau*2)), stripe=k===4||k===6; q.face(stripe?ivory:shade(dye,.88+.16*sin((i+.5)/N*tau*4+k*.5)*.5+.1*m),at(k,i),at(k,i+1),at(k+1,i+1),at(k+1,i)); }
+    // 結び目と、垂れた四つの角
+    orb(q,shade(dye,1.12),0,45,0,11,8,10,20,12); for (const s of [-1,1]) rope(q,shade(dye,.92),[[s*3,39,-9],[s*7,48,-3],[s*7,49,4],[s*3,40,10]],4,10);
+    for (const [s,f] of [[-1,1],[1,1],[-1,-1],[1,-1]]) { const pt=(u,m)=>{ const w=(5+20*sin(Math.min(1,u*1.25)*PI*.62))*(1-u**3); return [s*(6+40*u)+f*m*w*.45,46+13*sin(u*PI*.8)-15*u*u+3*sin(m*3+u*5)*u,f*(3+20*u)-s*m*w*.55]; };
+      for (let i=0;i<10;i++) for (let j=-3;j<3;j++) { const g=[pt(i/10,j/3),pt(i/10,(j+1)/3),pt((i+1)/10,(j+1)/3),pt((i+1)/10,j/3)], c=j===-3||j===2?ivory:shade(dye,1.02+.12*sin(j+i*.6)); q.face(c,...g); q.face(shade(c,.72),...g.slice().reverse()); } }
+    return p.geometry();
+  }
   p.loft([dye,0x403858,dye],[sheet(0,62,41),sheet(14,67,45),
     sheet(17,62,43),sheet(32,64,41)],dye);
   for (const s of [-1,1]) {

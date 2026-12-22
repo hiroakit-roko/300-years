@@ -403,7 +403,10 @@ function road(part,id,v) {
     for(const f of sides) {
       const start=base+r+6;
       b.face(c,[f*w,r,s*start],[f*w,r,s*(l-3)],[f*w,2*r+5,s*(l-3)],[f*w,2*r+5,s*start]);
-      b.box(s>0?bone:red,f*(w-22),r+(car?32:26),s*(l-1),24,12,7);
+      if(HI) { const X=f*(car?35:bus?44:46), Y=car?59:bus?67:66, h0=b.hard, R=car?10:11; b.hard=true;   // 灯りのまわりの、丸いくぼみの枠
+        rope(b,shade(c,.62),Array.from({length:29},(_,i)=>[X+R*cos(i/28*tau),Y+R*sin(i/28*tau),s*(l+(bus?1:0))]),2.6,8); b.hard=h0;
+        if(steam) b.box(s>0?bone:red,f*(w-22),r+26,s*(l-1),24,12,7);
+      } else b.box(s>0?bone:red,f*(w-22),r+(car?32:26),s*(l-1),24,12,7);
     }
   }
   b.patch(ink,0,r+23,l+1,40,15);

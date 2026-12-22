@@ -81,6 +81,10 @@ export function createLandmark(id) {
   if (!cache.has(key)) {
     const body = new Part(), moving = new Part();
     const pivot = builders[key](body,moving);
+    if (HI) {   // 紙と文字盤の白は、石積みの目地も漆喰のひびも出さない
+      const [r,g,b] = new THREE.Color(0xfff5dd).toArray(), K = body.colors;
+      for (let i=0; i<K.length; i+=9) if (Math.abs(K[i]-r)+Math.abs(K[i+1]-g)+Math.abs(K[i+2]-b)<.004) (body.kinds ||= []).push([i/3,i/3+3,9]);
+    }
     const shape = body.geometry();
     if (HI && body.split) { shape.addGroup(0,body.split,0); shape.addGroup(body.split,1/0,1); }
     cache.set(key,{body:shape, moving:moving.geometry(), pivot});
@@ -114,7 +118,7 @@ export function createLandmark(id) {
 
 function know(p,fire) {
   const slate = 0x657791, stone = 0xa7bbcb, pale = 0xd4e1e6;
-  const blue = 0x205bbb, ink = 0x344b70, ivory = 0xfff8dc;
+  const blue = 0x205bbb, ink = 0x344b70, ivory = 0xfff5dd;
   p.loft([slate,stone],[rect(0,0,0,202,194),rect(0,21,0,202,194),
     rect(0,30,0,184,176)],pale);
   p.loft(stone,[30,55].map(y => rect(0,y,-9,158,144)),pale);
@@ -134,11 +138,12 @@ function know(p,fire) {
     };
     const cover = [[0,-5],[99,8],[99,19],[0,6]];
     p.loft(ink,[-48,84].map(z => section(z,cover)),blue,blue);
-    const pages = [[3,6],[93,18],[93,33],[50,39],[3,22]];
+    const leaf = x => 22+18*Math.sin(Math.min(1,(x-3)/90)*PI*.62)**.8-5*Math.max(0,(x-50)/43)**2;   // 綴じ目からふくらんで端へ下がる紙
+    const pages = HI ? [[3,6],[93,18],...Array.from({length:19},(_,i) => [93-5*i,leaf(93-5*i)])] : [[3,6],[93,18],[93,33],[50,39],[3,22]];
     p.loft(ivory,[-43,79].map(z => section(z,pages)),0xe1d2b1,0xe1d2b1);
     for (const z of [-14,8,30,52]) {
       const end = z===52 ? 58 : 81;
-      const line = [[18,40-32*17/47],[50,40],[end,40-(end-50)*6/43]];
+      const line = HI ? Array.from({length:15},(_,i) => { const x = 18+(end-18)*i/14; return [x,leaf(x)+.8]; }) : [[18,40-32*17/47],[50,40],[end,40-(end-50)*6/43]];
       for (let i=1; i<line.length; i++) {
         const [x,h] = line[i-1], [u,v] = line[i];
         const pts = [top(s*x,z+5,h),top(s*u,z+5,v),top(s*u,z,v),top(s*x,z,h)];
@@ -175,7 +180,7 @@ function know(p,fire) {
 }
 
 function gold(p,banner) {
-  const red = 0xcb3226, wine = 0x882325, cream = 0xfff2c6, black = 0x33283a;
+  const red = 0xcb3226, wine = 0x882325, cream = 0xfff5dd, black = 0x33283a;
   p.loft([0x8c6550,0xdbae76,brass],[[0,105],[21,105],[35,81],[44,81]]
     .map(([y,r]) => ring(0,y,0,r,10)),cream);
   p.loft([wine,gilt,red,brass,wine],[[44,71],[76,63],[87,63],[174,41],[188,56],[235,50]]

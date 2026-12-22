@@ -657,7 +657,7 @@ function outpost(part,p,g) {
   crown.box(ink,0,639,0,26,159,26);
   crown.box(red,0,692,0,105,19,19);
   crown.profile(ink,0,0,6,[[708,42],[732,42]]);
-  part('beacon',0,731,0,'crown',true).profile(ember,0,0,6,[[0,36],[45,36],[59,22]]);
+  part('beacon',0,731,0,'crown',true).profile(ember,0,0,HI?32:6,HI?[[0,36],[6,37],[34,36],[46,32],[54,25],[59,15],[61,4]]:[[0,36],[45,36],[59,22]]);
 
   p.profile(ink,-58,-75,8,[[295,68],[323,64],[342,33],[392,32]]);
   const lamp = part('lamp',-58,401,-75);
