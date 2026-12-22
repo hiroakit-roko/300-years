@@ -203,6 +203,15 @@ function gold(p,banner) {
   p.loft([brass,gilt],[ring(0,365,-42,13,5),ring(0,386,-42,22,5),
     ring(0,401,-42,6,5)],gilt);
 
+  if (HI) {   // 裏面：機械室の丸い扉。蝶番・骨・ボルト・取っ手
+    const q = via(p), R = (r,z,n=48) => Array.from({length:n+1},(_,i) => dial(r*sin(i*2*PI/n),r*cos(i*2*PI/n),z));
+    cord(q,gilt,R(82,-28.6),2.6,8); cord(q,bronze,R(60,-29),3.4,8);
+    for (let i=0; i<8; i++) { const a = i*PI/4; cord(q,wine,[dial(10*sin(a),10*cos(a),-29),dial(58*sin(a),58*cos(a),-29)],2.4,8); }
+    for (let i=0; i<16; i++) { const a = (i+.5)*PI/8; orb(q,gilt,...dial(71*sin(a),71*cos(a),-29.5),2.7,2.7,2.7,10,6); }
+    orb(q,bronze,...dial(0,0,-29),12,12,6,24,10); orb(q,gilt,...dial(0,0,-33),6,6,5,18,9);
+    for (const y of [-26,26]) { cord(q,brass,[dial(52,y,-31),dial(74,y,-31)],3.2,8); cord(q,brass,[dial(66,y-9,-32),dial(66,y+9,-32)],3.4,10); }
+    cord(q,brass,[dial(-46,-11,-29),dial(-46,-10,-37),dial(-46,10,-37),dial(-46,11,-29)],2.2,8);
+  }
   if (HI) { const q = via(p); for (let i=0; i<24; i++) { const a = i*PI/12; orb(q,gilt,...dial(87.5*sin(a),87.5*cos(a),29),4,4,4,10,6); } cord(q,bronze,Array.from({length:41},(_,i) => dial(72*sin(i*PI/20),72*cos(i*PI/20),29.5)),1.2,5); for (let i=0; i<60; i++) if (i%5) { const a = i*PI/30; cord(q,bronze,[dial(64*sin(a),64*cos(a),29.5),dial(68*sin(a),68*cos(a),29.5)],.8,4); } orb(q,gilt,...dial(0,0,37),7,7,5,14,8); for (const s of signs) cord(q,brass,[[s*58,182,-6],[s*82,214,-10],[s*66,236,-16],[s*50,222,-14],[s*60,208,-12]],4,8); }
   // Striped canvas with a scalloped valance, hinged at the crossbar.
   p.box(brass,0,182,21,198,13,16);

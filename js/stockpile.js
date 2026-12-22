@@ -166,7 +166,7 @@ function timber(era) {
     const q = fine(p);
     for (let i=0;i<n;i++) { const x=(i-(n-1)/2)*width, c=[cedar,0xd78c42,pine][i], W=width-2, L=146-i*1.5;
       for (let k=0;k<4;k++) { const u=(k-1.5)*W*.21; for (const y of [28]) rope(q,shade(i===1?straw:pine,.8),Array.from({length:17},(_,j) => { const z=(j/8-1)*(L-7); return [x+u+W*.05*sin(z*.03+k*2+i),y+.1,z]; }),t => .15+.45*sin(PI*t),4); }
-      for (const f of sides) for (let k=0;k<4;k++) rope(q,shade(c,.62),Array.from({length:13},(_,j) => { const a=j/12*PI, r=(k+1)*W*.105, v=Math.min(1,22/(W*.42)); return [x+W*.08+r*cos(a),3+r*v*sin(a),f*(L+.15)]; }),.42,4); }
+      for (const f of sides) for (let k=0;k<4;k++) rope(q,shade(c,.62),Array.from({length:13},(_,j) => { const a=j/12*PI, r=(k+1)*W*.08, v=Math.min(1,17/(W*.32)); return [x+W*.04+r*cos(a),3+r*v*sin(a),f*(L+.15)]; }),.42,4); }
     p.kinds = [[0,p.positions.length/3,9],...(p.kinds||[])];
   }
   if (modern && HI) for (const s of sides) for (const f of sides) for (const dz of [-5,5]) crateBolt(p,f*61.5,14,s*93+dz);
@@ -400,6 +400,18 @@ function merchandise(era) {
       p.patch(gold,37*s,0,76,10,41);
     }
     p.patch(gold,0,27,76,21,14);
+    if (HI) {   // 背と横：帯金・蝶番・板の継ぎ目・角の当て金・取っ手
+      const q = fine(p), dark = shade(plum,.6);
+      for (const s of sides) {
+        const X = 37*s; rope(q,gold,[[X,58,-59],[X,41,-76],[X,2,-76]],4,8); rope(q,shade(gold,.8),[[X-9,41,-77],[X+9,41,-77]],3.4,12);
+        for (const y of [10,25]) rope(q,shade(gold,1.15),[[X,y,-79],[X,y,-81]],2.2,8);
+        for (const z of [-75,75]) rope(q,shade(gold,.85),[[57*s,1,z],[57*s,40,z]],3,8);
+        rope(q,shade(gold,.9),[[57*s,25,-20],[63*s,24,-19],[65*s,15,-11],[65*s,15,11],[63*s,24,19],[57*s,25,20]],2.4,8);
+        for (const y of [13,27]) rope(q,dark,[[57.3*s,y,-73],[57.3*s,y,73]],.8,5);
+      }
+      for (const y of [13,27]) rope(q,dark,[[-55,y,-75.3],[55,y,-75.3]],.8,5);
+      rope(q,shade(violet,1.2),[[57,40,-75],[57,40,75],[-57,40,75],[-57,40,-75],[57,40,-75]],1.8,6);
+    }
     const b = new Part();
     roll(b,0xb53664,27,0,30,cream,true);
     const chest = p.geometry(), bolt = b.geometry();

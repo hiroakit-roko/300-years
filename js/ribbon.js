@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, shade, rope } from './fine.js';
-import { figFace, figHead, figHair, figBeard, figHand, figShoe, figStrip, figPleats, figFringe, shifted, bz } from './figure.js';
+import { figFace, figHead, figHair, figBeard, figHand, figShoe, figWrap, figStrip, figPleats, figFringe, shifted, bz } from './figure.js';
 import { figLoose, digits, flex } from './soft.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
@@ -330,7 +330,7 @@ function build(era) {
     joint(leg+'Foot',knee,0,-32,0,p=>{
       p.profile([boots,boots,era===7 ? trim:boots],0,0,5,
         [[-10,10,16,4],[-3,9,13,2],[3,7,8,-2],[7,8,9,-1]]);
-      if(era) figShoe(p,boots);
+      if(era) figShoe(p,boots); else if(HI) { figShoe(p,boots); figWrap(p,boots,12); }
     });
     const arm=s<0 ? 'armL':'armR', wrist=s<0 ? 'wristL':'wristR';
     joint(arm,'body',25*s,46,0,p=>{

@@ -541,6 +541,22 @@ function hover(part,id,v) {
 
 // Watercraft. Each station describes half a frame, from keel to inboard rail.
 // The forefoot recedes below the stem and the sheer rises at both ends.
+/** 船尾の仕上げ：横板の継ぎ目、縁どり、舵と金具、銘板 */
+function stern(p,l,w,h,c,trim) {
+  const top=h*1.19, S=[[-2,0,-.84],[7,.39,-.91],[h*.31+9,.546,-.96],[top-6,.6,-1],[top,.6,-1]];
+  const edge=y=>{ let i=1; while(i<S.length-1&&y>S[i][0]) i++; const a=S[i-1], b=S[i], t=(y-a[0])/(b[0]-a[0]); return [w*(a[1]+(b[1]-a[1])*t),l*(a[2]+(b[2]-a[2])*t)]; };
+  const mid=y=>-l*(.84+.16*(y+2)/(top+2)), k=h/60, dark=shade(c,.62);
+  for(let y=9;y<top-9;y+=8.5) { const [x,z]=edge(y); rope(p,dark,[[-x,y,z-.4],[0,y,mid(y)-.4],[x,y,z-.4]],.7,5); }
+  for(const s of sides) rope(p,trim,S.map(([y])=>{ const [x,z]=edge(y); return [s*x,y,z-.6]; }),1.7*k+.5,8);
+  rope(p,trim,[[-.6*w,top-1,-l-1],[.6*w,top-1,-l-1]],1.7*k+.5,8);
+  const f=[[-6,10],[4,21],[top*.4,19],[top*.72,10],[top*.9,6]], T=2.6*k+.8, wood=shade(oak,1.05);
+  for(let i=1;i<f.length;i++) { const [y0,d0]=f[i-1], [y1,d1]=f[i], a=mid(y0)-2, b=mid(y1)-2, D0=a-d0*k-3, D1=b-d1*k-3;
+    p.face(wood,[T,y0,a],[T,y1,b],[T*.6,y1,D1],[T*.6,y0,D0]); p.face(wood,[-T*.6,y0,D0],[-T*.6,y1,D1],[-T,y1,b],[-T,y0,a]); p.face(shade(wood,.8),[T*.6,y0,D0],[T*.6,y1,D1],[-T*.6,y1,D1],[-T*.6,y0,D0]); }
+  { const [y,d]=f.at(-1), a=mid(y)-2, D=a-d*k-3; p.face(shade(wood,1.2),[T,y,a],[-T,y,a],[-T*.6,y,D],[T*.6,y,D]); }
+  for(const y of [top*.14,top*.45,top*.74]) { const z=mid(y); rope(p,iron,[[-T-3,y,z-1],[-T-1,y,z-9*k-2],[T+1,y,z-9*k-2],[T+3,y,z-1]],1.5*k+.3,6); }
+  for(const s of sides) { const y=top*.74, [x]=edge(y), a=.2*x+4, b=.82*x, n=top*.09, at=(u,v)=>[s*u,y+v,mid(y+v)+(edge(y+v)[1]-mid(y+v))*u/x-1]; rope(p,trim,[at(a,-n),at(b,-n),at(b,n),at(a,n),at(a,-n)],1.1*k+.3,6); }
+}
+
 function hull(p,l,w,h,c,deck,open=false) {
   const stations=[[-1,open ? .05:.60],[-.84,open ? .52:.85],[-.57,.97],[-.19,1],
     [.24,1],[.55,.89],[.78,.61],[.93,.26],[1,.035]];
@@ -832,7 +848,7 @@ function boat(part,id,v) {
     hull(b,216,53,38,oak,wood);
     galley(part,b,c);
   } else if(tall) {
-    hull(b,255,77,62,oak,wood);
+    hull(b,255,77,62,oak,wood); if(HI) stern(b,255,77,62,oak,gold);
     shell(b,[wood,gold,glass,honey],[[58,52,-238,-125],[70,57,-238,-125],
       [76,57,-238,-125],[93,56,-238,-125],[100,61,-241,-121]],7);
     b.beam(oak,[0,54,165],[0,134,325],9,5);
@@ -841,10 +857,10 @@ function boat(part,id,v) {
       b.face(ink,[x,29,z-10],[x,29,z+10],[x+s*2,44,z+10],[x+s*2,44,z-10]);
     }
   } else if(steam) {
-    hull(b,259,84,56,navy,wood);
+    hull(b,259,84,56,navy,wood); if(HI) stern(b,259,84,56,navy,honey);
     steamship(part,b,c);
   } else if(fishing||yacht) {
-    hull(b,yacht?176:150,yacht?54:52,36,yacht?white:c,honey);
+    hull(b,yacht?176:150,yacht?54:52,36,yacht?white:c,honey); if(HI) stern(b,yacht?176:150,yacht?54:52,36,yacht?white:c,honey);
     const z=yacht?-47:-81, d=yacht?63:35;
     shell(b,[white,glass,yacht?c:oak],[[30,39,z-d,z+d],[50,41,z-d,z+d],
       [68,35,z-d+4,z+d-14],[76,44,z-d,z+d-9]],8,'end');
@@ -869,7 +885,7 @@ function boat(part,id,v) {
       }
     }
   } else {
-    hull(b,349,95,72,navy,steel);
+    hull(b,349,95,72,navy,steel); if(HI) stern(b,349,95,72,navy,bone);
     cargo(b,c,v);
   }
   if(sails) sailRig(part,b,id,c);

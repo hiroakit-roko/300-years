@@ -5,7 +5,7 @@ import { bevelBox } from './fine.js';
 import { torso, sash } from './revel.js';
 import { GIFTS, flameOf, plinth, pocketWatch, portrait as groupPhoto } from './gift.js';
 import { via, fan, rope as cord, orb as ball, blossom as bloom, shade as tone } from './relics.js';
-import { figFace, figHead, figHair, figBeard, figHand, figShoe, figCuff, figPleats, shifted } from './figure.js';
+import { figFace, figHead, figHair, figBeard, figHand, figShoe, figWrap, figCuff, figPleats, shifted } from './figure.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, navy=0x233d6c, leather=0x432e28, white=0xfff5dd, gold=0xf4b842;
@@ -184,7 +184,7 @@ function clothes(p,era,child,skin) {
   figPleats(p,coat,[2,25,19],[hem+4.5,29,24]);
   if(HI && era) {   // 前掛け・えり・たすきを、体の表面に沿わせる
     const S=torso(p,[p0,p.positions.length]), both=(...a)=>{ sash(p,S,...a); sash(p,S,a[0],a[1].map(([x,y])=>[-x,y]),a[2],a[3]); };
-    if(era===1) { const c=child?teal:white; sash(p,S,c,[[-17,51],[-10,42],[2,28],[17,12]],4.2,{edge:gold,n:20}); sash(p,S,c,[[17,12],[2,28],[-10,42],[-17,51]],4.2,{edge:gold,back:true,n:20}); ball(p,gold,-9,41,S.cast([-9,41,80],[0,0,-1]).p[2]+1.6,3.6,3.6,1.8,14,8); }
+    if(era===1) { const c=child?teal:white; sash(p,S,c,[[-17,51],[-10,42],[2,28],[17,12]],4.2,{edge:gold,n:20}); sash(p,S,c,[[17,12],[2,28],[-10,42],[-17,51]],4.2,{edge:gold,back:true,n:26,lift:3.6}); ball(p,gold,-9,41,S.cast([-9,41,80],[0,0,-1]).p[2]+1.6,3.6,3.6,1.8,14,8); }
     else if(era<4) { ball(p,gold,0,39,S.cast([0,39,80],[0,0,-1]).p[2]+1.4,4.4,5.4,2,16,9); cord(p,gold,Array.from({length:21},(_,i)=>{ const a=-PI/2+i/20*PI, x=14*sin(a), y=53-14*cos(a); return [x,y,(S.cast([x,y,80],[0,0,-1])?.p[2] ?? 10)+.8]; }),1,6); }
     else if(era===4) { sash(p,S,white,[[0,50],[0,36],[0,15]],6,{n:18}); both(tone(coat,.72),[[13,52],[9,38],[5,16]],3.2,{lift:1.2,n:16}); ball(p,wine,0,45,S.cast([0,45,80],[0,0,-1]).p[2]+1.6,3.4,2.6,2,12,7); both(wine,[[2,45],[7,46]],2.6,{lift:1.8,n:4}); }
     else if(era===5) { sash(p,S,navy,[[0,33],[0,14]],12,{edge:tone(navy,1.5),n:14}); both(navy,[[10,32],[13,42],[15,52]],2.4,{edge:tone(navy,1.5)}); for(const s of sides) ball(p,trim,s*10,32,S.cast([s*10,32,80],[0,0,-1]).p[2]+1.4,1.8,1.8,1,10,6); sash(p,S,tone(navy,1.4),[[0,25],[0,17]],5.5,{lift:1.2}); }
@@ -245,7 +245,7 @@ function buildPair(era) {
       joint('shin'+side,p=>{ p.profile(pants,0,0,4,HI?[[-35,8,9],[-22,9.8,10.6,-.8],[0,11,11]]:[[-35,8,9],[3,11,11]],'end'); if(HI) { const h=p.hard; p.hard=true; ball(p,pants,0,.2,0,8.15,8.6,8.3,20,12); p.hard=h; } });
       joint('boot'+side,p=>{
         p.profile([leather,era===7?cuff:leather],0,0,5,HI?[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]]:[[-10,10,16,4],[-3,10,15,3],[5,8,9,-1]]);
-        if(era) figShoe(p,leather);
+        if(era) figShoe(p,leather); else if(HI) { figShoe(p,leather); figWrap(p,leather,12); }
       });
       joint('arm'+side,p=>p.profile(sleeve,0,0,4,HI?[[-36,8.4],[-22,10],[-8,11.8],[1,11.6],[6.5,9.4,10,0,side==='L'?1.5:-1.5],[10,5.6,6.4,0,side==='L'?3:-3],[11.4,1.8,2.2,0,side==='L'?3.6:-3.6]]:[[-34,9],[-8,13],[6,10]],'end'));
       joint('wrist'+side,p=>{
@@ -253,7 +253,8 @@ function buildPair(era) {
         p.profile([skin,skin,cuff,sleeve],0,0,4,
           [[wave?-43:-37,5,5],[-31,8,9],[-25,7],[-19,10],[4,9]],'start');
         if(!wave) shifted(p,0,-36,0,q=>figHand(q,skin,side==='L'?-1:1,.95));
-        if(era) figCuff(p,cuff,-25,7.2);
+        if(HI) { const h=p.hard; p.hard=true; ball(p,sleeve,0,.4,0,8.5,8.5,8.5,20,12); p.hard=h; }   /* ひじの丸み */
+        if(era) figCuff(p,cuff,-25,7.2,1,1,3,sleeve);
         if(wave) p.beam(skin,[-3,-31,1],[-10,-36,3],4,2,3);
       });
     }

@@ -1,5 +1,6 @@
 // Town miniatures. As in war3.js, +Z is forward and a tile is 1000 model units.
 import * as THREE from 'three';
+import { curve } from './curve.js';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { skirt, swayHem } from './soft.js';
@@ -410,7 +411,16 @@ function axle(x,r,n=HI ? 28:8) {
   return Array.from({length:n},(_,i) => [x,r*cos(tau*i/n),r*sin(tau*i/n)]);
 }
 
+const round = p => { const g=p.finish(); return HI && g ? curve(g,46) : g; };
 function wheels(p,barrow,early) {
+  if(barrow && HI) {   // 一輪車の車輪：溝のあるタイヤ、縁、輻、軸受け
+    const R=radius, tire=early?wood:ink, rim=early?iron:steel, spoke=early?honey:silver; p.hard=true;
+    p.loft([rim,tire,tire,tire,rim,rim,rim,rim],[axle(-5,R-6.5),axle(-7.5,R-4.5),axle(-6,R-.8),axle(6,R-.8),axle(7.5,R-4.5),axle(5,R-6.5),axle(4,R-7.6),axle(-4,R-7.6),axle(-5,R-6.5)],false);
+    for(let i=0;i<24;i++) { const a=i*tau/24; p.box(early?iron:0x2a2c36,0,(R-.4)*cos(a),(R-.4)*sin(a),12,1.5,2.6,a); }
+    for(const s of sides) for(let i=0;i<8;i++) { const a=(i+(s>0?.5:0))*tau/8; p.beam(spoke,[s*5,4*cos(a),4*sin(a)],[s*2.5,(R-7)*cos(a),(R-7)*sin(a)],1.2,1.1,8,false); }
+    p.beam(rim,[-8,0,0],[8,0,0],5.2,5.2,20); p.beam(iron,[-16,0,0],[16,0,0],3,3,14); p.hard=false;
+    return;
+  }
   if(barrow) {
     p.hard=HI; p.loft([steel,ink,steel],[axle(-8,15),axle(-8,radius),axle(8,radius),axle(8,15)]); p.hard=false;
     p.beam(iron,[-16,0,0],[16,0,0],7);
@@ -556,15 +566,15 @@ function build(kind,era) {
   const load=new Part();
   if(era<2 || (era<4 && kind!=='goods')) {
     const pose=carry(load,kind,era);
-    return {person,pose,load:load.finish()};
+    return {person,pose,load:round(load)};
   }
   const barrow=kind==='stone' && era<6;
   const cart=new Part(), axle=new Part();
   chassis(cart,barrow,era);
   if(era<6) wheels(axle,barrow,era<4);
   freight(load,kind,era);
-  return {person,pose:{lean:era>=6 ? .14 : .24},load:load.finish(),
-    cart:cart.finish(),wheels:axle.finish(),wheelZ:barrow?forkZ:0};
+  return {person,pose:{lean:era>=6 ? .14 : .24},load:round(load),
+    cart:round(cart),wheels:round(axle),wheelZ:barrow?forkZ:0};
 }
 
 // The same outward elbow pole as life2's hand solver. The centre of the palm

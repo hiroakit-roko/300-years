@@ -98,6 +98,20 @@ const rnd = (a,b=0) => { const v=sin(a*127.1+b*311.7)*43758.5453; return v-Math.
 const star = new Part();
 star.face(cream,[[0,-12,25],[13,0,0],[0,12,-25],[-13,0,0]]);
 const diamond = star.geometry();
+// 宝のきらめき：十字に伸びる光。いつもカメラを向く
+let glint = null;
+const spark = () => {
+  if (!glint) {
+    const n = 64, d = new Uint8Array(n*n*4);
+    for (let y=0; y<n; y++) for (let x=0; x<n; x++) {
+      const u = Math.abs((x+.5)/n*2-1), v = Math.abs((y+.5)/n*2-1), r = Math.hypot(u,v), e = Math.max(0,1-r);
+      const k = Math.min(1,e*e*(.05/(u+.03)*(1-v)+.05/(v+.03)*(1-u))*.8+Math.exp(-r*r*40)), i = (y*n+x)*4;
+      d[i] = 255; d[i+1] = 246; d[i+2] = 214; d[i+3] = 255*k;
+    }
+    glint = new THREE.DataTexture(d,n,n); glint.magFilter = glint.minFilter = THREE.LinearFilter; glint.colorSpace = THREE.SRGBColorSpace; glint.needsUpdate = true;
+  }
+  return new THREE.Sprite(new THREE.SpriteMaterial({map:glint,transparent:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending}));
+};
 
 export function createCache(id) {
   const key = typeof id==='string' && Object.hasOwn(builders,id) ? id : 'cache_food';
@@ -115,7 +129,7 @@ export function createCache(id) {
   const gleam = new THREE.Mesh(light,glow.clone());
   root.add(pile,gleam);
   const stars = points.map(([x,y,z],i) => {
-    const m = new THREE.Mesh(diamond,glow.clone());
+    const m = HI ? spark() : new THREE.Mesh(diamond,glow.clone());
     m.position.set(x,y,z);
     m.rotation.y = (i-1)*2*PI/3;
     root.add(m);
@@ -128,7 +142,7 @@ export function createCache(id) {
       const m = stars[i], a = t*2.8+i*2*PI/3;
       const f = .5+.5*sin(a);
       m.material.opacity = .84*f*f;
-      m.scale.setScalar(.35+.78*f);
+      m.scale.setScalar((.35+.78*f)*(HI ? 74 : 1));
       m.position.y = points[i][1]+9*sin(a*.5);
     }
   };

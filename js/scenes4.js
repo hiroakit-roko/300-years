@@ -356,9 +356,9 @@ function person(r,name,x,z,yaw,i,options={}) {
 
     const upper=r.joint(body,'shoulder',25*s,46), lower=r.joint(body,'elbow');
     const hand=r.joint(body,'hand',s*31,-10,12);
-    r.dress(upper,p=>p.profile(shirt,0,0,5,[[-36,6.1],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end'));
+    r.dress(upper,p=>p.profile(shirt,0,0,5,[[HI?-33.4:-36,6.2],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end'));
     r.dress(lower,p=>{ p.profile(shirt,0,0,4,
-      [[-31,5],[-20,7],[3,5.9]],'end'); figCuff(p,shirt,-31,5.4); });
+      [[-31,5],[-20,7],[3,5.9]],'end'); figCuff(p,shirt,-31,5.4);  if(HI) orb(p,shirt,0,.2,0,6.5,6.5,6.5,18,11);   /* ひじの丸み */ });
     const limp=HI && free.includes(s<0?'L':'R');
     if(limp) open.push([hand,lower,s]);
     r.dress(hand,p=>limp?figLoose(p,gloves,s,1,turn+(s>0?2:0)):figHand(p,gloves,s) || p.profile(gloves,0,0,5,[[-8,0],[-1,8,9],[8,0]]));

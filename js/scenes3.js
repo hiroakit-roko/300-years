@@ -1,6 +1,7 @@
 // Seasonal work and play, fire crews, spectators and memorial visits.
 // As in scenes2.js, +Z faces the action and 1000 model units span a tile.
 import * as THREE from 'three';
+import { curve } from './curve.js';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameify, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { pool } from './refine.js';
@@ -20,6 +21,8 @@ const white=0xfff5dd, gold=0xf4b842, skin=0xefac79, orange=0xff6921;
 const leather=0x432e28, teal=0x168f87;
 const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const light = new THREE.MeshBasicMaterial({vertexColors:true});
+// 飛び散る水。布の凹凸をのせず、透けて照り返す
+const dew = HI ? new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.06,metalness:0,clearcoat:1,clearcoatRoughness:.04,transparent:true,opacity:.68,emissive:0x2a7fa8,emissiveIntensity:.18}) : cloth;
 const cache = new Map();
 const plum=0x944692, snow=0xf7fdff, straw=0xe9b359;
 const water=0x19ace5, sky=0x65deff, foam=0xeaffff;
@@ -228,7 +231,7 @@ class Cast {
     if(!this.buffers[name]) {
       const p=new Part();
       draw(p);
-      this.buffers[name]=p.finish();
+      const g=p.finish(); this.buffers[name]=HI && g ? curve(g,46) : g;
     }
     const mesh=new THREE.Mesh(this.buffers[name],material);
     mesh.name=name;
@@ -259,7 +262,7 @@ class Cast {
     group.userData.animate=t=>{
       for(let i=0;i<motions.length;i++) motions[i](t);
       hems.move();
-      flex(mesh,t,0,.34);
+      flex(mesh,t,0,this.open?-.24:.34);
       origin.updateMatrixWorld(true);
       mesh.boundingBox=null; // Box3 can request precise current bounds on demand.
     };
@@ -268,12 +271,13 @@ class Cast {
   }
 }
 
+const OPEN=new Set(['gawk','cheer_pair','cheer_family','cheer_kids','warmfire','splash','leafpile']);   // 手を振る・かざす場面は、指を伸ばす
 export function createScene3(id) {
   if(typeof id!=='string'||!Object.hasOwn(scenes,id)) return null;
   const v=Math.floor(Math.random()*3), key=id+v;
   if(!cache.has(key)) cache.set(key,Object.create(null));
   const cast=new Cast(cache.get(key));
-  scenes[id](cast,v);
+  cast.open=OPEN.has(id); scenes[id](cast,v);
   return cast.finish();
 }
 
@@ -358,9 +362,9 @@ function person(r,name,x,z,yaw,i,options={}) {
 
     const upper=r.joint(body,'shoulder',25*s,46), lower=r.joint(body,'elbow');
     const hand=r.joint(body,'hand',s*31,-10,12);
-    r.dress(upper,p=>p.profile(shirt,0,0,5,[[-36,6.1],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end'));
+    r.dress(upper,p=>p.profile(shirt,0,0,5,[[HI?-33.4:-36,6.2],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end'));
     r.dress(lower,p=>{ p.profile(shirt,0,0,4,
-      [[-31,5],[-20,7],[3,5.9]],'end'); figCuff(p,shirt,-31,5.4); });
+      [[-31,5],[-20,7],[3,5.9]],'end'); figCuff(p,shirt,-31,5.4);  if(HI) Sea.orb(p,shirt,0,.2,0,6.5,6.5,6.5,18,11);   /* ひじの丸み */ });
     const limp=HI && free.includes(s<0?'L':'R');
     if(limp) open.push([hand,lower,s]);
     r.dress(hand,p=>limp?figLoose(p,gloves,s,1,turn+(s>0?2:0)):figHand(p,gloves,s) || p.profile(gloves,0,0,crowd?5:4,crowd?
@@ -601,7 +605,7 @@ function splash(r,v) {
         if(HI) { Sea.drop(p,c,x,y,z,9+j%4); for(let k=0;k<3;k++) Sea.drop(p,c,x+22*sin(j*3+k*2),y+14*cos(j+k*2),z+22*cos(j*2+k*3),3.5+k); }
         else p.gem(c,x,y,z,7+j%4,12,8);
       }
-    });
+    },r.root,dew);
     a.act(t=>{
       const u=(t*.59+i/3)%1, fling=gesture(u,.03,.27,.34,.81);
       const flinch=gesture(u,.4,.48,.55,.68);
@@ -1067,7 +1071,7 @@ function brigade(r,v) {
       if(HI) { for(let i=0;i<26;i++) { const k=(i*.618+j*.3)%1, r=2.2+9*(1-k)**2; Sea.drop(p,[sky,water,foam][(i+j)%3],46*sin(i*2.4+j)*k,30*cos(i*1.7+j)*k,34*cos(i*2.4+j)*k,r); } return; }
       for(let i=0;i<4;i++) p.gem([sky,water,foam][(i+j)%3],26*(i-1.5),17*cos(i*4+j),20*sin(3*i+j),14-i,21-i);
       if(j===1) p.gem(sky,0,4,0,22,32);
-    });
+    },r.root,dew);
     r.motions.push(t=>{
       const u=Math.min(1,((t*1.6+1-release)%2)/1.04);
       burst.position.set(x+25*u*sin(j*4),y+u*(rise+arc*(1-u)),z+run*u);
@@ -1150,7 +1154,7 @@ function pump(r,v) {
       p.gem(j%2?sky:water,0,0,0,11,26);
       p.gem(foam,9,18,-6,6,11);
       p.gem(sky,-12,-17,7,6,9);
-    });
+    },r.root,dew);
     r.motions.push(t=>{
       const u=(t*1.68+j/6)%1;
       jet.position.set(-8+14*u*sin(9*t+j),height(u),207+350*u);

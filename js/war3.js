@@ -376,7 +376,11 @@ function headwear(p,id,face,mark) {
     tricorn(p,0,15,0);
     if(HI) for(let k=0;k<2;k++) Arms.quill(p,[[17,19,4-5*k],[23,31,0-6*k],[26,41-4*k,-11-7*k],[25,41-6*k,-25-7*k],[22,33-6*k,-34-6*k]],6.4,k?0xe9dfc8:white,[1,0,0]);
     else p.beam(white,[17,20,-2],[30,42,-15],6,1);
-    p.diamond(gold,0,21,34,9,11);
+    if(HI) {   // 山の正面に縫い付けた、ひだ飾りと金ボタン
+      const h0=p.hard; p.hard=true;
+      for(let i=0;i<14;i++) { const u=i/14*tau, v=(i+.5)/14*tau; orb(p,i%2?white:blue,3.7*cos(u),25+3.7*sin(u),14.9,1.25,1.25,1,8,5); orb(p,red,2.1*cos(v),25+2.1*sin(v),15.5,.8,.8,.7,7,4); }
+      orb(p,gold,0,25,15.7,1.7,1.7,1.1,14,7); p.hard=h0;
+    } else p.diamond(gold,0,21,34,9,11);
   } else if(id==='medic'||bandit) {
     const c=bandit?ink:navy;
     if(HI) brimmed(p,c,bandit?wine:blue,bandit?31:22,bandit?1.6:.6);

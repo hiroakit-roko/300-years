@@ -4,7 +4,7 @@ import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, rope, shade } from './fine.js';
 import { orb } from './season.js';
 import { floatBody, pennant, shako, hornwork, lacing, torso, sash } from './revel.js';
-import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
+import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figStrip } from './figure.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
@@ -315,8 +315,8 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
 
     const upper=r.joint(body,'shoulder',25*s,46), lower=r.joint(body,'elbow');
     const hand=r.joint(body,'hand',s*31,-10,12);
-    r.dress(upper,p=>p.profile(sleeve,0,0,5,HI ? [[-36,6.1],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]]:[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
-    r.dress(lower,p=>{ p.profile([cuff,sleeve],0,0,4,[[-31,5],[-20,7],[3,5.9]],'end'); if(robot) { if(HI) bellows(p,2,7,7); } else if(!wild) figCuff(p,cuff,-31,5.2); });
+    r.dress(upper,p=>p.profile(sleeve,0,0,5,HI ? [[-33.4,6.2],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]]:[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
+    r.dress(lower,p=>{ p.profile([cuff,sleeve],0,0,4,[[-31,5],[-20,7],[3,5.9]],'end'); if(robot) { if(HI) bellows(p,2,7,7); } else if(!wild) { if(HI) orb(p,sleeve,0,.2,0,6.5,6.5,6.5,18,11); figCuff(p,cuff,-31,5.2,1,1,3,[cuff,sleeve,sleeve]); } });
     const limp=HI && free.includes(s<0?'L':'R');
     if(limp) open.push([hand,lower,s]);
     r.dress(hand,p=>limp?figLoose(p,gloves,s,1,turn+(s>0?2:0)):figHand(p,gloves,s) || p.profile(gloves,0,0,4,[[-7,5],[-1,8,9],[6,6,6]]));
@@ -374,7 +374,7 @@ function festivalCoat(r,name,x,z,k,color,style,child=false,free='') {
       }
       p.hard=h;
     } else {
-      for(const s of sides) sash(p,S,white,[[s*13,47],[s*8,30],[s*4.5,15]],3,{lift:1.7,edge:shade(color,.7)});
+      for(const s of sides) figStrip(p,white,[[s*13,48],[s*8.6,31],[s*5.5,16]],5,3.4);   // 上着の合わせやポケットの上を通る肩ひも
       sash(p,S,white,[[-9.5,33],[0,33],[9.5,33]],9.5,{back:true,edge:gold}); sash(p,S,color,[[-5,33],[0,33],[5,33]],5,{back:true,lift:1.1});
     }
   });

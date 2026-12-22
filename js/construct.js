@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { crafted, crease, HI, flameify } from './detail.js';
 import { fineLoft, kindAttr, dress, tint } from './refine.js';
 import { curve } from './curve.js';
+import { softMaterial } from './storm.js';
 import { shade as tone } from './fine.js';
 import { crewBody, crewLeg, crewArm, boulder, thatch } from './relics.js';
 
@@ -37,6 +38,7 @@ const translucent = new THREE.MeshBasicMaterial({
   vertexColors:true, side:THREE.DoubleSide, transparent:true, depthWrite:false, toneMapped:false,
 });
 
+const mist = HI ? softMaterial(false,1.2) : null;
 function rect(x,y,z,w,d) {
   return [[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2]];
 }
@@ -167,7 +169,7 @@ function model(key,build,height) {
   const updates = [];
   for (const joint of cache.get(key)) {
     const {name,geometry,parent='root',x=0,y=0,z=0,turn=0,material=matte,from,move} = joint;
-    const mesh = new THREE.Mesh(geometry,material===matte ? material : material.clone());
+    const mesh = new THREE.Mesh(geometry,material===matte ? material : material===mist ? softMaterial(false,1.2) : material.clone());
     mesh.name = name;
     mesh.castShadow = mesh.receiveShadow = material===matte;
     mesh.position.set(x,y,z);
@@ -813,7 +815,7 @@ function industrial(part) {
   crane.rod(iron,[308,518,235],[368,518,235],33,8,gold);
   hoist(part,'steam winch',338,511,249,245,2,h => { if (!HI) return h.box(brick,0,-102,0,149,59,84); bricks(h,0,-126,0,5,3,2,28,14,42); as(h,1,() => { for (let i=0; i<3; i++) h.box(timber,0,-129,(i-1)*30,156,6,18); }); for (const s of signs) h.box(iron,s*57,-103,0,2.4,50,90); });
   for (let i=0; i<2; i++) {
-    const puff=part('steam '+i,{parent:'steam winch',material:translucent,move(m,t) {
+    const puff=part('steam '+i,{parent:'steam winch',material:HI?mist:translucent,move(m,t) {
       const age = (t*.66+i/2)%1;
       m.position.set(344-99*age,428+205*age,-220+13*sin(5*t+i));
       m.scale.setScalar(12+53*age);

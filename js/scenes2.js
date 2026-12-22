@@ -9,6 +9,7 @@ import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 import { muffler, stream } from './garb.js';
 import { shade } from './fine.js';
 import { figStrip } from './figure.js';
+import { quill } from './arms.js';
 import { orb } from './season.js';
 import { rope as cord } from './fine.js';
 
@@ -235,7 +236,7 @@ class Cast {
     group.userData.animate=t=>{
       for(let i=0;i<motions.length;i++) motions[i](t);
       hems.move();
-      flex(mesh,t,0,.34);
+      flex(mesh,t,0,this.open?-.24:.34);
       origin.updateMatrixWorld(true);
       mesh.boundingBox=null; // Box3 can request precise current bounds on demand.
     };
@@ -244,12 +245,13 @@ class Cast {
   }
 }
 
+const OPEN=new Set(['storyteller','picnic','stargazer']);   // 身ぶりの大きい場面は、指を伸ばす
 export function createScene2(id) {
   if(typeof id!=='string'||!Object.hasOwn(scenes,id)) return null;
   const v=Math.floor(Math.random()*3), key=id+v;
   if(!cache.has(key)) cache.set(key,Object.create(null));
   const cast=new Cast(cache.get(key));
-  scenes[id](cast,v);
+  cast.open=OPEN.has(id); scenes[id](cast,v);
   return cast.finish();
 }
 
@@ -335,9 +337,9 @@ function person(r,name,x,z,yaw,i,options={}) {
     const upper=r.joint(body,'shoulder',25*s,46), lower=r.joint(body,'elbow');
     const hand=r.joint(body,'hand',s*31,-10,12);
     const sleeve=bare?skin:shirt;
-    r.dress(upper,p=>p.profile(sleeve,0,0,5,[[-36,6.1],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end'));
+    r.dress(upper,p=>p.profile(sleeve,0,0,5,[[HI?-33.4:-36,6.2],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end'));
     r.dress(lower,p=>{ p.profile([bare?oak:sleeve,sleeve],0,0,4,
-      [[-31,5],[-20,7],[3,5.9]],'end'); figCuff(p,bare?oak:sleeve,-31,5.4,1,1,bare?0:3); });
+      [[-31,5],[-20,7],[3,5.9]],'end'); figCuff(p,bare?oak:sleeve,-31,5.4,1,1,bare?0:3);  if(HI) orb(p,sleeve,0,.2,0,6.5,6.5,6.5,18,11);   /* ひじの丸み */ });
     const limp=HI && free.includes(s<0?'L':'R');
     if(limp) open.push([hand,lower,s]);
     r.dress(hand,p=>limp?figLoose(p,skin,s,1,turn+(s>0?2:0)):figHand(p,skin,s) || p.profile(skin,0,0,crowd?5:4,crowd?
@@ -536,9 +538,13 @@ function dancer(r,parent,i,x,z,yaw,primitive) {
     shirt:primitive?[wood,honey,oak][i%3]:dyes[i%5],style:i%2?'bun':'',free:'LR'});
   r.dress(a.head,p=>{
     p.profile(trim,0,-1,7,[[15,16,17],[20,16,17]],false);
-    if(primitive) p.beam(bone,[-12,17,0],[-23,43,-10],5,0,4,false);
+    if(primitive) HI ? quill(p,[[-15,14,2],[-18,25,0],[-21,36,-5],[-25,46,-13]],4.6,0xf0e4cc,[0,0,1],0x4a3428) : p.beam(bone,[-12,17,0],[-23,43,-10],5,0,4,false);
   });
   r.dress(a.body,p=>{
+    if(HI) {   // 胸に沿うたすきと、肩の留め具
+      figStrip(p,trim,[[-16,50],[-4,33],[11,17]],8,3.3);
+      const h0=p.hard; p.hard=true; orb(p,gold,-10,42,20.4,4.2,4.2,1.9,16,8); orb(p,shade(gold,.72),-10,42,22,2,2,1,10,6); p.hard=h0; return;
+    }
     p.face(trim,[-16,48,13],[-5,34,17],[4,39,17],[-7,52,14]);
     p.face(trim,[-5,34,17],[10,16,15],[18,21,14],[4,39,17]);
     p.diamond(gold,-10,46,16,9,10);
@@ -853,7 +859,7 @@ function storyteller(r,v) {
   const sage=person(r,'elder',0,-101,0,v,{shirt:[0x89478d,teal,red][v],
     hair:steel,style:'bun',trim:bone,skirt:true,free:'LR'});
   r.dress(sage.head,p=>{
-    p.profile(white,0,9,6,[[-19,0,0,5],[-1,10,8],[7,10,6]]);
+    if(!HI) p.profile(white,0,9,6,[[-19,0,0,5],[-1,10,8],[7,10,6]]);
     for(const s of sides) p.patch(white,s*5,14,13.4,8,2);
   });
   sage.act(t=>{
