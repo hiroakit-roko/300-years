@@ -222,6 +222,14 @@ export const FOES = {
   drone: { name: 'ドローン', icon: '🛸', kind: 'air', hp: 48, dmg: 4, bd: 9, r: 1.2, cd: 1, sp: 1.4, shot: 'bullet', fly: true },
   warmech: { name: '機動兵器', icon: '👾', kind: 'boss', hp: 320, dmg: 16, bd: 28, r: 1.6, cd: 1.2, sp: 0.85, shot: 'laser' },
 };
+/** 野の動物（中立）：こちらからは襲ってこない。狙うと攻撃でき、倒すと肉（食料）が少し手に入る
+ *  meat 原始の量（時代ごとに少し増える） / flee 逃げ足 / mad 殴った相手に向かってくる秒数 / era いる時代 / n 同時にいる数 / size 体の大きさ */
+export const WILD = {
+  rabbit: { name: 'うさぎ', icon: '🐇', hp: 8, meat: 4, sp: 0.7, flee: 1.9, era: [0, 7], n: 3, size: 0.6, tip: '小さくてすばしこい。矢なら一息。' },
+  deer: { name: '鹿', icon: '🦌', hp: 26, meat: 10, sp: 0.5, flee: 2.1, era: [0, 7], n: 4, size: 1, tip: '気づかれると群れごと逃げる。しばらく走ると疲れて足が止まる。' },
+  boar: { name: '猪', icon: '🐗', hp: 45, meat: 12, dmg: 5, cd: 1.1, sp: 0.4, flee: 1.7, mad: 7, era: [0, 4], n: 3, size: 0.85, tip: '傷つけると突進してくる。' },
+  mammoth: { name: 'マンモス', icon: '🦣', hp: 260, meat: 45, dmg: 15, cd: 1.7, sp: 0.28, flee: 0.95, mad: 16, era: [0, 0], n: 2, size: 1.7, tip: 'とても強い。殴ると怒って向かってくるので、何人かで囲む。' },
+};
 export const FOE_KIND = {
   swarm: { icon: '👥', name: '群れ', tip: '数で押してくる。目についた近い建物から襲う。範囲攻撃と連射が効く。' },
   heavy: { icon: '🛡️', name: '重装', tip: '硬い。矢と銃弾の傷が 2 割減る。開拓地と家を先に狙う。石の塔や弩で貫く。' },

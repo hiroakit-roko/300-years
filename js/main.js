@@ -1,6 +1,6 @@
 // UIとゲームループ
 import * as S from './sim.js';
-import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS } from './data.js';
+import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS, WILD } from './data.js';
 import { network, roads, isRoad } from './roads.js';
 import * as Bt from './battle.js';
 import * as Fog from './fog.js';
@@ -225,6 +225,15 @@ function renderArmy() {
   view.selUnits = selU;
   view.war.selFoe = selE;
   /* 敵や敵の拠点を選んだとき：その相手の情報を同じ帯に出す */
+  if (!list.length && selE && selE.wild != null) {
+    const o = (s.wild || []).find((q) => q.uid === selE.wild && !q.dead), d = o && WILD[o.type];
+    if (!o) selE = null;
+    else {
+      el.hidden = false; document.body.classList.add('unitOpen');
+      setHTML(el, `<div class="pt">${d.icon}</div><div class="bd"><div class="hd"><b>${d.name}</b><small>兵や航を選んで${matchMedia('(pointer: coarse)').matches ? 'タップ' : '右クリック'}すると狩る</small></div><div class="eff"><i style="width:${Math.round((o.hp / o.max) * 100)}%"></i></div><div class="ks">${chipsHTML([`❤️${fmt(o.hp)}/${fmt(o.max)}|体力`, `🍖+${Math.round(d.meat * (1 + s.era * 0.5))}|倒すと手に入る肉（食料）`, d.dmg ? `⚔️${d.dmg}|傷つけると、怒って向かってくる` : '💨 逃げる|' + d.tip])}</div></div><div class="acts"><button class="ibtn sm x" data-unit="none">✕</button></div>`);
+      return;
+    }
+  }
   if (!list.length && selE) {
     const f = selE.foe != null ? s.foes.find((q) => q.uid === selE.foe && !q.dead) : null, c = selE.camp != null ? s.camps.find((q) => q.uid === selE.camp && !q.dead) : null;
     if (!f && !c) selE = null;
@@ -254,7 +263,7 @@ function renderArmy() {
   /* 何体も選んだとき：1体ずつの小さな札（押すとその1体だけを選ぶ） */
   const cards = one ? '' : list.slice(0, 18).map((u) => { const k = Math.max(0, u.hp) / Bt.unitMaxHp(s, u); return `<button class="uc${u.down ? ' down' : ''}" data-one="${u.uid}">${u.type === 'hero' ? '🧑‍🔬' : UNITS[u.type].icon}<i><b style="width:${Math.round(k * 100)}%" class="${k < 0.35 ? 'low' : ''}"></b></i></button>`; }).join('') + (list.length > 18 ? `<span class="k">+${list.length - 18}</span>` : '');
   const touch = matchMedia('(pointer: coarse)').matches;
-  setHTML(el, `<div class="pt">${one ? UNITS[one.type].icon : '⚔️'}</div><div class="bd"><div class="hd"><b>${one ? UNITS[one.type].name : `${list.length} 体`}</b><small>${touch ? '地面をタップで移動・敵をタップで攻撃' : '右クリックで移動・攻撃'}</small></div>`
+  setHTML(el, `<div class="pt">${one ? UNITS[one.type].icon : '⚔️'}</div><div class="bd"><div class="hd"><b>${one ? UNITS[one.type].name : `${list.length} 体`}</b><small>${touch ? '地面をタップで移動・敵や動物をタップで攻撃' : '右クリックで移動・攻撃（敵・動物）'}</small></div>`
     + `<div class="eff"><i style="width:${Math.round((hpNow / Math.max(1, hpMax)) * 100)}%" class="${hpNow < hpMax * 0.35 ? 'low' : ''}"></i></div><div class="ks">${one ? chips.map((c) => `<span class="k">${c}</span>`).join('') : cards}</div></div>`
     + `<div class="acts"><button class="${list.every((u) => u.explore) ? 'on' : ''}" data-unit="explore" data-tip="explore">🧭<em>探索</em></button>${list.some((u) => u.home != null) ? '<button data-unit="home" data-tip="unithome">🏠<em>小屋へ</em></button>' : ''}<button class="ibtn sm x" data-unit="none">✕</button></div>`);
   document.body.classList.toggle('unitOpen', true);
@@ -307,6 +316,7 @@ function drawMini(now) {
   for (const e of roads(s).edges) { g.beginPath(); e.pts.forEach(([x, y], n) => (n ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k))); g.stroke(); }
   g.globalAlpha = 1;
   const dot = (x, y, c, r) => { g.fillStyle = c; g.beginPath(); g.arc(x * k, y * k, r, 0, 6.3); g.fill(); };
+  for (const o of s.wild || []) if (Fog.visible(s, o.x, o.y)) dot(o.x, o.y, '#e9d3a0', 2);   /* 野の動物 */
   for (const u of s.units || []) if (!u.down) dot(u.x, u.y, u.type === 'hero' ? '#ffd166' : '#5dff8a', u.type === 'hero' ? 4.5 : 3.5);
   for (const f of s.foes || []) if (Fog.visible(s, f.x, f.y)) dot(f.x, f.y, '#ff4040', 3.5);
   if (Math.floor(now / 300) % 2) for (let i = 0; i < s.b.length; i++) if (s.b[i]?.fire) dot((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, '#ffb020', 4);
@@ -593,6 +603,7 @@ function warEvents() {
     view.war.event(e, s, view.ox, view.oz);
     if (e.t === 'shot') { const now = performance.now(); if (now - shotAt > 70) { shotAt = now; sfx.shot(e.kind, e.bld); } }
     else if (e.t === 'die') { sfx.fall(e.foe); if (!e.foe) voice.cry('army_die'); else if (FOE_HUMAN.has(e.type)) voice.cry('foe_die', 0.5); }
+    else if (e.t === 'hunt') { sfx.fall(true); setTimeout(() => sfx.play('haul_sack', { vol: 0.5 }), 220); S.log(s, WILD[e.type].icon, `${WILD[e.type].name}をしとめた 🍖+${e.n}`, 'good'); renderTop(); }
     else if (e.t === 'blast') view.burst(Math.floor(e.x), Math.floor(e.y), 10, '#ffb060');
     else if (e.t === 'raze') { razed = true; if (!B[e.id]?.bridge && !B[e.id]?.wall && !B[e.id]?.levee) view.dis.rubble(e.x, e.y, s.era, view.ox, view.oz); sfx.boom(); view.shake(0.5); }
     else if (e.t === 'camp') { sfx.campSpawn(); if (!s.camps.at(-1)?.tier) sfx.wolfPack(); view.shake(0.25); }

@@ -2,6 +2,7 @@
 import * as Arms from './arms.js';
 import { dart, missile, tracer } from './relics.js';
 import * as THREE from 'three';
+import {swing,hop,load,pulse,kickOf} from './swing.js';
 import { HI, organic, crease, detail, crafted, flameify, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
@@ -550,9 +551,29 @@ function infantry(part,id) {
     const hand=r.grip, off=r.off;
     if(hero) heroPoses(r,data);
     const gear=hero ? {...keepsakes,pen:hand.geometry,notes:r.book.geometry} : null;
-    data.animate=(t,state)=>{
+    const fight=blade?'blade':spear?'spear':wild?'club':null;
+    data.animate=(t,state,a)=>{
       const walk=gait(r,t,state==='walk'), breath=sin(3.8*t), attack=state==='attack';
-      const hit=attack?strike(t):0, kick=hit**5;
+      if(attack && a && fight) {
+        // One committed blow: the pose table owns the arms, torso and stance.
+        const q=swing(fight,a), air=hop(fight,a), lunge=q[10];
+        r.left.rotation.x=-lunge*1.05; r.leftKnee.rotation.x=Math.max(0,lunge*.95);
+        r.right.rotation.x=lunge*.72; r.rightKnee.rotation.x=.16+Math.abs(lunge)*.3;
+        const sink=q[9]*.55;
+        r.left.position.y=r.right.position.y=78-sink+air;
+        r.left.position.z=q[8]*.55+4; r.right.position.z=q[8]*.35-4;
+        r.body.position.set(0,78-sink+air+breath*.6,q[8]*.6);
+        r.body.rotation.set(q[7],q[6],0);
+        r.head.rotation.set(-q[7]*.6,-q[6]*.7,0);
+        hand.position.set(q[0],q[1]+breath*.5,q[2]);
+        hand.rotation.set(q[3],q[4],q[5]);
+        off.position.set(-42+q[11],20+q[12]+breath,26+q[13]);
+        off.rotation.set(-.07,.08,-.05);
+        left(); right();
+        return;
+      }
+      if(fight) { r.left.position.set(r.left.position.x,78,4); r.right.position.set(r.right.position.x,78,-4); }
+      const hit=attack?(a?pulse(a):strike(t)):0, kick=a&&attack?kickOf(a):hit**5;
       r.body.position.set(0,78+1.35*breath-3*walk*walk,spear?12*hit:0);
       r.body.rotation.set(.028*breath+(melee ? .16*hit:-.09*kick),-.12*walk-(blade ? .31*hit:0),.025*walk);
       r.head.rotation.set(-.018*breath,.1*walk+.08*sin(2*t),0);
@@ -569,20 +590,31 @@ function infantry(part,id) {
         hand.position.set(53,-8+41*hit,14+29*hit+17*walk);
         hand.rotation.x=.16*walk;
       } else if(bowman) {
-        const draw=hunter && attack?1-strike(t+.192):0;
+        const draw=hunter && attack?(a?load(a):1-strike(t+.192)):0;
         hand.position.set(hunter?1:7,attack?46:36,58-10*kick+4*walk);
         hand.rotation.x=attack?-.05-.08*kick:.11+.06*walk;
         r.string.scale.z=hunter ? .2+.8*draw:1-.88*kick;
         r.nock.position.z=r.string.position.z-40*r.string.scale.z;
-        r.nock.visible=hunter?(!attack||draw>.06):kick<.65;
+        r.nock.visible=hunter?(!attack||draw>.06&&!(a&&a.p>=0)):a&&attack?(a.p<0||a.p>.75):kick<.65;
         off.position.set(hunter?-5:0,hunter?1:-12,hunter?r.nock.position.z:-37)
           .applyQuaternion(hand.quaternion).add(hand.position);
         r.body.rotation.y-=.18*draw;
+        if(a&&attack) { r.body.rotation.x-=.1*draw-.06*kick; r.head.rotation.x+=.05*draw; }
       } else {
         hand.position.set(id==='rebel'?30:18,attack?38:29,21-9*kick+4*walk);
         hand.rotation.x=(attack?-.04-.22*kick:.4+.07*walk)+.025*breath;
         off.position.set(-6,0,id==='rebel'?36:39).applyQuaternion(hand.quaternion).add(hand.position);
-        r.flash.visible=kick>.5;
+          if(a&&attack) {
+          // Every third soldier drops to one knee; the shoulder takes the recoil.
+          const kneel=a.kneel?1:0, rock=kick*.16;
+          r.body.rotation.x+=.1-rock; r.body.position.z-=9*kick; r.body.position.y-=30*kneel;
+          r.head.rotation.z=-.1; r.head.rotation.x=.04;
+          r.left.position.y=r.right.position.y=78-30*kneel;
+          r.left.rotation.x=kneel?-1.25:-.24; r.leftKnee.rotation.x=kneel?1.3:.1;
+          r.right.rotation.x=kneel?.28:.26; r.rightKnee.rotation.x=kneel?1.2:.12;
+        } else r.left.position.y=r.right.position.y=78;
+        r.flash.visible=a?attack&&a.p>=0&&a.p<.14:kick>.5;
+        r.flash.scale.setScalar(a?.7:1);
       }
       left();
       right();
@@ -759,8 +791,9 @@ function beast(part,id) {
   }
   return (r,data)=>{
     const legs=[r.leg0,r.leg1,r.leg2,r.leg3], feet=[r.foot0,r.foot1,r.foot2,r.foot3];
-    data.animate=(t,state)=>{
-      const moving=state==='walk', attack=state==='attack', hit=attack?strike(t):0;
+    data.animate=(t,state,a)=>{
+      const moving=state==='walk', attack=state==='attack', hit=attack?(a?pulse(a):strike(t)):0;
+      const wind=attack&&a?load(a):0, style=a?(a.v%3+3)%3:0;
       const phase=t*(horse?12:15), step=moving?sin(phase):0, breath=sin(4*t);
       r.back.position.set(0,h+1.1*breath-5*step*step,horse?0:hit*16);
       r.back.rotation.x=.026*step+.05*hit;
@@ -772,11 +805,28 @@ function beast(part,id) {
         feet[i].rotation.x=.84*lift;
       }
       r.head.rotation.set(.05*breath+.08*step+(attack?(horse ? .17*hit:.83*hit-.42):0),.055*sin(3*t),0);
+      if(attack&&a) {
+        if(horse) {
+          // Rear up, then drop with the blow; other passes shoulder through.
+          const rear=style===0?wind*.42:wind*.1;
+          r.back.rotation.x+=-rear+.1*hit; r.back.position.y+=rear*62; r.back.position.z+=26*hit-10*wind;
+          for(const i of [0,1]) { legs[i].rotation.x=-rear*(1.6+i*.5); feet[i].rotation.x=rear*2.6; }
+          for(const i of [2,3]) legs[i].rotation.x=rear*.9;
+        } else {
+          // Crouch on the haunches, spring, and shut the jaws on contact.
+          const fly=style===2?.35:1, spring=a.p>-.3&&a.p<.25?sin((a.p+.3)/.55*PI):0;
+          r.back.position.y+=-13*wind+30*spring*fly; r.back.position.z+=-16*wind+52*hit*fly;
+          r.back.rotation.x+=.16*wind-.42*spring*fly+.12*hit;
+          for(const i of [0,1]) { legs[i].rotation.x=-.9*spring*fly+.35*wind; feet[i].rotation.x=.5*spring; }
+          for(const i of [2,3]) { legs[i].rotation.x=.75*spring*fly-.4*wind; feet[i].rotation.x=.55*wind; }
+          r.head.rotation.set(-.35*wind+.35*hit,style===2&&a.p>0?.6*sin(a.p*26)*(1-a.p):0,style===1?.35*hit:0);
+        }
+      }
       if(horse) {
         r.rider.rotation.set(.065*step+.17*hit,-.25*hit,0);
-        r.swordArm.rotation.x=-.21+.95*hit;
+        if(a&&attack) { r.rider.rotation.y=(style===1?-1:1)*(.4*wind-.45*hit); r.swordArm.rotation.x=-.21-1.5*wind+1.25*hit; } else r.swordArm.rotation.x=-.21+.95*hit;
         r.sabre.rotation.x=-.14+.87*hit+.09*step;
-      } else r.jaw.rotation.x=attack ? .72*(1-hit):.12+.07*breath;
+      } else r.jaw.rotation.x=attack&&a ? .12+.8*wind*(a.p<-.04?1:0):attack ? .72*(1-hit):.12+.07*breath;
     };
     data.animate(0,'idle');
   };
@@ -861,9 +911,9 @@ function ram(part) {
     [[-193,41],[-146,44],[-120,44],[133,41],[161,44],[190,42],[215,46],[239,33],[247,21]]);
   log.diamond(red,0,0,248,29,32);
   return (r,data)=>{
-    data.animate=(t,state)=>{
+    data.animate=(t,state,a)=>{
       const move=gait(r,t,state==='walk',10);
-      r.log.position.z=state==='attack'?121*strike(t)-36:move*6+4*sin(3*t);
+      r.log.position.z=state==='attack'?(a?132*pulse(a)-104*load(a)-10:121*strike(t)-36):move*6+4*sin(3*t);
       r.cart.rotation.x=move*.018;
       r.front.rotation.x=r.rear.rotation.x=state==='walk'?t*6:0;
       r.crew.rotation.x=.29+.04*move;
@@ -933,9 +983,9 @@ function fieldGun(part,id) {
   }
   return (r,data)=>{
     r.gun.rotation.x=-pitch;
-    data.animate=(t,state)=>{
+    data.animate=(t,state,a)=>{
       const move=gait(r,t,state==='walk',10);
-      const kick=state==='attack'?strike(t)**(heavy?3:6):0;
+      const kick=state==='attack'?(a?kickOf(a):strike(t)**(heavy?3:6)):0;
       const slide=(heavy?73:37)*kick;
       r.wheels.rotation.x=state==='walk'?8*t:0;
       r.crew.position.y=74+sin(t*4)-3*move*move;
@@ -946,7 +996,7 @@ function fieldGun(part,id) {
       r.starboardHand.rotation.x=.13*move-.25*kick;
       r.gun.position.set(0,y-slide*sin(pitch),-slide*cos(pitch));
       r.flash.visible=kick>.53;
-      r.flash.scale.setScalar(kick);
+      r.flash.scale.setScalar(kick*(a?1.7:1));
     };
     data.animate(0,'idle');
   };
@@ -1031,14 +1081,15 @@ function vehicle(part,id) {
     flash.barrel([white,gold],0,0,6,[[0,8],[15,33],[70,0]]);
   }
   return (r,data)=>{
-    data.animate=(t,state)=>{
-      const hit=state==='attack'?strike(t):0, kick=hit**6, moving=state==='walk';
+    data.animate=(t,state,a)=>{
+      const hit=state==='attack'?(a?Math.max(load(a),pulse(a)):strike(t)):0, kick=state==='attack'&&a?kickOf(a):hit**6, moving=state==='walk';
       if(tracked) r.tread.position.z=moving?29*((t*9)%1-.5):0;
       else r.pair0.rotation.x=r.pair1.rotation.x=r.pair2.rotation.x=moving?6*t:0;
-      r.hull.rotation.x=moving ? .015*sin(16*t):-.016*kick;
+      r.hull.rotation.x=moving ? .015*sin(16*t):-(a?.05:.016)*kick;
       if(missile) {
-        r.pivot.rotation.x=-.24-.58*hit+.08*hit**8;
-        r.rack.position.z=-24*hit**8;
+        const back=a?kick:hit**8;
+        r.pivot.rotation.x=-.24-.58*hit+.08*back;
+        r.rack.position.z=-24*back;
       } else {
         r.top.rotation.y=state==='idle' ? .19*sin(2*t):0;
         r.top.rotation.x=moving ? .025*sin(17*t):-.09*kick;
@@ -1080,8 +1131,8 @@ function drone(part,id) {
     rotor.profile(paint,0,0,6,[[-6,9],[5,9],[10,4]]);
   }
   return (r,data)=>{
-    data.animate=(t,state)=>{
-      const kick=state==='attack'?strike(t)**4:0;
+    data.animate=(t,state,a)=>{
+      const kick=state==='attack'?(a?kickOf(a):strike(t)**4):0;
       r.body.position.set(0,h+11*sin(5*t)+(ally?0:15*kick),-(ally?9:28)*kick);
       r.body.rotation.set(state==='walk' ? .23:.04+.36*kick,0,.06*sin(t*4));
       r.lights.scale.x=1+kick*.7;
@@ -1121,9 +1172,9 @@ function walker(part,id) {
   }
   return (r,data)=>{
     if(enemy) r.root.scale.setScalar(.00125);
-    data.animate=(t,state)=>{
-      const move=gait(r,t,state==='walk',9), attack=state==='attack';
-      const a=attack?strike(t)**5:0, b=attack?strike(t+.3)**5:0;
+    data.animate=(t,state,w)=>{
+      const move=gait(r,t,state==='walk',9), attack=state==='attack', arm=w?w.v%2:0;
+      const a=attack?(w?(arm?0:kickOf(w)):strike(t)**5):0, b=attack?(w?(arm?kickOf(w):0):strike(t+.3)**5):0;
       r.chest.position.y=177+4*sin(t*4)-7*move*move;
       r.chest.rotation.y=.15*move+.09*(a-b);
       r.port.rotation.x=.23*move+.31*a;

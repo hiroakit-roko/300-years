@@ -65,7 +65,7 @@ export class Ambient {
       person: blds.length > 1 ? Math.round(Math.min(64, Math.max(3, s.pop / 4)) * k * dayP) : 0,
       land: era >= 1 && blds.length >= 8 ? Math.round(Math.min(18, blds.length / 10 + roads.length / 8) * k * dayL) : 0,
       farm: Math.round(Math.min(14, farms.length * 1.5) * k * dayF),
-      animal: wild.length > 20 ? Math.round(Math.max(4, 11 - era) * k) : 0,
+      animal: wild.length > 20 && blds.length > 3 ? Math.round(2 * k) : 0,   /* 犬だけ。鹿や猪・マンモスは、狩れる動物として battle.js が持つ */
       water: water.length > 6 ? Math.round(Math.min(8, 1 + era / 2 + (s.st.counts.port || 0) + (s.st.counts.fisher || 0) / 2) * k) : 0,
       air: Math.round((5 + Math.min(4, Math.max(0, era - 2))) * k),
     };
@@ -180,7 +180,7 @@ export class Ambient {
       const i = pick(c.farms);
       a.home = i; a.x = (i % s.w) + 0.5; a.z = ((i / s.w) | 0) + 0.5;
     } else if (slot === 'animal') {
-      id = pick(this.#pool('animal', era, (q) => !DOMESTIC.includes(q)));
+      id = pick(this.#pool('animal', era, (q) => q === 'dog'));
       const i = pick(c.wild);
       a.x = (i % s.w) + rnd(); a.z = ((i / s.w) | 0) + rnd();
     } else if (slot === 'water') {
