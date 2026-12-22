@@ -1,4 +1,5 @@
 // Street side +Z, dimensions in thousandths of a tile.
+import { curve } from './curve.js';
 import * as THREE from 'three';
 import { fineLoft, kindAttr } from './refine.js';
 import { crateTrim } from './relics.js';
@@ -79,7 +80,7 @@ class Part {
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
     kindAttr(this,g);
-    return g;
+    return HI ? curve(g,38) : g;
   }
 }
 

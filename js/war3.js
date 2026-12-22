@@ -1,4 +1,5 @@
 // 300 years • defence miniatures. +Z faces the target. One tile = 1000 model units.
+import { curve } from './curve.js';
 import * as Arms from './arms.js';
 import { dart, missile, tracer } from './relics.js';
 import * as THREE from 'three';
@@ -165,7 +166,7 @@ class Part {
       for(const [a,b,t] of this.bare) for(let i=a;i<b;i++) k[4*i+3]=t;
       g.setAttribute('dl',new THREE.BufferAttribute(k,4));
     }
-    return g;
+    return HI ? curve(g,50) : g;
   }
 }
 

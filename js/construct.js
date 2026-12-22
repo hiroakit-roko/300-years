@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { crafted, crease, HI, flameify } from './detail.js';
 import { fineLoft, kindAttr, dress, tint } from './refine.js';
+import { curve } from './curve.js';
 import { shade as tone } from './fine.js';
 import { crewBody, crewLeg, crewArm, boulder, thatch } from './relics.js';
 
@@ -113,9 +114,10 @@ class Part {
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
     if (this.gray) dress(this,this.gray);
     kindAttr(this,g);
-    crease(g,44);
+    crease(g,44,false);
+    if (HI && !this.poses && !this.posed) curve(g,36);
     if (this.poses) {
-      const targets = this.poses.map(p => p.geometry());
+      const targets = this.poses.map(p => { p.posed = true; return p.geometry(); });
       g.morphAttributes.position = targets.map(t => t.attributes.position);
       g.morphAttributes.normal = targets.map(t => t.attributes.normal);
     }

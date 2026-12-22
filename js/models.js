@@ -2550,13 +2550,13 @@ const BUILDERS = {
     b.cyl(C.offwhite, 0.4, 0.42, 0.02, 0, 0.03, 0, 24, { k: 'smooth' });
     const y = 0.05;
     // tokamak torus housing
-    b.torus(C.white, 0.27, 0.095, 0, y + 0.085, 0, { rx: HP, ts: 10, rs: 28, k: 'smooth', s: [1, 1, 0.92] });
+    b.torus(C.white, 0.27, 0.095, 0, y + 0.085, 0, { rx: HP, ts: HI ? 26 : 10, rs: HI ? 88 : 28, k: 'smooth', s: [1, 1, 0.92] });
     for (let i = 0; i < 10; i++) {
       const an = (i / 10) * TAU;
       b.torus(C.steelDark, 0.1, 0.016, Math.cos(an) * 0.27, y + 0.085, Math.sin(an) * 0.27, { ry: -an, ts: HI ? 10 : 5, rs: HI ? 40 : 14, k: 'metal', s: [1, 0.95, 1] });
     }
-    b.torus(0, 0.27, 0.012, 0, y + 0.176, 0, { rx: HP, ts: 4, rs: 28, k: 'cyan' });
-    b.torus(0, 0.368, 0.008, 0, y + 0.085, 0, { rx: HP, ts: 4, rs: 32, k: 'cyan' });
+    b.torus(0, 0.27, 0.012, 0, y + 0.176, 0, { rx: HP, ts: HI ? 8 : 4, rs: HI ? 88 : 28, k: 'cyan' });
+    b.torus(0, 0.368, 0.008, 0, y + 0.085, 0, { rx: HP, ts: HI ? 8 : 4, rs: HI ? 88 : 32, k: 'cyan' });
     // central dome + core
     b.cyl(C.offwhite, 0.15, 0.16, 0.12, 0, y, 0, 20, { k: 'smooth' });
     b.cyl(C.steelDark, 0.155, 0.155, 0.014, 0, y + 0.12, 0, 20, { k: 'metal' });

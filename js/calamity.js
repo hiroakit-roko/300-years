@@ -104,13 +104,13 @@ class Part {
     this.join(c,mid.reverse(),[[x,y-h,z]],alpha,alpha*.25);
   }
 
-  finish() {
+  finish(round = true) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,4));
     // crease は 0.1 単位で頂点をまとめるので、1マス=1 のままでは粗すぎる
     g.scale(1000,1000,1000);
-    crease(g,48);
+    crease(g,48,round && !this.target.length);   // 煙や雲は輪郭がぼけるので割らない
     g.scale(.001,.001,.001);
     if (this.target.length) g.morphAttributes.position = [new THREE.Float32BufferAttribute(this.target,3)];
     g.computeBoundingBox();
@@ -149,7 +149,7 @@ export function createCalamity(id) {
       for (const p of parts) p.material = fineMaterial(id,p.name,p.material);
     }
     for (const {name,material,shape} of parts) {
-      const mesh = new THREE.Mesh(shape.finish(),material);
+      const mesh = new THREE.Mesh(shape.finish(!/coil|dust|tail|smoke|fog|vapour|cloud|drift|snow|water/.test(name)),material);
       mesh.name = name;
       model.add(mesh);
     }

@@ -1,5 +1,6 @@
 // 質感：木目・石積み・煉瓦・茅・瓦・土壁・毛皮・樹皮・布・肌などの細かな凹凸と色むらを、面の上に描き足す。
 // 画像は使わず、形の座標から計算する。遠くて潰れる細かさは自動で消えるので、盤面でもちらつかない。
+import { curve } from './curve.js';
 import * as THREE from 'three';
 
 /** 細かく作るか（スマホでは元の軽い形のまま、質感だけ足す） */
@@ -135,9 +136,9 @@ export function roundRings(rings, m = 4) {
 }
 const TAU_ = Math.PI * 2;
 /** なだらかな角だけ陰影をつなげる（index なしの面） */
-export function crease(g, deg = 38) {
+export function crease(g, deg = 38, round = true) {
   g.computeVertexNormals(); const P = g.attributes.position, N = g.attributes.normal, M = new Map(), lim = Math.cos(deg * Math.PI / 180), src = N.array.slice(); for (let i = 0; i < P.count; i++) { const k = ((Math.round(P.getX(i) * 10) + 65536) * 131072 + Math.round(P.getY(i) * 10) + 65536) * 131072 + Math.round(P.getZ(i) * 10) + 65536, l = M.get(k); if (l) l.push(i); else M.set(k, [i]); }
-  for (const l of M.values()) for (const i of l) { let x = 0, y = 0, z = 0; const a = src[i * 3], b = src[i * 3 + 1], c = src[i * 3 + 2]; for (const j of l) { const u = src[j * 3], v = src[j * 3 + 1], w = src[j * 3 + 2]; if (a * u + b * v + c * w > lim) { x += u; y += v; z += w; } } let L = Math.hypot(x, y, z); if (L < 1e-6) { /* つぶれた三角形：隣の面の向きを借りる。長さ0のままだと、描画の計算が壊れて画面が白く飛ぶ */ x = y = z = 0; for (const j of l) { x += src[j * 3]; y += src[j * 3 + 1]; z += src[j * 3 + 2]; } L = Math.hypot(x, y, z); if (L < 1e-6) { x = z = 0; y = L = 1; } } N.setXYZ(i, x / L, y / L, z / L); } return g;
+  for (const l of M.values()) for (const i of l) { let x = 0, y = 0, z = 0; const a = src[i * 3], b = src[i * 3 + 1], c = src[i * 3 + 2]; for (const j of l) { const u = src[j * 3], v = src[j * 3 + 1], w = src[j * 3 + 2]; if (a * u + b * v + c * w > lim) { x += u; y += v; z += w; } } let L = Math.hypot(x, y, z); if (L < 1e-6) { /* つぶれた三角形：隣の面の向きを借りる。長さ0のままだと、描画の計算が壊れて画面が白く飛ぶ */ x = y = z = 0; for (const j of l) { x += src[j * 3]; y += src[j * 3 + 1]; z += src[j * 3 + 2]; } L = Math.hypot(x, y, z); if (L < 1e-6) { x = z = 0; y = L = 1; } } N.setXYZ(i, x / L, y / L, z / L); } return HI && round && g.attributes.color ? curve(g, deg) : g;
 }
 
 /** 角ばった輪の列を、なめらかな曲面に割り直す。c は輪ごとの色（値・配列・関数）。戻り値 [色, 輪] */
