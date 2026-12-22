@@ -10,6 +10,7 @@ import { skirt, swayHem, capeMorph, swayCape, digits, flex } from './soft.js';
 import { shieldBack, pelt } from './garb.js';
 import { orb } from './season.js';
 import { brimmed, steelHat, pack, endGrain, powerCell } from './kit.js';
+import { direWolf, skin as surface } from './fauna.js';
 import { cavalry } from './cavalry.js';
 import { sheet, hem, closed } from './flag.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figLimb, figShoe } from './figure.js';
@@ -40,6 +41,7 @@ const metal = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.48,me
 const light = new THREE.MeshBasicMaterial({vertexColors:true});
 const rough = crafted(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86}),.001,14);
 const hide = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),{scale:.001,type:7,bump:.4});
+const wild = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92}),{scale:.001,type:25});
 const ROUGH = new Set(['watchtower','stonetower','cannontower','palisade','stonewall','rubble','camp']);
 const cache = new Map();
 
@@ -58,6 +60,8 @@ class Part {
       this.positions.push(...a,...d,...e);
       this.colors.push(...rgb,...rgb,...rgb);
     }
+    // Eyes, teeth and claws sit inside the pelt material but carry no fur.
+    if (this.kind) (this.bare||=[]).push([this.positions.length/3-(e?6:3),this.positions.length/3,this.kind]);
   }
 
   loft(c,rings,caps=true) {
@@ -147,6 +151,11 @@ class Part {
       for(let j=0;j<3;j++) this.colors[3*i+j]*=shade;
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    if(this.bare) {
+      const k=new Float32Array(p.count*4);
+      for(const [a,b,t] of this.bare) for(let i=a;i<b;i++) k[4*i+3]=t;
+      g.setAttribute('dl',new THREE.BufferAttribute(k,4));
+    }
     return g;
   }
 }
@@ -183,9 +192,10 @@ function build(id) {
   }
   const make=builders[id] || infantry;
   const bind=make(part,id);
-  if(HI) Fine.refine(id,name=>joints.find(j=>j.name===name)?.shape);
+  const get=name=>joints.find(j=>j.name===name)?.shape;
+  if(HI && id==='wolf') direWolf(get); else if(HI) Fine.refine(id,get);
   if(ROUGH.has(id)) for(const j of joints) if(j.material===cloth && !j.name.startsWith('cloth') && j.name!=='tail') j.material=rough;
-  if(make===beast) for(const j of joints) if(j.material===cloth && !['rider','swordArm','sabre','rhead'].includes(j.name)) j.material=hide;
+  if(make===beast) for(const j of joints) if(j.material===cloth && !['rider','swordArm','sabre','rhead'].includes(j.name)) j.material=HI&&id==='wolf'?wild:hide;
   return {bind,shadow:make!==shot,joints:joints.map(({shape,...joint})=>{
     const geo=shape.finish();
     if(geo && HI) digits(geo,shape);
@@ -270,7 +280,16 @@ function cape(p,c,length,depth) {
   p.diamond(gold,-16,45,11,9,12);
 }
 
+const unitv=a=>{ const l=Math.hypot(...a); return a.map(v=>v/l); };
 function strap(p,c,s=1) {
+  if(HI) {   // 肩から腰へ、体の表面をなぞって一周する革ひも
+    const S=surface(p), k=s, N=44, C=[0,28,0], h0=p.hard, L=[], n0=unitv([k*.72,.69,0]), u=unitv([-n0[1]*k*k,n0[0],0]);
+    for(let i=0;i<=N;i++) { const a=i/N*tau, d=[u[0]*cos(a),u[1]*cos(a),sin(a)], o=C.map((v,j)=>v+300*d[j]), e=S.cast(o,d.map(v=>-v)); if(e) L.push([e.p,d]); }
+    p.hard=true;
+    const W=3, at=([q,d],e,r)=>q.map((v,j)=>v+n0[j]*e*W+d[j]*r);
+    for(let i=0;i<L.length-1;i++) { const a=L[i], b=L[i+1]; for(const [e0,r0,e1,r1,t] of [[-1,1.5,1,1.5,1],[1,1.5,1.05,-1,.7],[-1.05,-1,-1,1.5,.7],[-1,1.7,-.8,1.7,.75],[.8,1.7,1,1.7,.75]]) { const q=[at(a,e0,r0),at(a,e1,r1),at(b,e1,r1),at(b,e0,r0)]; p.face(Fine.shade(c,t),...q); p.face(Fine.shade(c,t),...q.reverse()); } }
+    p.hard=h0; return;
+  }
   const path=[[-17,51,10],[-9,41,16],[10,19,14],[15,11,10]];
   for(let i=0;i<3;i++) {
     const [a,b,d]=path[i], [e,f,g]=path[i+1];
@@ -327,8 +346,16 @@ function headwear(p,id,face,mark) {
   } else if(knight) {
     p.profile([iron,steel,ink,steel,silver],0,1,8,
       [[-2,14],[4,17,18],[11,17,20],[14,17,19],[23,16],[29,9]],true);
+    if(HI) {   // 面の中央の補強と、のぞき穴のふち、息の穴
+      const h0=p.hard; p.hard=true;
+      Fine.rope(p,gold,[[0,-1,16],[0,4,19.6],[0,8,20.8],[0,11,21.4],[0,14,20.6],[0,19,19],[0,24,16.6],[0,28,11.6]],t=>1.5-.5*t,10);
+      for(const [y,w,d] of [[10.8,17.3,20.4],[14.4,17.2,19.6]]) Fine.rope(p,gold,Array.from({length:21},(_,i)=>{ const a=(i/20-.5)*2.5; return [w*sin(a),y,1+(d-1)*cos(a)+.6]; }),.75,7);
+      for(const s of sides) for(let j=0;j<3;j++) for(let i=0;i<3;i++) { const a=s*(.24+i*.15), y=2.6+j*2.6, k=.94+.022*j; orb(p,0x12151c,17.6*k*sin(a),y,1+19*k*cos(a),.75,.75,.6,8,5); }
+      p.hard=h0;
+    } else {
     p.diamond(gold,0,10,20,5,24);
     for(const s of sides) for(let i=0;i<3;i++) p.patch(iron,s*(4+i*2),6,18-i,1,5);
+    }
   } else {
     const ancient=id==='spearman', modern=id==='rebel'||id==='rifleman';
     const c=foe||id==='rebel'?coal:ancient?bronze:modern?khaki:steel;
@@ -338,7 +365,10 @@ function headwear(p,id,face,mark) {
     for(const s of sides) p.beam(modern?mark:c,[s*13,17,0],[s*12,modern?9:1,4],6,4);
     if(foe) {
       for(const s of sides) HI ? Arms.horn(p,s) : p.beam(bone,[s*12,21,-3],[s*26,37,-9],7,0);
-    } else if(!modern && id!=='crossbow') p.diamond(gold,0,12,16,5,19);
+    } else if(!modern && id!=='crossbow') {
+      if(HI) { const h0=p.hard; p.hard=true; Fine.rope(p,gold,[[0,22,16.4],[0,18,18.8],[0,14,19],[0,9,18.6],[0,5.5,18.2]],t=>1.15+.55*t,10); p.hard=h0; }   // 鼻を守る細い板
+      else p.diamond(gold,0,12,16,5,19);
+    }
   }
   if(knight||id==='spearman'||id==='swordsman') {
     if(HI) Arms.crest(p,blue);
@@ -364,8 +394,16 @@ function shield(p,wild,foe,kite) {
     shieldBack(p,(kite?points:Array.from({length:44},(_,i)=>[39*cos(i/44*tau),39*sin(i/44*tau)])).map(([x,y])=>[x*.92,y*.92]),3.8);
     // 紋章は盾の面の丸みに沿わせる
     const edge=(x,y)=>{ if(!kite) return Math.hypot(x,y)/39; let m=0; const l=Math.hypot(x,y)||1; for(const [a,b] of points) if((a*x+b*y)/l/Math.hypot(a,b)>.985) m=Math.max(m,Math.hypot(a,b)); return l/(m||45); };
-    const Z=(x,y)=>14+4*Math.min(1,Math.max(0,(.89-edge(x,y))/.51)), f=(k,q)=>p.face(k,...q), c=foe?red:wild?blue:white;
-    for(const s of sides) { const t=kite?(s>0?30:-42):s*33; sheet(f,c,[[-8,s*12],[8,s*12],[.4,t],[-.4,t]],4,12,Z,.8); if(kite) sheet(f,c,[[s*12,-6],[s*12,8],[s*28,1.4],[s*28,.6]],4,10,Z,.8); }
+    const Z=(x,y)=>14+4*Math.min(1,Math.max(0,(.89-edge(x,y))/.51)), f=(k,q)=>p.face(k,...q);
+    {   // 稜線の立った四つ星。左右の面で明るさが変わる
+      const h0=p.hard, L=Fine.shade; p.hard=true;
+      for(const [dx,dy,r0,r1] of kite?[[0,1,10,31],[0,-1,10,43],[1,0,10,28],[-1,0,10,28]]:[[0,1,12,33],[0,-1,12,33],...(wild?[]:[[1,0,12,33],[-1,0,12,33]])]) for(const s of sides) for(let j=0;j<8;j++) {
+        const at=(t,e)=>{ const r=r0+(r1-r0)*t, w=e*8.6*(1-t)**1.15*s, x=dx*r-dy*w, y=dy*r+dx*w; return [x,y,Z(x,y)+(e?1.3:1.3+2.4*(1-t))]; };
+        const a=j/8, b=(j+1)/8, q=[at(a,0),at(b,0),at(b,1),at(a,1)], side=(dx-dy)*s;
+        if(s<0) q.reverse(); f(L(foe&&!wild?0xb8302c:foe?0xb03028:wild?0x2a58b4:0xf1ead8,side>0?1.05:.8),q);
+      }
+      p.hard=h0;
+    }
     if(kite) hem(f,gold,[...points,points[0]].map(([x,y])=>[x*.76,y*.76]),(x,y)=>Z(x,y)+.5,.8);
     return;
   }
@@ -378,7 +416,8 @@ function shield(p,wild,foe,kite) {
 
 function sword(p,length) {
   p.profile([gold,leather],0,0,5,[[-19,6],[-13,5],[13,4]]);
-  p.beam(gold,[-20,10,0],[20,10,0],5,5);
+  if(HI) { const h0=p.hard; p.hard=true; Fine.rope(p,gold,[-20,-14,-7,0,7,14,20].map(x=>[x,10+x*x*.006,0]),t=>2.5+1.5*Math.abs(2*t-1)**2,14); p.hard=h0; }
+  else p.beam(gold,[-20,10,0],[20,10,0],5,5);
   const edge=(y,w)=>[[w,y,0],[0,y,-4],[-w,y,0],[0,y,4]];
   p.loft((k,i)=>i%2?white:steel,[edge(12,9),edge(length-21,6),[[0,length,0]]],false);
   if(HI) Arms.hilt(p,length,blue);
@@ -421,10 +460,10 @@ function bows(part,p,hunter) {
 }
 
 function firearm(part,p,id) {
-  const rocket=id==='rebel', long=id==='musketeer', length=rocket?98:long?135:97;
+  const rocket=id==='rebel', long=id==='musketeer'||id==='brigand', length=rocket?98:long?135:97;
   if(HI) {
     const gun=part('gun',0,0,0,'grip',metal);
-    if(rocket) Arms.launcher(gun,red); else if(long) Arms.musket(gun,length); else Arms.rifle(gun,length,id==='brigand'?red:blue);
+    if(rocket) Arms.launcher(gun,red); else if(long) Arms.musket(gun,length); else Arms.rifle(gun,length,blue);
   } else if(rocket) {
     p.beam(oak,[0,-10,1],[0,10,4],5);
     p.barrel([red,iron,khaki,ink,red,wine,red],0,17,7,
@@ -530,8 +569,22 @@ function infantry(part,id) {
   } else if(blade||spear) {
     const armor=knight?steel:foe?iron:spear?bronze:iron;
     p.profile([armor,trim,armor],0,0,7,[[19,19,16],[25,21,17],[28,21,17],[46,25,18]],false);
-    p.diamond(white,0,36,17,13,18);
-    if(blade) {
+    if(HI) {   // 胸の丸みに沿った、浮き彫りのひし形
+      const h0=p.hard; p.hard=true;
+      const at=(u,v)=>{ const x=7*u, y=36.5+10.5*v, t=Math.min(1,Math.max(0,(y-28)/18)), w=21+4*t, d=17+t; return [x,y,d*Math.sqrt(1-(x/w)**2)+1.1+1.9*(1-Math.abs(u)-Math.abs(v))]; };
+      for(const i of sides) for(const j of sides) for(let k=0;k<6;k++) { const a=k/6, b=(k+1)/6, q=[at(0,0),at(i*(1-a),j*a),at(i*(1-b),j*b)]; if(i*j<0) q.reverse(); p.face(Fine.shade(foe?0xb03028:0xf1ead8,(i>0?1:.86)*(j>0?1.05:.88)),...q); }
+      Fine.rope(p,trim,[[0,1.12],[1.12,0],[0,-1.12],[-1.12,0],[0,1.12]].flatMap(([u,v],n,A)=>n<4?[0,.25,.5,.75].map(e=>[u+(A[n+1][0]-u)*e,v+(A[n+1][1]-v)*e]):[[u,v]]).map(([u,v])=>at(u,v)),.75,6);
+      p.hard=h0;
+    } else p.diamond(white,0,36,17,13,18);
+    if(blade && HI) {
+      if(!knight) for(const s of sides) for(let j=2;j>=0;j--) {   // 腰に沿って重なる草摺
+        const h0=p.hard, N=10, y=5-j*5.4, g=1+j*.055; p.hard=true;
+        const arc=(yy,k)=>[...Array.from({length:N+1},(_,i)=>[i,1]),...Array.from({length:N+1},(_,i)=>[N-i,0])].map(([i,o])=>{ const a=s*.62+(i/N-.5)*.86, r=k+o*.075; return [25.5*r*sin(a),yy-1.6*(1-(2*i/N-1)**2)*(yy<y?1:0),20.5*r*cos(a)]; });
+        p.loft(j%2?steel:0x7d909e,[arc(y-7,g+.05),arc(y,g)]);
+        for(const e of sides) { const a=s*.62+e*.34, r=g+.1; orb(p,gold,25.5*r*sin(a),y-2.6,20.5*r*cos(a),1.1,1.1,1.1,8,5); }
+        p.hard=h0;
+      }
+    } else if(blade) {
       for(const s of sides) p.beam(armor,[s*10,19,11],[s*19,0,14],8,11,4,'end');
     }
     if(knight) cape(p,blue,80,40);
@@ -568,8 +621,7 @@ function infantry(part,id) {
         for(const s of sides) { box(leather,s*14,16,-38,3,20,1.6); box(gold,s*14,14,-39,4.6,4,1.4); }
         p.hard=h0;
       }
-      p.patch(white,11,34,16,14,13);
-      cross(p,11,34,16.4,10);
+      if(!HI) { p.patch(white,11,34,16,14,13); cross(p,11,34,16.4,10); }
     }
     if(modern) {
       if(HI) {   // 背のうの上に、巻いた寝袋
@@ -861,7 +913,7 @@ function beast(part,id) {
     back.barrel([soot,coat,coat,coat,coal,coal],0,13,8,[[-60,11,14,2],
       [-42,25,24,3],[-15,22,17,5],[6,26,23],[29,33,32],[47,27,27,4],[55,13,17,7]]);
     back.profile([0xaca89f,coat,coal],0,30,7,[[-8,22,24],[16,37,34],[41,29,29,5],[54,18,18,7]]);
-    for(const s of sides) {
+    if(!HI) for(const s of sides) {
       for(let i=0;i<3;i++) back.beam(coal,[s*(22+i*3),36-i*7,27],[s*(36+i*3),24-i*8,4],11,0,5);
       head.beam(ink,[14*s,21,5],[20*s,50,0],12,0,5);
       head.face(0xb97868,[s*14-7,24,12],[s*14+7,24,12],[s*19,42,6]);
@@ -870,12 +922,12 @@ function beast(part,id) {
       head.beam(ink,[s*7,16,31],[s*22,22,21],4,3);
     }
     tail.profile([coal,coat,0xc7c1ad],0,0,7,[[-6,9],[12,15,15,-21],[22,13,16,-37],[26,0,0,-57]]);
-    head.barrel([coat,coat,coat,0xbdb5aa,0xbdb5aa,ink],0,9,8,
+    head.barrel([coat,coat,coat,0xbdb5aa,0xbdb5aa,HI?0xbdb5aa:ink],0,9,8,
       [[-13,16,14], [7,28,24],[22,25,20],[32,16,14,-2],[42,13,10,-4],[52,11,8,-4],[61,8,5,-2]]);
     const jaw=part('jaw',0,-5,19,'head');
     jaw.barrel([coal,0xbdb5aa],0,0,6,[[0,16,10],[15,13,6,-4],[36,9,4,-3]]);
     jaw.beam(wine,[0,2,5],[0,1,33],7,5);
-    back.profile(wine,0,31,7,[[28,35,33],[34,34,33]],false);
+    if(!HI) back.profile(wine,0,31,7,[[28,35,33],[34,34,33]],false);
   }
   // A stifle ahead of the hind hock, and a straighter front cannon bone.
   const knee=horse?47:25, spread=horse?26:17, length=horse?55:37;
@@ -884,7 +936,7 @@ function beast(part,id) {
     const upper=part('leg'+i,s*spread,0,z,'back'), lower=part('foot'+i,0,knee-h,0,'leg'+i);
     const r=horse?10:7;
     upper.profile(coat,0,0,5,[[knee-h-4,r,r+1],[horse?-18:-9,1.44*r,2*r,front?1:1.23*r],[17,r*1.6,r*1.8]]);
-    lower.profile([ink,leather,coat,coat],0,0,5,[[-knee,r*1.25,r*1.7,6],[-knee+9,r,r*1.23,4],
+    lower.profile(HI&&!horse?[coat,coat,coat,coat]:[ink,leather,coat,coat],0,0,5,[[-knee,r*1.25,r*1.7,6],[-knee+9,r,r*1.23,4],
       [-knee+13,.75*r,r],[-7,r*.73,r,front?0:-5],[4,r,r]],'start');
   }
   return (r,data)=>{
@@ -1289,7 +1341,13 @@ function walker(part,id) {
   chest.profile([trim,ink,paint,paint],0,0,8,
     [[134,54,44],[157,62,54],[193,66,61],[211,58,51],[223,35,39]]);
   const lights=part('lights',0,0,0,'chest',light);
-  lights.barrel(signal,0,177,8,[[47,enemy?26:54,enemy?26:12],[64,enemy?18:45,enemy?18:8]]);
+  // 目と胸の灯：暗いふちから明るい芯へ
+  const L=Fine.shade, core=enemy?0xffd9a0:0xf2ffff, glow=[L(signal,.22),L(signal,.5),L(signal,.78),signal,L(signal,1.25),core];
+  const lamp=(x,y,z,w,h,R=0)=>{ const from=lights.positions.length, drop=u=>R?61*(1-Math.sqrt(Math.max(0,1-(u/R)**2))):0; lights.hard=true; lights.barrel(glow,x,y,36,[[z-9,w,h],[z-1,w*.97,h*.97],[z+2,w*.84,h*.8],[z+3,w*.66,h*.6],[z+3.6,w*.46,h*.4],[z+4,w*.24,h*.2],[z+4.2,w*.1,h*.08]]); lights.hard=false;
+    for(let i=from;i<lights.positions.length;i+=3) lights.positions[i+2]-=drop(lights.positions[i]);
+    const h0=chest.hard; chest.hard=true; Fine.rope(chest,steel,Array.from({length:37},(_,i)=>[x+w*1.04*cos(i/36*tau),y+h*1.06*sin(i/36*tau),z-1-drop(w*1.04*cos(i/36*tau))]),Math.min(3,h*.2),8); chest.hard=h0; };
+  if(HI) lamp(0,177,enemy?60:63,enemy?25:51,enemy?25:11,enemy?0:67);
+  else lights.barrel(signal,0,177,8,[[47,enemy?26:54,enemy?26:12],[64,enemy?18:45,enemy?18:8]]);
   for(const s of sides) {
     const name=s<0?'left':'right';
     const thigh=part(name,54*s,175,0,'root',metal);
@@ -1302,7 +1360,7 @@ function walker(part,id) {
     if(HI) powerCell(chest,s,paint,signal);
     chest.profile([paint,trim,paint],s*136,0,7,[[65,41,51],[111,55,71],[134,51,69],[155,33,45]]);
     if(enemy) chest.beam(iron,[s*139,137,0],[s*183,216,-28],29,0,6);
-    lights.barrel(signal,s*43,92,5,[[72,21,9],[86,18,6]]);
+    if(HI) lamp(s*43,92,83,20,8.5); else lights.barrel(signal,s*43,92,5,[[72,21,9],[86,18,6]]);
     const arm=s<0?'port':'starboard';
     part(arm,s*141,86,0,'chest',metal).beam(iron,[0,0,0],[0,-85,-9],37,30,6);
     const gun=part(arm+'Gun',0,-85,-9,arm,metal);
@@ -1484,8 +1542,18 @@ function tower(part,id) {
   else if (watch || stone) flash.beam(gold,[0,9,-40],[0,9,53],11,0);
   else for (const s of cannon ? [0] : sides) {
     const x = 84*s;
-    flash.beam(gold,[x,0,0],[x,0,109],53,0,6);
-    flash.beam(white,[x,-64,11],[x,64,11],16);
+    if (!HI) { flash.beam(gold,[x,0,0],[x,0,109],53,0,6); flash.beam(white,[x,-64,11],[x,64,11],16); continue; }
+    // A white core inside a yellow teardrop, with uneven tongues of flame
+    // breaking outward around the muzzle.
+    const q = cannon ? 1.25 : .62;
+    flash.beam(white,[x,0,0],[x,0,205*q],30*q,0,12);
+    flash.beam(0xffe27a,[x,0,0],[x,0,48*q],20*q,45*q,12);
+    flash.beam(0xffc23c,[x,0,48*q],[x,0,170*q],45*q,0,12);
+    for (let i=0; i<9; i++) {
+      const a = i*tau/9+.2, k = i%2 ? .72 : 1, o = [.1,-.08,.05][i%3];
+      flash.beam(i%2 ? 0xffa22c : 0xff7a1a,[x+sin(a)*14*q,cos(a)*14*q,6*q],
+        [x+sin(a+o)*112*k*q,cos(a+o)*112*k*q,(74+22*(i%3))*q],19*q,0,7);
+    }
   }
   return (r,data) => {
     r.seat.position.y = deck;

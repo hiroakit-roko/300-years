@@ -434,7 +434,7 @@ class Builder {
   }
   win(w, h, x, y, z, ry = 0) {
     if (!HI) return this.box(C.glassDark, w, h, 0.012, x, y, z, { ry, k: 'window' });
-    this.push(x, y, z, ry); this.box(C.glassDark, w, h, 0.01, 0, 0, 0, { k: 'window', raw: true }); this.frame(w, h, C.timber, 0.0055, w > 0.05 ? 2 : 1, h > 0.055 ? 2 : 1); return this.pop();
+    this.push(x, y, z, ry); this.box(C.glassDark, w, h, 0.01, 0, 0, 0, { k: 'window', raw: true }); this.frame(w, h, this.sash ?? C.timber, 0.0055, w > 0.05 ? 2 : 1, h > 0.055 ? 2 : 1); return this.pop();
   }
   /** 窓枠・桟・窓台（原点は窓の下端の中央、+z が外） */
   frame(w, h, c, t = 0.005, nx = 1, ny = 1, both = true) {
@@ -607,7 +607,7 @@ function logPile(b, x, z, len, r, ry = 0) {
   b.push(x, 0, z, ry);
   const rows = [3, 2, 1];
   rows.forEach((n, j) => {
-    for (let i = 0; i < n; i++) log(b, r, len, 0, r + j * r * 1.72, (i - (n - 1) / 2) * r * 2, 0, j === 1 ? C.wood : C.log);
+    for (let i = 0; i < n; i++) log(b, r, len, 0, r + j * r * 1.72, (i - (n - 1) / 2) * r * 2, 0, j === 1 && !HI ? C.wood : C.log);
   });
   b.pop();
 }
@@ -1117,7 +1117,8 @@ const BUILDERS = {
     }
     b.gable(C.log, W, 0.16, D, 0, 0.2, 0);
     b.roof(C.woodDark, W, D, 0.16, 0, 0.2, 0, { over: 0.04, t: 0.026, ridge: HI ? C.wood : C.moss });
-    if (HI) for (let i = 0; i < 22; i++) { const q = b.rand() < 0.5 ? -1 : 1, l = b.rand() ** 2 * 0.13, e = Math.atan2(0.16, D / 2), g = Math.floor(b.rand() * 3); b.sph(i % 3 ? C.moss : C.grassDark, 0.008 + 0.009 * b.rand(), -0.15 + g * 0.13 + (b.rand() - 0.5) * 0.07, 0.36 - Math.sin(e) * l + 0.028, q * Math.cos(e) * l + q * 0.012, { s: [1.5, 0.45, 1.2] }); }
+    /* 屋根板のすき間に付いた苔：小さな粒の集まりと、のびた葉先 */
+    if (HI) for (let g = 0; g < 9; g++) { const q = g % 2 ? -1 : 1, e = Math.atan2(0.16, D / 2), X = -0.2 + b.rand() * 0.4, L0 = 0.03 + b.rand() * 0.15, at = (l, d) => [0.36 - Math.sin(e) * l + Math.cos(e) * d, q * (Math.cos(e) * l + Math.sin(e) * d)]; for (let i = 0; i < 20; i++) { const u = b.rand() * TAU, r = 0.03 * b.rand() ** 0.8, x = X + Math.sin(u) * r * 1.3, l = Math.min(0.215, Math.max(0.012, L0 + Math.cos(u) * r)), [y, z] = at(l, 0.03); b.add(new THREE.IcosahedronGeometry(0.003 + 0.0035 * b.rand(), 1), [C.moss, C.grassDark, C.moss, C.grassDry][i % 4], x, y, z, { s: [1.3, 0.7, 1.2] }); if (i % 5 === 0) { const [y1, z1] = at(l, 0.043); b.beam(C.grassDark, 0.0016, [x, y, z], [x + 0.004, y1, z1], { raw: true }); } } }
     if (!HI) b.box(C.moss, 0.2, 0.01, 0.1, -0.08, 0.292, 0.1, { c: true, rx: Math.atan2(0.16, D / 2) });
     b.box(C.timber, 0.08, 0.14, 0.014, -0.05, 0, D / 2 + 0.012);
     b.box(C.woodLight, 0.1, 0.016, 0.02, -0.05, 0.14, D / 2 + 0.012);
@@ -1821,6 +1822,7 @@ const BUILDERS = {
   },
 
   hospital(b) {
+    b.sash = C.steel;
     plot(b, C.paved);
     b.box(C.asphalt, 0.92, 0.004, 0.2, 0, 0, 0.36);
     for (let i = 0; i < 5; i++) b.box(C.white, 0.05, 0.005, 0.008, -0.38 + i * 0.1, 0, 0.36);
@@ -2541,6 +2543,7 @@ const BUILDERS = {
   },
 
   fusion(b) {
+    b.sash = C.steel;
     plot(b, C.concrete, 'smooth');
     b.cyl(C.concreteDark, 0.44, 0.45, 0.03, 0, 0, 0, 24, { k: 'smooth' });
     b.cyl(C.offwhite, 0.4, 0.42, 0.02, 0, 0.03, 0, 24, { k: 'smooth' });
@@ -2594,6 +2597,7 @@ const BUILDERS = {
   },
 
   spacecenter(b) {
+    b.sash = C.steel;
     plot(b, C.concrete);
     b.box(C.asphalt, 0.2, 0.004, 0.46, 0, 0, 0.23);
     for (let i = 0; i < 5; i++) b.box(C.yellow, 0.012, 0.005, 0.04, 0, 0, 0.14 + i * 0.07);
