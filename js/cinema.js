@@ -23,8 +23,8 @@ export class Cinema {
   }
   get active() { return !!this.shots; }
   /** film: [{ set, dur, cam, act, look, cues, sub, fade }]。quiet なら字幕と操作を出さない（タイトルや窓の背景） */
-  play(film, { done = null, onHold = null, quiet = false, bars = 0.105 } = {}) {
-    this.stop(true); this.shots = film; this.done = done; this.quiet = quiet; this.barsTo = bars; this.bars = quiet ? bars : this.bars || 0; this.i = -1; this.onHold = onHold; this.jolt = 0; this.time = 0; this.boardPR = this.view.prMax; if (this.pr) { this.view.prMax = this.pr; this.view.resize(); }
+  play(film, { done = null, onHold = null, quiet = false, bars = 0.105, firm = false } = {}) {
+    this.stop(true); this.firm = firm; this.shots = film; this.done = done; this.quiet = quiet; this.barsTo = bars; this.bars = quiet ? bars : this.bars || 0; this.i = -1; this.onHold = onHold; this.jolt = 0; this.time = 0; this.boardPR = this.view.prMax; if (this.pr) { this.view.prMax = this.pr; this.view.resize(); }
     this.ui.hidden = quiet; document.body.classList.toggle('filming', !quiet); document.body.classList.add('cin'); this.snow = this.view.snowU.value; this.view.snowU.value = 0; this.#cut(0);
   }
   #cut(i) {
@@ -33,8 +33,8 @@ export class Cinema {
     this.sub.textContent = ''; this.sub.classList.remove('on'); if (!S.holdCard) { this.card.className = 'fcard'; this.card.innerHTML = ''; } this.count.textContent = ''; S.enter?.(this.o, this);
   }
   /** 次の区切りへ（一回のクリック） */
-  next() { if (!this.shots) return; const S = this.S; if (S.hold) return; voice.hush(); let j = this.i + 1; while (this.shots[j] && !this.shots[j].ch) j++; if (!this.shots[j]) return this.skip(); this.#cut(j); }
-  skip() { if (!this.shots) return; voice.hush(); const h = this.shots.findIndex((q, j) => q.hold && j >= this.i); if (h >= 0) { if (h !== this.i) { this.#cut(h); this.hurry = true; } return; } this.#end(); }
+  next() { if (!this.shots) return; const S = this.S; if (S.hold || this.time < 1.2 || this.t < 0.6) return;   /* 読み込みの黒い画面で押したぶんや、続けざまの押しすぎでは進めない（this.time は絵が出ているあいだだけ進む） */ let j = this.i + 1; while (this.shots[j] && !this.shots[j].ch) j++; if (!this.shots[j] && this.firm) return;   /* 導入は、押しただけでは終わらせない。終えるのは「スキップ」だけ */ voice.hush(); if (!this.shots[j]) return this.skip(); this.#cut(j); }
+  skip() { if (!this.shots || this.time < 0.5) return; voice.hush(); const h = this.shots.findIndex((q, j) => q.hold && j >= this.i); if (h >= 0) { if (h !== this.i) { this.#cut(h); this.hurry = true; } return; } this.#end(); }
   #end() { const d = this.done; this.stop(); d?.(); }
   stop(next = false) { if (!this.shots) return; if (this.o && !this.o.shared) disposeSet(this.o); this.o = null; this.shots = null; this.S = null; this.done = null; this.onHold = null; this.hurry = false; this.ui.hidden = true; document.body.classList.remove('filmhold'); this.pr = this.view.prMax; this.view.prMax = this.boardPR; this.view.snowU.value = this.snow || 0; document.body.classList.remove('filming'); if (!next) { document.body.classList.remove('cin'); this.bars = 0; } sfx.filmStop?.(); this.view.camera.aspect = 0; this.view.resize(); }
   /** 黒から盤面へ、ゆっくり明ける */

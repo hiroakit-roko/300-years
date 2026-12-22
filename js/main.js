@@ -938,7 +938,7 @@ let holdModal = 0;
 function showIntro() {
   if (cin.active && !cin.quiet) return;
   const st = s; hushWorld();
-  cin.play(introFilm(view.renderer), { done: () => { if (s !== st) return; delete s.intro; cin.lift(1.6); music.era(s.era); setTimeout(() => { if (s === st && s.era === 0) voice.tell('story_era_0'); }, 1600); renderAll(); save(); showPending(); } });
+  cin.play(introFilm(view.renderer), { firm: true, done: () => { if (s !== st) return; delete s.intro; cin.lift(1.6); music.era(s.era); setTimeout(() => { if (s === st && s.era === 0) voice.tell('story_era_0'); }, 1600); renderAll(); save(); showPending(); } });
 }
 function showPending() {
   if (s.intro != null) return showIntro();
