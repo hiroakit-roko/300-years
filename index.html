@@ -68,12 +68,14 @@
   <div id="coach" hidden></div>
 
   <footer id="bar">
-    <div id="tools">
-      <button data-tool="plant" class="tool" data-tip="tool:plant">🌱<small></small></button>
-      <button data-tool="demolish" class="tool" data-tip="tool:demolish">🧨</button>
-    </div>
-    <div id="cats"></div>
     <div id="builds"></div>
+    <nav id="menu" aria-label="建設メニュー">
+      <div id="cats"></div>
+      <div id="tools">
+        <button data-tool="plant" class="tool" data-tip="tool:plant"><span class="ic">🌱</span><span class="nm">植林</span></button>
+        <button data-tool="demolish" class="tool" data-tip="tool:demolish"><span class="ic">🧨</span><span class="nm">撤去</span></button>
+      </div>
+    </nav>
   </footer>
   <div id="card" hidden></div>
 </div>

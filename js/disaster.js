@@ -89,7 +89,7 @@ const START = {
   },
 };
 /** 建てる場所の危なさ（表示用）：洪水で浸かるマスか（1=水辺の隣, 2=その外） */
-export function floodRisk(s, def, x, y) { return def.bridge || def.road || def.levee || def.canal || def.wall || def.need === T.WATER || s.terrain[y * s.w + x] === T.WATER || leveed(s, x, y) ? 0 : waterNear(s, x, y, 2); }
+export function floodRisk(s, def, x, y) { return def.bridge || def.levee || def.canal || def.wall || def.need === T.WATER || s.terrain[y * s.w + x] === T.WATER || leveed(s, x, y) ? 0 : waterNear(s, x, y, 2); }
 /** となりに堤防があるか */
 export function leveed(s, x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const b = tileB(s, x + dx, y + dy); if (b && B[b.id].levee) return true; } return false; }
 /** いま起こせる災害と重み */
@@ -131,7 +131,7 @@ const hurtAround = (s, x, y, r, frac, fall) => {
     const d = Math.hypot(tx + 0.5 - x, ty + 0.5 - y);
     if (d > r) continue;
     const k = fall ? 1 - (d / r) * fall : 1;
-    hurtBld(s, ty * s.w + tx, bldMaxHp(B[b.id]) * frac * k * (B[b.id].road ? 0 : 1));
+    hurtBld(s, ty * s.w + tx, bldMaxHp(B[b.id]) * frac * k * (B[b.id].bridge ? 0 : 1));
     n++;
   }
   return n;
@@ -171,7 +171,7 @@ const STEP = {
     for (const [x, y, dist] of d.tiles) {
       const b = tileB(s, x, y);
       if (b && !b.flood && leveed(s, x, y)) continue;   /* 洪水の途中で堤防を置いても効く */
-      if (!b || B[b.id].bridge || B[b.id].need === T.WATER || B[b.id].road || B[b.id].canal || B[b.id].wall) continue;   /* 壁・門は水に浸かっても平気 */
+      if (!b || B[b.id].bridge || B[b.id].need === T.WATER || B[b.id].canal || B[b.id].wall) continue;   /* 壁・門は水に浸かっても平気 */
       const on = d.rise > (dist === 1 ? 0.3 : 0.75);
       if (on !== !!b.flood) { if (on) b.flood = 1; else delete b.flood; d.dirty = true; }
       if (on) hurtBld(s, y * s.w + x, bldMaxHp(B[b.id]) * (dist === 1 ? 0.035 : 0.012) * dt);
@@ -266,7 +266,7 @@ function end(s, d) {
 
 /** dt 秒ぶん災害を進める（ゲーム内の秒） */
 /** 時代の危機のうち、盤面で起きるもの。sim.js が s.ordeal を立て、ここで起こして決着を付ける */
-const countB = (s) => { let n = 0; for (const b of s.b) if (b && !B[b.id].road && !B[b.id].wall && !B[b.id].part && b.id !== 'site') n++; return n; };
+const countB = (s) => { let n = 0; for (const b of s.b) if (b && !B[b.id].bridge && !B[b.id].wall && !B[b.id].part && b.id !== 'site') n++; return n; };
 function ordeal(s) {
   const o = s.ordeal;
   if (!o || o.done) return;

@@ -19,6 +19,7 @@ import { inTerr, age } from './sim.js';
 import { createElderPair, createElderGift } from './elder.js';   /* Astra 6.3 作：長老と孫、置いていく品 */
 const ELDER_YEARS = [50, 100, 200];
 import { createOffering } from './offering.js';   /* Astra 6.3 作：発射台に置かれていく花と灯り */
+import { roads } from './roads.js';
 import { route } from './haul.js';   /* 建物・水・山を避ける道筋 */
 /** (x,z) から主人公のマスの手前まで、歩ける所を通る点の列。無ければ null（まっすぐ歩く） */
 function walkPath(s, x, z, hero) {
@@ -29,7 +30,7 @@ function walkPath(s, x, z, hero) {
 /** 主人公のまわりで、現れる場所を探す：まず手前（カメラ側）、だめなら全周・少し近くも。草地か道だけ。無ければ null */
 function spotNear(s, hero, r0) {
   for (let k = 0; k < 24; k++) { const a = k < 8 ? 0.5 + rnd() * 2.14 : rnd() * Math.PI * 2, r = k < 8 ? r0 : 1.8 + rnd() * (r0 - 1.2), x = hero.x + Math.cos(a) * r, z = hero.y + Math.sin(a) * r, tx = Math.floor(x), tz = Math.floor(z);
-    if (tx < 0 || tz < 0 || tx >= s.w || tz >= s.h) continue; const i = tz * s.w + tx, b = s.b[i]; if (s.terrain[i] === T.GRASS && (!b || b.id === 'road')) return [x, z]; }
+    if (tx < 0 || tz < 0 || tx >= s.w || tz >= s.h) continue; const i = tz * s.w + tx, b = s.b[i]; if (s.terrain[i] === T.GRASS && !b) return [x, z]; }
   return null;
 }
 /** 道筋の次の点へ dt*v だけ進む。道筋を歩き終えたら false */
@@ -93,7 +94,7 @@ export class Stage {
       if (n >= 2) break;
       const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
       const j = ny * s.w + nx;
-      if ((s.b[j] && s.b[j].id !== 'road') || s.terrain[j] === T.WATER || s.terrain[j] === T.MOUNTAIN) continue;
+      if (s.b[j] || s.terrain[j] === T.WATER || s.terrain[j] === T.MOUNTAIN) continue;
       if (this.list.some((a) => a.key === 'fire' && !a.dead && Math.floor(a.x) === nx && Math.floor(a.z) === ny)) continue;
       const a = this.#add(n ? 'gawk' : s.era < 4 ? 'brigade' : 'pump', nx + 0.5, ny + 0.5, { life: 40, rot: Math.atan2(-dx, -dy), sc: 1.15, key: 'fire' });
       if (a) { a.fireAt = at; n++; }
@@ -102,7 +103,7 @@ export class Stage {
   /** 船の見送り：発射台のまわりの空き地に、船の方を向いて手を振る人々を出す */
   sendoff(s, x, y, sec = 14, max = 14) {
     const c = [];
-    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const d = Math.hypot(dx, dy); if (d < 1.4 || d > 3.3) continue; const nx = Math.floor(x) + dx, ny = Math.floor(y) + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const j = ny * s.w + nx; if ((s.b[j] && s.b[j].id !== 'road') || s.terrain[j] === T.WATER || s.terrain[j] === T.MOUNTAIN) continue; c.push([nx, ny, dx, dy]); }
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const d = Math.hypot(dx, dy); if (d < 1.4 || d > 3.3) continue; const nx = Math.floor(x) + dx, ny = Math.floor(y) + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const j = ny * s.w + nx; if (s.b[j] || s.terrain[j] === T.WATER || s.terrain[j] === T.MOUNTAIN) continue; c.push([nx, ny, dx, dy]); }
     let n = 0;
     while (c.length && n < Math.ceil(max * this.k)) { const [nx, ny, dx, dy] = c.splice(Math.floor(rnd() * c.length), 1)[0]; if (this.#add(pick(['cheer_pair', 'cheer_family', 'cheer_kids']), nx + 0.5, ny + 0.5, { life: sec, rot: Math.atan2(-dx, -dy), sc: 1.6, key: 'parade' })) n++; }
     return n;
@@ -235,9 +236,8 @@ export class Stage {
     // 街の情景：街になった建物（b.dist）のとなりの空き地に、その街らしい人々を出す（昼だけ・街の種類ごとに2つまで）
     if (night < 0.3) { const near = { know: [[], [], []], gold: [[], [], []], craft: [[], [], []] };
       /* 見やすい順：道に面した空き地 → 建物の手前（カメラ側）→ そのほかのとなり */
-      for (const i of free) { const x = i % s.w, y = (i / s.w) | 0; let k = null, front = false, road = false;
+      for (const i of free) { const x = i % s.w, y = (i / s.w) | 0; let k = null, front = false; const road = roads(s).near[i] <= 1.4;
         for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (!b) continue;
-          if (b.id === 'road') { if (Math.abs(dx) + Math.abs(dy) === 1) road = true; continue; }
           if (b.dist && near[b.dist.k] && (!k || k === b.dist.k)) { k = b.dist.k; if (dy < 0) front = true; } }
         if (k) near[k][road ? 0 : front ? 1 : 2].push(i); }
       /* 手前（カメラ側）が森だと木に隠れるので、空いている所を先に使う */

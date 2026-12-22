@@ -9,6 +9,8 @@ import { WIND, leafMat, treeGeo, barkMat } from './nature.js';
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
 const MUD = new THREE.Color(0.36, 0.27, 0.13);   /* 濁った水の色 */
 const DARK_WINDOW = glassify(WINDOW_MAT.clone()); DARK_WINDOW.emissiveIntensity = 0; DARK_WINDOW.color.set('#1b2634');   /* 停電した建物の窓 */
+import { roads } from './roads.js';
+import { RoadView } from './roadview.js';
 import { terrR, inTerr, windOf, DISTRICT, gridTiles, SHADE } from './sim.js';
 import { Ambient } from './ambient.js';
 import { Stage } from './stage.js';
@@ -48,7 +50,7 @@ const h2 = (x, y) => {
 const lerp = (a, b, t) => a + (b - a) * t;
 const C = (hex) => new THREE.Color(hex);
 
-const modelKey = (id, era) => (id === 'center' ? 'townhall_' + eraKind(era) : B[id].site ? 'site_' + eraKind(era) : B[id].hut ? 'gar_' + eraKind(B[id].era) + '_' + B[id].role : B[id].lodge ? 'lodge_' + eraKind(era) : B[id].shelter ? (era < 2 ? 'shelter_cave' : era < 4 ? 'shelter_cellar' : 'shelter_bunker') : B[id].levee ? (era < 2 ? 'levee_earth' : era < 5 ? 'levee_stone' : 'levee_concrete') : B[id].canal ? (era < 2 ? 'canal_earth' : era < 5 ? 'canal_stone' : 'canal_concrete') : B[id].claim ? (era < 2 ? 'outpost_stake' : era < 4 ? 'outpost_tower' : era < 6 ? 'outpost_station' : 'outpost_beacon') : B[id].well ? (era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant') : B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : B[id].road ? (era < 2 ? 'road_dirt' : era < 4 ? 'road_stone' : 'road_asphalt') : id);
+const modelKey = (id, era) => (id === 'center' ? 'townhall_' + eraKind(era) : B[id].site ? 'site_' + eraKind(era) : B[id].hut ? 'gar_' + eraKind(B[id].era) + '_' + B[id].role : B[id].lodge ? 'lodge_' + eraKind(era) : B[id].shelter ? (era < 2 ? 'shelter_cave' : era < 4 ? 'shelter_cellar' : 'shelter_bunker') : B[id].levee ? (era < 2 ? 'levee_earth' : era < 5 ? 'levee_stone' : 'levee_concrete') : B[id].canal ? (era < 2 ? 'canal_earth' : era < 5 ? 'canal_stone' : 'canal_concrete') : B[id].claim ? (era < 2 ? 'outpost_stake' : era < 4 ? 'outpost_tower' : era < 6 ? 'outpost_station' : 'outpost_beacon') : B[id].well ? (era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant') : B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : id);
 
 export class View {
   constructor(canvas) {
@@ -93,6 +95,7 @@ export class View {
     this.time = 0;
     this.day = 0.12;
     this.iconTex = {};
+    this.road = new RoadView(this.scene, (m) => this.#terrify(m), (x, y) => this.groundH(x, y));
     this.#initFx();
     addEventListener('resize', () => this.resize());
     this.resize();
@@ -175,7 +178,7 @@ export class View {
     for (const m of this.models.values()) this.bgroup.remove(m.g);
     this.models.clear();
     if (this.marks) { for (const m of this.marks.values()) this.scene.remove(m.g); this.marks.clear(); }
-    this.ambient.reset(); this.stage.reset(); this.haul.reset(); this.war.reset(); this.dis.clear(); this.build.clear(); this.cachev.clear();
+    this.ambient.reset(); this.stage.reset(); this.haul.reset(); this.war.reset(); this.dis.clear(); this.build.clear(); this.cachev.clear(); this.road.clear(); this.road.ver = null;
     this.terrU.value.set(s.cx + 0.5 + this.ox, s.cy + 0.5 + this.oz, terrR(s));
     this.claimR = [];
     this.#buildTerrain(s);
@@ -251,10 +254,17 @@ export class View {
       this.terrMat = this.#terrify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map: grainTexture() }));
     }
     if (this.terrain) { this.terrain.geometry.dispose(); }
+    this.gpos = pos; this.gnx = nx; this.gnz = nz;
     this.terrain = new THREE.Mesh(geo, this.terrMat);
     this.terrain.receiveShadow = true;
     this.terrain.castShadow = true;
     this.world.add(this.terrain);
+  }
+
+  /** 地面の高さ（マスの座標） */
+  groundH(x, y) {
+    const p = this.gpos, nx = this.gnx, u = Math.max(0, Math.min(nx - 1.001, x * SEG)), v = Math.max(0, Math.min(this.gnz - 1.001, y * SEG)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, H = (q, r) => p[(r * nx + q) * 3 + 1];
+    return (H(i, j) * (1 - a) + H(i + 1, j) * a) * (1 - b) + (H(i, j + 1) * (1 - a) + H(i + 1, j + 1) * a) * b;
   }
 
   #buildWater(s) {
@@ -298,6 +308,8 @@ export class View {
         this.ruinObjs.push(g);
       }
     }
+    /* 道の上の木と麦は取りのける */
+    { const net = roads(s), W = s.w, off = (r) => (t) => { const x = t[0] - this.ox, y = t[1] - this.oz, i = Math.floor(y) * W + Math.floor(x); if (!(net.near[i] < 1.3)) return true; for (const e of net.edges) for (let k = 0; k < e.pts.length; k += 2) if (Math.abs(e.pts[k][0] - x) < r && Math.hypot(e.pts[k][0] - x, e.pts[k][1] - y) < r) return false; return true; }, keep = (L, r) => { const f = L.filter(off(r)); L.length = 0; L.push(...f); }; keep(trees, 0.44); keep(wheat, 0.36); }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
     const yAxis = new THREE.Vector3(0, 1, 0);
     // 針葉樹と広葉樹
@@ -375,7 +387,7 @@ export class View {
       for (let h = 0; h < comp.length; h++) { const c = comp[h], cx = c % s.w, cy = (c / s.w) | 0; for (const [dx, dy] of D4) { const nx = cx + dx, ny = cy + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || seen.has(j) || !big(j) || s.b[j].dist.k !== k) continue; seen.add(j); comp.push(j); } }
       /* 置き場所：街のいちばん若い番号の建物から順に、道（なければ空き地）に面した辺を探す */
       let spot = null;
-      for (const pass of [0, 1]) { for (const c of comp) { const cx = c % s.w, cy = (c / s.w) | 0; for (const [dx, dy] of D4) { const nx = cx + dx, ny = cy + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const nb = s.b[j]; if (pass === 0 ? nb && B[nb.id].road : !nb && s.terrain[j] === T.GRASS) { spot = [cx + 0.5 + dx * 0.5 + dy * 0.3, cy + 0.5 + dy * 0.5 + dx * 0.3, c]; break; } } if (spot) break; } if (spot) break; }
+      for (const pass of [0, 1]) { for (const c of comp) { const cx = c % s.w, cy = (c / s.w) | 0; for (const [dx, dy] of D4) { const nx = cx + dx, ny = cy + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const nb = s.b[j]; if (pass === 0 ? roads(s).step[j] > 1 : !nb && s.terrain[j] === T.GRASS) { spot = [cx + 0.5 + dx * 0.5 + dy * 0.3, cy + 0.5 + dy * 0.5 + dx * 0.3, c]; break; } } if (spot) break; } if (spot) break; }
       if (spot) want.set(k + ':' + spot[2], { k, x: spot[0], y: spot[1] });
     }
     for (const [key, m] of marks) if (!want.has(key) || want.get(key).x !== m.x || want.get(key).y !== m.y) { this.scene.remove(m.g); marks.delete(key); }
@@ -389,10 +401,6 @@ export class View {
       for (let i = 0; i < s.b.length && n < 200; i++) { const b = s.b[i], h = b && !b.site ? SHADE.tall[b.id] || 0 : 0; if (!h) continue; const x = i % s.w, y = (i / s.w) | 0;
         for (let d = 1; d <= h && n < 200; d++) { const ny = y - d, k = ny * s.w + x; if (ny < 0 || seen.has(k) || s.terrain[k] === T.WATER || s.terrain[k] === T.MOUNTAIN) continue; seen.add(k); m4.makeTranslation(x + 0.5 + this.ox, 0.05, ny + 0.5 + this.oz); this.shd.setMatrixAt(n++, m4); } }
       this.shd.count = n; this.shd.instanceMatrix.needsUpdate = true; }
-    { const m4 = new THREE.Matrix4(), col = new THREE.Color(), seen = new Set(); let n = 0;
-      for (let i = 0; i < s.b.length && n < 120; i++) { const st = s.b[i] && s.b[i].street; if (!st) continue; const k = st.at[1] * s.w + st.at[0]; if (seen.has(k)) continue; seen.add(k);
-        m4.makeTranslation(st.at[0] + 0.5 + this.ox, 0.075, st.at[1] + 0.5 + this.oz); this.plz.setMatrixAt(n, m4); this.plz.setColorAt(n, col.set(st.kind === 'busy' ? '#ffe2a0' : '#9fe0a0')); n++; }
-      this.plz.count = n; this.plz.instanceMatrix.needsUpdate = true; if (this.plz.instanceColor) this.plz.instanceColor.needsUpdate = true; }
     { const m4 = new THREE.Matrix4(), col = new THREE.Color(); let n = 0;
       for (let i = 0; i < s.b.length && n < 400; i++) { const b = s.b[i]; if (!b || !b.dist) continue; m4.makeTranslation((i % s.w) + 0.5 + this.ox, 0, ((i / s.w) | 0) + 0.5 + this.oz); this.pave.setMatrixAt(n, m4); this.pave.setColorAt(n, col.set(DISTRICT[b.dist.k].color)); n++; }
       this.pave.count = n; this.pave.instanceMatrix.needsUpdate = true; if (this.pave.instanceColor) this.pave.instanceColor.needsUpdate = true; }
@@ -403,6 +411,7 @@ export class View {
       this.#buildTerrain(s);
       this.#buildDecor(s);
     }
+    if (this.road.sync(s, this.ox, this.oz, instant)) this.#buildDecor(s);
     let walls = false;
     const r = terrR(s);
     if (this.terrTarget !== r) { this.terrTarget = r; if (instant) this.terrU.value.z = r; }
@@ -417,7 +426,7 @@ export class View {
       }
       if (b && (!m || key !== m.key)) {
         const def0 = B[b.id];
-        let g = b.id === 'farm' ? createFarm2((i * 7) % 4) : def0.part ? new THREE.Group() : b.id === 'center' ? createTownhall(key) : def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.canal ? createCanal(key, false) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.road ? createExtra(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
+        let g = b.id === 'farm' ? createFarm2((i * 7) % 4) : def0.part ? new THREE.Group() : b.id === 'center' ? createTownhall(key) : def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.canal ? createCanal(key, false) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
         if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
         /* 集落は 2×2 マス：右下のマスを基準に、左上へ半マスずらして置く（模型は js/townhall.js、時代ごと） */
         if (b.id === 'center') { const inner = g; inner.position.set(-0.5, 0, -0.5); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
@@ -426,27 +435,27 @@ export class View {
         g.position.set(x + 0.5 + this.ox, 0, y + 0.5 + this.oz);
         const def = B[b.id];
         if (def.bridge) g.rotation.y = this.#bridgeDir(s, x, y);
-        else if (def.road || def.wall || def.tw || def.fixed) g.rotation.y = 0;
+        else if (def.wall || def.tw || def.fixed) g.rotation.y = 0;
         else if (!def.need && def.cat !== 'wonder') g.rotation.y = Math.floor(h2(x, y) * 4) * Math.PI / 2;
         else if (def.need != null) g.rotation.y = this.#faceTerrain(s, x, y, def.need);
         if (b.id === 'farm') g.userData.setSeason?.(Math.floor(s.tick / SEASON_TICKS) % 4, true);   /* 畑は季節で姿が変わる */
         this.#snowify(g);
         this.bgroup.add(g);
-        const rec = { id: b.id, key, g, icon: null, born: instant || def.road ? -9 : this.time, anim: !!((b.id === 'center' || def.hut || def.lodge || def.store || def.well || def.shelter || def.levee || def.claim) && g.userData.animate) };
+        const rec = { id: b.id, key, g, icon: null, born: instant ? -9 : this.time, anim: !!((b.id === 'center' || def.hut || def.lodge || def.store || def.well || def.shelter || def.levee || def.claim) && g.userData.animate) };
         this.models.set(i, rec);
         this.#badge(rec, b);
-        if (!instant && !def.road) { g.scale.setScalar(0.01); this.#puff(g.position, 8, '#d8c7a0'); }
+        if (!instant) { g.scale.setScalar(0.01); this.#puff(g.position, 8, '#d8c7a0'); }
       }
     }
     if (walls || instant) this.#linkWalls(s);
     // 建物は、となりに道があればそちらを正面にする（道がなければ元の向きのまま）
     for (const [i, m] of this.models) {
       const d = B[m.id];
-      if (d.road || d.wall || d.tw || d.fixed || d.well || d.need != null || d.cat === 'wonder') continue;
+      if (d.bridge || d.wall || d.tw || d.fixed || d.well || d.need != null || d.cat === 'wonder') continue;
       const x = i % s.w, y = (i / s.w) | 0;
       for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
-        const nx = x + dx, ny = y + dy, nb = nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.b[ny * s.w + nx];
-        if (nb && B[nb.id].road) { m.g.rotation.y = Math.atan2(dx, dy); break; }
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && roads(s).step[ny * s.w + nx] > 1) { m.g.rotation.y = Math.atan2(dx, dy); break; }
       }
     }
     // 橋は、となりの道や陸に合わせて向きを直す
@@ -512,9 +521,6 @@ export class View {
     this.flow = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.03).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e8fbff', transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }), 300);
     this.flow.count = 0; this.flow.frustumCulled = false; this.flow.renderOrder = 3; this.scene.add(this.flow);
     this.shd.count = 0; this.shd.renderOrder = 2; this.shd.frustumCulled = false; this.scene.add(this.shd);
-    /* 道の形の印：賑わう辻には明るい石畳の円、静かな行き止まりには緑の円 */
-    this.plz = new THREE.InstancedMesh(new THREE.CircleGeometry(0.36, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), 120);
-    this.plz.count = 0; this.plz.renderOrder = 3; this.plz.frustumCulled = false; this.scene.add(this.plz);
     this.pave = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.34, 1.34).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }), 400);
     this.pave.count = 0; this.pave.renderOrder = 1; this.pave.frustumCulled = false; this.pave.position.y = 0.03; this.scene.add(this.pave);
     // 住環境の影響表示（範囲の枠と、影響を受ける住居のマーカー）
@@ -611,7 +617,7 @@ export class View {
   /** 建物の上に資源アイコンを浮かべる */
   /** 建物の上に、種類のアイコンを常に出す（道・壁・水路などの線になるものは除く） */
   #badge(rec, b) {
-    const def = B[b.id]; if (def.road || def.wall || def.canal || def.bridge || def.part || def.levee) return;
+    const def = B[b.id]; if (def.wall || def.canal || def.bridge || def.part || def.levee) return;
     const emoji = def.site ? (B[b.of]?.icon || def.icon) : def.icon, key = (def.site ? 'site:' : '') + emoji;
     this.badgeTex ||= {};
     if (!this.badgeTex[key]) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
@@ -735,14 +741,13 @@ export class View {
     }
   }
   /** 祭りの提灯：道のタイル（[x,y] の並び）に沿って sec 秒のあいだ灯す。道の向きに合わせて両脇に立てる */
-  lanterns(tiles, sec = 60, isRoad = null) {
+  lanterns(tiles, sec = 60) {
     if (this.lant) { this.scene.remove(this.lant.g); this.lant.g.traverse((o) => o.isInstancedMesh && o.dispose()); this.lant = null; }
     if (!tiles?.length) return 0;
-    const set = new Set(tiles.map(([x, y]) => x + ',' + y)), spots = [];
-    const road = (x, y) => set.has(x + ',' + y) || !!isRoad?.(x, y);
+    const spots = [], at = roads(this.s).at;
     for (const [x, y] of tiles) {
-      // 道が続いていない側の縁にだけ立てる（まっすぐなら両脇、曲がり角なら外側の二辺、交差点には立てない）
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!road(x + dx, y + dy)) spots.push([x + 0.5 + dx * 0.44, y + 0.5 + dy * 0.44]);
+      const p = at.get(y * this.s.w + x); if (!p) continue;   /* 曲がった道の両脇に立てる */
+      for (const d of [-1, 1]) spots.push([p.x - p.dy * d * 0.37, p.y + p.dx * d * 0.37]);
     }
     if (!spots.length) return 0;
     const n = spots.length, g = new THREE.Group();
@@ -828,7 +833,7 @@ export class View {
     for (const [i, m] of this.models) {
       if (k >= 600) break;
       const def = B[m.id], x = i % s.w, y = (i / s.w) | 0;
-      if (def.road || def.wall || (s.b[i] && s.b[i].nowire) || (def.power < 0 && !(s.st.powerS > 0))) continue;   /* 電気の届かない建物は灯らない */
+      if (def.bridge || def.wall || (s.b[i] && s.b[i].nowire) || (def.power < 0 && !(s.st.powerS > 0))) continue;   /* 電気の届かない建物は灯らない */
       pos.setXYZ(k, x + 0.5 + this.ox + (h2(x, y) - 0.5) * 0.3, 0.16 + Math.min(0.5, def.era * 0.07), y + 0.5 + this.oz + (h2(y, x) - 0.5) * 0.3);
       c.set(def.era <= 3 ? '#ff9a3c' : def.era <= 5 ? '#ffd58a' : '#9fd8ff');
       /* 灯りは一斉にではなく、建物ごとにずれて灯る（家は早め、仕事場は遅め） */
@@ -936,7 +941,7 @@ export class View {
   }
   /** 橋の向き：東西に道か陸があれば 0、南北なら 90度。道（橋）を陸より優先する */
   #bridgeDir(s, x, y) {
-    const sc = (nx, ny) => { if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) return 0; const j = ny * s.w + nx, b = s.b[j]; return b && B[b.id].road ? 3 : s.terrain[j] !== T.WATER ? 1 : 0; };
+    const sc = (nx, ny) => { if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) return 0; const j = ny * s.w + nx, b = s.b[j]; return (b && B[b.id].bridge) || roads(s).step[j] > 1 ? 3 : s.terrain[j] !== T.WATER ? 1 : 0; };
     return sc(x, y - 1) + sc(x, y + 1) > sc(x - 1, y) + sc(x + 1, y) ? Math.PI / 2 : 0;
   }
   /** 住みやすさの色分け。list: [{x, y, v}]  v>0 緑（良い）/ v<0 赤（悪い）/ 0 は薄い白。null で消す */
@@ -978,8 +983,15 @@ export class View {
     if (key === this.routeKey) return;
     this.routeKey = key;
     const m4 = new THREE.Matrix4(); let n = 0;
-    for (const [x, y] of tiles || []) { if (n >= 240) break; m4.makeTranslation(x + 0.5 + this.ox, 0.075, y + 0.5 + this.oz); this.routeMark.setMatrixAt(n++, m4); }
+    for (const [x, y] of tiles || []) { if (n >= 240) break; const p = roads(this.s).at.get(y * this.s.w + x) || { x: x + 0.5, y: y + 0.5 }; m4.makeTranslation(p.x + this.ox, 0.075, p.y + this.oz); this.routeMark.setMatrixAt(n++, m4); }
     this.routeMark.count = n; this.routeMark.instanceMatrix.needsUpdate = true;
+  }
+  /** 開拓地を建てたら通る道の下見（線の点の並び。null で消す） */
+  showNewRoad(pts) {
+    if (!this.newMark) { this.newMark = new THREE.InstancedMesh(new THREE.CircleGeometry(0.1, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, opacity: 0.9, depthWrite: false }), 240); this.newMark.renderOrder = 4; this.newMark.frustumCulled = false; this.scene.add(this.newMark); }
+    const m4 = new THREE.Matrix4(); let n = 0;
+    if (pts) for (let k = 2; k < pts.length && n < 240; k += 3) { m4.makeTranslation(pts[k][0] + this.ox, 0.08, pts[k][1] + this.oz); this.newMark.setMatrixAt(n++, m4); }
+    this.newMark.count = n; this.newMark.instanceMatrix.needsUpdate = true;
   }
   /** 敵の通り道を赤い点で示す。建物にぶつかるマスは大きく */
   showFoeRoute(tiles) {
@@ -1426,6 +1438,7 @@ export class View {
     this.war.night = this.night || 0;
     this.ambient.update(dt, sp, this.s, this.ox, this.oz, this.night || 0, this.wxKind !== 'snow' ? this.wetK || 0 : 0);
     this.stage.update(dt, sp, this.s, this.ox, this.oz, this.night, this.wxKind !== 'snow' ? this.wetK || 0 : 0);
+    this.road.update(dt);
     this.haul.update(dt, sp, this.s, this.ox, this.oz, this.night || 0, this.wxKind !== 'snow' ? this.wetK || 0 : 0);
     if (this.s) { this.fogT = (this.fogT || 0) - dt; if (this.fogT <= 0) { this.fogT = 0.15; Fog.update(this.s); } this.fogv.update(dt, this.s, this.ox, this.oz); }
     this.cachev.update(dt, this.s, this.ox, this.oz);

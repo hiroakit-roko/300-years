@@ -13,6 +13,7 @@ const parade2 = (id) => createParade2(id) || createParade(id);
 import { createHeroWalk3, createHeroScene3 } from './hero3.js';
 import { createRainGear } from './raingear.js';
 const freeGear = (a) => a.gear?.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });   /* 雨具の雨粒の束を放す */
+import { roads as network } from './roads.js';
 import { route } from './haul.js';   /* 建物・水・山を避ける道筋 */   /* Astra 6.3 作：葉・笠・傘 */
 const actor = (id) => createActor2(id) || createActor3(id) || createActor(id);
 
@@ -49,10 +50,10 @@ export class Ambient {
   }
 
   #census(s) {
-    const blds = [], farms = [], water = [], wild = [], roads = [];
+    const blds = [], farms = [], water = [], wild = [], roads = network(s).tiles;
     for (let i = 0; i < s.b.length; i++) {
       const x = i % s.w, y = (i / s.w) | 0, t = s.terrain[i];
-      if (s.b[i]) { if (B[s.b[i].id].road) roads.push(i); else if (!B[s.b[i].id].wall && !B[s.b[i].id].canal) blds.push(i);   /* 水路のふちは歩かせない */ if (s.b[i].id === 'farm') farms.push(i); }
+      if (s.b[i]) { if (!B[s.b[i].id].bridge && !B[s.b[i].id].wall && !B[s.b[i].id].canal) blds.push(i);   /* 水路のふちは歩かせない */ if (s.b[i].id === 'farm') farms.push(i); }
       else if (t === T.WATER) water.push(i);
       else if (t !== T.MOUNTAIN && Math.hypot(x - s.cx, y - s.cy) < 6 + s.era * 2 + 5) wild.push(i);
     }
@@ -133,7 +134,7 @@ export class Ambient {
       a.obj = parade2(id); a.obj.scale.setScalar(0.01); this.g.add(a.obj);
       a.parade = id; a.speed = 0.2; a.sc = 1.25;
       a.road = true; a.rt = far; a.prev = null; a.off = 0; a.go = false; a.wait = k * 2.6; a.until = this.t + 40 + route.length * 6;   // 道の長さぶん歩ききれるだけ
-      a.x = (far % s.w) + 0.5; a.z = ((far / s.w) | 0) + 0.5;
+      { const p = network(s).at.get(far); a.x = p.x; a.z = p.y; }
       if (!made) this.lastParade = a;
       made++;
     });
@@ -152,7 +153,7 @@ export class Ambient {
       const a = this.list[n];
       if (!a) continue;
       a.road = true; a.rt = far; a.prev = null; a.off = 0; a.go = false; a.wait = k * 1.3; a.until = this.t + 40;
-      a.x = (far % s.w) + 0.5; a.z = ((far / s.w) | 0) + 0.5;
+      { const p = network(s).at.get(far); a.x = p.x; a.z = p.y; }
       this.lastCaravan = a;
     }
   }
@@ -172,7 +173,7 @@ export class Ambient {
       if (!hero && !(homes && homes.length) && (slot === 'land' ? c.roads.length >= 5 : c.roads.length >= 3 && rnd() < 0.5)) {
         const r = pick(c.roads);
         a.road = true; a.rt = r; a.off = 0;
-        a.x = (r % s.w) + 0.5; a.z = ((r / s.w) | 0) + 0.5;
+        { const p = network(s).at.get(r); a.x = p.x; a.z = p.y; }
       }
     } else if (slot === 'farm') {
       id = pick(this.#pool('animal', era, (q) => DOMESTIC.includes(q)));
@@ -242,32 +243,14 @@ export class Ambient {
     return true;
   }
 
-  /** 集落から道づたいの歩数（1=集落。届かない道は0）。道の数が変わったら作り直す */
-  #roadDist(s) {
-    /* 道の本数だけでなく位置も見る（1本壊して別の所に引き直したとき） */
-    let n = this.cen.roads.length; for (const i of this.cen.roads) n = (n * 31 + (typeof i === 'number' ? i : (i.y ?? i[1] ?? 0) * s.w + (i.x ?? i[0] ?? 0))) | 0;
-    if (this.rd && this.rdN === n) return this.rd;
-    /* 集落は 2×2：4マスすべてが起点 */
-    const d = new Uint16Array(s.w * s.h), q = [s.cy * s.w + s.cx];
-    for (let i = 0; i < s.b.length; i++) if (s.b[i] && s.b[i].id === 'plaza' && i !== q[0]) q.push(i);
-    for (const i of q) d[i] = 1;
-    for (let h = 0; h < q.length; h++) {
-      const i = q[h], x = i % s.w, y = (i / s.w) | 0;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, ny = y + dy, j = ny * s.w + nx;
-        if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || d[j] || !s.b[j] || !(B[s.b[j].id].road || B[s.b[j].id].gate)) continue;
-        d[j] = d[i] + 1; q.push(j);
-      }
-    }
-    this.rd = d; this.rdN = n;
-    return d;
-  }
+  /** 集落から道づたいの歩数（1=集落。道でないマスは 0） */
+  #roadDist(s) { return network(s).step; }
   /** 道の上を隣の道タイルへ進む（右側通行。行き止まりでは引き返す） */
   #nextRoad(s, a) {
     const x = a.rt % s.w, y = (a.rt / s.w) | 0, opts = [];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy, j = ny * s.w + nx;
-      if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || !s.b[j] || !(B[s.b[j].id].road || B[s.b[j].id].gate || B[s.b[j].id].fixed)) continue;
+      if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || !network(s).step[j]) continue;
       opts.push([dx, dy, j]);
     }
     if (!opts.length) return false;
@@ -277,15 +260,16 @@ export class Ambient {
     if (cd && cd[a.rt] === 1) { a.until = Math.min(a.until, this.t + 8); if (a.parade && !a.arrived) { a.arrived = true; this.onArrive?.(a); } return false; }
     const o = (cd && opts.filter((q) => cd[q[2]] > 0).sort((p, q) => cd[p[2]] - cd[q[2]])[0]) || (a.pref && fwd.find((q) => q[0] === a.pref[0] && q[1] === a.pref[1] && rnd() < 0.7)) || (fwd.length ? pick(fwd) : opts[0]);
     a.pref = o; a.prev = a.rt; a.rt = o[2];
-    const side = a.slot === 'land' ? 0.2 : 0.36;
-    a.tx = (o[2] % s.w) + 0.5 - o[1] * side; a.tz = ((o[2] / s.w) | 0) + 0.5 + o[0] * side;
+    /* 曲がった線の上を、右側に寄って進む */
+    const side = a.slot === 'land' ? 0.08 : 0.17, p = network(s).at.get(o[2]) || { x: (o[2] % s.w) + 0.5, y: ((o[2] / s.w) | 0) + 0.5 };
+    a.tx = p.x - o[1] * side; a.tz = p.y + o[0] * side;
     return true;
   }
 
   #think(s, a) {
     const c = this.cen;
     if (a.road) {
-      if (!s.b[a.rt]) { a.dead = this.t; return; }
+      if (!network(s).step[a.rt]) { a.dead = this.t; return; }   /* 道が引き直されて、足もとから消えた */
       if (this.#nextRoad(s, a)) a.go = true; else a.wait = 2 + rnd() * 3;
       return;
     }
@@ -420,7 +404,7 @@ export class Ambient {
           if (a.homing && !a.dead && a.path?.length) { [a.tx, a.tz] = a.path.shift(); }
           else if (a.homing) { if (!a.dead) { a.dead = this.t; this.onHome?.(a.x, a.z); } }   /* 家に着いた：戸口で消える（消えかけの人を数え直さない） */
           else if (a.road) {
-            if (rnd() < (a.slot === 'land' ? 0.04 : 0.12) || !s.b[a.rt] || !this.#nextRoad(s, a)) { a.go = false; a.wait = 1 + rnd() * 3; }
+            if (rnd() < (a.slot === 'land' ? 0.04 : 0.12) || !network(s).step[a.rt] || !this.#nextRoad(s, a)) { a.go = false; a.wait = 1 + rnd() * 3; }
           } else if (a.slot === 'person' || a.slot === 'land') {
             a.cx = a.tx; a.cz = a.tz;
             if (!this.#nextCorner(s, a)) { a.go = false; a.pref = null; a.wait = a.slot === 'land' ? 1 + rnd() * 3 : 1 + rnd() * 5 + (a.hero ? 5 : 0); }

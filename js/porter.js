@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, shifted } from './figure.js';
+import { orb, basket as wicker } from './season.js';
+import { boulder as rock, rope, shade, hash } from './relics.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 export const PORTER_KINDS = ['wood', 'stone', 'food', 'goods'];
@@ -279,14 +281,28 @@ function figure(id,v) {
 
 // The cut faces, fruit and coloured seals point up or out towards the town camera.
 function log(p,a,b,r,bark) {
+  if(HI) {   // 樹皮のうねと、年輪の見える切り口
+    const A=new THREE.Vector3(...a), B=new THREE.Vector3(...b), q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize()), L=A.distanceTo(B), v=new THREE.Vector3(), n=20;
+    const at=(y,R,rough=1)=>Array.from({length:n},(_,i)=>{ const w=tau*i/n, k=R*(1+rough*(.035*sin(i*2.4+y*.06)+(i%2?.03:-.02))); v.set(k*sin(w),y,k*cos(w)).applyQuaternion(q).add(A); return v.toArray(); });
+    const tone=[shade(bark,.8),bark,shade(bark,1.18),shade(bark,.92)], h0=p.hard; p.hard=true;
+    p.loft((k,i)=>tone[(i*3+k)%4],[0,.2,.4,.6,.8,1].map(t=>at(t*L,r*(1-.08*t))),false);
+    const cut=[[1,0],[.92,.7],[.68,.7],[.61,.7],[.4,.7],[.33,.7],[.03,.7]], col=[shade(bark,.75),0xf2bc73,0xc98e4c,0xf2bc73,0xc98e4c,0xe6ab60];
+    p.loft(col,cut.map(([k,o])=>at(L+o,r*.92*k)),false); p.loft(k=>col[5-k],cut.map(([k,o])=>at(-o,r*k)).reverse(),false);
+    p.hard=h0; return;
+  }
   p.beam(bark,a,b,r,r*.92,6,true,0xf2bc73);
 }
 
 function fruit(p,x,y,z,r,c) {
+  if(HI) {   // くぼみと軸のある実
+    orb(p,(i)=>shade(c,.86+.22*hash(i,x+z)),x,y,z,r*.92,r*.9,r*.92,14,9,(a,v)=>1-.22*Math.max(0,sin(v)-.8)*4*.5);
+    rope(p,0x5b3a1c,[[x,y+r*.6,z],[x+1,y+r*1.05,z],[x+2.4,y+r*1.3,z+1]],.9,5); return;
+  }
   p.profile(c,x,z,4,[[y-r,0],[y,r,r],[y+r*.86,0]],false);
 }
 function basket(p,x,y,z) {
-  p.profile([0xc98237,honey,oak],x,z,7,[[y-31,17],[y-13,23],[y-4,25],[y,25]]);
+  if(HI) shifted(p,0,y-33,0,q=>wicker(q,x,z,17,25,31));
+  else p.profile([0xc98237,honey,oak],x,z,7,[[y-31,17],[y-13,23],[y-4,25],[y,25]]);
   fruit(p,x-10,y,z-8,13,red);
   fruit(p,x+9,y+1,z-7,13,0x7fbd38);
   fruit(p,x-9,y,z+10,12,gold);
@@ -297,6 +313,12 @@ function basket(p,x,y,z) {
 }
 
 function boulder(p,x,y,z,w,h,d) {
+  if(HI) {   // 割れ面のある石ひとつと、すき間の小石
+    const o=p; p={ get positions() { return o.positions; }, face:(c,q)=>o.face(c,...q) };
+    rock(p,0x8f98a6,x,y+h*.5,z,Math.max(w,d)*.98,h*.62,0xc7ced6,x*.7+z);
+    for(let i=0;i<4;i++) { const a=i*1.6+x; rock(p,[0x7a8392,0xa3acb8][i%2],x+w*.72*sin(a),y+5,z+d*.8*cos(a),7,6,0xb8c0ca,i+x); }
+    return;
+  }
   // Uneven shoulders, a chipped corner and a broad, pale fracture plane.
   p.profile([0x707988,0x929dac,0xb5bfca],x,z,7,
     [[y, w*.82,d*.84],[y+6,w,d],[y+h-9,w*.97,d,2,-2],[y+h,w*.73,d*.68,1,3]]);
@@ -362,13 +384,13 @@ function carry(p,kind,era) {
 
 // Cart coordinates are relative to the middle of the deck, +Z ahead of the pusher.
 const deckY=50, deckZ=106, radius=23, forkZ=52;
-function axle(x,r,n=8) {
+function axle(x,r,n=HI ? 28:8) {
   return Array.from({length:n},(_,i) => [x,r*cos(tau*i/n),r*sin(tau*i/n)]);
 }
 
 function wheels(p,barrow,early) {
   if(barrow) {
-    p.loft([steel,ink,steel],[axle(-8,15),axle(-8,radius),axle(8,radius),axle(8,15)]);
+    p.hard=HI; p.loft([steel,ink,steel],[axle(-8,15),axle(-8,radius),axle(8,radius),axle(8,15)]); p.hard=false;
     p.beam(iron,[-16,0,0],[16,0,0],7);
     return;
   }
@@ -378,7 +400,13 @@ function wheels(p,barrow,early) {
       const ring=axle(s*x,r);
       return s<0?ring.reverse():ring;
     };
-    p.loft([ink,early?honey:steel],[rim(38,radius),rim(49,radius),rim(49,17)],false);
+    p.hard=HI; p.loft(HI ? [ink,ink,ink,early?honey:steel,early?wood:iron]:[ink,early?honey:steel],
+      HI ? [rim(38,radius-1.5),rim(40,radius),rim(47,radius),rim(49,radius-1.5),rim(49.6,17),rim(44,16)]:[rim(38,radius),rim(49,radius),rim(49,17)],false); p.hard=false;
+    if(HI) {   // 丸棒の輻と、踏み面の溝
+      for(let i=0;i<10;i++) { const a=i*tau/10; p.beam(early?wood:silver,[s*45,4*cos(a),4*sin(a)],[s*45.5,17.5*cos(a),17.5*sin(a)],early?1.9:1.1,early?1.6:1.1,8,false); }
+      for(let i=0;i<26;i++) { const a=i*tau/26; p.box(early?iron:0x2a2c36,s*43.5,(radius+.1)*cos(a),(radius+.1)*sin(a),9,1.3,2.2,a); }
+      p.beam(bronze,[s*42,0,0],[s*52,0,0],6,4.4,14); p.beam(silver,[s*52,0,0],[s*53.4,0,0],2.2,1.6,8); continue;
+    }
     for(let i=0;i<6;i++) {
       const a=i*PI/3;
       const spoke=(d,w)=>[s*47,d*cos(a)-s*w*sin(a),d*sin(a)+s*w*cos(a)];
@@ -422,6 +450,7 @@ function freight(p,kind,era) {
     for(const s of sides) p.box(gold,s*21,25,0,5,51,70);
     p.box(bronze,0,33,35,13,16,3);
     p.patch(ink,0,33,37,4,8);
+    if(HI) for(const e of sides) { for(const f of sides) { p.box(bronze,e*30,5,f*33,7,8,5); for(let i=0;i<3;i++) p.box(gold,e*21,8+i*11,f*35.4,2.4,2.4,1.4); } rope(p,bronze,[[e*32,24,-9],[e*37,19,-6],[e*37.6,17,0],[e*37,19,6],[e*32,24,9]],1.6,6); }
   } else if(kind==='wood') {
     if(hover) {
       for(const z of [-33,33]) p.box(oak,0,4,z,74,8,10);
@@ -457,6 +486,15 @@ function freight(p,kind,era) {
     } else {
       for(const s of sides) {
         const x=s*16,z=s*13,h=s<0?49:59;
+        if(HI) {   // 口をしぼった麻袋：ふくらみ、縫い目、ひだ、結び縄
+          const c=s<0?0xc99a55:0xe2cd9e, n=30, at=(y,w,d,f=0)=>Array.from({length:n},(_,i)=>{ const a=tau*i/n, k=1+f*(i%2?.16:-.1)+.02*sin(a*3+y*.2+s); return [x+w*k*sin(a),y+(f>1?1.6*sin(i*2.3):0),z+d*k*cos(a)]; });
+          p.hard=true; p.loft((k,i)=>shade(c,.86+.2*hash(i>>1,k+s)),[at(0,14,18),at(3,19,24),at(12,22.5,28),at(24,22,27),at(h-16,16.5,20),at(h-8,9.5,11,.5),at(h-4,6,6.8,1),at(h,8.6,9.6,1.2),at(h+5,11.5,12.5,1.5),at(h+4.4,9.6,10.6,1.5),at(h-1,4,4.6,.8)],false); p.hard=false;
+          for(let k=0;k<3;k++) rope(p,k%2?0x7a5228:0x9a6a38,Array.from({length:21},(_,i)=>{ const a=tau*i/20; return [x+6.9*sin(a),h-6.2+k*1.9+.5*sin(a*2),z+7.7*cos(a)]; }),1.15,5);
+          for(const e of sides) rope(p,0x9a6a38,[[x+e*1.5,h-4,z+8],[x+e*5,h-9,z+11.5],[x+e*6.5,h-17,z+15]],.9,5);
+          for(let i=0;i<9;i++) rope(p,shade(c,.62),[[x+20.6*s,6+i*3.2,z-2],[x+21.8*s,7.5+i*3.2,z+2.4]],.6,4);
+          p.diamond(0x548634,x,20,z+28.6,13,17); p.diamond(0xb9d27a,x,20,z+29,5,9);
+          continue;
+        }
         p.profile([s<0?0xe1b053:bone,s<0?honey:0xecd094,0x51832b,gold],x,z,5,
           [[0,17,22],[22,21,29],[h-6,7,9],[h,6],[h+7,12]],'end');
         p.diamond(0x548634,x,23,z+24,15,19);
@@ -469,10 +507,18 @@ function freight(p,kind,era) {
       p.box(0x9875ce,x,52,0,33,7,72);
       p.box(gold,x,54,0,10,5,74);
       p.patch(white,x,36,35.5,13,10);
+      if(HI) {   // 角の金具、留め金、表示灯、側面の溝
+        for(const e of sides) for(const f of sides) for(const g of sides) p.box(silver,x+e*14.6,g<0?3.5:47,f*33.6,5,6,5);
+        for(let i=0;i<4;i++) p.box(shade(s<0?plum:violet,.7),x+s*16.4,14+i*8,0,1.2,2.6,50);
+        p.box(iron,x,47,36,11,6,2.6); p.box(cyan,x,47,37.4,6,1.6,1); for(let i=0;i<4;i++) p.box(ink,x-4.4+i*2.9,36,35.9,1.3,6.6,.7);
+        p.box(shade(s<0?plum:violet,.7),x,17,35.4,24,14,1.2); for(let i=0;i<3;i++) p.box([cyan,gold,red][i],x-6+i*6,17,36.2,2.6,2.6,.9);
+        p.beam(iron,[x-6,57,-12],[x-6,57,12],1.6,1.6,8);
+      }
     }
   } else {
     p.box(violet,0,22,-19,63,44,38);
     p.box(gold,0,23,-19,7,45,40);
+    if(HI) { for(const e of sides) for(const g of sides) p.box(bronze,e*29.6,g<0?4:40,-1,6,7,4); p.box(white,-17,24,.6,15,10,1); for(let i=0;i<3;i++) p.box(ink,-17,27-i*3,1.2,10,1,.5); for(let i=0;i<14;i++) { const a=i*tau/14; p.beam(shade(wood,.86+.24*hash(i)),[17.6*sin(a),.6,20+17.6*cos(a)],[21.4*sin(a),24,20+21.4*cos(a)],2.1,2.1,4,false); p.beam(shade(wood,.86+.24*hash(i)),[21.4*sin(a),24,20+21.4*cos(a)],[17.6*sin(a),48.6,20+17.6*cos(a)],2.1,2.1,4,false); } }
     p.profile([wood,iron,honey,iron,wood],0,20,6,
       [[0,17],[9,21],[14,21],[37,21],[42,21],[49,17]],'end');
   }

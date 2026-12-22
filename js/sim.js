@@ -1,4 +1,5 @@
 // シミュレーション本体（DOM非依存）
+import { network, roads, isRoad, ROAD } from './roads.js';
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY,
   LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, RULES, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS , ERA_PTS, TECH_RES, CAPS } from './data.js';
@@ -347,38 +348,8 @@ export function auraPreview(s, id, x, y) {
   }
   return out;
 }
-// ---------- 道：集落から道でつながっているか ----------
-const ROADS = new WeakMap();
-const RAW = new WeakMap();
-/** 集落から道づたいに届くタイル（道そのもの）の集合を作り直す */
-function roadMap(s) {
-  /* ok[i] = 集落（か、つながった市場・倉庫）から道を何マス歩くか + 1。0 は届かない */
-  const ok = new Uint16Array(s.w * s.h), D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  const flood = (q) => {
-    for (let h = 0; h < q.length; h++) {
-      const i = q[h], x = i % s.w, y = (i / s.w) | 0;
-      for (const [dx, dy] of D4) {
-        const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
-        const j = ny * s.w + nx;
-        if (s.b[j] && (B[s.b[j].id].road || B[s.b[j].id].gate) && (!ok[j] || ok[j] > ok[i] + 1)) { ok[j] = ok[i] + 1; q.push(j); }
-      }
-    }
-  };
-  /* 集落は 2×2：4マスすべてが道の起点 */
-  { const q0 = [s.cy * s.w + s.cx]; for (let i = 0; i < s.b.length; i++) if (s.b[i] && s.b[i].id === 'plaza') q0.push(i); for (const i of q0) ok[i] = 1; flood(q0); }
-  RAW.set(s, ok.slice());   /* 中継点を数える前：集落そのものからの歩数（恐慌で使う） */
-  /* 道につながった市場・倉庫は荷の中継点：そこから数え直す */
-  for (let i = 0; i < s.b.length; i++) {
-    const b = s.b[i];
-    if (!b || !ROAD_HUB(B[b.id])) continue;
-    const x = i % s.w, y = (i / s.w) | 0, q = [];
-    for (const [dx, dy] of D4) { const j = (y + dy) * s.w + x + dx; if (x + dx >= 0 && y + dy >= 0 && x + dx < s.w && y + dy < s.h && ok[j] > 2 && s.b[j] && B[s.b[j].id].road) { ok[j] = 2; q.push(j); } }
-    if (q.length) flood(q);
-  }
-  ROADS.set(s, ok);
-  return ok;
-}
+// ---------- 道：荷が届く建物 ----------
+/* 道は開拓地どうしを自動で結ぶ（js/roads.js）。集落のまわりか、道のそばの建物には荷が早く届き、産出・収容が増える */
 export const ROAD_HUB = (def) => def.id === 'market' || !!def.store;
 /** 道の効き目：集落や中継点から道で近いほど大きい（6 マスまで +20%、20 マスより先は +5%） */
 export const ROAD_NEAR = 6, ROAD_FAR = 20;
@@ -386,27 +357,30 @@ export const ROAD_NEAR = 6, ROAD_FAR = 20;
 export const PANIC_FAR = 10;
 export const panicHit = (s, x, y) => { const rd = roadDist(s, x, y, true); return rd < 0 || rd > PANIC_FAR; };
 export const roadBonus = (d) => 0.05 + 0.15 * Math.max(0, Math.min(1, 1 - (d - ROAD_NEAR) / (ROAD_FAR - ROAD_NEAR)));
-/** (x,y) のとなりの道までの歩数（つながっていなければ -1） */
-export function roadDist(s, x, y, raw = false) {
-  let ok = ROADS.get(s) || roadMap(s);
-  if (raw) ok = RAW.get(s) || ok;
-  let best = -1;
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const nx = x + dx, ny = y + dy;
-    if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && ok[ny * s.w + nx] && (best < 0 || ok[ny * s.w + nx] - 1 < best)) best = ok[ny * s.w + nx] - 1;
-  }
+const HUBS = new WeakMap();
+/** 道のそばの市場・倉庫は荷の中継点：道のマスごとに、集落か中継点までの近いほうの歩数 */
+function roadMap(s) {
+  const net = network(s), d = Uint16Array.from(net.step), q = [];
+  for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (!b || !ROAD_HUB(B[b.id])) continue; const j = roadBy(s, net.step, i % s.w, (i / s.w) | 0); if (j >= 0 && d[j] > 2) { d[j] = 2; q.push(j); } }
+  for (let h = 0; h < q.length; h++) { const i = q[h], x = i % s.w, y = (i / s.w) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && d[j] > d[i] + 1) { d[j] = d[i] + 1; q.push(j); } } }
+  HUBS.set(s, d);
+  return d;
+}
+/** (x,y) から荷が届く範囲で、集落にいちばん近い道のマス（なければ -1） */
+function roadBy(s, step, x, y) {
+  let best = -1; const R = ROAD.reach;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || Math.hypot(dx, dy) > R + 0.01 || step[j] < 2) continue; if (best < 0 || step[j] < step[best]) best = j; }
   return best;
 }
-/** (x,y) が集落か、つながった道に接しているか */
-export function roadLinked(s, x, y) {
-  const ok = ROADS.get(s) || roadMap(s);
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const nx = x + dx, ny = y + dy;
-    if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && ok[ny * s.w + nx]) return true;
-  }
-  return false;
+/** (x,y) から集落（か中継点）まで、道で何マスか（荷が届かなければ -1）。集落のまわりは道がなくても届く */
+export function roadDist(s, x, y, raw = false) {
+  const c = Math.hypot(x + 0.5 - s.cx, y + 0.5 - s.cy);
+  if (c <= ROAD.home) return Math.round(c);
+  const d = raw ? roads(s).step : HUBS.get(s) || roadMap(s), j = roadBy(s, d, x, y);
+  return j < 0 ? -1 : d[j] - 1;
 }
-const usesRoad = (def) => !def.road && !def.wall && !def.tw && !def.fixed && (def.prod || def.housing || def.store);
+export const roadLinked = (s, x, y) => roadDist(s, x, y, true) >= 0;
+const usesRoad = (def) => !def.bridge && !def.wall && !def.tw && !def.fixed && (def.prod || def.housing || def.store);
 export const heroOf = (s) => (s.units || []).find((u) => u.type === 'hero' && !u.down);
 export const season = (s) => Math.floor(s.tick / SEASON_TICKS) % 4;
 const nearB = (s, x, y, id, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.b[ny * s.w + nx]?.id === id && Math.hypot(dx, dy) <= r + 0.3) return true; } return false; };
@@ -519,17 +493,14 @@ export function supplyTo(s, id, x, y) {
 /** 橋のたもと：橋のとなりの陸は人の行き来が集まる。商いの建物は +12%（塔は遠くまで届く：battle.js） */
 export const BRIDGEHEAD = 0.12;
 export function bridgeAt(s, x, y) { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && s.b[ny * s.w + nx]?.id === 'bridge') return true; } return false; }
-/** 道の形：辻（3方向以上に分かれる道）に面した店・広場は賑わい、行き止まりの道に面した家・学びの場は静か */
-export const STREET = { busy: 0.15, quiet: 0.1 };
-export const roadDeg = (s, x, y) => { let n = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (b && (B[b.id].road || b.id === 'plaza' || b.id === 'center')) n++; } return n; };
-export const streetKind = (def) => (!def || def.fixed || def.cat === 'wonder' ? null : isHome(def) || districtKey(def) === 'know' ? 'quiet' : districtKey(def) === 'gold' || (def.happy > 0 && !def.housing) ? 'busy' : null);
-/** (x,y) に def を置いたときの道の形の効き目 { kind:'busy'|'quiet', at:[x,y] } か null */
+/** 道ばた：道から 1 マス以内の店・広場は、行き交う人で賑わう */
+export const STREET = { busy: 0.15 };
+export const streetKind = (def) => (!def || def.fixed || def.cat === 'wonder' || isHome(def) || districtKey(def) === 'know' ? null : districtKey(def) === 'gold' || (def.happy > 0 && !def.housing) ? 'busy' : null);
+/** (x,y) に def を置いたときの道ばたの効き目 { kind:'busy', at:[x,y] } か null */
 export function streetOf(s, def, x, y) {
   const k = streetKind(def); if (!k) return null;
-  let jn = null, de = null;
-  /* 辻は角（斜め）からでも面している。行き止まりは、上下左右にとなり合う道の端だけ */
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const b = s.b[ny * s.w + nx]; if (!b || !B[b.id].road) continue; const d = roadDeg(s, nx, ny); if (d >= 3) jn = [nx, ny]; else if (d <= 1 && !(dx && dy)) de = [nx, ny]; }
-  return k === 'busy' ? (jn ? { kind: 'busy', at: jn } : null) : (de && !jn ? { kind: 'quiet', at: de } : null);
+  for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && isRoad(s, ny * s.w + nx)) return { kind: k, at: [nx, ny] }; }
+  return null;
 }
 
 /** 水路の水を使い、下流を濁らせる建物：工業の建物（木を切るだけの伐採所は除く） */
@@ -547,7 +518,7 @@ export function siteInfo(s, def, x, y) {
   eachAdj(s, x, y, (i) => {
     const t = s.terrain[i], nb = s.b[i];
     if (t === T.FOREST && !nb) nF++; else if (t === T.MOUNTAIN) nM++; else if (t === T.WATER && !nb) nW++;
-    if (nb && !B[nb.id].road && !B[nb.id].wall && !B[nb.id].canal) nB++;
+    if (nb && !B[nb.id].bridge && !B[nb.id].wall && !B[nb.id].canal) nB++;
     if (nb && nb.wet) { nCw++; if (!nb.dirty) { nW++; nC++; if (def.adj && def.adj.t === T.WATER) bonus++; } }   /* 濁った水は、畑にも家にも効かない */   /* 水の流れる水路は水辺と同じ（水辺の都にも効く） */
     if (def.need != null && t === def.need) need++;
     if (def.adj) {
@@ -626,28 +597,22 @@ export function canalNear(s, x, y, r) {
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; const nb = s.b[ny * s.w + nx]; if (nb && nb.wet && !nb.dirty) return true; }
   return false;
 }
-/** 送電：電気は発電所から GRID_R マス以内か、発電所と道でつながった建物にしか届かない */
-export const GRID_R = 5;
+/** 送電：電気は発電所から GRID_R マス以内に届く。発電所が集落か道のそばにあれば、道づたいに、集落のまわりと道のそば全部へ届く */
+export const GRID_R = 6;
 const GRID = new WeakMap();
-/** 発電所から道づたいに電気が通る道のマス（集落につながっていなくてもよい） */
 function gridMap(s) {
-  const on = new Uint8Array(s.w * s.h), q = [], plants = [], D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  const isRoad = (j) => s.b[j] && (B[s.b[j].id].road || B[s.b[j].id].gate || B[s.b[j].id].bridge || B[s.b[j].id].fixed);   /* 集落の広場も電気を通す */
-  const spread = (i) => { const x = i % s.w, y = (i / s.w) | 0; for (const [dx, dy] of D4) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && !on[j] && isRoad(j)) { on[j] = 1; q.push(j); } } };
-  for (let i = 0; i < s.b.length; i++) if (s.b[i] && B[s.b[i].id].power > 0 && !s.b[i].flood && !s.b[i].out) { plants.push(i); spread(i); }   /* 水に浸かった・領土の外の発電所は送れない */
-  for (let h = 0; h < q.length; h++) spread(q[h]);
-  const g = { on, plants };
+  const plants = [];
+  for (let i = 0; i < s.b.length; i++) if (s.b[i] && B[s.b[i].id].power > 0 && !s.b[i].flood && !s.b[i].out) plants.push(i);   /* 水に浸かった・領土の外の発電所は送れない */
+  const g = { plants, line: plants.some((i) => roadLinked(s, i % s.w, (i / s.w) | 0)) };
   GRID.set(s, g);
   return g;
 }
 /** 電気の通っている道のマスの一覧（描画用） */
-export const gridTiles = (s) => { const g = GRID.get(s) || gridMap(s), out = []; for (let i = 0; i < g.on.length; i++) if (g.on[i]) out.push(i); return out; };
+export const gridTiles = (s) => ((GRID.get(s) || gridMap(s)).line ? roads(s).tiles : []);
 export function wired(s, x, y) {
   const g = GRID.get(s) || gridMap(s);
-  if (!g.plants.length) return true;
-  for (const i of g.plants) if (Math.hypot((i % s.w) - x, ((i / s.w) | 0) - y) <= GRID_R) return true;
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < s.w && ny < s.h && g.on[ny * s.w + nx]) return true; }
-  return false;
+  if (!g.plants.length || (g.line && roadLinked(s, x, y))) return true;
+  return g.plants.some((i) => Math.hypot((i % s.w) - x, ((i / s.w) | 0) - y) <= GRID_R);
 }
 // ---------- 集計 ----------
 export function recalc(s) {
@@ -725,8 +690,8 @@ export function recalc(s) {
   for (const m of s.mods) if (m.k === 'happy') happy += m.add;
   happy = Math.round(clamp(happy, 0, 100));
   // 交通：道1マスで建物2軒ぶんをさばける。足りないと混雑して道の効果が落ちる
-  let roadN = 0, linked = 0;
-  for (const b of s.b) { if (!b) continue; if (B[b.id].road) roadN++; else if (b.rd) linked++; }
+  let linked = 0; const roadN = roads(s).tiles.length;
+  for (const b of s.b) if (b && b.rd) linked++;
   const flow = 1;   /* 混雑は廃止：道の効き目は距離で決まる（roadBonus） */
   let store = STORE_BASE[s.era], ucap = 0;
   const keep = {};
@@ -858,7 +823,7 @@ export function place(s, id, x, y) {
   if (s.terrain[i] === T.FOREST) { s.terrain[i] = T.GRASS; s.res.wood += Math.min(5, Math.floor((costOf(s, id).wood || 0) * 0.2)); s.mapVer++; }   /* 森を切って得る木はわずか（道を敷いて木を稼ぐことはできない） */
   if (s.feat[i] === FEAT.FERTILE) { if (id !== 'farm' && id !== 'gatherer') s.feat[i] = 0; s.mapVer++; }
   // すぐには建たない：職人が集落の中心から歩いて来て、時間をかけて建てる（道・橋・柵はその場で）
-  if (s.instant || B[id].road || B[id].bridge) { s.b[i] = { id }; if (B[id].cat === 'wonder') log(s, B[id].icon, `${B[id].name}が建った`, 'good'); }
+  if (s.instant || B[id].bridge) { s.b[i] = { id }; if (B[id].cat === 'wonder') log(s, B[id].icon, `${B[id].name}が建った`, 'good'); }
   else { const d = dispatch(s, id, x, y); s.b[i] = { id: 'site', of: id, t: 0, need: buildTime(s, id), walk: d.walk, walk0: d.walk, from: d.from, n: (s.siteN = (s.siteN || 0) + 1) }; if (crewBusy(s) > crewCap(s)) s.b[i].wait = 1; }
   recalc(s);
   return c;
@@ -893,6 +858,13 @@ export function rushSite(s, x, y) {
     if (act) { act.wait = 1; act.walk = act.walk0 || 0; delete b.wait; }
   } else delete b.wait;
   return true;
+}
+/** 古いセーブ：手で敷いた道をなくし、木を返す（道は開拓地どうしを自動で結ぶようになった） */
+export function migrate(s) {
+  let n = 0;
+  for (let i = 0; i < s.b.length; i++) if (s.b[i] && (s.b[i].id === 'road' || s.b[i].of === 'road')) { s.b[i] = null; n++; }
+  if (n) { s.res.wood += n * 2; log(s, '🛣️', `道は、開拓地どうしを自動で結ぶようになった。手で敷いた道のぶん 🪵木材+${n * 2}`, 'good'); }
+  return n;
 }
 export const crewBusy = (s) => s.b.reduce((n, b) => n + (b && b.id === 'site' && !b.wait ? 1 : 0), 0);
 function buildStep(s) {

@@ -1,5 +1,6 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
 import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, RAID, WAVES, WAVE_KEY, BOSS, FORT, GATE, BOUNTY, MEND, CENTER_GUN, FOE_AIM, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP } from './data.js';
+import { byRoad, decked, ROAD } from './roads.js';
 import { recalc, log, terrR, inTerr, canAfford, season, windOf, explore as exploreRuin } from './sim.js';
 
 const rnd = Math.random;
@@ -48,10 +49,11 @@ export const unitMaxHp = (s, u) => (u.type === 'hero' ? UNITS.hero.hp : UNITS[u.
 export const unitDmg = (s, type) => UNITS[type].dmg * vet(s, type);
 let centerHp = 900;   /* 集落の耐久は難しさで変わる（init と step で合わせる） */
 export const bldMaxHp = (def) => (def.fixed && !def.part ? centerHp : def.hp || 150);
-const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.MOUNTAIN && (s.terrain[y * s.w + x] !== T.WATER || !!(s.b[y * s.w + x] && B[s.b[y * s.w + x].id].bridge));
-const onRoad = (s, x, y) => { const b = s.b[Math.floor(y) * s.w + Math.floor(x)]; return b && B[b.id].road; };
-/** 上を歩けて、敵が壊しにこない敷きもの（道・水路） */
-const walkOn = (d) => !!(d.road || d.canal);
+const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.MOUNTAIN && (s.terrain[y * s.w + x] !== T.WATER || !!(s.b[y * s.w + x] && B[s.b[y * s.w + x].id].bridge) || decked(s, y * s.w + x));
+/** 道の近く（1.5 マス以内）では、味方だけが速く歩ける。敵は速くならない */
+const onRoad = (s, o) => !FOES[o.type] && byRoad(s, o.x, o.y);
+/** 上を歩けて、敵が壊しにこない敷きもの（橋・水路） */
+const walkOn = (d) => !!(d.bridge || d.canal);
 
 /** 小屋 i の兵が立つ場所：まず南どなり、だめなら、まわりの歩けるマス（近い順） */
 export function musterAt(s, i) {
@@ -235,7 +237,7 @@ const tileCost = (s, i) => {
   const b = s.b[i];
   if (!b) return 1;
   const d = B[b.id];
-  return d.road ? 0.6 : d.canal ? 1.5 : d.fixed ? 1 : d.wall ? 6 + bldMaxHp(d) / 40 : d.tw ? 9 : 4;
+  return d.bridge ? 0.6 : d.canal ? 1.5 : d.fixed ? 1 : d.wall ? 6 + bldMaxHp(d) / 40 : d.tw ? 9 : 4;
 };
 const FIELD2 = new WeakMap();
 function field(s, to = -1) {
@@ -477,7 +479,7 @@ export function crossWith(s, def, x, y) {
 }
 /** 火と風：風下へは移りやすく、風上へは移りにくい。火の粉は風下へ 1 マス飛びこえる */
 export const FIRE_WIND = { down: 2.2, up: 0.4, jump: 0.025 };
-const burnable = (def) => !def.road && !def.canal && !def.wall && !def.tw && !def.fixed && !def.well && !def.levee && def.cat !== 'wonder' && (def.era < 5 || def.cat === 'house');
+const burnable = (def) => !def.bridge && !def.canal && !def.wall && !def.tw && !def.fixed && !def.well && !def.levee && def.cat !== 'wonder' && (def.era < 5 || def.cat === 'house');
 export const WELL_R = 2;
 /** 井戸がまわり2マス以内にあるか */
 export function watered(s, x, y) {
@@ -531,7 +533,7 @@ function fires(s, dt) {
       const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue;
       const j = ny * s.w + nx;
       if ((s.terrain[j] === T.WATER && !s.b[j]) || (s.b[j] && s.b[j].wet)) wet = Math.max(wet, 2.5);   /* 水辺・水の流れる水路のとなりは早く消える */
-      else if (s.terrain[j] !== T.MOUNTAIN && (!s.b[j] || s.b[j].id === 'road' || B[s.b[j].id].canal)) open++;   // 住民が消火に入れる側
+      else if (s.terrain[j] !== T.MOUNTAIN && (!s.b[j] || B[s.b[j].id].canal)) open++;   // 住民が消火に入れる側
       else if (rnd() < 0.06 * dt * (dx === wind[0] && dy === wind[1] ? FIRE_WIND.down : dx === -wind[0] && dy === -wind[1] ? FIRE_WIND.up : 1) && !watered(s, nx, ny)) ignite(s, j);
     }
     /* 火の粉：風下へ 1 マス飛びこえて移る（あいだが空き地でも） */
@@ -636,7 +638,7 @@ function clearTo(s, x, y, tx, ty) {
 function walk(s, o, tx, ty, sp, dt) {
   const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy);
   if (d < 1e-4) return true;
-  const st = sp * (o.pin > 0 ? CROSS.slow : 1) * (onRoad(s, o.x, o.y) ? 1.6 : 1) * dt;
+  const st = sp * (o.pin > 0 ? CROSS.slow : 1) * (onRoad(s, o) ? ROAD.speed : 1) * dt;
   o.a = Math.atan2(dx, dy);
   if (d <= st) { o.x = tx; o.y = ty; return true; }
   const nx = o.x + (dx / d) * st, ny = o.y + (dy / d) * st;
