@@ -244,7 +244,13 @@ function craft(p,gear) {
   const hammer = (x,y,z) => [-33+x*cos(.39)+y*sin(.39),207+y*cos(.39)-x*sin(.39),45+z];
   p.loft([bronze,orange,bronze],[0,74,97,146].map(y =>
     rect(0,y,0,25,27).map(v => hammer(...v))));
-  p.loft([edge,dark,patina],[[-71,43],[-55,53],[34,53],[72,35]].map(([x,h]) =>
+  if (HI) {
+    // 丸い打面・くびれ・くさび形のかしら
+    const q = {hard:true,face:(c,...v) => p.face(c,v)}, n = 32, S = [[-74,20,edge],[-73,24,edge],[-69,26.5,edge],[-58,27,dark],[-52,23,dark],[-30,22,patina],[-24,27,patina],[24,27,patina],[34,23,patina],[52,20,dark],[68,13,edge],[73,8,edge]];
+    const at = (k,i) => { const [x,r] = S[k], a = i/n*2*PI, f = x>34 ? Math.min(1,(x-34)/39) : 0; return hammer(x,151+r*cos(a)*(1-.35*f),r*sin(a)*(1+1.4*f)); };
+    for (let k=0; k<S.length-1; k++) for (let i=0; i<n; i++) q.face(S[k][2],at(k+1,i+1),at(k+1,i),at(k,i),at(k,i+1));
+    p.face(edge,Array.from({length:n},(_,i) => at(0,n-1-i))); p.face(edge,Array.from({length:n},(_,i) => at(S.length-1,i)));
+  } else p.loft([edge,dark,patina],[[-71,43],[-55,53],[34,53],[72,35]].map(([x,h]) =>
     [[-1,-1],[1,-1],[1,1],[-1,1]].map(([y,z]) => hammer(x,151+y*h/2,z*h/2))),edge,edge);
 
   // One trapezoidal tooth and one sector of the open rim per pitch.

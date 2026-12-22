@@ -153,9 +153,10 @@ function waterSurface() {
 }
 /* さざ波の立つ水面。二通りの波へ、色と高さをゆっくり行き来させる */
 function ripples() {
-  const p = new Part(), N = 26, R = 435, mix = (a,b,t) => [16,8,0].reduce((v,s) => v | (Math.round(((a>>s)&255)*(1-t)+((b>>s)&255)*t)<<s),0);
-  const wave = (x,z,o) => { x/=R; z/=R; return .42*sin(9*x+5*z+o+1.6*sin(4*z+o))+.33*sin(-6*x+11*z+2.1*o)+.25*sin(17*x+3*z-o*1.3+sin(7*z)); };
-  const hue = (x,z,o) => { const w=wave(x,z,o), e=1-Math.min(1,(R-Math.max(Math.abs(x),Math.abs(z)))/90); let c=mix(0x1a6f9c,0x3f9fc4,.5+.5*w); c=mix(c,0x6fae9c,.45*e*e); return w>.62 ? mix(c,0xc9eef6,(w-.62)*1.9) : c; };
+  const p = new Part(), N = 44, R = 435, mix = (a,b,t) => [16,8,0].reduce((v,s) => v | (Math.round(((a>>s)&255)*(1-t)+((b>>s)&255)*t)<<s),0);
+  // 進む向きに伸びたさざ波。向きと細かさの違う波を、うねりで曲げて重ね、斑点の繰り返しを避ける
+  const wave = (x,z,o) => { x/=R; z/=R; const u = x+.22*sin(2.3*z+o)+.09*sin(5.7*x+3.1*z), v = z+.2*sin(1.9*x-o*.7)+.08*sin(6.3*z-2.7*x); return .4*sin(4.1*u+9.3*v+o)+.27*sin(-3.3*u+14.9*v+1.7*o)+.19*sin(9.7*u+21.3*v-o)+.14*sin(-17.1*u+27.7*v+2.3*o); };
+  const hue = (x,z,o) => { const w=wave(x,z,o), e=1-Math.min(1,(R-Math.max(Math.abs(x),Math.abs(z)))/90); let c=mix(0x15587c,0x378fae,.5+.5*w); c=mix(c,0x6fae9c,.45*e*e); return w>.58 ? mix(c,0xb4dfe9,Math.min(.55,(w-.58)*1.9)) : c; };
   const paint = (q,o) => { for (let i=0; i<N; i++) for (let j=0; j<N; j++) {
     const at = (u,v) => { const x=-R+2*R*u/N, z=-R+2*R*v/N, e=Math.min(1,(R-Math.max(Math.abs(x),Math.abs(z)))/60); return [x,54+3.4*e*wave(x,z,o),z]; };
     q.face(0,[at(i,j+1),at(i+1,j+1),at(i+1,j),at(i,j)]);

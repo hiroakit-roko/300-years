@@ -136,21 +136,21 @@ function masonry(p,rough) {
   const colors = rough ? [0xa79d8a,0x847d75,0xb5aa99,0x948878,0xc4bca7]
     : [0xa69888,0xc6b6a1,0xb2a696,0xd3c5ac,0xbab2a6];
   const caps = [0xe6d9bc,0xcbbda6,0xf0e6cf,0xd8c9ae];
-  const n = 12;
+  const F = HI ? 4 : 1, n = 12*F;
   const profile = rough
     ? [[0,297],[66,292],[83,272],[101,294],[154,299],[177,278],[174,203],[133,203]]
     : [[0,279],[77,279],[84,279],[159,279],[159,301],[226,301],[226,214],[183,214]];
   const joint = rough ? 3 : 2;
-  const rows = profile.map(([y,r],i) => ring(0,y,0,r,n,i<joint ? .5 : 0));
+  const rows = profile.map(([y,r],i) => ring(0,y,0,r,n,i<joint ? .5*F : 0));
   if (rough) {
     for (let i=0; i<n; i++) {
-      for (let j=1; j<=3; j++) rows[j][i][1] += 11*sin(i*4);
-      for (let j=4; j<=6; j++) rows[j][i][1] += 10*cos(i*2);
+      for (let j=1; j<=3; j++) rows[j][i][1] += 11*sin(Math.floor(i/F)*4);
+      for (let j=4; j<=6; j++) rows[j][i][1] += 10*cos(Math.floor(i/F)*2);
     }
   }
   for (let i=0; i<n; i++) {
     const k = (i+1)%n;
-    const low = colors[i%5], high = colors[(i*3+1)%5], cap = caps[i%4];
+    const m = Math.floor(i/F), low = colors[m%5], high = colors[(m*3+1)%5], cap = caps[m%4];
     const shades = rough ? [low,low,high,high,high,high,0x645b50]
       : [low,0x746960,high,0x857967,cap,cap,0x857967];
     for (let j=0; j<shades.length; j++) {
