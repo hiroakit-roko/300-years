@@ -54,6 +54,15 @@ function tails(c, K, m) {
     const set = back > 0.999 ? [[id.hips, w.hips], [T.L, L], [T.R, R], [id.hips, 0]] : [[id.hips, w.hips], [id['th' + main], (leg - w['kn' + main]) * (1 - back)], [T[main], leg * back], [id['kn' + main], w['kn' + main] * (1 - back)]]; set.forEach(([j, x2], q) => { I.setComponent(v, q, j); W.setComponent(v, q, x2); }); }
   m.bind(new THREE.Skeleton(bones, inv), m.bindMatrix);
 }
+/** 重ね着の内側の布：奥行きの判定だけ少し奥（2cm）へ寄せる。脚を深く曲げても、白衣の裾を突き抜けて見えない。形と位置は変わらない */
+const behindM = new WeakMap();
+function behind(m, y, d = 0.02) {   /* y：ここから下だけ（腰まわりはシャツの裾より前のまま） */
+  if (behindM.has(m)) return behindM.get(m);
+  const q = m.clone(), f = m.onBeforeCompile, k = m.customProgramCacheKey?.bind(m);
+  q.onBeforeCompile = function (sh, r) { f?.call(m, sh, r); sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    { vec4 nr = projectionMatrix * vec4(mvPosition.xyz * (1.0 + ${d.toFixed(3)} * (1.0 - smoothstep(${(y - 0.06).toFixed(4)}, ${y.toFixed(4)}, position.y)) / max(0.1, length(mvPosition.xyz))), 1.0); if (nr.w > 0.0) gl_Position.z = nr.z / nr.w * gl_Position.w; }`); };
+  q.customProgramCacheKey = () => (k ? k() : '') + 'behind' + d + y.toFixed(3); behindM.set(m, q); return q;
+}
 /** 紐・管 */
 function strand2(cl, pts, r, col, Jn, type = T.plain, m = 7, W = [1]) { const cv = new THREE.CatmullRomCurve3(pts), n = max(6, pts.length * 5), fr = cv.computeFrenetFrames(n), rows = []; const R = typeof r === 'function' ? r : () => r; for (let i = 0; i <= n; i++) { const o = cv.getPointAt(i / n); rows.push(Array.from({ length: m }, (_, j) => { const a = j / m * TAU, p = o.clone().addScaledVector(fr.normals[i], cos(a) * R(i / n)).addScaledVector(fr.binormals[i], sin(a) * R(i / n)); return cl.v(p, col, [cos(a) * R(i / n), cv.getLength() * i / n, sin(a) * R(i / n), type], Jn, W); })); } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = rows[i][j], b = rows[i][(j + 1) % m], d = rows[i + 1][j], e = rows[i + 1][(j + 1) % m]; cl.i.push(a, b, d, b, e, d); } }
 /** 頭にかぶる物：高さ・半径の輪郭を回す。形は頭の地図に合わせる */
@@ -103,9 +112,9 @@ const OUTFIT = {
   /** 航：シャツ・ネクタイ・ズボン・革靴・白衣 */
   doctor(c, K, o) {
     const s = c.s, worn = o.worn || 0, white = Cl('#f0ede5').lerp(Cl('#b39b76'), worn * 0.5), sh = o.shirt || '#7fa6c4', nk = J(c, 'neck').y, wa = J(c, 'spine').y + 0.05 * s;
-    top(c, K, { col: sh, ease: 0.007, sleeve: 0.985, neck: -0.002, hem: J(c, 'hips').y, show: o.coat === false ? null : (p, g) => max(g.arm > 0.5 ? J(c, 'handL').y + 0.1 * s - p.y : -1, g.arm < 0.3 && p.z > 0 ? 0.1 * s - abs(p.x) : -1, g.arm < 0.3 ? p.y - (nk - 0.035 * s) : -1) }); collar(c, K, { col: Cl(sh).lerp(Cl('#fff'), 0.25), w: 0.026, gap: 0.07, off: 0.004 });
-    panel(c, K, [[-0.012, 0.012, nk - 0.004 * s, 0.012], [-0.017, 0.017, nk - 0.022 * s, 0.014], [-0.0115, 0.0115, nk - 0.036 * s, 0.01], [-0.016, 0.016, nk - 0.09 * s, 0.006], [-0.024, 0.024, nk - 0.2 * s, 0.004], [-0.034, 0.034, nk - 0.33 * s, 0.004], [-0.038, 0.038, nk - 0.4 * s, 0.004], [-0.002, 0.002, nk - 0.45 * s, 0.004]], { col: '#1f6f70', off: 0.012, th: 0.004 });
-    pants(c, K, { col: '#39404f', to: 0.028, wide: 0.007, dirt: worn * 0.5 }); belt(c, K, { y: wa, h: 0.032, off: 0.014, color: '#3a261a', arc: o.coat === false ? 9 : 0.75 }); shoes(c, K, { col: '#35251c', lace: '#1a120d' });
+    top(c, K, { col: sh, ease: 0.007, sleeve: 0.985, neck: -0.002, hem: J(c, 'hips').y, show: o.coat === false ? null : (p, g) => max(g.arm > 0.5 ? J(c, 'handL').y + 0.1 * s - p.y : -1, g.arm < 0.3 && p.z > 0 ? min(0.1 * s - abs(p.x), p.y - (wa - 0.012 * s)) : -1, g.arm < 0.3 ? p.y - (nk - 0.035 * s) : -1) }); collar(c, K, { col: Cl(sh).lerp(Cl('#fff'), 0.25), w: 0.026, gap: 0.07, off: 0.004 });
+    panel(c, K, [[-0.012, 0.012, nk - 0.004 * s, 0.012], [-0.017, 0.017, nk - 0.022 * s, 0.014], [-0.0115, 0.0115, nk - 0.036 * s, 0.01], [-0.016, 0.016, nk - 0.09 * s, 0.006], [-0.024, 0.024, nk - 0.2 * s, 0.004], [-0.034, 0.034, nk - 0.33 * s, 0.012], [-0.038, 0.038, nk - 0.4 * s, 0.017], [-0.002, 0.002, nk - 0.45 * s, 0.017]], { col: '#1f6f70', off: 0.012, th: 0.004 });
+    { const pt = pants(c, K, { col: '#39404f', to: 0.028, wide: 0.007, top: 0.056, dirt: worn * 0.5 }); if (pt?.isMesh && o.coat !== false) pt.material = behind(pt.material, J(c, 'hips').y - 0.03 * s); } belt(c, K, { y: wa, h: 0.032, off: 0.014, color: '#3a261a', arc: o.coat === false ? 9 : 0.75 }); shoes(c, K, { col: '#35251c', lace: '#1a120d' });
     if (o.coat === false) { buttons(c, K, [0.1, 0.18, 0.26, 0.34].map((d) => nk - d * s), 0.013, '#f4f4f0'); return; }
     const dk = white.clone().multiplyScalar(0.88), hem = J(c, 'hips').y + 0.0 * s; top(c, K, { ease: 0.016, sleeve: 0.93, neck: 0.012, hem, open: 0.034, wide: 0.007, bell: 0.007, fold: 0.0045, color: (p, C) => C.copy(white).lerp(Cl('#8a6f4c'), worn * 0.25 * sm(0, 0.3, sin(p.x * 23) * sin(p.y * 17) * sin(p.z * 19 + 1))) });
     const tl = drape(c, K, { y0: J(c, 'spine').y + 0.075 * s, y1: J(c, 'kneeL').y + 0.02 * s, open: 0.2, ease: 0.024, flare: 1.24, folds: 7, deep: 0.012, color: (a, u) => white.clone().multiplyScalar(1 - (0.05 + 0.2 * worn) * u ** 3), hem: worn ? (a) => 0.01 * worn * sin(a * 31) : null, waist: true });
