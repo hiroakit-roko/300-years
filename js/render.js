@@ -38,6 +38,7 @@ import { createCanal } from './canal.js';   /* Astra 6.3 作 */
 import { createLandmark } from './landmark.js';   /* Astra 6.3 作：5 軒の街の端に建つ小さな名所 */
 import { DisasterView } from './disasterview.js';
 import { createOutpost } from './outpost.js';
+import { shoreMap, waterize } from './water.js';
 import { createMemento } from './memento.js';
 const createWar = (id) => createWar3(id) || createWar1(id);
 
@@ -224,6 +225,14 @@ export class View {
       return out;
     };
     const acc = new THREE.Color();
+    /* 岸の角を丸める：まわり1マス四方の陸の割合 L を見て、出っぱった角は陸へ、へこんだ角は水へ寄せる */
+    const dry = (x, y) => (x < 0 || y < 0 || x >= w || y >= h || s.terrain[y * w + x] !== T.WATER ? 1 : 0);
+    const L = (x, y) => { const u = x - 0.5, v = y - 0.5, a = Math.floor(u), b = Math.floor(v), p = u - a, q = v - b; return (dry(a, b) * (1 - p) + dry(a + 1, b) * p) * (1 - q) + (dry(a, b + 1) * (1 - p) + dry(a + 1, b + 1) * p) * q; };
+    const shore = (x, y) => {
+      if (x <= 0 || y <= 0 || x >= w || y >= h) return [0, 0]; const l = L(x, y); if (l <= 0.001 || l >= 0.999) return [0, 0];
+      let gx = L(x + 0.3, y) - L(x - 0.3, y), gy = L(x, y + 0.3) - L(x, y - 0.3); const m = Math.hypot(gx, gy); if (m < 1e-3) return [0, 0];
+      const e = (0.5 - l) * 0.72 * (1 - Math.abs(2 * l - 1)) * 2 + (h2(Math.round(x * 4) + 31, Math.round(y * 4) + 17) - 0.5) * 0.09 * (1 - Math.abs(2 * l - 1)); return [gx / m * e, gy / m * e];
+    };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const tx = Math.floor(i / SEG), ty = Math.floor(j / SEG), rx = i % SEG, ry = j % SEG;
       const xs = rx === 0 ? [tx - 1, tx] : [tx], ys = ry === 0 ? [ty - 1, ty] : [ty];
@@ -239,7 +248,8 @@ export class View {
       if (water && land) acc.lerp(cSand, 0.75);
       const g = 0.93 + h2(i * 7 + 3, j * 5 + 1) * 0.14;
       const k = (j * nx + i) * 3;
-      pos[k] = i / SEG + this.ox; pos[k + 1] = hh; pos[k + 2] = j / SEG + this.oz;
+      const [sx, sz] = shore(i / SEG, j / SEG);
+      pos[k] = i / SEG + this.ox + sx; pos[k + 1] = hh; pos[k + 2] = j / SEG + this.oz + sz;
       col[k] = acc.r * g; col[k + 1] = acc.g * g; col[k + 2] = acc.b * g;
       uv[(j * nx + i) * 2] = i / SEG; uv[(j * nx + i) * 2 + 1] = j / SEG;
     }
@@ -274,11 +284,11 @@ export class View {
   #buildWater(s) {
     const geo = new THREE.PlaneGeometry(s.w + 60, s.h + 60, 96, 72);
     geo.rotateX(-Math.PI / 2);
-    this.waterMat ||= this.#terrify(new THREE.MeshPhysicalMaterial({ color: '#3a93b8', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.74, clearcoat: 0.6 }));
+    this.waterMat ||= this.#terrify(waterize(new THREE.MeshPhysicalMaterial({ color: '#3a93b8', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.74, clearcoat: 0.6 }), this.lowEnd));
+    { const u = this.waterMat.userData.water, m = shoreMap(s.w, s.h, (x, y) => s.terrain[y * s.w + x] === T.WATER); u.uWD.value?.dispose(); u.uWD.value = m.t; u.uWB.value.copy(m.box); u.uWO.value.set(this.ox, this.oz); }
     this.water = new THREE.Mesh(geo, this.waterMat);
     this.water.position.y = WATER_Y;
     this.water.receiveShadow = true;
-    this.water.userData.base = geo.attributes.position.array.slice();
     this.world.add(this.water);
     // 海底（マップの外側）
     const bed = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#27485a', roughness: 1 }));
@@ -1249,26 +1259,7 @@ export class View {
 
     // 水面
     if (this.water) {
-      const p = this.water.geometry.attributes.position, base = this.water.userData.base;
-      /* 波の高さ：sin(x*1.3+…)・sin(z*1.7+…)・sin((x+z)*0.6+…) の和。x は列ごと、z は行ごとに同じなので、列と行の表を作って使い回す（結果は同じ） */
-      { const C = 97, R = p.count / C, w = this.water.userData;
-        if (!w.cx) { w.cx = new Float32Array(C); w.rz = new Float32Array(R); w.sB = new Float32Array(R); w.cB = new Float32Array(R); w.a1 = new Float32Array(C); w.sA = new Float32Array(C); w.cA = new Float32Array(C); w.b1 = new Float32Array(R);
-          for (let c = 0; c < C; c++) w.cx[c] = base[c * 3]; for (let k = 0; k < R; k++) { w.rz[k] = base[k * C * 3 + 2]; w.sB[k] = Math.sin(w.rz[k] * 0.6); w.cB[k] = Math.cos(w.rz[k] * 0.6); } }
-        for (let c = 0; c < C; c++) { const x = w.cx[c]; w.a1[c] = Math.sin(x * 1.3 + t * 1.1) * 0.025; w.sA[c] = Math.sin(x * 0.6 + t * 0.5); w.cA[c] = Math.cos(x * 0.6 + t * 0.5); }
-        for (let k = 0; k < R; k++) w.b1[k] = Math.sin(w.rz[k] * 1.7 + t * 0.8) * 0.02;
-        const A = p.array; let i = 1;
-        for (let k = 0; k < R; k++) { const b1 = w.b1[k], sB = w.sB[k], cB = w.cB[k]; for (let c = 0; c < C; c++, i += 3) A[i] = w.a1[c] + b1 + (w.sA[c] * cB + w.cA[c] * sB) * 0.02; } }
-      p.needsUpdate = true;
-      { const g = this.water.geometry, P = p.array, N = g.attributes.normal.array, I = g.index.array;
-        N.fill(0);
-        for (let k = 0; k < I.length; k += 3) {
-          const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3;
-          const e1x = P[c] - P[b], e1y = P[c + 1] - P[b + 1], e1z = P[c + 2] - P[b + 2], e2x = P[a] - P[b], e2y = P[a + 1] - P[b + 1], e2z = P[a + 2] - P[b + 2];
-          const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-          N[a] += nx; N[a + 1] += ny; N[a + 2] += nz; N[b] += nx; N[b + 1] += ny; N[b + 2] += nz; N[c] += nx; N[c + 1] += ny; N[c + 2] += nz;
-        }
-        for (let k = 0; k < N.length; k += 3) { const l = Math.hypot(N[k], N[k + 1], N[k + 2]) || 1; N[k] /= l; N[k + 1] /= l; N[k + 2] /= l; }
-        g.attributes.normal.needsUpdate = true; }
+      const u = this.waterMat.userData.water; u.uWT.value = t % 3600; u.uSky.value.copy(this.scene.fog.color);   /* 波も色も GPU の側で描く（js/water.js） */
     }
     for (const c of this.clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 50) c.position.x = -50; }
 

@@ -36,8 +36,8 @@ class Voice {
     if (!this.on || !list || now - this.last < 2200 || Math.random() > chance) return false;
     /* 選んだときの一言は、続けて選び直しても一定時間は言い直さない */
     if (group.endsWith('_select') && now - ((this.at ||= {})[group] || -1e9) < SELECT_GAP) return false;
-    let i = Math.floor(Math.random() * list.length);
-    if (list.length > 1 && i === this.prev[group]) i = (i + 1) % list.length;
+    const can = list.map((_, j) => j).filter((j) => this.files.has(`${group}_${j}`)); if (!can.length) return false;   /* 音のあるものだけから選ぶ */
+    let n = Math.floor(Math.random() * can.length); if (can.length > 1 && can[n] === this.prev[group]) n = (n + 1) % can.length; const i = can[n];
     const name = `${group}_${i}`;
     if (!this.files.has(name)) return false;
     if (this.line) this.line.pause();
