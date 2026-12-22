@@ -7,7 +7,7 @@ const { min, max, hypot, abs, sin, cos, PI, round, floor } = Math, TAU = PI * 2;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], len = (a) => hypot(a[0], a[1], a[2]), unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mid = (r) => r.reduce((a, p) => add(a, p, 1 / r.length), [0, 0, 0]), lerp = (a, b, t) => add(a, sub(b, a), t);
 export const hash = (a, b = 0) => { const s = sin(a * 127.1 + b * 311.7 + 7.3) * 43758.5453; return s - floor(s); };
 const WOOD = new Set([0x613823, 0x865031, 0xb4733d, 0xe2a760, 0xbf7834, 0x9f572b, 0x93502d, 0x7a4a2c, 0x8b5a34, 0x5b3520, 0xa8653a, 0xc98a4b]);
-const isWood = (c) => WOOD.has(c), isStone = (c) => { const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, a = max(r, g, b), i = min(r, g, b); return a > 90 && a < 236 && a - i < 42; };
+const isWood = (c) => WOOD.has(c), isStone = (c) => { if (METAL.has(c)) return false; const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, a = max(r, g, b), i = min(r, g, b); return a > 90 && a < 236 && a - i < 42; };
 
 /** 四隅を 3 点の丸みにする */
 function soften(r, b, seed, worn) { const out = []; for (let i = 0; i < 4; i++) { const p = r[i], k = worn ? b * (0.55 + 0.9 * hash(seed, i)) : b, u = unit(sub(r[(i + 3) % 4], p)), v = unit(sub(r[(i + 1) % 4], p)); out.push(add(p, u, k), add(add(p, u, k * 0.29), v, k * 0.29), add(p, v, k)); } return out; }
@@ -19,6 +19,13 @@ const METAL = new Set([0x414958, 0x8698a9, 0xc2d1db, 0x465062, 0x68778a, 0x9fadc
 export const addMetal = (...c) => c.forEach((v) => METAL.add(v));
 /** 面ごとの質感の指定（p.kinds=[始め,終わり,種類]）を、形に書き込む */
 export function kindAttr(p, g) { if (!p.kinds) return; const n = g.attributes.position.count, d = new Float32Array(n * 4); for (const [a, b, k] of p.kinds) for (let i = a; i < b; i++) d[i * 4 + 3] = k; g.setAttribute('dl', new g.attributes.position.constructor(d, 4)); }
+/** 色ごとに質感を決める（[[種類, 色…]…]）。塗った鉄に石の目地、コンテナに草の目が出るのを防ぐ。p.kinds で個別に決めた面はそのまま */
+export function tint(p, table) {
+  if (!HI) return p; const L = []; for (const [k, ...cs] of table) for (const c of cs) { const v = LIN(c); L.push([v[0], v[1], v[2], k]); }
+  const out = [], K = p.colors; for (let i = 0, n = p.positions.length / 3; i < n; i += 3) { const r = K[i * 3], g = K[i * 3 + 1], b = K[i * 3 + 2], m = L.find((q) => abs(q[0] - r) + abs(q[1] - g) + abs(q[2] - b) < 0.004); if (!m) continue; const q = out.at(-1); if (q && q[1] === i && q[2] === m[3]) q[1] = i + 3; else out.push([i, i + 3, m[3]]); }
+  if (out.length) p.kinds = [...out, ...(p.kinds || [])]; return p;
+}
+const LIN = (c) => [16, 8, 0].map((s) => { const v = ((c >> s) & 255) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
 /** 灰色の面を一括で別の質感にする。色だけで決めると、岩・コンクリート・装甲板にも石積みの目地が出てしまうため */
 export function dress(p, kind, above = -1e9) {
   const out = [], P = p.positions, K = p.colors; for (let i = 0, n = P.length / 3; i < n; i += 3) { const r = K[i * 3], g = K[i * 3 + 1], b = K[i * 3 + 2], mx = max(r, g, b), mn = min(r, g, b);

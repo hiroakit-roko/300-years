@@ -19,7 +19,7 @@ vec4 gDetail;   /* rgb=色の倍率, a=高さ */ float gRough;
 void dDetail(vec3 base){
   float t = floor(vDl.w + 0.5); vec3 L = vDl.xyz, O = vDo, n = normalize(vDn), a = abs(n); float px = max(length(dFdx(O)), length(dFdy(O))) + 1e-6;
   if (uDa < -0.5) { t = abs(L.x) + abs(L.y) + abs(L.z) < 1e-6 && t > 1.5 ? t : 0.0; }   /* 種類だけ指定された面（dl=0,0,0,種類） */
-  bool kd = uDa > 24.5 && uDa < 25.5 && t > 1.5 && dot(abs(L), vec3(1.0)) < 1e-6;   /* 毛の材質の中で、目・蹄・くちばしなど毛でない面 */
+  bool kd = (uDa > 24.5 && uDa < 25.5 || uDa > 12.5 && uDa < 13.5) && t > 1.5 && dot(abs(L), vec3(1.0)) < 1e-6;   /* 毛や布の材質の中で、目・蹄・くちばし・金具など別の質感の面 */
   if (uDa > 0.5 && !kd) { t = uDa; if (dot(abs(L), vec3(1.0)) < 1e-6) L = O; if (t > 24.5 && t < 25.5) L = O * vec3(1300.0, 700.0, 330.0); }
   if (t < 0.5) { L = O; float mx = max(base.r, max(base.g, base.b)), mn = min(base.r, min(base.g, base.b)), sat = (mx - mn) / max(mx, 0.001);
     if (base.g > base.r * 1.05 && base.g > base.b * 1.2) t = 8.0; else if (sat < (uDa < -0.5 ? (base.b > base.r ? 0.52 : 0.4) : 0.22)) t = mx > (uDa < -0.5 ? 0.62 : 0.72) ? 19.0 : 2.0; else if (base.r > base.b * 1.5 && mx < 0.32) t = 1.0; else if (base.r > base.b * 2.2 && base.r > base.g * 2.4) t = 5.0; else if (base.r > base.b * 1.35) t = 6.0; else t = 17.0; if (uDm > 3.5 && uDm < 4.5) { if (t == 6.0 && mx > 0.45 && base.g > base.r * 0.4 && base.b < base.r * 0.3) t = 4.0; } else if (uDm > 0.5 && (t == 2.0 || t == 19.0 || t == 6.0 && uDm < 13.0)) t = uDm; }
@@ -141,10 +141,10 @@ export function crease(g, deg = 38) {
 }
 
 /** 角ばった輪の列を、なめらかな曲面に割り直す。c は輪ごとの色（値・配列・関数）。戻り値 [色, 輪] */
-export function organic(c, rings, mu = 3, mv = 3) {
+export function organic(c, rings, mu = 3, mv = 3, cap = 2) {
   const n = Math.max(...rings.map((r) => r.length)); if (!HI || n < 3 || rings.some((r) => r.length !== n && r.length !== 1)) return [c, rings];
   const tint = (k, i) => (typeof c === 'function' ? c(k, i) : Array.isArray(c) ? c[k] : c), cr = (a, b, d, e, t, s) => { const o = [0, 0, 0], t2 = t * t, t3 = t2 * t; for (let q = 0; q < 3; q++) { const m1 = (d[q] - a[q]) * s, m2 = (e[q] - b[q]) * s; o[q] = (2 * t3 - 3 * t2 + 1) * b[q] + (t3 - 2 * t2 + t) * m1 + (3 * t2 - 2 * t3) * d[q] + (t3 - t2) * m2; } return o; };
-  if (n > 8) mu = Math.min(mu, 2); const N = n * mu, fine = rings.map((r) => { if (r.length === 1) return Array.from({ length: N }, () => r[0]); const o = []; for (let i = 0; i < n; i++) for (let u = 0; u < mu; u++) o.push(cr(r[(i + n - 1) % n], r[i], r[(i + 1) % n], r[(i + 2) % n], u / mu, 0.55)); return o; });
+  if (n > 8) mu = Math.min(mu, cap); const N = n * mu, fine = rings.map((r) => { if (r.length === 1) return Array.from({ length: N }, () => r[0]); const o = []; for (let i = 0; i < n; i++) for (let u = 0; u < mu; u++) o.push(cr(r[(i + n - 1) % n], r[i], r[(i + 1) % n], r[(i + 2) % n], u / mu, 0.55)); return o; });
   if (rings.length === 2) mv = 1; const out = []; for (let k = 0; k < fine.length - 1; k++) { const A = fine[Math.max(0, k - 1)], B = fine[k], C = fine[k + 1], D = fine[Math.min(fine.length - 1, k + 2)]; for (let v = 0; v < mv; v++) out.push(B.map((_, i) => cr(A[i], B[i], C[i], D[i], v / mv, 0.42))); } out.push(fine.at(-1));
   if (rings[0].length === 1) out[0] = [rings[0][0]]; if (rings.at(-1).length === 1) out[out.length - 1] = [rings.at(-1)[0]];
   return [(k, i) => tint(Math.floor(k / mv), Math.floor(i / mu)), out];

@@ -44,6 +44,11 @@ const hide = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:
 const wild = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92}),{scale:.001,type:25});
 const ROUGH = new Set(['watchtower','stonetower','cannontower','palisade','stonewall','rubble','camp']);
 const cache = new Map();
+// Vehicles, guns and towers are few and large, so their round parts are cut
+// finely enough that no straight edge shows in the outline.
+let dense=false;
+const facets=r=>r<5?10:r<10?16:r<22?24:r<45?32:r<120?44:56;
+const girth=rings=>Math.max(...rings.map(r=>{ const m=[0,1,2].map(k=>r.reduce((a,q)=>a+q[k],0)/r.length); return Math.max(...r.map(q=>Math.hypot(q[0]-m[0],q[1]-m[1],q[2]-m[2]))); }));
 
 // Bake the cross sections into a single buffer for each independently moving piece.
 // Caps can be omitted where a cuff, joint or another section covers the opening.
@@ -65,7 +70,10 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
-    if(!this.hard) [c,rings]=organic(c,rings,2,2);
+    if(!this.hard) {
+      const n=Math.max(...rings.map(r=>r.length)), mu=dense ? Math.max(2,Math.ceil(facets(girth(rings))/n)) : 2;
+      [c,rings]=organic(c,rings,mu,2,mu);
+    }
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -118,6 +126,7 @@ class Part {
   }
 
   beam(c,a,b,r,end=r,n=4,caps=true) {
+    if(dense && this.hard && n>5) n=Math.max(n,facets(Math.max(r,end)));
     const v = new THREE.Vector3(), dir = new THREE.Vector3().fromArray(b).sub(v.fromArray(a)).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
     const ring = ([x,y,z],radius) => Array.from({length:n},(_,i) => {
@@ -191,9 +200,11 @@ function build(id) {
     return shape;
   }
   const make=builders[id] || infantry;
+  dense=HI && [vehicle,fieldGun,drone,tower,ram,walker].includes(make);
   const bind=make(part,id);
   const get=name=>joints.find(j=>j.name===name)?.shape;
   if(HI && id==='wolf') direWolf(get); else if(HI) Fine.refine(id,get);
+  dense=false;
   if(ROUGH.has(id)) for(const j of joints) if(j.material===cloth && !j.name.startsWith('cloth') && j.name!=='tail') j.material=rough;
   if(make===beast) for(const j of joints) if(j.material===cloth && !['rider','swordArm','sabre','rhead'].includes(j.name)) j.material=HI&&id==='wolf'?wild:hide;
   return {bind,shadow:make!==shot,joints:joints.map(({shape,...joint})=>{
@@ -221,8 +232,33 @@ export function createWar3(id) {
   }
   for(const {name,parent} of joints) rig[parent].add(rig[name]);
   if(rig.fire?.isMesh) flameify(rig.fire);
+  if(HI && rig.flash?.isMesh) blaze(rig.flash);
   bind?.(rig,group.userData);
   return group;
+}
+
+// 発射炎：角ばった多面体の代わりに、にじむ炎の絵を十字に重ねる（大きさと出る時機は元の部品に従う）
+let blazeTex, blazeMat;
+function blazeMats() {
+  if(blazeMat) return blazeMat;
+  const draw=(w,h,f) => { const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d'); g.globalCompositeOperation='lighter'; f(g); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; };
+  const blob=(g,x,y,rx,ry,c,a) => { g.save(); g.translate(x,y); g.scale(rx,ry); const q=g.createRadialGradient(0,0,0,0,0,1); q.addColorStop(0,`rgba(${c},${a})`); q.addColorStop(.45,`rgba(${c},${a*.45})`); q.addColorStop(1,`rgba(${c},0)`); g.fillStyle=q; g.fillRect(-1,-1,2,2); g.restore(); };
+  const h=(i,k) => { const v=sin(i*127.1+k*311.7)*43758.5; return v-Math.floor(v); };
+  blazeTex=[draw(128,256,g => { for(let i=0;i<26;i++) { const u=i/26, s=1-u*.75; blob(g,64+(h(i,1)-.5)*46*u,248-u*205,(30*s+8)*(.7+.6*h(i,2)),(34*s+12)*(.8+.5*h(i,3)),u<.35?'255,196,92':'255,112,28',.34*(1-u*.7)); } blob(g,64,214,30,64,'255,232,170',.95); blob(g,64,232,20,38,'255,255,245',1); }),
+    draw(128,128,g => { blob(g,64,64,62,62,'255,120,36',.55); for(let i=0;i<13;i++) { const a=i/13*tau+h(i,4)*.4, l=30+26*h(i,5); g.save(); g.translate(64,64); g.rotate(a); blob(g,l*.55,0,l*.6,5+4*h(i,6),'255,170,70',.55); g.restore(); } blob(g,64,64,30,30,'255,240,200',1); })];
+  return blazeMat=blazeTex.map(map => new THREE.MeshBasicMaterial({map,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));
+}
+const blazePlane=new THREE.PlaneGeometry(1,1).translate(0,.5,0).rotateX(PI/2), blazeDisc=new THREE.PlaneGeometry(1,1);
+function blaze(mesh) {
+  const g=mesh.geometry, c=g.attributes.color; g.computeBoundingBox(); const {min,max}=g.boundingBox;
+  if(!c || c.getZ(c.count-1)>c.getX(c.count-1) || min.z<-20) return;   // 光線と弓の弦は元の形のまま
+  const h=max.y-min.y, w=max.x-min.x, L=max.z*1.3, twin=w>h*1.6, mats=blazeMats();
+  mesh.material=mesh.material.clone(); mesh.material.visible=false;
+  for(const s of twin ? sides : [0]) {
+    const x=(min.x+max.x)/2+s*(w-h)/2, y=(min.y+max.y)/2;
+    for(let i=0;i<3;i++) { const m=new THREE.Mesh(blazePlane,mats[0]); m.position.set(x,y,0); m.rotation.z=i*PI/3; m.scale.set(Math.max(h*.8,L*.45),1,L); m.renderOrder=5; mesh.add(m); }
+    for(const [z,k] of [[L*.1,1.25],[L*.34,.7]]) { const d=new THREE.Mesh(blazeDisc,mats[1]); d.position.set(x,y,z); d.scale.setScalar(Math.max(h,L*.5)*k); d.renderOrder=5; mesh.add(d); }
+  }
 }
 
 // A short delivery and a longer recovery over a 0.6 second cycle.

@@ -5,6 +5,7 @@ import { split, ripple } from './soft.js';
 import { HI } from './detail.js';
 import { fineLoft, kindAttr, dress } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
+import { boulder } from './relics.js';
 
 const eras = {
   primitive:  {name:'狩人の陣幕', build:primitive, ground:0xc09659},
@@ -350,7 +351,7 @@ function classical(p) {
 
 function medieval(p) {
   const stone=0x96a1b2, chalk=0xc7cfdb;
-  p.loft([slate,stone,slate,chalk],[
+  p.loft([HI ? 0x79828f : slate,stone,HI ? 0x79828f : slate,chalk],[
     rect(0,8,-217,663,370),rect(0,72,-217,616,332),rect(0,287,-217,616,332),
     rect(0,317,-217,674,391),rect(0,344,-217,674,391)],slate);
   for (const s of signs) {
@@ -546,13 +547,15 @@ function melee(p,paved,tech) {
     p.face(iron,point);
     p.box(gold,x,234,126,24,15,22);
   }
-  p.loft(gold,[disc(-170,97,190,90,10),disc(-170,97,219,90,10)],gold,oak);
-  p.face(blue,disc(-170,97,220,76,10));
+  const round=HI ? 64 : 10;
+  p.loft(gold,[disc(-170,97,190,90,round),disc(-170,97,219,90,round)],gold,oak);
+  p.face(blue,disc(-170,97,220,76,round));
   p.face(white,[[-170,42,221],[-132,97,221],[-170,152,221],[-208,97,221]]);
   // Padded practice dummy on a weighted stand.
   p.block(frame,156,8,197,132,31,121);
   p.block(frame,156,38,197,27,224,27);
   p.box(frame,156,177,197,204,25,27);
+  if (HI) { dummy(p); return; }
   p.loft([bark,paved ? slate : pine,rope],
     [[87,44],[104,52],[184,66],[204,44]].map(([y,r]) => ring(156,y,197,r,6)),bark);
   p.loft(paved ? steel : cream,[ring(156,211,197,41,7),ring(156,278,197,44,7)],pine);
@@ -590,6 +593,28 @@ function ranged(p,paved) {
   else crate(p,160,288,true);
 }
 
+const kinded=(p,k,make) => { const from=p.positions.length/3; make(); (p.kinds ||= []).push([from,p.positions.length/3,k]); };
+/** 桶の水面：風で寄る細かい波 */
+function basin(p,x,y,z,w,d) {
+  const n=30, m=10, wave=(u,v) => .6*sin(u*.09+v*.05)+.4*sin(u*.05-v*.13+1.3);
+  const at=(i,k) => { const u=w*(i/n-.5), v=d*(k/m-.5), rim=Math.min(i,n-i,k,m-k)>0; return [x+u,y+(rim ? 1.3*wave(u,v) : 0),z+v]; };
+  const mix=(a,b,t) => [16,8,0].reduce((q,s) => q | Math.round(((a>>s)&255)*(1-t)+((b>>s)&255)*t)<<s,0);
+  kinded(p,26,() => { for (let i=0; i<n; i++) for (let k=0; k<m; k++) {
+    const g=Math.min(1,Math.max(0,.4+.38*wave(w*((i+.5)/n-.5),d*((k+.5)/m-.5))));
+    p.face(mix(0x1d5670,0x5fa9c0,g),[at(i,k+1),at(i+1,k+1),at(i+1,k),at(i,k)]);
+  } });
+}
+/** 麻袋に藁を詰めた稽古人形 */
+function dummy(p) {
+  const sack=(c,rows) => p.loft(c,rows.map(([y,r],k) => ring(156,y,197,r,36).map(([x,h,z],i) => {
+    const q=1+.022*sin(i*1.05+k*.9)+.014*sin(i*2.6-k*1.7); return [156+(x-156)*q,h,197+(z-197)*q]; })),c,c);
+  kinded(p,13,() => {
+    sack(0xc79f62,[[84,20],[90,41],[100,49],[108,58],[118,64],[128,64],[138,68],[150,69],[160,66],[170,66],[180,60],[190,53],[198,45],[207,32]]);
+    sack(0xe3c78f,[[203,30],[209,37],[216,38],[224,41],[236,43],[250,43],[262,41],[272,35],[280,25],[286,12],[288,3]]);
+    const n=10, at=(i,y) => { const a=(i/n-.5)*1.05; return [156+72*sin(a),y,197+72*cos(a)]; };
+    for (let i=0; i<n; i++) p.face(blue,[at(i,137),at(i+1,137),at(i+1,158),at(i,158)]);
+  });
+}
 function mounted(p,paved) {
   if (paved) {
     // Open service bay and striped loading ramp.
@@ -630,8 +655,9 @@ function mounted(p,paved) {
     p.rod(rope,[136,61,172],[169,146,158],5);
     p.loft([oak,timber],[rect(-195,8,302,212,69),rect(-195,77,302,259,106),
       rect(-195,93,302,261,107)],pine);
-    p.face(glass,rect(-195,94,302,229,78));
-    for (const x of [-271,-119]) p.face(ice,rect(x,95,304,47,10));
+    if (HI) basin(p,-195,95,302,232,80);
+    else p.face(glass,rect(-195,94,302,229,78));
+    if (!HI) for (const x of [-271,-119]) p.face(ice,rect(x,95,304,47,10));
   }
 }
 
@@ -715,6 +741,7 @@ function siege(p,paved,tech) {
     p.rod(timber,[-222,127,79],[-222,192,230],38,7,oak);
     p.block(oak,147,8,207,198,28,193);
     for (const [x,y,z] of [[102,72,162],[192,72,162],[102,72,252],[192,72,252],[147,138,207]]) {
+      if (HI) { kinded(p,14,() => boulder(p,0x858d98,x,y,z,47,43,0xaab2bb,x*.7+z)); continue; }
       p.loft([shade,iron],[ring(x,y-36,z,19,6),ring(x,y,z,49,6),ring(x,y+36,z,19,6)],steel);
     }
   }

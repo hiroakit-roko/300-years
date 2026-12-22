@@ -1,9 +1,9 @@
 // Dimensions in thousandths of a tile. The loading yards face +Z.
 import * as THREE from 'three';
 import { trim } from './models.js';
-import { fineLoft, kindAttr } from './refine.js';
+import { fineLoft, kindAttr, tint } from './refine.js';
 import { thatchRect, hash } from './relics.js';
-import { HI, crafted, flameify, roundRings, crease } from './detail.js';
+import { HI, crafted, flameify, createFlame, roundRings, crease } from './detail.js';
 import { rope as cord, shade as tone } from './fine.js';
 import { orb } from './season.js';
 import { sheet, hem, log as timber } from './flag.js';
@@ -110,11 +110,13 @@ export function createExtra(id) {
     let parts = []; const skin = key === 'depot' || key === 'vault' ? metal : key === 'storehouse' ? straw : matte;
     if (key === '?') body.box(wood,0,40,0,80,80,80);
     else parts = builders[key](body) || [];
+    if (key === 'depot' || key === 'vault') for (const q of [body,...parts.map(v => v.part)]) tint(q,[[9,orange,gold,blue,navy,iron,steel,silver,0xe9582c,0xa33826,0x2379c9,0x195497,0x24ab99,0x147975,0x407593]]);
     cache.set(key,[{part:body},...parts].map(({part,material=skin,pose}) =>
       ({geometry:part.geometry(),material,pose})));
   }
 
   const group = new THREE.Group();
+  if (HI && key === 'gate') for (const s of signs) for (const w of signs) { const f = createFlame(.055,.075,3,.5); f.position.set(s*.21,.212,w*.232); group.add(f); }
   for (const {geometry,material,pose} of cache.get(key)) {
     const mesh = new THREE.Mesh(geometry,material);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -212,6 +214,23 @@ function crate(p,x,y,z,w) {
 }
 
 function wheel(p,x,y,z,r,side,tire,hub) {
+  if (HI) {
+    const R = r*cos(PI/8), wood_ = tire===oak, w = wood_ ? 9 : 12, h0 = p.hard, inner = wood_ ? .78 : .56; p.hard = true;
+    const turn = (c,L,n=40) => p.loft(c,L.map(([d,q]) => disk(x,y,z+d,R*q,n)),null,null);
+    turn(tire,[[-w*.8,inner],[-w,inner+.06],[-w,.93],[-w*.6,1],[w*.6,1],[w,.93],[w,inner+.06],[w*.8,inner],[-w*.8,inner]]);
+    if (wood_) {
+      turn(iron,[[-w*.7,1],[-w*.7,1.035],[w*.7,1.035],[w*.7,1]]);
+      for (let i=0; i<10; i++) { const a = i*PI/5, at = (q,s) => [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v]) => [x+R*q*cos(a)-u*s*sin(a),y+R*q*sin(a)+u*s*cos(a),z+v*s*.8]); p.loft(hub,[at(.12,4.6),at(.82,3.4)]); }
+      p.loft(bark,[[-15,.17],[-11,.23],[11,.23],[15,.17]].map(([d,q]) => disk(x,y,z+d,R*q,20)));
+      p.loft(iron,[[-17,.1],[17,.1]].map(([d,q]) => disk(x,y,z+d,R*q,14)));
+    } else {
+      p.loft(hub,[[-w*.5,.57],[w*.5,.57]].map(([d,q]) => disk(x,y,z+d,R*q,32)));
+      p.loft(hub,[[-w*.9,.2],[w*.9,.2]].map(([d,q]) => disk(x,y,z+d,R*q,20)));
+      for (let i=0; i<6; i++) { const a = i*PI/3; p.loft(iron,[-w*.62,w*.62].map(d => disk(x+R*.38*cos(a),y+R*.38*sin(a),z+d,R*.055,6))); }
+      for (let i=0; i<24; i++) { const a = i*PI/12, at = q => [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v]) => [x+R*q*cos(a)-u*R*.045*sin(a),y+R*q*sin(a)+u*R*.045*cos(a),z+v*w*.72]); p.loft(tire,[at(.97),at(1.035)]); }
+    }
+    p.hard = h0; return;
+  }
   p.loft(tire,[disk(x,y,z-10,r,8),disk(x,y,z+10,r,8)]);
   const plate = disk(x,y,z+side*11,r*.46,8);
   p.face(hub,side>0 ? plate : plate.reverse());
@@ -475,11 +494,13 @@ function gate(p) {
   p.box(oak,0,462,0,12,176,12);
   p.box(gold,0,542,0,19,16,19);
   if (HI) {
+    const from = p.positions.length/3;
     const Z = (x,y) => 13*Math.sin(x*.035+y*.01)*Math.min(1,x/50), f = (c,v) => p.face(c,v);
     sheet(f,blue,[[0,459],[125,455],[125,493],[0,497]],12,5,Z,1); sheet(f,blue,[[0,497],[125,493],[125,531],[0,535]],12,5,Z,1);
     for (const k of signs) sheet(f,blue,[[125,493],[140,493],[196,493+44*k],[125,493+38*k]],7,5,Z,1);
     sheet(f,cream,[[21,495],[48,468],[75,494],[48,521]],6,6,Z,2);
     hem(f,gold,[[0,459],[125,455],[196,449],[140,493],[196,537],[125,531],[0,535]],Z,1.8);
+    (p.kinds ||= []).push([from,p.positions.length/3,13]);
   } else for (const points of [
     [[0,459,0],[86,448,27],[86,524,27],[0,535,0]],
     [[86,448,27],[193,459,-6],[148,493,8]],
@@ -489,7 +510,7 @@ function gate(p) {
     p.face(blue,points);
     p.face(0x1553b7,points.slice().reverse());
   }
-  p.face(cream,[[21,495,8],[48,466,17],[75,488,25],[48,518,17]]);
+  if (!HI) p.face(cream,[[21,495,8],[48,466,17],[75,488,25],[48,518,17]]);
 }
 
 function road(p,c,top=c) {

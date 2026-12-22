@@ -1,4 +1,5 @@
 // Stationary vignettes. Same model space as life2.js: a tile is 1000 units, +Z forward.
+import { kindAttr } from './refine.js';
 import * as THREE from 'three';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
@@ -107,6 +108,7 @@ class Part {
     if(!this.positions.length) return null;
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
+    kindAttr(this,g);
     crease(g,48);
     g.computeBoundingBox();
     g.computeBoundingSphere();
@@ -188,9 +190,11 @@ class Cast {
     return joint;
   }
 
-  dress(joint,draw) {
+  dress(joint,draw,kind=0) {   // kind：この部品だけの質感（9＝金属、17＝無地の塗装）
     if(!this.shape) return;
+    const from=this.shape.positions.length/3;
     draw(this.shape);
+    if(HI && kind) (this.shape.kinds ||= []).push([from,this.shape.positions.length/3,kind]);
     const index=this.bones.indexOf(joint);
     while(this.indices.length/4<this.shape.positions.length/3)
       this.indices.push(index,0,0,0);
@@ -992,6 +996,26 @@ function stargazer(r,v) {
   });
   const stand=r.joint(a.base,'tripod',5,0,77);
   r.dress(stand,p=>{
+    if(HI) {   // 伸び縮みする三段の脚・締めつけ輪・開き止め・石突き、上に架台
+      p.profile([iron,iron,gold,iron,iron],0,0,28,[[108,9],[113,15],[124,18],[128,18.5],[134,17],[139,10]]);
+      p.profile([steel,steel],0,0,20,[[62,4],[108,4],[139,6],[156,6]]);
+      p.profile([iron,iron],0,0,20,[[60,6],[62,8],[70,8],[72,6]]);
+      p.beam(iron,[-27,143,0],[27,143,0],6,6,16);
+      for(const s of sides) {
+        p.beam(iron,[25*s,141,0],[25*s,178,0],5.5,6.5,14);
+        p.beam(gold,[s*20,173,0],[s*32,173,0],8,8,24);
+        p.beam(ink,[s*32,173,0],[s*38,173,0],5.5,4.5,18);
+      }
+      for(let i=0;i<3;i++) {
+        const a=i*tau/3, at=(r,y) => [r*sin(a),y,r*cos(a)], L=k => at(9+58*k,118-114*k);
+        p.beam(iron,at(3,119),at(15,113),6,5.5,14);
+        p.beam(iron,L(0),L(.48),4.6,4.4,16); p.beam(steel,L(.44),L(.8),3.5,3.4,16); p.beam(silver,L(.76),L(.97),2.5,2.4,14);
+        for(const [k,R] of [[.45,5.8],[.77,4.7]]) { p.beam(ink,L(k),L(k+.05),R,R,18); p.beam(gold,L(k+.025).map((v,j) => v+(j===1?0:v*.1)),L(k+.025).map((v,j) => v+(j===1?3:v*.24)),1.8,1.4,8); }
+        p.beam(ink,L(.95),L(1.02),3.8,2.2,16);
+        p.beam(steel,at(6,66),L(.42),1.5,1.5,8);
+      }
+      return;
+    }
     p.profile([iron,gold,iron],0,0,8,[[115,17],[125,19],[133,18],[161,9]]);
     for(const s of sides) {
       p.box(iron,25*s,155,0,7,46,16);
@@ -1004,15 +1028,15 @@ function stargazer(r,v) {
       p.beam(iron,[0,70,0],[x*.66,43,z*.66],3);
       p.profile(ink,x,z,6,[[0,7],[7,6]]);
     }
-  });
+  },17);
   const scope=r.joint(stand,'telescope',0,173);
   r.dress(scope,p=>{
-    p.barrel([ink,gold,white,navy,white,gold,white,navy,ice,blue],0,0,10,
+    p.barrel([ink,gold,white,navy,white,gold,white,navy,ice,blue],0,0,HI?36:10,
       [[-64,8],[-42,9],[-29,16],[-22,22],[-13,23],[59,22],[67,24],[76,24],[94,27],[95,22],[96,15]]);
-    p.barrel([iron,navy,ice],10,24,7,[[-15,5],[21,6],[28,7],[29,5]]);
+    p.barrel([iron,navy,ice],10,24,HI?20:7,[[-15,5],[21,6],[28,7],[29,5]]);
     p.diamond(white,-8,9,97,6,10);
     for(const z of [-9,17]) p.beam(iron,[10,15,z],[10,25,z],3);
-  });
+  },17);
   a.act(t=>{
     // Fixed trunnion: move the eye with the eyepiece as the tube tilts.
     const angle=.48+.075*sin(1.6*t), c=cos(angle), s=sin(angle);

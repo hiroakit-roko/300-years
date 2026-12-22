@@ -2,7 +2,7 @@
 // Every model fits one tile: x,z in [-0.46, 0.46], base at y = 0, front faces +Z.
 import * as THREE from 'three';
 import { detail, createFlame, glassify, HI, T } from './detail.js';
-import { annex } from './annex.js';
+import { annex, posy, hedge, slab as shingles } from './annex.js';
 import { leafMat, treeGeo, shrubGeo, frondGeo, wheatGeo, tuftGeo } from './nature.js';
 
 const TAU = Math.PI * 2;
@@ -240,7 +240,7 @@ function mergeParts(parts) {
       const pos = g.attributes.position, nor = g.attributes.normal, idx = g.index;
       _nm.getNormalMatrix(p.m);
       const flip = p.m.determinant() < 0;
-      _col.set(p.color); const gc = g.attributes.color, ty = p.t ?? kindOf(p.color);
+      _col.set(p.color); const gc = g.attributes.color, kd = kindOf(p.color), ty = p.t ?? (kd === T.cotton && (p.k === 'smooth' || p.k === 'metal' || p.k === 'glossy') ? T.metal : kd);   /* 塗ったものには布目を出さない */
       /* いちばん長い向きを y とした、部品ごとの座標（木目や茅の向きになる） */
       g.computeBoundingBox(); const bs = g.boundingBox, e = p.m.elements, sx = Math.hypot(e[0], e[1], e[2]), sy = Math.hypot(e[4], e[5], e[6]), sz = Math.hypot(e[8], e[9], e[10]), lx = (bs.max.x - bs.min.x) * sx, ly = (bs.max.y - bs.min.y) * sy, lz = (bs.max.z - bs.min.z) * sz, ax = p.ax ?? (ly >= lx && ly >= lz ? 1 : lx >= lz ? 0 : 2), jit = ty === T.ends ? 0 : (vo * 0.137) % 7;
       for (let i = 0; i < pos.count; i++) {
@@ -438,7 +438,8 @@ class Builder {
   }
   /** 窓枠・桟・窓台（原点は窓の下端の中央、+z が外） */
   frame(w, h, c, t = 0.005, nx = 1, ny = 1, both = true) {
-    for (const f of both ? [1, -1] : [1]) { const z = f * 0.0062; for (const s of [-1, 1]) this.box(c, t, h + t * 1.6, 0.006, s * (w / 2 + t * 0.2), -t * 0.8, z, { raw: true }); this.box(c, w + t * 2, t, 0.007, 0, h - t * 0.3, z, { raw: true }); this.box(c, w + t * 3, t, 0.014, 0, -t * 0.9, z + f * 0.002, { raw: true }); for (let i = 1; i < nx; i++) this.box(c, t * 0.5, h, 0.004, -w / 2 + i * w / nx, 0, z, { raw: true }); for (let i = 1; i < ny; i++) this.box(c, w, t * 0.5, 0.004, 0, i * h / ny - t * 0.25, z, { raw: true }); } return this;
+    const R = { raw: true, ty: kindOf(c) === T.stone ? T.metal : undefined };   // 細い桟に石積みの目地を出さない
+    for (const f of both ? [1, -1] : [1]) { const z = f * 0.0062; for (const s of [-1, 1]) this.box(c, t, h + t * 1.6, 0.006, s * (w / 2 + t * 0.2), -t * 0.8, z, R); this.box(c, w + t * 2, t, 0.007, 0, h - t * 0.3, z, R); this.box(c, w + t * 3, t, 0.014, 0, -t * 0.9, z + f * 0.002, R); for (let i = 1; i < nx; i++) this.box(c, t * 0.5, h, 0.004, -w / 2 + i * w / nx, 0, z, R); for (let i = 1; i < ny; i++) this.box(c, w, t * 0.5, 0.004, 0, i * h / ny - t * 0.25, z, R); } return this;
   }
   // two sloped roof slabs over a wall of length w (x) and depth d (z), ridge along x, eaves at height y
   roof(c, w, d, rh, x, y, z, o) {
@@ -877,7 +878,7 @@ const BUILDERS = {
     firePit(b, -0.14, 0.26, 0.8, false);
     hideRack(b, 0.27, -0.3, -0.3, 0.16, 0.15);
     b.cyl(C.woodLight, 0.035, 0.026, 0.045, -0.36, 0, 0.14, 7);
-    b.sph(C.berry, 0.028, -0.36, 0.04, 0.14, { ws: 6, hs: 4, s: [1, 0.5, 1] });
+    if (HI) pile(b, C.berry, -0.36, 0.043, 0.14, 0.03, 0.0055, 48); else b.sph(C.berry, 0.028, -0.36, 0.04, 0.14, { ws: 6, hs: 4, s: [1, 0.5, 1] });
     log(b, 0.024, 0.16, 0.02, 0.024, 0.39, 0.1);
     b.rock(C.stone, 0.04, 0.4, 0, -0.08, [1, 0.8, 1]);
     b.beam(C.woodDark, 0.008, [0.02, 0, -0.34], [0.05, 0.2, -0.38]);
@@ -1004,8 +1005,7 @@ const BUILDERS = {
     b.pop();
     lamp(b, -0.38, 0.36, 0.17);
     lamp(b, 0.38, 0.36, 0.17);
-    b.box(C.green, 0.1, 0.035, 0.035, -0.22, 0, 0.26);
-    b.box(C.green, 0.1, 0.035, 0.035, 0.22, 0, 0.26);
+    for (const x of [-0.22, 0.22]) if (HI) { b.box(C.concrete, 0.112, 0.014, 0.046, x, 0, 0.26); hedge(b, 0.104, 0.042, 0.038, x, 0.012, 0.26); } else b.box(C.green, 0.1, 0.035, 0.035, x, 0, 0.26);
     b.box(C.pavedDark, 0.92, 0.003, 0.12, 0, 0, 0.4);
   },
 
@@ -1742,6 +1742,7 @@ const BUILDERS = {
       for (let i = 0; i < 4; i++) column(b, s * (0.155 + i * 0.085), 0, 0.26, 0.15, 0.014, C.stoneLight);
       b.box(C.stoneLight, 0.29, 0.02, 0.03, s * 0.28, 0.15, 0.26);
       b.wedge(C.tileDark, 0.3, 0.03, 0.1, s * 0.28, 0.165, 0.23);
+      if (HI) shingles(b, C.tileDark, 0.304, 0.033, 0.106, s * 0.28, 0.197, 0.18);
       b.box(C.black, 0.24, 0.12, 0.006, s * 0.28, 0.02, 0.182);
     }
     b.pop();
@@ -1875,8 +1876,7 @@ const BUILDERS = {
     for (const x of [-0.05, 0.055]) b.hcyl(C.black, 0.018, 0.08, x, 0.018, 0, HP, 8);
     b.pop();
     tree(b, -0.4, 0.22, 0.6);
-    b.box(C.green, 0.1, 0.03, 0.03, -0.32, 0, 0.14);
-    b.box(C.green, 0.1, 0.03, 0.03, 0.08, 0, 0.14);
+    for (const x of [-0.32, 0.08]) if (HI) { b.box(C.concrete, 0.108, 0.018, 0.038, x, 0, 0.14); hedge(b, 0.1, 0.036, 0.03, x, 0.014, 0.14); posy(b, x, 0.05, 0.146, 0.09, [C.red, 0xffd23f, 0xf4f0ea], 9); } else b.box(C.green, 0.1, 0.03, 0.03, x, 0, 0.14);
   },
 
   park(b) {
@@ -2039,7 +2039,7 @@ const BUILDERS = {
       b.push(0, 0.222, 0.02, 0, a);
       for (let i = 0; i < 6; i++) b.box(i % 2 ? c2 : c1, 0.05, 0.01, 0.24, -0.125 + i * 0.05, 0, 0, { c: true, ty: T.cotton });
       b.pop();
-      for (let i = 0; i < 6; i++) b.box(i % 2 ? c2 : c1, 0.05, 0.03, 0.006, -0.125 + i * 0.05, 0.152, 0.132);
+      for (let i = 0; i < 6; i++) b.box(i % 2 ? c2 : c1, 0.05, 0.03, 0.006, -0.125 + i * 0.05, 0.152, 0.132, { ty: T.cotton });
       goods.forEach((g, i) => {
         const gx = -0.1 + i * 0.066;
         if (i % 2) b.box(C.woodDark, 0.05, 0.016, 0.06, gx, 0.08, 0.02);
@@ -3029,7 +3029,7 @@ const BUILDERS = {
     b.cyl(C.water, 0.05, 0.05, 0.004, 0.3, 0.024, 0.32, 12, { k: 'glossy' });
     b.cone(C.glass, 0.012, 0.09, 0.3, 0.024, 0.32, 6, { k: 'glass' });
     for (const s of [-1, 1]) {
-      b.box(C.leafDark, 0.2, 0.03, 0.03, s * 0.3, 0, 0.42);
+      if (HI) hedge(b, 0.2, 0.034, 0.034, s * 0.3, 0, 0.42); else b.box(C.leafDark, 0.2, 0.03, 0.03, s * 0.3, 0, 0.42);
       lamp(b, s * 0.17, 0.4, 0.14);
     }
   },

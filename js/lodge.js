@@ -1,7 +1,7 @@
 // Dimensions in thousandths of a tile. The open work bay faces +Z.
 import * as THREE from 'three';
 import { trim } from './models.js';
-import { fineLoft, kindAttr } from './refine.js';
+import { fineLoft, kindAttr, tint } from './refine.js';
 import { HI, crafted, flameify, roundRings, crease } from './detail.js';
 import { sheet, hem } from './flag.js';
 import { rope as cord, shade as tone } from './fine.js';
@@ -114,6 +114,7 @@ export function createLodge(id) {
       return shape;
     }
     builders[key](part('body'),part);
+    if (key!=='lodge_primitive') for (const {shape} of parts) tint(shape,[[9,iron,steel,silver,...(/industrial|modern|future/.test(key) ? [gold,lemon,orange,navy,teal,white,0x2e6966,0x4e6b78,0x527796,0x7095af] : [])],[3,0xb46a3a,0xd58a51],[11,0xa9aba6,0xc4c6c0]]);
     cache.set(key,{parts:parts.map(({shape,...p}) => ({...p,geometry:shape.geometry()}))});
   }
 
@@ -389,7 +390,7 @@ function classical(p,part) {
   p.rod(oak,[273,168,-88],[273,168,139],31,8,pine);
   const wheel = part('wheel',273,168,73);
   const rim=[[46,119],[-46,119],[-46,148],[46,148],[46,119]];
-  wheel.loft([pine,timber,bark,oak],rim.map(([z,r]) => disc(0,0,z,r,12)));
+  wheel.loft([pine,timber,bark,oak],rim.map(([z,r]) => disc(0,0,z,r,HI?48:12)));
   for (let i=0; i<4; i++) {
     const u=124*cos(i*PI/4), v=124*sin(i*PI/4);
     wheel.rod(bark,[-u,-v,31],[u,v,31],15);
@@ -409,7 +410,7 @@ function classical(p,part) {
       p.loft([0xbcaa92,0xeee2c5],[ring(x,y,z,81,10),ring(x,y+61,z,81,10),
         ring(x,y+70,z,74,10)],cream);
     }
-    p.face(0xb6a283,ring(x,9+n*70,z,16,6));
+    p.face(0xb6a283,ring(x,9+n*70,z,16,HI?28:6));
   }
 }
 
@@ -491,7 +492,7 @@ function industrial(p,part) {
   }
   // Bevelled brick chimney with a banked fire visible down the flue.
   const stack = [[8,69],[347,62],[371,66],[386,59],[608,46],[612,58],[645,58],[645,39],[598,39]];
-  p.loft([brick,clay,iron,brick,steel,iron,steel,iron],stack.map(([y,r]) => ring(-321,y,-304,r,8)));
+  p.loft([0xb46a3a,0xd58a51,iron,0xb46a3a,steel,iron,steel,iron],stack.map(([y,r]) => ring(-321,y,-304,r,8)));
   const light = part('light',0,0,0,glow);
   light.face(orange,ring(-321,600,-304,40,8));
   light.loft(gold,[610,624].map(y => ring(-321,y,-304,60,8)));
@@ -525,7 +526,7 @@ function industrial(p,part) {
   }
   for (let i=0; i<4; i++) {
     for (let k=0; k<3; k++) {
-      p.block((i+k)%2 ? brick : clay,103+101*k+36*(i%2),8+39*i,302,97,37,163,mortar);
+      p.block((i+k)%2 ? 0xa65c36 : 0xc97f4d,103+101*k+36*(i%2),8+39*i,302,97,37,163,mortar);
     }
   }
 }
@@ -552,7 +553,7 @@ function modern(p,part) {
   }
 
   // A compact tower crane on a concrete footing.
-  p.block(steel,272,8,-88,204,57,211,silver);
+  p.block(0xa9aba6,272,8,-88,204,57,211,0xc4c6c0);
   for (const s of signs) {
     const x=272+s*48;
     for (const z of [-136,-40]) p.block(gold,x,65,z,21,576,21);

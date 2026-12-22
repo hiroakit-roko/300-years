@@ -1,7 +1,8 @@
 // Dimensions in thousandths of a tile. Entrances and walking figures face +Z.
 import * as THREE from 'three';
 import { crafted, crease, HI, flameify } from './detail.js';
-import { fineLoft, kindAttr, dress } from './refine.js';
+import { fineLoft, kindAttr, dress, tint } from './refine.js';
+import { shade as tone } from './fine.js';
 import { crewBody, crewLeg, crewArm, boulder, thatch } from './relics.js';
 
 export const SITES = {
@@ -140,6 +141,7 @@ function model(key,build,height) {
       return shape;
     }
     build(part);
+    if (/^site_(industrial|modern|future)$/.test(key)) for (const {shape,name} of joints) if (!name.startsWith('worker')) tint(shape,[[9,iron,steel,silver,gold,orange,0xffb51a,navy,blue,ink,0xdc8044,0x306459,0x658070,0x57748a,0x718da0],[11,0xcac9c2,0x716c6c,0xb6a798],[3,0xb8543a]]);
     cache.set(key,joints.map(({shape,...joint}) => ({...joint,geometry:shape.geometry()})));
   }
   const group = new THREE.Group(), root = new THREE.Group(), rig = {root};
@@ -545,6 +547,20 @@ function pitchedRoof(part,x,z,y,peak,w,d,colors,tile=false) {
       const point = (u,v,dy=0) => [x+s*w*(1-u/3),y+h*u/3+dy,z+v];
       const section = v => [point(j,v,-11),point(j,v,6),point(j+1.04,v),point(j+1.04,v,-11)];
       roof.loft(colors[j],[section(-d/2),section(d/2)],colors[j],colors[j]);
+      if (HI) {   // 一枚ずつ重ねた瓦（丸瓦）と割り板
+        const from=roof.positions.length/3, R=tile ? 3 : 4, n=Math.round(d/(tile ? 27 : 36)), K=tile ? 5 : 1, put=(c,q) => roof.face(c,s>0 ? q : q.reverse());
+        for (let r=0; r<R; r++) for (let i=-1; i<n; i++) {
+          const u=j+r/R, t=Math.min(3.02,u+1.22/R), o=tile ? 0 : (r%2)*.5, a=Math.max(-d/2,-d/2+(i+o+.02)*d/n), b=Math.min(d/2,-d/2+(i+o+.98)*d/n);
+          if (b-a<6) continue;
+          const c=tone(colors[(j+(i*7+r*3)%5%2)%3],.8+.36*Math.abs(sin(i*12.9+r*78.2+j*37.7+s))), hump=k => tile ? 9*sin(PI*k/K) : 0, v=k => a+(b-a)*k/K;
+          for (let k=0; k<K; k++) {
+            put(c,[point(u,v(k+1),10+hump(k+1)),point(u,v(k),10+hump(k)),point(t,v(k),3+hump(k)*.8),point(t,v(k+1),3+hump(k+1)*.8)]);
+            put(tone(c,.6),[point(u,v(k+1),2),point(u,v(k),2),point(u,v(k),10+hump(k)),point(u,v(k+1),10+hump(k+1))]);
+          }
+        }
+        (roof.kinds ||= []).push([from,roof.positions.length/3,tile ? 6 : 1]);
+        continue;
+      }
       for (let i=1; i<10; i++) {
         const v=d*(i-5+(tile || j%2 ? 0 : .5))/10;
         if (tile) {
@@ -733,7 +749,8 @@ function industrial(part) {
       m.scale.setScalar(12+53*age);
       m.material.opacity = .78*(1-age);
     }});
-    puff.loft(white,[ring(0,-.8,0,.42,5),ring(0,0,0,1,5),ring(0,.9,0,.55,5)],white,white);
+    if (HI) { puff.hard=true; const N=22, M=12; puff.loft(white,Array.from({length:M+1},(_,j) => { const v=PI*(j/M-.5); return ring(0,.95*sin(v),0,Math.max(.01,cos(v)),N).map(([x,y,z],k) => { const a=k/N*2*PI, q=1+.13*sin(3*a+i*2)*cos(v*2)+.09*sin(5*a+4*v+i); return [x*q,y*(1+.08*sin(4*a+i)),z*q]; }); })); }
+    else puff.loft(white,[ring(0,-.8,0,.42,5),ring(0,0,0,1,5),ring(0,.9,0,.55,5)],white,white);
   }
 
   const floor=part('concrete',{from:.15,to:.45,base:6});
@@ -745,11 +762,12 @@ function industrial(part) {
   for (let j=0; j<3; j++) {
     const y=69+j*144;
     const wall=part('brickwork '+j,{from:.45+j*.35/3,to:.45+(j+1)*.35/3,base:y});
+    const brick=HI ? 0xb8543a : 0xaa4831;
     wall.block(brick,-16,y,-335,427,144,32);
     for (const s of signs) {
       wall.block(brick,-16+s*203,y,-149,32,144,364);
       wall.block(brick,-16+s*138,y,33,155,144,32);
-      for (let row=0; row<4; row++) {
+      if (!HI) for (let row=0; row<4; row++) {
         for (let i=0; i<3; i++) {
           const u=i*47+23+row%2*15;
           wall.front([0xcc5d3d,0xe37c50,0xb34b32][(i+j+row)%3],-16+s*(60+u),y+row*36+2,50,44,31);
@@ -1020,6 +1038,14 @@ function future(part) {
     bot.front(mint,0,-9,32,53,12);
     for (const side of signs) {
       const x=side*63;
+      if (HI) {   // 丸い囲い・三枚羽・中心の軸
+        const h0=bot.hard; bot.hard=true;
+        bot.loft([teal,white,white,navy,navy],[[-8,30],[2,34],[18,34],[21,31.5],[18,29],[-8,27]].map(([y,r]) => ring(x,y,0,r,36)),null,null);
+        for (let i=0; i<3; i++) bot.rod(i ? silver : mint,[x,3,0],[x+28*cos(i*2.094+side),3,28*sin(i*2.094+side)],1.6,6,silver);
+        for (let i=0; i<3; i++) { const a=i*2.094+side*.4, q=(r,d,y) => [x+r*cos(a+d),y,r*sin(a+d)]; for (const k of [1,-1]) { const f=[q(5,-.5,12),q(5,.5,9),q(27,.17,9),q(27,-.12,13)]; bot.face(mint,k>0 ? f : f.reverse()); } }
+        bot.loft([navy,white],[[2,5],[12,5],[17,2]].map(([y,r]) => ring(x,y,0,r,16)),white);
+        bot.hard=h0; bot.rod(steel,[side*28,-14,0],[side*50,-63,0],5); continue;
+      }
       bot.loft([teal,white],[ring(x,-8,0,30,6),ring(x,4,0,34,6),ring(x,20,0,34,6)],navy);
       bot.face(mint,ring(x,21,0,20,6));
       bot.rod(steel,[side*28,-14,0],[side*50,-63,0],5);
