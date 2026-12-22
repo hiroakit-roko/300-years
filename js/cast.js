@@ -2,6 +2,8 @@
 // 顔は「頭の形の関数」を彫って作り、目・まぶた・眉・口を別々に動かして表情をつける。
 // 頭：あごの下〜頭頂がおよそ 1。+Z が正面。体：メートル単位。
 import * as THREE from 'three';
+import { ready } from './human.js';
+import { createHuman, eraBeard } from './wardrobe.js';
 
 const { sin, cos, PI, exp, abs, min, max, hypot, sqrt, sign } = Math, TAU = PI * 2;
 const sm = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -273,6 +275,10 @@ export function photoHands(skin = LOOKS.wataru.skin) {
 }
 /** 全身。戻り値の userData：rig（関節）, face, pose(名前), reach(左右, 世界座標), update(t, dt) */
 export function createPerson(who, opt = {}) {
+  if (ready()) {   /* 細かな人体（models/people.bin）が読めていれば、そちらで作る。以下の軽い人物は、読めないときの控え */
+    if (who !== 'wataru') return createHuman(who, { outfit: who === 'hina' ? 'girl' : 'knit', ...opt });
+    const A = AGES[opt.era || 0], rc = A.recede; return createHuman('wataru', { outfit: 'doctor', glasses: 1, ...opt, age: A.age, beard: eraBeard(A.beard), look: { ...(opt.era ? { hair: A.hair } : {}), stubble: 0.08 + 0.12 * (A.beard > 0 ? 1 : 0), hairOpt: { skip: (d) => rc > 0.01 && d.z > 0.25 && d.y > 0.78 - rc * 2.2 && d.y < 0.93 && rnd(d.x * 91 + d.z * 37) < rc * 4 } } });
+  }
   const { era = 0, coat = who === 'wataru' && !opt.fur, worn = 0 } = opt, fur = !!opt.fur, B = { ...BODY[who], ...opt.colors }, L = { ...LOOKS[who], ...opt.look }, g = new THREE.Group(), rig = {}, cm = clothM(), sk = skinM(); sk.vertexColors = true;
   const J = (n, p, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); p.add(o); rig[n] = o; o.name = n; return o; }, add = (geo, mat, p) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
   const hy = B.thigh + B.shin + 0.075 * (who === 'hina' ? 0.7 : 1), torso = B.H - hy - B.head * 1.02 - (who === 'hina' ? 0.02 : 0.055), dress = who === 'hina' || !!opt.fur, cr = sqrt(B.H / 1.76);

@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The street side faces +Z.
 import * as THREE from 'three';
+import { crafted, flameify, roundRings, crease } from './detail.js';
 
 export const LANDMARKS = {
   landmark_know:  {name:'学びの碑'},
@@ -11,7 +12,7 @@ const builders = { landmark_know: know, landmark_gold: gold, landmark_craft: cra
 const cache = new Map();
 const {sin, cos, PI} = Math, signs = [-1,1];
 const bronze = 0x80512e, brass = 0xe3a54a, gilt = 0xffcf60;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85});
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
 const cloth = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85, side:THREE.DoubleSide});
 const glow = new THREE.MeshStandardMaterial({vertexColors:true, emissive:0xff8808, toneMapped:false});
 
@@ -41,6 +42,7 @@ class Part {
 
   // Wind each section counterclockwise as seen from the last section.
   loft(color, rings, cap=null, base=null) {
+    { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof color === 'function') { const f_ = color; color = (k,i) => f_(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -61,7 +63,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    g.computeVertexNormals();
+    crease(g);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -88,7 +90,7 @@ export function createLandmark(id) {
   add(model.body,matte);
   const {material,position,animate} = model.pivot;
   const moving = add(model.moving,material===glow ? glow.clone() : material);
-  moving.position.set(...position);
+  moving.position.set(...position); if (material===glow) flameify(moving);
   group.userData.animate = (t,life=1) => {
     // Ease past full size by about 4%, then settle back onto the kerb.
     const u = life-1;

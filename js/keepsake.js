@@ -1,5 +1,6 @@
 // The researcher's quiet moments. Thousandths of a tile, feet at 0, facing +Z.
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 export const KEEPSAKES = {
   hero_photo: { radius:.1 },
@@ -12,7 +13,7 @@ const ink = 0x242539, navy = 0x28466b, iron = 0x47556b, steel = 0xb2cbd7;
 const white = 0xfffaf0, cream = 0xffdf9e, gold = 0xffb72e, sky = 0x87e4ff;
 const oak = 0x69412f, wood = 0xb57340, accent = 0x159c94, red = 0xe33939;
 const skin = 0xffbd83, hair = 0x352838;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8});
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8}));
 const light = new THREE.MeshBasicMaterial({vertexColors:true});
 const cache = new Map();
 const builders = { hero_photo:photo, hero_sketch:sketch, hero_wave:wave };
@@ -42,6 +43,7 @@ class Part {
 
   // Cross sections wind counterclockwise seen from the far end.
   loft(color, rings, bottom=true) {
+    { const R=roundRings(rings,4); if(R) { rings=R; if(typeof color==='function') { const f=color; color=(k,i)=>f(k,Math.floor(i/4)); } } }
     const n = rings[0].length, last = rings.at(-1);
     for (let k=1; k<rings.length; k++) {
       const a = rings[k-1], b = rings[k];
@@ -87,7 +89,7 @@ class Part {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    geometry.computeVertexNormals();
+    crease(geometry,48);
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     return {

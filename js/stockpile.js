@@ -1,5 +1,6 @@
 // Street side +Z, dimensions in thousandths of a tile.
 import * as THREE from 'three';
+import { crafted, flameify, roundRings, crease } from './detail.js';
 
 const {PI,sin,cos} = Math, sides = [-1,1], cache = new Map();
 const kinds = ['wood','stone','food','goods'], duration = 1.5;
@@ -7,7 +8,7 @@ const oak = 0x633923, cedar = 0xad6033, pine = 0xe4a15a, straw = 0xffcf79;
 const slate = 0x455569, steel = 0x8497ac, silver = 0xc4d3da, cream = 0xffefcd;
 const leaf = 0x498833, lime = 0xa9ce45, gold = 0xf8b533, red = 0xe84923;
 const plum = 0x512e69, violet = 0x8349af, lilac = 0xbb8bda;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85});
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}));
 const cloth = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.94});
 const glow = new THREE.MeshStandardMaterial({vertexColors:true,emissive:0xff850e,toneMapped:false});
 
@@ -37,6 +38,7 @@ class Part {
 
   // Omit undersides resting on the deck or another load.
   loft(c,rings,cap,base) {
+    { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof c === 'function') { const f_ = c; c = (k,i) => f_(k,Math.floor(i/4)); } } }
     if (base!=null) this.face(base,rings[0].slice().reverse());
     for (let k=1;k<rings.length;k++) {
       const a = rings[k-1], b = rings[k];
@@ -59,7 +61,7 @@ class Part {
   geometry() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
-    g.computeVertexNormals();
+    crease(g);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     const normal = g.attributes.normal;

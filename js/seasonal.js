@@ -1,5 +1,6 @@
 // Seasonal vignettes. Coordinates in thousandths of a tile, facing +Z.
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 const span = (season,radius) => ({ season, eraMin:0, eraMax:7, radius });
 export const SEASONAL = {
@@ -20,7 +21,7 @@ const ink = 0x252338, navy = 0x304872, oak = 0x75402d, wood = 0xb36a36, straw = 
 const cream = 0xffe2a1, white = 0xfff9ed, red = 0xe33342, pink = 0xfa7698, gold = 0xffbe25;
 const orange = 0xff7023, teal = 0x12a28e, blue = 0x3579da, plum = 0x944496, green = 0x6ca638;
 const snow = 0xf7fdff, ice = 0xbddff6, sky = 0x6de5ff, steel = 0xb9d7df;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8});
+const matte = detail(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8}),{scale:.004,type:13});
 const light = new THREE.MeshBasicMaterial({vertexColors:true});
 const cache = new Map();
 
@@ -72,6 +73,7 @@ class Part {
 
   // Single-point end sections let cones and rounded shapes share the same loft.
   loft(color,sections) {
+    if(!this.hard) sections=organic(0,sections,2,2)[1];
     const first = sections[0], last = sections.at(-1);
     for (let k=1; k<sections.length; k++) {
       const a = sections[k-1], b = sections[k], n = Math.max(a.length,b.length);
@@ -100,11 +102,13 @@ class Part {
   }
 
   box(color,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), p = new THREE.Vector3();
     this.loft(color,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
       p.set(i*w/2,s*h/2,j*d/2).applyEuler(rot);
       return [x+p.x,y+p.y,z+p.z];
     })));
+    this.hard=false;
   }
 
   beam(color,start,end,r,tip=r,n=4) {
@@ -135,7 +139,7 @@ class Part {
       geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
       geometry.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-      geometry.computeVertexNormals();
+      crease(geometry,48);
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
     }

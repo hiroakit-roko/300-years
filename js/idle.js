@@ -1,6 +1,7 @@
 // Workers at a stopped workplace. As in porter.js, +Z faces out of the door
 // and 1000 model units make one tile.
 import * as THREE from 'three';
+import { organic, crease, detail, roundRings } from './detail.js';
 
 export const IDLE_KINDS = ['sit', 'lean', 'squat'];
 
@@ -8,7 +9,7 @@ const {sin,cos,PI} = Math, sides = [-1,1];
 const ink=0x191d29, navy=0x233d6c, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
 const oak=0x603a29, wood=0xa76033, honey=0xd69a55, leather=0x432e28;
 const bone=0xffdfad, white=0xfff5dd, gold=0xf4b842, orange=0xff7621, teal=0x168f87;
-const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03});
+const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const cache=new Map();
 
 // Draw in joint-local coordinates. Each vertex belongs to exactly one joint,
@@ -34,6 +35,7 @@ class Figure {
   }
 
   loft(c,rings,caps=true) {
+    if(!this.hard) [c,rings]=organic(c,rings,2,2);
     const tint=(k,i)=>typeof c==='function' ? c(k,i):Array.isArray(c) ? c[k]:c;
     const first=rings[0], last=rings.at(-1);
     for(let k=0;k<rings.length-1;k++) {
@@ -83,7 +85,7 @@ class Figure {
   finish() {
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
-    g.computeVertexNormals();
+    crease(g,50);
     const normals=g.attributes.normal;
     const indices=new Uint8Array(p.count*4), weights=new Uint8Array(p.count*4);
     this.joints.forEach(({start},j)=>{

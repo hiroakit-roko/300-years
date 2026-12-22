@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The open side faces +Z.
 import * as THREE from 'three';
+import { crafted, flameify, roundRings, crease } from './detail.js';
 
 export const OUTPOSTS = {
   outpost_stake:   {name:'開拓の標柱'},
@@ -16,7 +17,7 @@ const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
 const teal = 0x247983, jade = 0x54c6be, slate = 0x385673, glass = 0x69c7df;
 const brass = 0xcc8023, gold = 0xffb51e, honey = 0xffd35c, cream = 0xfff4ca, white = 0xf7fbff;
 const stone = [0x998e80,0xb6aa95,0x837e79,0xd2c5aa,0xa69d8f];
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85});
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
 const glow = new THREE.MeshBasicMaterial({vertexColors:true, toneMapped:false});
 const cloth = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide, toneMapped:false});
 const hologram = cloth.clone();
@@ -55,6 +56,7 @@ class Part {
 
   // Wind each section counterclockwise as seen from the last section.
   loft(color, rings, cap=null, base=null) {
+    { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof color === 'function') { const f_ = color; color = (k,i) => f_(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -75,7 +77,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    g.computeVertexNormals();
+    crease(g);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -151,7 +153,7 @@ export function createOutpost(id) {
   const orbit = key==='outpost_beacon', lamp = key==='outpost_station';
   const sail = add(banner,orbit ? hologram : cloth);
   const lit = add(light,lamp ? glow.clone() : glow);
-  lit.position.set(...at);
+  lit.position.set(...at); if (!orbit && !lamp) flameify(lit);
   group.userData.height = body.boundingBox.max.y*.001;
   group.userData.animate = t => {
     const a = t*3.6;

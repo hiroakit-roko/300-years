@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The open side faces +Z.
 import * as THREE from 'three';
+import { crafted, roundRings, crease } from './detail.js';
 
 const builders = { well_wood: wood, well_stone: stone, well_hydrant: hydrant };
 export const WELLS = Object.fromEntries(Object.keys(builders).map(id => [id,true]));
@@ -41,6 +42,7 @@ class Part {
 
   // Wind each section counterclockwise as seen from the last section.
   loft(color, rings, cap=null, base=null) {
+    { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof color === 'function') { const f_ = color; color = (k,i) => f_(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -61,8 +63,8 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    crease(g);
     g.scale(.001,.001,.001);
-    g.computeVertexNormals();
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -79,7 +81,7 @@ export function createWell(id) {
     cache.set(key,{
       geometry: body.geometry(),
       bucket: bucket?.geometry(),
-      material: new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}),
+      material: crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}),1),
     });
   }
   const {geometry,bucket,material} = cache.get(key);

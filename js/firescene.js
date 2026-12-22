@@ -1,5 +1,6 @@
 // Fire vignettes, in thousandths of a tile. The fire is ahead (+Z).
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 export const FIRESCENES = {
   brigade: { eraMin:0, eraMax:3, radius:.4 },
@@ -13,7 +14,7 @@ const ink = 0x252338, navy = 0x304872, oak = 0x75402d, wood = 0xb36a36, straw = 
 const cream = 0xffe2a1, white = 0xfff9ed, red = 0xe33342, pink = 0xfa7698, gold = 0xffbe25;
 const teal = 0x12a28e, blue = 0x3579da, plum = 0x944496, brass = 0xe99428;
 const water = 0x14baff, sky = 0x65edff, foam = 0xeaffff;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8});
+const matte = detail(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8}),{scale:.004,type:13});
 const cache = new Map();
 
 function ring(x,y,z,w,d,n) {
@@ -57,6 +58,7 @@ class Part {
 
   // A separate color per band, or per panel for staves and hair.
   loft(color,sections) {
+    if(!this.hard) [color,sections]=organicBands(color,sections);
     const first = sections[0], last = sections.at(-1);
     const bands = Array.isArray(color) ? color : sections.slice(1).map(() => color);
     for (let k=1; k<sections.length; k++) {
@@ -79,8 +81,10 @@ class Part {
   }
 
   box(color,x,y,z,w,h,d) {
+    this.hard=true;
     this.loft(color,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) =>
       [x+i*w/2,y+s*h/2,z+j*d/2])));
+    this.hard=false;
   }
 
   beam(color,start,end,r,tip=r,n=4) {
@@ -114,7 +118,7 @@ class Part {
       geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
       geometry.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-      geometry.computeVertexNormals();
+      crease(geometry,48);
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
     }

@@ -1,5 +1,6 @@
 // One-tile guard posts. Dimensions in thousandths of a tile, gate facing +Z.
 import * as THREE from 'three';
+import { crafted, flameify, roundRings, crease } from './detail.js';
 
 const eras = {
   primitive:  {name:'狩人の陣幕', build:primitive, ground:0xc09659},
@@ -32,7 +33,7 @@ const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
 const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
 const gold = 0xffbc36, orange = 0xf48a18, cream = 0xffedbd;
 const glass = 0x367c99, white = 0xfff9e9;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85});
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
 const cloth = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide, toneMapped:false});
 const glow = new THREE.MeshStandardMaterial({vertexColors:true, emissive:0xff9108, toneMapped:false});
 
@@ -61,6 +62,7 @@ class Part {
   }
 
   loft(color, rings, cap=null, base=null) {
+    { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof color === 'function') { const f_ = color; color = (k,i) => f_(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -101,7 +103,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    g.computeVertexNormals();
+    crease(g);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -147,7 +149,7 @@ export function createGarrison(eraKind,role) {
   flag.position.set(mastX,0,mastZ);
   tail.position.x=-163;
   lamp.position.set(lampX,126,lampZ);
-  const fire=!eras[eraKind].paved;
+  const fire=!eras[eraKind].paved; if (fire) flameify(lamp);
   group.userData.height=mastHeight*.001;
   group.userData.animate=(t,ready=1) => {
     flag.position.y=mastHeight*.5+(mastHeight*.5-120)*ready;

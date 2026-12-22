@@ -1,5 +1,6 @@
 // Festival miniatures, in thousandths of a tile. The procession faces +Z.
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 export const PARADES = {
   mikoshi:  { eraMin: 0, eraMax: 3 },
@@ -14,7 +15,7 @@ const ink = 0x242139, navy = 0x193565, wood = 0x864027, white = 0xfff8df;
 const red = 0xed2838, gold = 0xffb820, lemon = 0xffe878, jade = 0x00ae89, pink = 0xff407d;
 const skin = [0xffbf87, 0xc3794c, 0xffcd9d], hair = [ink, 0x4b2523, 0x633325];
 const cloth = [0x1078db, 0xe72d54, 0x049e90];
-const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 });
+const material = detail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }),{scale:.004,type:13});
 const cache = new Map();
 
 const rect = (x,y,z,w,d) => [[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],
@@ -38,6 +39,7 @@ class Part {
 
   // One colour per interval, with the first ring facing down the axis.
   rings(colors, rows, closeTop=true) {
+    if(!this.hard) [colors,rows]=organicBands(colors,rows);
     const base = rows[0], top = rows.at(-1), n = base.length;
     const tint = (k,i) => Array.isArray(colors[k]) ? colors[k][i] : colors[k];
     for (let k=0; k<rows.length-1; k++) {
@@ -54,7 +56,9 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d) {
+    this.hard=true;
     this.rings([c],[rect(x,y-h/2,z,w,d),rect(x,y+h/2,z,w,d)]);
+    this.hard=false;
   }
 
   // Circular sections along local Y, optionally rotated onto an axle or bell.
@@ -82,7 +86,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    g.computeVertexNormals();
+    crease(g,48);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;

@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The open side faces +Z.
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 export const RUBBLES = {
   rubble_wood_a:   {name:'焼け落ちた小屋'},
@@ -20,7 +21,7 @@ const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
 const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
 const char = 0x35292b, clay = 0xc85431, rust = 0xa43f24, straw = 0xf4bf56;
 const stone = [0xb4a58f,0x92897e,0xdac9ac,0xa0968c,0xc7b99e];
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85});
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
 const smoke = new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, depthWrite:false});
 const glow = new THREE.MeshBasicMaterial({
   vertexColors:true, transparent:true, depthWrite:false, toneMapped:false,
@@ -53,6 +54,7 @@ class Part {
 
   // Wind each section counterclockwise as seen from the last section.
   loft(color, rings, cap=null, base=null) {
+    { const R=roundRings(rings,4); if(R) { rings=R; if(typeof color==='function') { const f=color; color=(k,i)=>f(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -73,7 +75,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    g.computeVertexNormals();
+    crease(g,48);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;

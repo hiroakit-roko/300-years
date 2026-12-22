@@ -4,6 +4,7 @@ import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, 
 import * as Bt from './battle.js';
 import * as Fog from './fog.js';
 import { Cinema } from './cinema.js';
+import { loadHumans } from './human.js';
 import { introFilm, eraFilm, inventFilm, winFilm, timeFilm, loseFilm, titleFilm } from './films.js';
 import * as Dz from './disaster.js';
 /* 置くときの印：🌊 洪水で浸かる／🏜️ 干ばつで枯れる／🤒 井戸がなく病がうつる／🛣️ 道の効き目／📉 恐慌で止まる（道で遠い）／♨️ 火のそばで吹雪でも凍らない */
@@ -1666,7 +1667,9 @@ music.setOn(meta.sound); sfx.setOn(meta.sound); voice.setOn(meta.sound); voice.i
 music.onblock = () => { if (!s) document.body.classList.add('gate'); };
 const openGate = () => { music.unlock(); if (!document.body.classList.contains('gate')) return; document.body.classList.remove('gate'); };
 for (const k of ['pointerup', 'click', 'keydown']) addEventListener(k, openGate);
-renderTitle(); playTitle();
+renderTitle();
+/* 人体の形を読み終えてからタイトルの空撮を始める。遅い回線では先に始める */
+Promise.race([loadHumans().catch((e) => console.warn('people.bin', e)), new Promise((r) => setTimeout(r, 6000))]).then(() => { if (!s) playTitle(); });
 requestAnimationFrame(frame);
 setTimeout(() => { if (!s) view.renderer.compileAsync(view.scene, view.camera).catch(() => {}); }, 2500);   /* 盤面の絵の準備を、タイトルのあいだに済ませる */
 

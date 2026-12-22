@@ -1,6 +1,8 @@
 // Procedural building models (three.js primitives, merged per material).
 // Every model fits one tile: x,z in [-0.46, 0.46], base at y = 0, front faces +Z.
 import * as THREE from 'three';
+import { detail, createFlame, glassify, HI, T } from './detail.js';
+import { leafMat, treeGeo, shrubGeo, frondGeo, wheatGeo, tuftGeo } from './nature.js';
 
 const TAU = Math.PI * 2;
 const HP = Math.PI / 2;
@@ -35,11 +37,17 @@ const C = {
 /* ------------------------------------------------------------------ */
 /* Shared materials                                                    */
 /* ------------------------------------------------------------------ */
-export const WINDOW_MAT = new THREE.MeshStandardMaterial({
-  color: 0x34587e, emissive: 0xffc45e, emissiveIntensity: 0.15, roughness: 0.3, metalness: 0.2,
-});
+export const WINDOW_MAT = glassify(new THREE.MeshStandardMaterial({
+  color: 0x22384c, emissive: 0xffc45e, emissiveIntensity: 0.05, roughness: 0.12, metalness: 0.1,
+}));
 
-const std = (o) => new THREE.MeshStandardMaterial(o);
+const std = (o) => detail(new THREE.MeshStandardMaterial(o));
+/* 色ごとの質感。shade() で明暗を付けた色も、元の色の質感を引き継ぐ */
+const KIND = new Map(), kinds = (t, ...l) => l.forEach((n) => KIND.set(C[n], T[t]));
+kinds('dirt', 'dirt', 'dirtDark', 'soil', 'soilDark', 'sand', 'sandDark', 'gravel', 'coal', 'ore', 'wheat', 'wheatDark'); kinds('leaf', 'grass', 'grassDark', 'grassDry', 'moss', 'leaf', 'leafDark', 'leafLight', 'pine', 'pineDark');
+kinds('stone', 'sandstone', 'stone', 'stoneDark', 'stoneLight', 'paved', 'pavedDark'); kinds('wood', 'wood', 'woodDark', 'woodLight', 'timber'); kinds('bark', 'log'); kinds('ends', 'logEnd'); kinds('thatch', 'thatch', 'thatchDark'); kinds('hide', 'hide', 'hideDark', 'hideLight');
+kinds('mud', 'mud', 'adobe', 'adobeDark', 'plaster', 'cream'); kinds('tile', 'tile', 'tileDark', 'slate', 'slateDark'); kinds('brick', 'brick', 'brickDark', 'brickLight'); kinds('marble', 'marble', 'marbleDark'); kinds('metal', 'gold', 'bronze', 'copper', 'steel', 'steelDark', 'iron', 'rust'); kinds('concrete', 'white', 'offwhite', 'concrete', 'concreteDark', 'asphalt'); kinds('cotton', 'canvas', 'red', 'redDark', 'blue', 'navy', 'green', 'yellow', 'orange', 'purple'); kinds('water', 'water', 'waterDeep');
+const kindOf = (c) => KIND.get(c) ?? T.plain;
 const MATS = {
   matte: std({ vertexColors: true, roughness: 0.92, metalness: 0 }),
   smooth: std({ vertexColors: true, roughness: 0.5, metalness: 0.05 }),
@@ -47,6 +55,7 @@ const MATS = {
   glossy: std({ vertexColors: true, roughness: 0.12, metalness: 0.35 }),
   glass: std({ vertexColors: true, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.45 }),
   window: WINDOW_MAT,
+  leaves: leafMat('broad', 0), needles: leafMat('needle', 0), blade: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }),
   fire: std({ vertexColors: true, emissive: 0xff5a08, emissiveIntensity: 1.3, roughness: 1 }),
   glow: std({ vertexColors: true, emissive: 0xff6a1a, emissiveIntensity: 0.95, roughness: 0.8 }),
   led: std({ color: 0x0a1a3a, emissive: 0x2a9dff, emissiveIntensity: 1.6, roughness: 0.4 }),
@@ -131,6 +140,69 @@ function latheGeo(pts, seg) {
   return g;
 }
 
+/* ---- 細かい形の部品 ---- */
+const h1 = (n) => { const q = Math.sin(n * 127.1 + 311.7) * 43758.5453; return q - Math.floor(q); };
+const vn3 = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (t) => t * t * (3 - 2 * t), u = f(x - i), v = f(y - j), w = f(z - k), H = (a, b, c) => h1(a * 1.7 + b * 57.3 + c * 113.9), L = (a, b, t) => a + (b - a) * t; return L(L(L(H(i, j, k), H(i + 1, j, k), u), L(H(i, j + 1, k), H(i + 1, j + 1, k), u), v), L(L(H(i, j, k + 1), H(i + 1, j, k + 1), u), L(H(i, j + 1, k + 1), H(i + 1, j + 1, k + 1), u), v), w); };
+/** 三角形を貯めて、色つきの面にする */
+class Tris {
+  p = []; c = []; n = [];
+  quad(a, b, c, d, k = 1, kb = k) { this.p.push(...a, ...b, ...c, ...a, ...c, ...d); const q = Array.isArray(k) ? k : [k, k, k], w = Array.isArray(kb) ? kb : [kb, kb, kb]; this.c.push(...q, ...q, ...w, ...q, ...w, ...w); return this; }
+  tri(a, b, c, k = 1, kb = k) { this.p.push(...a, ...b, ...c); this.c.push(k, k, k, k, k, k, kb, kb, kb); return this; }
+  geo(normals) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); if (normals) g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3)); else g.computeVertexNormals(); return g; }
+}
+/** 角を落とした箱（光が角に乗る）。頂点の数は普通の箱と同じ */
+function bevelBox(w, h, d, r) {
+  const x = w / 2, y = h / 2, z = d / 2, P = [], N = [], I = [], id = {};
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) for (let a = 0; a < 3; a++) { id[`${sx}${sy}${sz}${a}`] = P.length / 3; P.push(sx * (a === 0 ? x : x - r), sy * (a === 1 ? y : y - r), sz * (a === 2 ? z : z - r)); N.push(a === 0 ? sx : 0, a === 1 ? sy : 0, a === 2 ? sz : 0); }
+  const v = (sx, sy, sz, a) => id[`${sx}${sy}${sz}${a}`], at = (i) => new THREE.Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), t = (a, b, c) => { const A = at(a), n = at(b).sub(A).cross(at(c).sub(A)); n.dot(A.add(at(b)).add(at(c))) < 0 ? I.push(a, c, b) : I.push(a, b, c); }, q = (a, b, c, d2) => { t(a, b, c); t(a, c, d2); }, S = [-1, 1];
+  for (const s of S) { q(v(s, -1, -1, 0), v(s, 1, -1, 0), v(s, 1, 1, 0), v(s, -1, 1, 0)); q(v(-1, s, -1, 1), v(1, s, -1, 1), v(1, s, 1, 1), v(-1, s, 1, 1)); q(v(-1, -1, s, 2), v(1, -1, s, 2), v(1, 1, s, 2), v(-1, 1, s, 2)); }
+  for (const a of S) for (const b of S) { q(v(a, b, -1, 0), v(a, b, 1, 0), v(a, b, 1, 1), v(a, b, -1, 1)); q(v(a, -1, b, 0), v(a, 1, b, 0), v(a, 1, b, 2), v(a, -1, b, 2)); q(v(-1, a, b, 1), v(1, a, b, 1), v(1, a, b, 2), v(-1, a, b, 2)); for (const c of S) t(v(a, b, c, 0), v(a, b, c, 1), v(a, b, c, 2)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;
+}
+/** 葉のかたまり：暗い芯のまわりに、葉を一枚ずつ付ける */
+function foliageGeo(r, n, rand, leaf = 0.016, squash = [1, 1, 1]) {
+  const T3 = new Tris(), N = [], core = new THREE.IcosahedronGeometry(r * 0.86, 2).toNonIndexed(), cp = core.attributes.position, o = rand() * 90;
+  const bump = (x, y, z) => 0.8 + 0.42 * vn3(x / r * 1.7 + o, y / r * 1.7, z / r * 1.7);
+  for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), b = bump(x, y, z); T3.p.push(x * b * squash[0], y * b * squash[1], z * b * squash[2]); const k = 0.42 + 0.3 * (y / r + 1) * 0.5; T3.c.push(k, k, k); const l = Math.hypot(x, y, z); N.push(x / l, y / l, z / l); }
+  const a = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3(), up = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    const f = Math.acos(1 - 2 * (i + 0.5) / n), g = i * 2.399963 + rand() * 0.5; a.set(Math.sin(f) * Math.cos(g), Math.cos(f), Math.sin(f) * Math.sin(g)); const b = bump(a.x * r, a.y * r, a.z * r) * (0.9 + 0.22 * rand()), s = leaf * (0.7 + 0.6 * rand());
+    up.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize(); u.crossVectors(a, up).normalize(); w.crossVectors(u, a).addScaledVector(a, 0.55 * rand()).normalize(); const p = [a.x * r * b * squash[0], a.y * r * b * squash[1], a.z * r * b * squash[2]], P = (du, dw) => [p[0] + u.x * du * s + w.x * dw * s, p[1] + u.y * du * s + w.y * dw * s, p[2] + u.z * du * s + w.z * dw * s];
+    const k = (0.72 + 0.5 * rand()) * (0.78 + 0.3 * (a.y + 1) * 0.5), kk = [k * (0.95 + 0.25 * rand()), k, k * 0.85]; T3.quad(P(0, -0.7), P(0.42, 0.05), P(0, 0.9), P(-0.42, 0.05), kk, kk.map((v) => v * 1.18)); for (let j = 0; j < 6; j++) N.push(a.x, a.y * 0.8 + 0.3, a.z);
+  }
+  return T3.geo(N);
+}
+/** 針葉樹の枝の段 */
+function pineGeo(r, h, rand) {
+  const T3 = new Tris(), N = [], rows = 6; for (let j = 0; j < rows; j++) { const v = j / rows, y = h * v, R = r * (1 - v * 0.93), n = Math.max(7, Math.round(22 * (1 - v * 0.7))); for (let i = 0; i < n; i++) { const a = (i + 0.5 * (j % 2) + 0.4 * rand()) / n * TAU, l = R * (0.85 + 0.3 * rand()), c = Math.cos(a), s = Math.sin(a), w = R * 0.2 + 0.004, y0 = y + h / rows * 1.15, y1 = y - h * 0.03 - 0.1 * l * rand(), k = (0.6 + 0.5 * rand()); const A = [c * R * 0.08, y0, s * R * 0.08], B = [c * l * 0.66 - s * w, (y0 + y1) / 2 - 0.003, s * l * 0.66 + c * w], D = [c * l * 0.66 + s * w, (y0 + y1) / 2 - 0.003, s * l * 0.66 - c * w], E = [c * l, y1, s * l]; T3.tri(A, D, B, k * 0.6, k); T3.tri(B, D, E, k, k * 1.3); T3.tri(A, B, D, k * 0.5, k * 0.6); for (let q = 0; q < 9; q++) N.push(c * 0.7, 0.7, s * 0.7); } } return T3.geo(N);
+}
+/** 岩：細かく割った球を、ごつごつした面へ寄せる */
+function hiRock(r, rand) {
+  const g = new THREE.IcosahedronGeometry(r, 3).toNonIndexed(), p = g.attributes.position, o = rand() * 60, cuts = Array.from({ length: 9 }, () => { const v = new THREE.Vector3(rand() - 0.5, rand() * 0.8 - 0.15, rand() - 0.5).normalize(); return [v, r * (0.68 + 0.24 * rand())]; }), v = new THREE.Vector3(), col = [];
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const [n, d] of cuts) { const k = v.dot(n) - d; if (k > 0) v.addScaledVector(n, -k * 0.93); } const w = vn3(v.x / r * 3.1 + o, v.y / r * 3.1, v.z / r * 3.1) - 0.5, w2 = vn3(v.x / r * 9 + o, v.y / r * 9, v.z / r * 9) - 0.5; v.multiplyScalar(1 + w * 0.16 + w2 * 0.05); v.y = Math.max(-0.02 * r, v.y); p.setXYZ(i, v.x, v.y, v.z); const k = 0.86 + 0.22 * vn3(v.x / r * 2 + o, v.y / r * 2, v.z / r * 2); col.push(k, k, k); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+}
+/** 茅葺き：束を下から重ねる。面は x=幅 w、z=0（棟側）〜L（軒側）、上が +y */
+function thatchGeo(w, L, rand) {
+  const T3 = new Tris(), rows = Math.max(3, Math.round(L / 0.03)), pitch = 0.0095, n = Math.round(w / pitch);
+  for (let j = 0; j < rows; j++) { const z1 = L * (j + 1) / rows, len = L / rows * 1.7; for (let i = 0; i <= n; i++) { const x = -w / 2 + (i + (rand() - 0.5) * 0.9) * w / n, hw = pitch * (0.55 + 0.4 * rand()), z = z1 + (rand() - 0.4) * 0.016 + (j === rows - 1 ? 0.008 : 0), up = 0.0065 + 0.005 * rand(), sk = (rand() - 0.5) * 0.009, k = 0.72 + 0.42 * rand(), a = [x - hw * 0.7, 0.0025, z - len], b = [x + hw * 0.7, 0.0025, z - len], c = [x + hw + sk, up, z], d = [x - hw + sk, up, z], e = [x + sk, up * 0.6, z + 0.007 * rand()]; T3.quad(b, a, d, c, k * 0.82, k); T3.tri(d, e, c, k * 0.6, k * 0.8); const m = [x + sk, up + 0.0035, z - len * 0.3]; T3.tri(m, d, c, k * 1.15, k); } }
+  return T3.geo();
+}
+/** 瓦・板葺き。round=丸瓦 */
+function shingleGeo(w, L, rand, round, pw = 0.03, pl = 0.034) {
+  const T3 = new Tris(), rows = Math.max(2, Math.round(L / pl)), n = Math.max(2, Math.round(w / pw)), sw = w / n, sl = L / rows;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const off = round ? 0 : (j % 2) * 0.5, x0 = -w / 2 + (i + off) * sw, z0 = j * sl - sl * 0.18, z1 = (j + 1) * sl + (rand() - 0.5) * 0.0025, k = 0.74 + 0.42 * rand(), kc = [k * (0.96 + 0.1 * rand()), k, k * (0.92 + 0.1 * rand())], t = 0.0042 + 0.0016 * rand();
+    if (round) { const S = 5; let pa = null; for (let q = 0; q <= S; q++) { const u = q / S, y = Math.sin(u * Math.PI) * sw * 0.36, x = x0 + sw * u, a = [x, y * 0.86 + 0.0005, z0], b = [x, y + t, z1]; if (pa) { T3.quad(a, pa[0], pa[1], b, kc.map((v) => v * 0.9), kc); T3.quad(b, pa[1], [pa[1][0], pa[1][1] - t, z1], [x, b[1] - t, z1], kc.map((v) => v * 0.55)); } pa = [a, b]; } }
+    else { const xa = Math.max(-w / 2, x0 + 0.0007), xb = Math.min(w / 2, x0 + sw - 0.0007); if (xb <= xa) continue; T3.quad([xb, 0.0006, z0], [xa, 0.0006, z0], [xa, t, z1], [xb, t, z1], kc.map((v) => v * 0.88), kc); T3.quad([xb, t, z1], [xa, t, z1], [xa, 0, z1], [xb, 0, z1], kc.map((v) => v * 0.5)); T3.quad([xa, 0.0006, z0], [xa, 0, z1], [xa, 0, z1], [xa, t, z1], kc.map((v) => v * 0.6)); T3.quad([xb, 0, z1], [xb, 0.0006, z0], [xb, 0.0006, z0], [xb, t, z1], kc.map((v) => v * 0.6)); } }
+  return T3.geo();
+}
+/** 丸太・枝：節とうねりのある筒。y=-h/2〜h/2 */
+function barkGeo(r0, r1, h, rand, seg = 14) {
+  const g = new THREE.CylinderGeometry(r1, r0, h, seg, Math.max(3, Math.min(14, Math.round(h / 0.02))), false), p = g.attributes.position, o = rand() * 70, R = Math.max(r0, r1); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), l = Math.hypot(x, z); if (l < R * 0.05) continue; const k = 1 + 0.2 * (vn3(x / R * 1.3 + o, y / R * 0.5, z / R * 1.3) - 0.5) + 0.07 * (vn3(x / R * 4 + o, y / R * 1.1, z / R * 4) - 0.5); p.setXYZ(i, x * k, y, z * k); } g.computeVertexNormals(); return g;
+}
+/** 溝のある柱の胴 */
+function flutedGeo(r0, r1, h) { const n = 16, seg = n * 4, g = new THREE.CylinderGeometry(r1, r0, h, seg, 6, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), v = y / h + 0.5, k = (1 - 0.1 * Math.pow(Math.abs(Math.cos(a * n / 2)), 0.6)) * (1 + 0.035 * Math.sin(v * Math.PI)); p.setXYZ(i, x * k, y, z * k); } g.computeVertexNormals(); return g; }
+
 const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();
 const _nm = new THREE.Matrix3();
@@ -159,21 +231,25 @@ function mergeParts(parts) {
       nv += g.attributes.position.count;
       ni += g.index ? g.index.count : g.attributes.position.count;
     }
-    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), K = new Float32Array(nv * 3);
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), K = new Float32Array(nv * 3), D = new Float32Array(nv * 4), UV = k === 'leaves' || k === 'needles' ? new Float32Array(nv * 2) : null;
     const I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     let vo = 0, io = 0;
     for (const { g, p } of preps) {
       const pos = g.attributes.position, nor = g.attributes.normal, idx = g.index;
       _nm.getNormalMatrix(p.m);
       const flip = p.m.determinant() < 0;
-      _col.set(p.color);
+      _col.set(p.color); const gc = g.attributes.color, ty = p.t ?? kindOf(p.color);
+      /* いちばん長い向きを y とした、部品ごとの座標（木目や茅の向きになる） */
+      g.computeBoundingBox(); const bs = g.boundingBox, e = p.m.elements, sx = Math.hypot(e[0], e[1], e[2]), sy = Math.hypot(e[4], e[5], e[6]), sz = Math.hypot(e[8], e[9], e[10]), lx = (bs.max.x - bs.min.x) * sx, ly = (bs.max.y - bs.min.y) * sy, lz = (bs.max.z - bs.min.z) * sz, ax = p.ax ?? (ly >= lx && ly >= lz ? 1 : lx >= lz ? 0 : 2), jit = ty === T.ends ? 0 : (vo * 0.137) % 7;
       for (let i = 0; i < pos.count; i++) {
         _v.fromBufferAttribute(pos, i).applyMatrix4(p.m);
         _n.fromBufferAttribute(nor, i).applyMatrix3(_nm).normalize();
         const o = (vo + i) * 3;
         P[o] = _v.x; P[o + 1] = _v.y; P[o + 2] = _v.z;
         N[o] = _n.x; N[o + 1] = _n.y; N[o + 2] = _n.z;
-        K[o] = _col.r; K[o + 1] = _col.g; K[o + 2] = _col.b;
+        const c0 = gc ? gc.getX(i) : 1, c1 = gc ? gc.getY(i) : 1, c2 = gc ? gc.getZ(i) : 1; K[o] = _col.r * c0; K[o + 1] = _col.g * c1; K[o + 2] = _col.b * c2;
+        if (UV) { UV[(vo + i) * 2] = g.attributes.uv.getX(i); UV[(vo + i) * 2 + 1] = g.attributes.uv.getY(i); }
+        const qx = pos.getX(i) * sx, qy = pos.getY(i) * sy, qz = pos.getZ(i) * sz, w = (vo + i) * 4; D[w] = (ax === 0 ? qy : qx) + jit; D[w + 1] = (ax === 0 ? qx : ax === 1 ? qy : qz) + jit; D[w + 2] = (ax === 2 ? qy : qz) + jit; D[w + 3] = ty;
       }
       const n = idx ? idx.count : pos.count;
       for (let t = 0; t < n; t += 3) {
@@ -190,6 +266,7 @@ function mergeParts(parts) {
     geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(K, 3));
+    geo.setAttribute('dl', new THREE.BufferAttribute(D, 4)); if (UV) geo.setAttribute('uv', new THREE.BufferAttribute(UV, 2));
     geo.setIndex(new THREE.BufferAttribute(I, 1));
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
@@ -231,7 +308,7 @@ class Builder {
   pop() { this.stack.pop(); return this; }
   addM(geo, c, m, o) {
     o = opt(o);
-    this.parts.push({ geo, color: c, m: this.M.clone().multiply(m), k: o.k || 'matte', flat: !!o.flat });
+    this.parts.push({ geo, color: c, m: this.M.clone().multiply(m), k: o.k || 'matte', flat: !!o.flat, t: o.ty, ax: o.ax });
     return this;
   }
   add(geo, c, x, y, z, o) {
@@ -246,17 +323,35 @@ class Builder {
   // y = bottom of the shape unless o.c (centered)
   box(c, w, h, d, x, y, z, o) {
     o = opt(o);
-    const g = new THREE.BoxGeometry(w, h, d);
+    const mn = Math.min(w, h, d);
+    if (HI && !o.raw && !o.c && !o.rx && !o.rz) { if (this.#door(c, w, h, d, x, y, z, o) || this.#hole(c, w, h, d, x, y, z, o)) return this; }
+    const g = HI && mn > 0.005 && !o.raw ? bevelBox(w, h, d, Math.min(0.0065, mn * 0.16)) : new THREE.BoxGeometry(w, h, d);
     if (!o.c) g.translate(0, h / 2, 0);
     return this.add(g, c, x, y, z, o);
   }
+  /** 薄い木の板は、板を並べた戸にする */
+  #door(c, w, h, d, x, y, z, o) {
+    if (![C.woodDark, C.timber, C.wood].includes(c) || o.k) return false; let W = w, D = d, ry = o.ry || 0; if (w <= 0.017 && d >= 0.045) { W = d; D = w; ry += HP; } else if (d > 0.017 || w < 0.045) return false; if (W > 0.13 || h < 0.09 || h > 0.2 || h < W * 1.15) return false;
+    this.push(x, y, z, ry); const n = Math.max(3, Math.round(W / 0.018)), R = { raw: true }; for (let i = 0; i < n; i++) this.add(bevelBox(W / n * 0.95, h * (0.985 + 0.015 * this.rand()), D, 0.0012).translate(0, h / 2, 0), shade(c, 0.86 + 0.3 * this.rand()), -W / 2 + (i + 0.5) * W / n, 0, 0);
+    for (const v of [0.18, 0.78]) { this.box(shade(c, 0.72), W * 0.96, h * 0.075, D + 0.006, 0, h * v, 0, R); for (const s of [-0.36, 0, 0.36]) this.sph(C.iron, 0.0022, s * W, h * (v + 0.037), D / 2 + 0.0035, { ws: 6, hs: 5, k: 'metal' }); }
+    for (const s of [-1, 1]) this.box(shade(c, 1.18), 0.009, h + 0.006, D + 0.008, s * (W / 2 + 0.004), 0, 0); this.box(shade(c, 1.18), W + 0.028, 0.0105, D + 0.011, 0, h + 0.002, 0); this.torus(C.iron, 0.0052, 0.0011, W * 0.3, h * 0.47, D / 2 + 0.003, { k: 'metal', ts: 6, rs: 14 }); this.box(C.stoneDark, W + 0.03, 0.007, 0.03, 0, -0.001, D / 2 + 0.012); return !!this.pop();
+  }
+  /** 黒い開口は、木枠と格子のある窓にする */
+  #hole(c, w, h, d, x, y, z, o) {
+    if (c !== C.black || o.k) return false; let W = w, D = d, ry = o.ry || 0; if (w <= 0.017 && d >= 0.03) { W = d; D = w; ry += HP; } else if (d > 0.017) return false; if (W > 0.09 || h > 0.075 || h < 0.03) return false;
+    this.push(x, y, z, ry); this.box(c, W, h, D * 0.7, 0, 0, 0, { raw: true }); const t = 0.0055, f = D / 2 + 0.001; for (const s of [-1, 1]) this.box(C.wood, t, h + t, 0.009, s * W / 2, -t / 2, f); this.box(C.wood, W + t * 2.4, t * 1.1, 0.011, 0, h - t * 0.4, f); this.box(C.wood, W + t * 3, t, 0.015, 0, -t * 0.7, f); const n = Math.max(2, Math.round(W / 0.016)); for (let i = 1; i < n; i++) this.cyl(C.woodDark, 0.0016, 0.0018, h, -W / 2 + i * W / n, 0, f - 0.002, 6); return !!this.pop();
+  }
   cyl(c, rt, rb, h, x, y, z, seg = 8, o) {
     o = opt(o);
+    if (HI && seg > 4 && kindOf(c) === T.bark && h > 0.02 && !o.open) return this.add(barkGeo(rb, rt, h, this.rand).translate(0, h / 2, 0), c, x, y, z, { ...o, ax: 1 });
+    if (HI && seg > 4 && !o.poly) seg = Math.min(40, Math.max(seg, Math.round(10 + Math.max(rt, rb) * 130)));
     const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, !!o.open);
     g.translate(0, h / 2, 0);
     return this.add(g, c, x, y, z, o);
   }
   cone(c, r, h, x, y, z, seg = 8, o) {
+    if (HI && (c === C.pine || c === C.pineDark) && seg > 5) return this.add(pineGeo(r * 1.12, h, this.rand), c, x, y, z, o);
+    if (HI && seg > 4 && !opt(o).poly) seg = Math.min(36, Math.max(seg, Math.round(10 + r * 130)));
     const g = new THREE.ConeGeometry(r, h, seg);
     g.translate(0, h / 2, 0);
     return this.add(g, c, x, y, z, o);
@@ -264,20 +359,24 @@ class Builder {
   // horizontal cylinder, axis along x, centered at (x,y,z)
   hcyl(c, r, len, x, y, z, ry = 0, seg = 8, o) {
     o = { ...opt(o), ry };
+    if (HI && kindOf(c) === T.bark) return this.add(barkGeo(r * 1.04, r * 0.97, len, this.rand).rotateZ(HP), c, x, y, z, { ...o, ax: 0 });
+    if (HI) seg = Math.min(36, Math.max(seg, Math.round(12 + r * 130)));
     const g = new THREE.CylinderGeometry(r, r, len, seg);
     g.rotateZ(HP);
     return this.add(g, c, x, y, z, o);
   }
   sph(c, r, x, y, z, o) {
     o = opt(o);
-    return this.add(new THREE.SphereGeometry(r, o.ws || 10, o.hs || 7), c, x, y, z, o);
+    if (HI && kindOf(c) === T.leaf && r > 0.02 && !o.k) return this.add(foliageGeo(r * 1.06, Math.min(420, Math.round(60 + r * r * 34000)), this.rand, 0.0135), c, x, y, z, o);
+    const hi = HI ? Math.min(32, Math.round(9 + r * 260)) : 0;
+    return this.add(new THREE.SphereGeometry(r, Math.max(o.ws || 10, hi), Math.max(o.hs || 7, Math.round(hi * 0.7))), c, x, y, z, o);
   }
   dome(c, r, x, y, z, o) {
     o = opt(o);
-    return this.add(new THREE.SphereGeometry(r, o.ws || 14, o.hs || 6, 0, TAU, 0, HP), c, x, y, z, o);
+    return this.add(new THREE.SphereGeometry(r, HI ? Math.max(o.ws || 14, 40) : o.ws || 14, HI ? Math.max(o.hs || 6, 16) : o.hs || 6, 0, TAU, 0, HP), c, x, y, z, o);
   }
   rock(c, r, x, y, z, s, ry = 0, o) {
-    return this.add(rockGeo(r, this.rand), c, x, y, z, { ...opt(o), s: s || [1, 1, 1], ry, flat: true });
+    return HI ? this.add(hiRock(r, this.rand), c, x, y, z, { ty: kindOf(c) === T.stone ? T.rock : undefined, ...opt(o), s: s || [1, 1, 1], ry }) : this.add(rockGeo(r, this.rand), c, x, y, z, { ...opt(o), s: s || [1, 1, 1], ry, flat: true });
   }
   gable(c, w, h, d, x, y, z, o) {
     return this.add(prismGeo(w, h, d, 0), c, x, y, z, o);
@@ -302,13 +401,14 @@ class Builder {
   }
   torus(c, R, r, x, y, z, o) {
     o = opt(o);
-    return this.add(new THREE.TorusGeometry(R, r, o.ts || 6, o.rs || 18, o.arc || TAU), c, x, y, z, o);
+    return this.add(new THREE.TorusGeometry(R, r, HI ? Math.max(o.ts || 6, 8) : o.ts || 6, HI ? Math.max(o.rs || 18, Math.round(16 + R * 160)) : o.rs || 18, o.arc || TAU), c, x, y, z, o);
   }
   // flat ring lying on the ground plane
   ring(c, R, r, x, y, z, o) {
     return this.torus(c, R, r, x, y, z, { ...opt(o), rx: HP });
   }
   lathe(c, pts, x, y, z, seg = 14, o) {
+    if (HI) seg = Math.max(seg, 32);
     return this.add(latheGeo(pts, seg), c, x, y, z, o);
   }
   // rod between two points
@@ -317,7 +417,7 @@ class Builder {
     const A = new THREE.Vector3(a[0], a[1], a[2]), B = new THREE.Vector3(b[0], b[1], b[2]);
     const d = B.clone().sub(A);
     const L = d.length();
-    const g = o.round ? new THREE.CylinderGeometry(t / 2, t / 2, L, o.seg || 6) : new THREE.BoxGeometry(t, L, t);
+    const kd = kindOf(c), g = o.round || (HI && kd === T.bark) ? (HI && (kd === T.bark || kd === T.wood) && t > 0.006 ? barkGeo(t * 0.53, t * 0.47, L, this.rand, 10) : new THREE.CylinderGeometry(t / 2, t / 2, L, HI ? 12 : o.seg || 6)) : HI && t > 0.006 ? bevelBox(t, L, t, t * 0.16) : new THREE.BoxGeometry(t, L, t);
     const q = new THREE.Quaternion().setFromUnitVectors(UP, d.normalize());
     const m = new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
     return this.addM(g, c, m, o);
@@ -325,12 +425,17 @@ class Builder {
   // half-cylinder vault resting at y; axis along x (default) or z
   vault(c, r, len, x, y, z, alongZ, o) {
     o = opt(o);
-    const g = new THREE.CylinderGeometry(r, r, len, o.seg || 14, 1, false, alongZ ? HP : 0, Math.PI);
+    const g = new THREE.CylinderGeometry(r, r, len, HI ? 36 : o.seg || 14, 1, false, alongZ ? HP : 0, Math.PI);
     if (alongZ) g.rotateX(HP); else g.rotateZ(HP);
     return this.add(g, c, x, y, z, o);
   }
   win(w, h, x, y, z, ry = 0) {
-    return this.box(C.glassDark, w, h, 0.012, x, y, z, { ry, k: 'window' });
+    if (!HI) return this.box(C.glassDark, w, h, 0.012, x, y, z, { ry, k: 'window' });
+    this.push(x, y, z, ry); this.box(C.glassDark, w, h, 0.01, 0, 0, 0, { k: 'window', raw: true }); this.frame(w, h, C.timber, 0.0055, w > 0.05 ? 2 : 1, h > 0.055 ? 2 : 1); return this.pop();
+  }
+  /** 窓枠・桟・窓台（原点は窓の下端の中央、+z が外） */
+  frame(w, h, c, t = 0.005, nx = 1, ny = 1, both = true) {
+    for (const f of both ? [1, -1] : [1]) { const z = f * 0.0062; for (const s of [-1, 1]) this.box(c, t, h + t * 1.6, 0.006, s * (w / 2 + t * 0.2), -t * 0.8, z, { raw: true }); this.box(c, w + t * 2, t, 0.007, 0, h - t * 0.3, z, { raw: true }); this.box(c, w + t * 3, t, 0.014, 0, -t * 0.9, z + f * 0.002, { raw: true }); for (let i = 1; i < nx; i++) this.box(c, t * 0.5, h, 0.004, -w / 2 + i * w / nx, 0, z, { raw: true }); for (let i = 1; i < ny; i++) this.box(c, w, t * 0.5, 0.004, 0, i * h / ny - t * 0.25, z, { raw: true }); } return this;
   }
   // two sloped roof slabs over a wall of length w (x) and depth d (z), ridge along x, eaves at height y
   roof(c, w, d, rh, x, y, z, o) {
@@ -343,10 +448,20 @@ class Builder {
       const cz = s * (Math.cos(a) * L / 2 + Math.sin(a) * t / 2);
       const cy = rh - Math.sin(a) * L / 2 + Math.cos(a) * t / 2;
       this.box(c, w + over * 2, t, L, 0, cy, cz, { c: true, rx: s * a, k });
+      if (HI) this.cover(c, w + over * 2, L, 0, rh, 0, s, a, t, k);
     }
+    const kd = kindOf(c); if (HI && !k && kd === T.thatch) { this.hcyl(shade(c, 0.92), t * 0.95, w + over * 2 + 0.012, 0, rh + t * 0.55, 0, 0, 14, { ty: T.thatch }); for (let i = 0; i < Math.round(w / 0.07); i++) { const x2 = -w / 2 + (i + 0.5) * w / Math.round(w / 0.07); for (const q of [-1, 1]) this.beam(C.woodDark, 0.007, [x2 - q * 0.004, rh + t * 2.1, -q * 0.016], [x2 + q * 0.004, rh + t * 0.1 - 0.018, q * 0.05]); } this.pop(); return this; }
+    if (HI && !k && kd === T.tile) { const n = Math.round((w + over * 2) / 0.036); for (let i = 0; i < n; i++) this.hcyl(shade(c, 0.72 + 0.3 * this.rand()), t * 0.62 + (i % 2) * 0.0008, (w + over * 2) / n * 1.08, -w / 2 - over + (i + 0.5) * (w + over * 2) / n, rh + t * 0.72, 0, 0, 12); this.pop(); return this; }
     this.box(o.ridge ?? shade(c, 0.8), w + over * 2 + 0.004, t * 0.9, t * 1.5, 0, rh + t * 0.45, 0, { k });
     this.pop();
     return this;
+  }
+  /** 屋根の面に、茅の束・瓦・板を葺く。軒下には垂木の端を出す */
+  cover(c, w, L, x, y, z, s, a, t, k) {
+    const kd = kindOf(c); if (k || ![T.thatch, T.tile, T.wood, T.bark, T.hide].includes(kd) || w < 0.05 || L < 0.05) return this;
+    const g = kd === T.thatch ? thatchGeo(w, L + 0.006, this.rand) : kd === T.tile ? shingleGeo(w, L, this.rand, c === C.tile || c === C.tileDark) : kd === T.hide ? null : shingleGeo(w, L, this.rand, false, 0.034, 0.05); if (!g) return this;
+    const m = new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0)).multiply(new THREE.Matrix4().makeRotationX(a)).multiply(new THREE.Matrix4().makeTranslation(0, t, 0)); m.premultiply(new THREE.Matrix4().makeTranslation(x, y, z)); this.addM(g, c, m, { ty: kd === T.thatch ? T.thatch : undefined, ax: 2 });
+    const n = Math.max(2, Math.round(w / 0.07)), e = L - 0.022; for (let i = 0; i <= n; i++) { const X = -w / 2 + 0.012 + i * (w - 0.024) / n, P = (l, d) => { const p = new THREE.Vector3(X, d, l).applyMatrix4(m); return [p.x, p.y, p.z]; }; this.beam(C.woodDark, 0.0085, P(e - 0.05, -t - 0.004), P(e + 0.016, -t - 0.004), { round: true }); } return this;
   }
   pt(x, y, z) { return new THREE.Vector3(x, y, z).applyMatrix4(this.M); }
   smokeAt(x, y, z) { this.smoke.push(this.pt(x, y, z)); return this; }
@@ -355,7 +470,13 @@ class Builder {
     this.subs.push({ parts: sub.parts, pos: [p.x, p.y, p.z], ...info });
     return this;
   }
+  /** 芝の上、物の置かれていない所に草を生やす */
+  #sward() {
+    const L = this.lawn; if (!HI || !L) return; const B = [], R = this.rand, v = new THREE.Vector3(); for (const p of this.parts) { if (p === L.p) continue; p.geo.computeBoundingBox(); const b = p.geo.boundingBox.clone().applyMatrix4(p.m); if (b.min.y < L.y + 0.05 && b.max.y > L.y + 0.0005 && p.k !== 'leaves' && p.k !== 'needles') B.push(b); }
+    const t = [tuftGeo(4), tuftGeo(3)].map((g) => { const q = g.toNonIndexed(); return q; }), n = 30; for (let i = 0; i < n * n; i++) { const x = ((i % n) + R()) / n * L.w - L.w / 2, z = (Math.floor(i / n) + R()) / n * L.d - L.d / 2; if (B.some((b) => x > b.min.x - 0.004 && x < b.max.x + 0.004 && z > b.min.z - 0.004 && z < b.max.z + 0.004)) continue; const h = 0.011 + 0.013 * R(); this.parts.push({ geo: t[i % 2].clone(), color: shade(L.c, 0.95 + 0.5 * R()), m: new THREE.Matrix4().compose(v.set(x, L.y, z), new THREE.Quaternion().setFromAxisAngle(UP, R() * 6), new THREE.Vector3(h * 1.4, h, h * 1.4)), k: 'blade' }); }
+  }
   finish() {
+    this.#sward();
     return {
       meshes: mergeParts(this.parts),
       subs: this.subs.map((s) => ({ ...s, parts: undefined, meshes: mergeParts(s.parts) })),
@@ -365,16 +486,26 @@ class Builder {
   }
 }
 
+/** 棕櫚 */
+function palm(b, x, z, h, s = 1) { const R = b.rand; b.push(x, 0, z, R() * 6); const top = [0.05 * h, h, 0.01]; const n = 14; for (let i = 0; i < n; i++) { const q = i / n, r = 0.0125 * s * (1.25 - 0.45 * q); b.cyl(shade(C.log, 0.85 + 0.35 * R()), r * 1.16, r * 0.92, h / n * 1.06, top[0] * q * q, h * q, 0, 12, { rz: -0.1 * q, ty: T.thatch }); } for (let i = 0; i < 17; i++) { const a = i * 2.4, up = i % 3; b.add(frondGeo(i), [0x5f8a36, 0x4f7a30, 0x6f9840][i % 3], top[0], h * 0.995, 0, { ry: a, rz: [0.55, 0.15, -0.35][up] + (R() - 0.5) * 0.2, s: Array(3).fill(0.13 * s * (0.85 + 0.3 * R())), k: 'blade' }); } for (let i = 0; i < 6; i++) b.sph(0x8a5a2a, 0.0065 * s, top[0] + Math.cos(i) * 0.013 * s, h - 0.012 * s, Math.sin(i) * 0.013 * s); b.pop(); }
+/** 荒く割った一枚岩 */
+function slab(b, c, w, h, d, x, y, z, o = {}) {
+  if (!HI) return o.top ? b.taper(c, w * o.top, w, h, x, y, z, { ...o, s: [1, 1, d / w] }) : b.box(c, w, h, d, x, y, z, o);
+  const R = b.rand, S = 0.011, nx = Math.max(3, Math.min(26, Math.round(w / S))), ny = Math.max(3, Math.min(30, Math.round(h / S))), nz = Math.max(3, Math.min(26, Math.round(d / S))), g = new THREE.BoxGeometry(w, h, d, nx, ny, nz), p = g.attributes.position, q = R() * 90, k = o.rough ?? 1, col = [];
+  for (let i = 0; i < p.count; i++) { let X = p.getX(i), Y = p.getY(i), Z = p.getZ(i); const ex = Math.abs(X) / (w / 2), ey = Math.abs(Y) / (h / 2), ez = Math.abs(Z) / (d / 2), e = Math.sqrt(ex ** 8 + ey ** 8 + ez ** 8), rd = 1 - 0.05 * Math.max(0, e - 1) * 2.4, tp = o.top ? 1 + (o.top - 1) * (Y / h + 0.5) : 1, a = vn3(X * 22 + q, Y * 14, Z * 22) - 0.5, f = vn3(X * 70 + q, Y * 60, Z * 70) - 0.5; const m = Math.min(w, h, d) * 0.16 * k; const nX = ex > 0.99 ? Math.sign(X) : 0, nY = ey > 0.99 ? Math.sign(Y) : 0, nZ = ez > 0.99 ? Math.sign(Z) : 0, D = a * m + f * m * 0.3; p.setXYZ(i, (X * rd + nX * D) * tp, Y * rd + nY * D * 0.7, (Z * rd + nZ * D) * tp); const s = 0.82 + 0.36 * vn3(X * 9 + q, Y * 9, Z * 9); col.push(s, s, s); }
+  g.translate(0, h / 2, 0); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.deleteAttribute('uv'); { /* 角の法線を続ける */ g.computeVertexNormals(); const N = g.attributes.normal, M = new Map(); for (let i = 0; i < p.count; i++) { const K = `${p.getX(i).toFixed(5)},${p.getY(i).toFixed(5)},${p.getZ(i).toFixed(5)}`, v = M.get(K); if (v) { v[0] += N.getX(i); v[1] += N.getY(i); v[2] += N.getZ(i); v[3].push(i); } else M.set(K, [N.getX(i), N.getY(i), N.getZ(i), [i]]); } for (const [a, e, c2, l] of M.values()) if (l.length > 1) { const L = Math.hypot(a, e, c2) || 1; for (const i of l) N.setXYZ(i, a / L, e / L, c2 / L); } }
+  return b.add(g, c, x, y, z, { ...o, ty: T.rock });
+}
 function shade(hex, f) {
   const c = new THREE.Color(hex);
-  return new THREE.Color(Math.min(1, c.r * f), Math.min(1, c.g * f), Math.min(1, c.b * f)).getHex();
+  const out = new THREE.Color(Math.min(1, c.r * f), Math.min(1, c.g * f), Math.min(1, c.b * f)).getHex(); if (!KIND.has(out)) KIND.set(out, kindOf(hex)); return out;
 }
 
 /* ------------------------------------------------------------------ */
 /* Reusable props                                                      */
 /* ------------------------------------------------------------------ */
 function plot(b, c = C.dirt, k) {
-  b.box(c, 0.92, G, 0.92, 0, 0, 0, { k });
+  b.box(c, 0.92, G, 0.92, 0, 0, 0, { k }); if ([C.grass, C.grassDark, C.grassDry].includes(c)) b.lawn = { p: b.parts[b.parts.length - 1], y: G, w: 0.9, d: 0.9, c };
   b.push(0, G, 0);
 }
 
@@ -389,6 +520,7 @@ function facade(b, face, dist, cols, rows, span, y0, dy, w, h, ox = 0, oz = 0, k
       else if (face === 2) { x = ox - u; z = oz - dist; }
       else { x = ox - dist; z = oz + u; ry = HP; }
       b.box(c, w, h, t, x, y0 + r * dy, z, { ry, k });
+      if (HI && k === 'window' && cols * rows <= 24) { b.push(x, y0 + r * dy, z, ry); b.frame(w, h, C.stoneLight, 0.0045, w > 0.045 ? 2 : 1, h > 0.05 ? 2 : 1); b.pop(); }
     }
   }
 }
@@ -405,6 +537,10 @@ function house(b, o) {
 }
 
 function tree(b, x, z, s = 1, type = 'round') {
+  if (HI) {   /* 枝分かれした幹と、葉の房（nature.js） */
+    const R = b.rand, pine = type !== 'round', G = treeGeo(pine ? 'pine' : ['oak', 'tall', 'wide'][Math.floor(R() * 3)], false), k = (pine ? 0.056 : 0.057) * s, sq = type === 'cypress' ? 0.5 : 1, o = { ry: R() * 6, s: [k * sq, k, k * sq] }, w = G.wood.clone(); w.deleteAttribute('dl');
+    b.add(w, 0xb09a86, x, 0, z, { ...o, ty: T.bark, ax: 1 }); b.add(G.leaf.clone(), pine ? 0x3c6238 : [0x5f8a34, 0x6f9a3a, 0x557d30][Math.floor(R() * 3)], x, 0, z, { ...o, k: pine ? 'needles' : 'leaves' }); return;
+  }
   b.cyl(C.log, 0.012 * s, 0.02 * s, 0.11 * s, x, 0, z, 6);
   if (type === 'pine') {
     b.cone(C.pineDark, 0.085 * s, 0.13 * s, x, 0.06 * s, z, 7);
@@ -420,6 +556,7 @@ function tree(b, x, z, s = 1, type = 'round') {
 }
 
 function bush(b, x, z, s = 1, berries = 0, c = C.leafDark) {
+  if (HI) { const r = 0.056 * s; b.add(shrubGeo(Math.floor(b.rand() * 9)), 0x577f34, x, 0, z, { ry: b.rand() * 6, s: [r, r * 1.05, r], k: 'leaves' }); const n = berries * 6; for (let i = 0; i < n; i++) { const a = i * 2.4 + x * 10, y = 0.15 + 0.7 * b.rand(), q = Math.sqrt(1 - y * y * 0.8) * r * 1.12; b.sph(b.rand() < 0.3 ? shade(C.berry, 1.3) : C.berry, 0.0042 * s * (0.8 + 0.5 * b.rand()), x + Math.cos(a) * q, y * r * 1.05, z + Math.sin(a) * q, { ws: 8, hs: 6 }); } return; }
   b.sph(c, 0.05 * s, x, 0.03 * s, z, { ws: 7, hs: 5, s: [1, 0.75, 1] });
   b.sph(C.leaf, 0.035 * s, x + 0.03 * s, 0.035 * s, z + 0.02 * s, { ws: 6, hs: 4 });
   for (let i = 0; i < berries; i++) {
@@ -429,6 +566,7 @@ function bush(b, x, z, s = 1, berries = 0, c = C.leafDark) {
 }
 
 function barrel(b, x, z, s = 1, y = 0) {
+  if (HI) { const n = 14; for (let i = 0; i < n; i++) { const a = i / n * TAU, T3 = new Tris(), w = Math.PI / n * 0.95; for (let j = 0; j < 6; j++) { const q = (v) => (0.0235 + 0.0048 * Math.sin(v * Math.PI)) * s, p = (v, e, k = 1) => [Math.sin(a + e) * q(v) * k, v * 0.062 * s, Math.cos(a + e) * q(v) * k], v = j / 6, u = (j + 1) / 6; T3.quad(p(v, -w), p(v, w), p(u, w), p(u, -w), 1); } b.add(T3.geo(), shade(C.wood, 0.85 + 0.4 * b.rand()), x, y, z); } b.cyl(C.woodDark, 0.0215 * s, 0.0215 * s, 0.056 * s, x, y, z, 16); for (const [v, q] of [[0.05, 0.0245], [0.26, 0.0274], [0.68, 0.0274], [0.9, 0.0248]]) b.cyl(C.iron, q * s, q * s, 0.0052 * s, x, y + v * 0.062 * s, z, 24, { k: 'metal', open: true }); return; }
   b.cyl(C.wood, 0.024 * s, 0.024 * s, 0.062 * s, x, y, z, 8);
   b.cyl(C.woodLight, 0.028 * s, 0.028 * s, 0.03 * s, x, y + 0.016 * s, z, 8);
   b.cyl(C.iron, 0.0285 * s, 0.0285 * s, 0.006 * s, x, y + 0.012 * s, z, 8);
@@ -443,7 +581,7 @@ function crate(b, x, y, z, s = 0.06, ry = 0, c = C.woodLight) {
 
 function log(b, r, len, x, y, z, ry = 0, c = C.log) {
   b.hcyl(c, r, len, x, y, z, ry, 7);
-  b.hcyl(C.logEnd, r * 0.78, len + 0.004, x, y, z, ry, 7);
+  if (HI) { b.push(x, y, z, ry); for (const q of [-1, 1]) b.add(new THREE.CylinderGeometry(r * 0.88, r * 0.88, 0.003, 20).rotateZ(HP), C.logEnd, q * (len / 2 + 0.0006), 0, 0, { ax: 0 }); b.pop(); } else b.hcyl(C.logEnd, r * 0.78, len + 0.004, x, y, z, ry, 7);
 }
 
 function logPile(b, x, z, len, r, ry = 0) {
@@ -470,7 +608,25 @@ function chimney(b, c, w, h, x, y, z, smoke) {
   if (smoke) b.smokeAt(x, y + h + w * 0.4, z);
 }
 
+/** 天幕：柱のあいだでたるむ皮、縫い目、めくれた入口、煙出しの垂れ、杭と縄、描いた模様 */
+function hiTeepee(b, x, z, r, h, c, ry, band) {
+  b.push(x, 0, z, ry); const n = 11, seg = n * 6, rows = 26, top = 0.9, T3 = new Tris(), R = b.rand, col = new THREE.Color(c), bc = new THREE.Color(band), dk = new THREE.Color(C.hideDark), wh = new THREE.Color(C.cream), tmp = new THREE.Color(), P = [], open = 0.33;
+  const at = (i, v) => { const a = i / seg * TAU, f = (i / seg * n) % 1, sag = Math.sin(f * Math.PI) * (0.05 + 0.05 * Math.sin(v * Math.PI)), fold = 0.012 * (vn3(i * 0.5, v * 9, r * 90) - 0.5) + 0.006 * Math.sin(v * 60 + i) * Math.pow(Math.sin(f * Math.PI), 2), q = r * (1 - v * top * 0.985) * (1 - sag) + fold * r * 6 * (1 - v * 0.7), wave = v < 0.02 ? 0.006 * Math.sin(i * 1.9) : 0; return [Math.sin(a) * q, v * h + wave + 0.002, Math.cos(a) * q]; };
+  const tint = (i, v) => { const f = (i / seg * n), p = Math.floor(f), zig = Math.abs(((f * 2) % 1) - 0.5) * 0.1; tmp.copy(col).multiplyScalar(0.84 + 0.26 * h1(p * 3.1 + Math.floor(v * 4) * 7.7 + r * 100)); if (v > 0.12 && v < 0.19) tmp.copy(bc).multiplyScalar(0.9); else if (Math.abs(v - 0.225 - zig * 0.6) < 0.016) tmp.copy(wh).multiplyScalar(0.92); else if (v > 0.8) tmp.lerp(dk, 0.75).multiplyScalar(1 - (v - 0.8) * 2.2); const F = f % 1; if (F < 0.06 || F > 0.94) tmp.multiplyScalar(0.72); return [tmp.r / col.r, tmp.g / col.g, tmp.b / col.b]; };
+  const C2 = new Set(); for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) { const v = j / rows * 0.94, v2 = (j + 1) / rows * 0.94, a = ((i + 0.5) / seg * TAU + Math.PI) % TAU - Math.PI, w = open * (1 - v / 0.46); if (v < 0.44 && Math.abs(a) < w) continue; T3.quad(at(i, v), at(i + 1, v), at(i + 1, v2), at(i, v2), tint(i, v + 0.02), tint(i, v2)); }
+  const g = T3.geo(); b.add(g, c, 0, 0, 0); b.add(new THREE.ConeGeometry(r * 0.93, h * 0.86, 24, 1, true).scale(-1, 1, 1).translate(0, h * 0.43, 0), 0x2a1d14, 0, 0, 0);
+  for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.02, k = 1.13 + 0.12 * R(), e = h * k, q = r * (k - 1) * 0.9 * (0.5 + 0.4 * R()); if (Math.abs(((a + Math.PI) % TAU) - Math.PI) < 0.1) continue; b.beam(C.log, 0.0085 + r * 0.012, [Math.sin(a) * r * 0.975, 0, Math.cos(a) * r * 0.975], [-Math.sin(a + 0.3) * q, e, -Math.cos(a + 0.3) * q]); }
+  for (let i = 0; i < 4; i++) b.torus(C.hideLight, r * 0.125 - i * 0.0006, 0.0022, 0, h * (0.945 + i * 0.011), 0, { rx: HP });   /* てっぺんの縄 */
+  /* 入口：左右へめくった皮と、上の留め木 */
+  for (const s of [-1, 1]) { const F = new Tris(), m = 7; for (let j = 0; j < m; j++) { const e = (v, o) => { const w = open * (1 - v / 0.46), a = s * (w + o), q = r * (1 - v * top * 0.985) + 0.004 + 0.02 * Math.sin(o * 9) * (1 - v); return [Math.sin(a) * q, v * h + 0.003, Math.cos(a) * q]; }, v = j / m * 0.43, v2 = (j + 1) / m * 0.43; for (let u = 0; u < 4; u++) { const o1 = u * 0.075 * (1 - v), o2 = (u + 1) * 0.075 * (1 - v), p1 = u * 0.075 * (1 - v2), p2 = (u + 1) * 0.075 * (1 - v2), k = 1.12 - 0.1 * u; s > 0 ? F.quad(e(v, o1), e(v, o2), e(v2, p2), e(v2, p1), k) : F.quad(e(v, o2), e(v, o1), e(v2, p1), e(v2, p2), k); } } b.add(F.geo(), C.hideLight, 0, 0, 0); }
+  for (let i = 0; i < 6; i++) { const v = 0.46 + i * 0.062, q = r * (1 - v * top * 0.985) + 0.004; b.beam(C.woodLight, 0.0042, [-0.016, v * h, q], [0.016, v * h + 0.002, q], { round: true }); }
+  /* 煙出しの垂れ */
+  for (const s of [-1, 1]) { const q = r * 0.2, F = new Tris(); F.quad([s * 0.004, h * 0.76, q + 0.012], [s * r * 0.42, h * 0.83, q * 0.9], [s * r * 0.34, h * 1.03, -q * 0.1], [s * 0.004, h * 0.96, q * 0.55], 0.95); F.quad([s * 0.004, h * 0.96, q * 0.55 - 0.002], [s * r * 0.34, h * 1.03, -q * 0.1 - 0.002], [s * r * 0.42, h * 0.83, q * 0.9 - 0.002], [s * 0.004, h * 0.76, q + 0.01], 0.7); b.add(F.geo(), c, 0, 0, 0); b.beam(C.log, 0.005, [s * r * 0.36, h * 1.03, 0], [s * r * 1.05, 0, -r * 0.5]); }
+  for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * TAU, q = r * 1.13; if (Math.abs(((a + Math.PI) % TAU) - Math.PI) < 0.4) continue; b.beam(C.woodDark, 0.006, [Math.sin(a) * q, 0, Math.cos(a) * q], [Math.sin(a) * q * 1.03, 0.02, Math.cos(a) * q * 1.03], { round: true }); b.beam(C.hideLight, 0.0022, [Math.sin(a) * q, 0.013, Math.cos(a) * q], [Math.sin(a) * r * 0.9, 0.03, Math.cos(a) * r * 0.9], { round: true }); if (i % 2) b.rock(C.stone, 0.014, Math.sin(a + 0.2) * r * 1.04, 0, Math.cos(a + 0.2) * r * 1.04, [1, 0.8, 1], a); }
+  b.pop();
+}
 function teepee(b, x, z, r, h, c = C.hide, ry = 0, band = C.red) {
+  if (HI) return hiTeepee(b, x, z, r, h, c, ry, band);
   b.push(x, 0, z, ry);
   b.cone(c, r, h, 0, 0, 0, 8, { ry: Math.PI / 8 });
   const bandAt = (t0, t1, col) => b.cyl(col, r * (1 - t1 / h) + 0.003, r * (1 - t0 / h) + 0.003, t1 - t0, 0, t0, 0, 8, { ry: Math.PI / 8 });
@@ -503,9 +659,10 @@ function firePit(b, x, z, s = 1, lit = true) {
     const a = (i / 8) * TAU;
     b.rock(i % 2 ? C.stone : C.stoneDark, 0.024 * s, x + Math.cos(a) * 0.078 * s, 0, z + Math.sin(a) * 0.078 * s, [1, 0.8, 1], a);
   }
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * TAU + 0.4;
-    b.beam(C.log, 0.018 * s, [x + Math.cos(a) * 0.058 * s, 0.006, z + Math.sin(a) * 0.058 * s],
+  const nl = HI ? 7 : 4; if (HI) { b.cyl(0x4b4540, 0.066 * s, 0.07 * s, 0.005, x, 0, z, 20, { ty: T.dirt }); for (let i = 0; i < 9; i++) b.rock(i % 3 ? C.coal : 0x5a534c, (0.006 + 0.006 * b.rand()) * s, x + (b.rand() - 0.5) * 0.08 * s, 0.003, z + (b.rand() - 0.5) * 0.08 * s, [1, 0.7, 1], i); }
+  for (let i = 0; i < nl; i++) {
+    const a = (i / nl) * TAU + 0.4;
+    b.beam(i % 3 === 1 ? C.woodDark : C.log, 0.018 * s, [x + Math.cos(a) * 0.058 * s, 0.006, z + Math.sin(a) * 0.058 * s],
       [x - Math.cos(a) * 0.012 * s, 0.075 * s, z - Math.sin(a) * 0.012 * s], { round: true });
   }
   if (lit) {
@@ -519,7 +676,8 @@ function firePit(b, x, z, s = 1, lit = true) {
 
 function column(b, x, y, z, h, r, c = C.marble, k) {
   b.box(c, r * 2.6, 0.012, r * 2.6, x, y, z, { k });
-  b.cyl(c, r * 0.85, r, h - 0.027, x, y + 0.012, z, 8, { k });
+  if (HI && (!k || k === 'smooth')) { b.add(new THREE.TorusGeometry(r * 1.02, r * 0.17, 8, 28).rotateX(HP), c, x, y + 0.012 + r * 0.15, z); b.add(flutedGeo(r, r * 0.85, h - 0.027).translate(0, (h - 0.027) / 2, 0), c, x, y + 0.012, z, { ty: T.plain }); b.lathe(c, [[r * 0.84, 0], [r * 0.9, r * 0.12], [r * 0.86, r * 0.2], [r * 1.02, r * 0.42], [r * 1.24, r * 0.6], [r * 1.24, r * 0.68], [0, r * 0.68]], x, y + h - 0.015 - r * 0.66, z, 28); }
+  else b.cyl(c, r * 0.85, r, h - 0.027, x, y + 0.012, z, 8, { k });
   b.box(c, r * 2.7, 0.015, r * 2.7, x, y + h - 0.015, z, { k });
 }
 
@@ -530,6 +688,15 @@ function flag(b, x, y, z, h, c, w = 0.1, t = 0.008) {
 }
 
 function statue(b, x, y, z, s = 1, c = C.bronze) {
+  if (HI) {   /* 衣をまとった立像：ひだのある裾、肩から垂らした布、片腕に巻物、片腕を掲げる */
+    const o = { k: 'metal' }, B = (t, a, d) => b.beam(c, t * s, [x + a[0] * s, y + a[1] * s, z + a[2] * s], [x + d[0] * s, y + d[1] * s, z + d[2] * s], { ...o, round: true });
+    b.cyl(c, 0.024 * s, 0.026 * s, 0.006 * s, x, y, z, 20, o); b.add(flutedGeo(0.0195 * s, 0.0125 * s, 0.056 * s).translate(0, 0.028 * s, 0).scale(1, 1, 0.82), c, x, y + 0.005 * s, z, o);
+    b.lathe(c, [[0.0125 * s, 0], [0.0118 * s, 0.008 * s], [0.0142 * s, 0.022 * s], [0.0155 * s, 0.03 * s], [0.0125 * s, 0.037 * s], [0.0052 * s, 0.0415 * s], [0.0046 * s, 0.047 * s]], x, y + 0.058 * s, z, 20, { ...o, s: [1, 1, 0.72] });
+    b.sph(c, 0.0088 * s, x, y + 0.1125 * s, z + 0.001 * s, { ...o, ws: 16, hs: 12, s: [0.86, 1.14, 0.98] }); b.sph(c, 0.0094 * s, x, y + 0.115 * s, z - 0.0018 * s, { ...o, ws: 14, hs: 10, s: [0.92, 1, 0.95] }); b.sph(c, 0.0017 * s, x, y + 0.1115 * s, z + 0.0096 * s, { ...o, ws: 6, hs: 5 });
+    B(0.0078, [0.0145, 0.09, 0], [0.0205, 0.074, 0.003]); B(0.0066, [0.0205, 0.074, 0.003], [0.009, 0.069, 0.0165]); B(0.0052, [0.0, 0.0665, 0.017], [0.016, 0.073, 0.0165]);
+    B(0.0078, [-0.0145, 0.09, 0], [-0.025, 0.099, 0.004]); B(0.0064, [-0.025, 0.099, 0.004], [-0.0265, 0.118, 0.007]); b.sph(c, 0.0036 * s, x - 0.0267 * s, y + 0.121 * s, z + 0.0075 * s, { ...o, ws: 8, hs: 6 });
+    for (let i = 0; i < 5; i++) B(0.0042, [0.011 - i * 0.0052, 0.0945 - i * 0.006, 0.0095 + (i === 2 ? 0.0012 : 0)], [0.0058 - i * 0.0052, 0.0885 - i * 0.006, 0.0105]); return;
+  }
   b.cyl(c, 0.012 * s, 0.02 * s, 0.07 * s, x, y, z, 6, { k: 'metal' });
   b.sph(c, 0.014 * s, x, y + 0.082 * s, z, { ws: 6, hs: 5, k: 'metal' });
   b.box(c, 0.05 * s, 0.012 * s, 0.014 * s, x, y + 0.05 * s, z, { k: 'metal' });
@@ -574,8 +741,11 @@ function hideRack(b, x, z, ry = 0, w = 0.16, h = 0.15) {
   b.beam(C.woodDark, 0.012, [-w / 2, 0, 0], [-w / 2, h, 0]);
   b.beam(C.woodDark, 0.012, [w / 2, 0, 0], [w / 2, h, 0]);
   b.beam(C.woodDark, 0.01, [-w / 2 - 0.015, h - 0.01, 0], [w / 2 + 0.015, h - 0.01, 0]);
-  b.box(C.hideLight, w * 0.72, h * 0.68, 0.006, 0, h * 0.2, 0);
-  b.box(C.hideDark, w * 0.4, h * 0.36, 0.008, 0, h * 0.36, 0);
+  if (HI) {   /* 四隅を引いて張った毛皮と、縄 */
+    const F = new Tris(), n = 28, rad = (a) => 0.36 + 0.13 * Math.pow(Math.abs(Math.sin(a * 2)), 1.5) + 0.02 * h1(Math.round(a * 9)), P = (a, k, zz) => [Math.cos(a) * rad(a) * k * w * 0.92, h * 0.53 + Math.sin(a) * rad(a) * k * h * 0.92, zz + 0.006 * Math.cos(k * 3)]; for (let i = 0; i < n; i++) { const a = i / n * TAU, e = (i + 1) / n * TAU; for (const [k1, k2, c1, c2] of [[0, 0.45, 0.5, 0.62], [0.45, 0.8, 0.62, 0.95], [0.8, 1, 0.95, 1.1]]) { F.quad(P(a, k1, 0), P(a, k2, 0), P(e, k2, 0), P(e, k1, 0), c1, c2); F.quad(P(e, k1, -0.003), P(e, k2, -0.003), P(a, k2, -0.003), P(a, k1, -0.003), 0.8); } if (i % 2) continue; const p = P(a, 1, 0), t = Math.min(w / 2 / Math.max(0.001, Math.abs(Math.cos(a))), h * 0.47 / Math.max(0.001, Math.abs(Math.sin(a)))); b.beam(C.canvas, 0.0022, p, [Math.cos(a) * t, Math.max(0.012, h * 0.53 + Math.sin(a) * t), 0], { round: true }); }
+    b.add(F.geo(), C.hideLight, 0, 0, 0); b.beam(C.woodDark, 0.01, [-w / 2 - 0.01, 0.014, 0], [w / 2 + 0.01, 0.014, 0]);
+  } else { b.box(C.hideLight, w * 0.72, h * 0.68, 0.006, 0, h * 0.2, 0);
+  b.box(C.hideDark, w * 0.4, h * 0.36, 0.008, 0, h * 0.36, 0); }
   b.pop();
 }
 
@@ -875,15 +1045,20 @@ const BUILDERS = {
     }
     b.gable(C.log, W, 0.16, D, 0, 0.2, 0);
     b.roof(C.woodDark, W, D, 0.16, 0, 0.2, 0, { over: 0.04, t: 0.026, ridge: C.moss });
-    b.box(C.moss, 0.2, 0.01, 0.1, -0.08, 0.292, 0.1, { c: true, rx: Math.atan2(0.16, D / 2) });
+    if (!HI) b.box(C.moss, 0.2, 0.01, 0.1, -0.08, 0.292, 0.1, { c: true, rx: Math.atan2(0.16, D / 2) });
     b.box(C.timber, 0.08, 0.14, 0.014, -0.05, 0, D / 2 + 0.012);
     b.box(C.woodLight, 0.1, 0.016, 0.02, -0.05, 0.14, D / 2 + 0.012);
     b.box(C.black, 0.06, 0.05, 0.014, 0.11, 0.08, D / 2 + 0.012);
     // antlers
+    if (HI) {   /* 戸口の上：板に据えた頭骨と、枝分かれした角 */
+      const ax = 0.035, az = D / 2 + 0.024, ay = 0.105, m = 0.62; b.cyl(C.woodDark, 0.015, 0.015, 0.005, ax, ay, az - 0.011, 14, { rx: HP }); b.sph(C.cream, 0.0062, ax, ay + 0.004, az, { ws: 10, hs: 8, s: [1, 1.25, 0.9] }); b.beam(C.cream, 0.006, [ax, ay, az + 0.002], [ax, ay - 0.012, az + 0.006], { round: true });
+      for (const q of [-1, 1]) { const P = [[0.005, 0.009, 0], [0.02, 0.017, 0.006], [0.034, 0.031, 0.013], [0.038, 0.05, 0.014], [0.033, 0.066, 0.009]].map(([x, y, z]) => [ax + q * x * m, ay + y * m, az + z * m]); for (let k = 0; k < 4; k++) b.beam(C.cream, 0.0036 - k * 0.0005, P[k], P[k + 1], { round: true }); for (const [k, dx, dy, dz] of [[1, 0.004, 0.02, 0.012], [2, 0.017, 0.012, 0.006], [3, 0.014, 0.014, 0.004]]) b.beam(C.cream, 0.0022, P[k], [P[k][0] + q * dx * m, P[k][1] + dy * m, P[k][2] + dz * m], { round: true }); }
+    } else {
     b.beam(C.cream, 0.008, [-0.05, 0.17, D / 2 + 0.03], [-0.1, 0.23, D / 2 + 0.035]);
     b.beam(C.cream, 0.008, [-0.05, 0.17, D / 2 + 0.03], [0.0, 0.23, D / 2 + 0.035]);
     b.beam(C.cream, 0.006, [-0.08, 0.2, D / 2 + 0.033], [-0.07, 0.235, D / 2 + 0.035]);
     b.beam(C.cream, 0.006, [-0.02, 0.2, D / 2 + 0.033], [-0.03, 0.235, D / 2 + 0.035]);
+    }
     chimney(b, C.stoneDark, 0.07, 0.2, 0.14, 0.22, -0.08);
     b.pop();
     hideRack(b, 0.3, 0.02, HP * 0.8, 0.2, 0.19);
@@ -966,7 +1141,7 @@ const BUILDERS = {
       for (let j = 0; j < 13; j++) {
         const x = -0.375 + j * 0.0625 + (r() - 0.5) * 0.015;
         const h = 0.07 + r() * 0.03;
-        b.cone(j % 3 ? C.wheat : C.wheatDark, 0.02, h, x, 0.01, z + (r() - 0.5) * 0.012, 4, { ry: r() * 3 });
+        if (HI) { for (let q = 0; q < 2; q++) b.add(wheatGeo(j % 5, 6), j % 3 ? C.wheat : C.wheatDark, x + (q - 0.5) * 0.03, 0.01, z + (r() - 0.5) * 0.016, { ry: r() * 6, s: [h * 1.15, h * 1.15, h * 1.15], k: 'blade' }); } else b.cone(j % 3 ? C.wheat : C.wheatDark, 0.02, h, x, 0.01, z + (r() - 0.5) * 0.012, 4, { ry: r() * 3 });
       }
     }
     b.box(C.dirt, 0.92, 0.004, 0.26, 0, 0, -0.32);
@@ -986,9 +1161,17 @@ const BUILDERS = {
     b.push(0.26, 0, 0.17, -0.3);
     b.beam(C.woodDark, 0.012, [0, 0, 0], [0, 0.2, 0]);
     b.beam(C.woodDark, 0.01, [-0.08, 0.15, 0], [0.08, 0.15, 0]);
+    if (HI) {   /* 着古した上着、袖と裾からのぞく藁 */
+      b.lathe(C.blue, [[0.036, 0], [0.034, 0.012], [0.027, 0.04], [0.025, 0.056], [0.029, 0.072], [0.02, 0.084], [0.009, 0.089]], 0, 0.075, 0, 22, { s: [1, 1, 0.66] }); b.cyl(C.thatchDark, 0.0275, 0.028, 0.005, 0, 0.115, 0, 18, { s: [1, 1, 0.68] });
+      const rr = b.rand, tuft = (x, y, z, dx, dy, n) => { for (let i = 0; i < n; i++) b.beam(i % 2 ? C.thatch : C.wheat, 0.0016, [x, y, z], [x + dx + (rr() - 0.5) * 0.018, y + dy + (rr() - 0.5) * 0.018, z + (rr() - 0.5) * 0.022]); };
+      for (const q of [-1, 1]) { b.beam(C.blue, 0.023, [q * 0.012, 0.151, 0], [q * 0.05, 0.149, 0], { round: true }); b.beam(C.blue, 0.027, [q * 0.044, 0.15, 0], [q * 0.074, 0.146, 0], { round: true }); tuft(q * 0.072, 0.147, 0, q * 0.022, -0.006, 14); }
+      tuft(0, 0.079, 0, 0, -0.022, 22); tuft(0, 0.172, 0, 0, -0.012, 12); b.box(C.red, 0.013, 0.013, 0.002, 0.009, 0.1, 0.0195, { rz: 0.2 }); b.box(C.thatchDark, 0.011, 0.01, 0.002, -0.012, 0.132, 0.0175, { rz: -0.15 });
+      b.sph(C.canvas, 0.022, 0, 0.195, 0, { ws: 20, hs: 14, s: [1, 1.12, 0.95] }); for (const q of [-1, 1]) b.sph(C.black, 0.0028, q * 0.008, 0.199, 0.0195, { ws: 8, hs: 6 }); b.beam(C.black, 0.0014, [-0.007, 0.187, 0.02], [0.007, 0.187, 0.02]);
+    } else {
     b.box(C.blue, 0.07, 0.07, 0.03, 0, 0.09, 0);
     b.box(C.blue, 0.15, 0.022, 0.024, 0, 0.14, 0);
     b.sph(C.canvas, 0.024, 0, 0.195, 0, { ws: 7, hs: 5 });
+    }
     b.cone(C.thatchDark, 0.045, 0.045, 0, 0.207, 0, 8);
     b.pop();
     // fence
@@ -1166,12 +1349,12 @@ const BUILDERS = {
   quarry(b) {
     plot(b, C.gravel);
     // terraced rock face (back + left)
-    b.box(C.stone, 0.92, 0.13, 0.3, 0, 0, -0.31);
-    b.box(C.stoneDark, 0.78, 0.13, 0.2, -0.07, 0.13, -0.36);
-    b.box(C.stone, 0.5, 0.12, 0.12, -0.21, 0.26, -0.4);
-    b.box(C.stoneLight, 0.24, 0.1, 0.12, -0.34, 0.38, -0.4);
-    b.box(C.stoneDark, 0.22, 0.12, 0.38, -0.35, 0, 0.03);
-    b.box(C.stone, 0.12, 0.1, 0.3, -0.4, 0.12, -0.02);
+    slab(b, C.stone, 0.92, 0.13, 0.3, 0, 0, -0.31);
+    slab(b, C.stoneDark, 0.78, 0.13, 0.2, -0.07, 0.13, -0.36);
+    slab(b, C.stone, 0.5, 0.12, 0.12, -0.21, 0.26, -0.4);
+    slab(b, C.stoneLight, 0.24, 0.1, 0.12, -0.34, 0.38, -0.4);
+    slab(b, C.stoneDark, 0.22, 0.12, 0.38, -0.35, 0, 0.03);
+    slab(b, C.stone, 0.12, 0.1, 0.3, -0.4, 0.12, -0.02);
     b.rock(C.stoneDark, 0.09, 0.35, 0.13, -0.36, [1, 1, 0.8]);
     b.rock(C.stone, 0.07, 0.02, 0.38, -0.4, [1.3, 0.8, 0.6]);
     // cut lines
@@ -1180,10 +1363,10 @@ const BUILDERS = {
     b.box(C.iron, 0.9, 0.004, 0.004, 0, 0.065, -0.158);
     b.box(C.iron, 0.004, 0.004, 0.36, -0.238, 0.06, 0.03);
     // cut blocks
-    b.box(C.stoneLight, 0.12, 0.08, 0.08, 0.3, 0, 0.3, 0.1);
-    b.box(C.stoneLight, 0.1, 0.07, 0.08, 0.31, 0.08, 0.3, -0.15);
-    b.box(C.marbleDark, 0.1, 0.07, 0.07, 0.34, 0, 0.18, 0.4);
-    b.box(C.stoneLight, 0.09, 0.06, 0.07, 0.16, 0, 0.36, -0.2);
+    slab(b, C.stoneLight, 0.12, 0.08, 0.08, 0.3, 0, 0.3, { ry: 0.1 });
+    slab(b, C.stoneLight, 0.1, 0.07, 0.08, 0.31, 0.08, 0.3, { ry: -0.15 });
+    slab(b, C.marbleDark, 0.1, 0.07, 0.07, 0.34, 0, 0.18, { ry: 0.4 });
+    slab(b, C.stoneLight, 0.09, 0.06, 0.07, 0.16, 0, 0.36, { ry: -0.2 });
     // tripod crane
     const ax = 0.08, az = 0.06;
     for (let i = 0; i < 3; i++) {
@@ -1374,7 +1557,7 @@ const BUILDERS = {
     // corner cypress + braziers
     for (const s of [-1, 1]) {
       b.cyl(C.bronze, 0.016, 0.01, 0.03, s * 0.2, y, 0.3, 6, { k: 'metal' });
-      b.sph(0xffa040, 0.012, s * 0.2, y + 0.034, 0.3, { ws: 6, hs: 4, k: 'glow' });
+      fireAt(b, s * 0.2, y + 0.026, 0.3, 0.3);
     }
   },
 
@@ -1408,7 +1591,7 @@ const BUILDERS = {
     // striped awning
     const a = Math.atan2(0.07, 0.2);
     b.push(-0.08, 0.205, D / 2 + 0.1, 0, a);
-    for (let i = 0; i < 6; i++) b.box(i % 2 ? C.cream : C.red, 0.05, 0.008, 0.215, -0.125 + i * 0.05, 0, 0, { c: true });
+    for (let i = 0; i < 6; i++) b.box(i % 2 ? C.cream : C.red, 0.05, 0.008, 0.215, -0.125 + i * 0.05, 0, 0, { c: true, ty: T.cotton });
     b.pop();
     for (const x of [-0.22, 0.06]) b.beam(C.wood, 0.012, [x, 0, D / 2 + 0.195], [x, 0.17, D / 2 + 0.195]);
     // writing table
@@ -1432,6 +1615,7 @@ const BUILDERS = {
     b.box(C.mud, 0.06, 0.07, 0.012, 0.22, 0, 0.36, { ry: 0.3, rx: -0.3 });
     amphora(b, 0.36, 0.2, 1.1, C.tile);
     amphora(b, 0.4, 0.38, 0.8, C.mud);
+    if (HI) palm(b, 0.31, -0.33, 0.36, 1.1); else {
     b.push(0.31, 0, -0.33);
     b.beam(C.log, 0.03, [0, 0, 0], [0.02, 0.34, 0.01], { round: true });
     for (let i = 0; i < 6; i++) {
@@ -1440,6 +1624,7 @@ const BUILDERS = {
       b.beam(C.leafDark, 0.016, [0.02 + Math.cos(an) * 0.08, 0.315, 0.01 + Math.sin(an) * 0.08], [0.02 + Math.cos(an) * 0.11, 0.24, 0.01 + Math.sin(an) * 0.11]);
     }
     b.pop();
+    }
   },
 
   university(b) {
@@ -1752,7 +1937,7 @@ const BUILDERS = {
       }
       const a = Math.atan2(0.075, 0.2);
       b.push(0, 0.222, 0.02, 0, a);
-      for (let i = 0; i < 6; i++) b.box(i % 2 ? c2 : c1, 0.05, 0.01, 0.24, -0.125 + i * 0.05, 0, 0, { c: true });
+      for (let i = 0; i < 6; i++) b.box(i % 2 ? c2 : c1, 0.05, 0.01, 0.24, -0.125 + i * 0.05, 0, 0, { c: true, ty: T.cotton });
       b.pop();
       for (let i = 0; i < 6; i++) b.box(i % 2 ? c2 : c1, 0.05, 0.03, 0.006, -0.125 + i * 0.05, 0.152, 0.132);
       goods.forEach((g, i) => {
@@ -2402,13 +2587,13 @@ const BUILDERS = {
       stones.push({ a, h });
       if (missing) continue;
       const c = [C.stone, C.stoneLight, C.stoneDark][i % 3];
-      b.taper(c, 0.07 + r() * 0.01, 0.085 + r() * 0.012, h, Math.sin(a) * R, 0, Math.cos(a) * R, { ry: a + (r() - 0.5) * 0.15, s: [1, 1, 0.6], rz: (r() - 0.5) * 0.05 });
+      slab(b, c, 0.088 + r() * 0.012, h, 0.052, Math.sin(a) * R, 0, Math.cos(a) * R, { ry: a + (r() - 0.5) * 0.15, top: 0.84, rz: (r() - 0.5) * 0.05 });
     }
     for (let i = 0; i < n; i++) {
       const s0 = stones[i], s1 = stones[(i + 1) % n];
       if (s0.h < H || s1.h < H || i === 2) continue;
       const am = s0.a + TAU / n / 2;
-      b.box(i % 2 ? C.stoneLight : C.stone, 0.2, 0.045, 0.06, Math.sin(am) * R * 0.985, H, Math.cos(am) * R * 0.985, { ry: am + (r() - 0.5) * 0.06 });
+      slab(b, i % 2 ? C.stoneLight : C.stone, 0.2, 0.045, 0.06, Math.sin(am) * R * 0.985, H, Math.cos(am) * R * 0.985, { ry: am + (r() - 0.5) * 0.06 });
     }
     // inner trilithon horseshoe (open toward front)
     for (let i = 0; i < 5; i++) {
@@ -2417,15 +2602,15 @@ const BUILDERS = {
       const h = 0.3 + (i === 2 ? 0.06 : i % 2 ? 0 : 0.03);
       const tx = Math.cos(a), tz = -Math.sin(a);
       if (i === 4) {
-        b.taper(C.stone, 0.055, 0.07, h, cx - tx * 0.055, 0, cz - tz * 0.055, { ry: a, s: [1, 1, 0.65] });
-        b.box(C.stoneDark, 0.07, 0.045, h * 0.9, cx + tx * 0.1, 0, cz + tz * 0.1 + 0.03, { ry: a + 0.9 });
+        slab(b, C.stone, 0.072, h, 0.047, cx - tx * 0.055, 0, cz - tz * 0.055, { ry: a, top: 0.82 });
+        slab(b, C.stoneDark, 0.07, 0.045, h * 0.9, cx + tx * 0.1, 0, cz + tz * 0.1 + 0.03, { ry: a + 0.9 });
         continue;
       }
-      for (const s of [-1, 1]) b.taper(s > 0 ? C.stone : C.stoneLight, 0.055, 0.07, h, cx + s * tx * 0.055, 0, cz + s * tz * 0.055, { ry: a, s: [1, 1, 0.65] });
-      b.box(C.stoneDark, 0.19, 0.05, 0.06, cx, h, cz, { ry: a });
+      for (const s of [-1, 1]) slab(b, s > 0 ? C.stone : C.stoneLight, 0.072, h, 0.047, cx + s * tx * 0.055, 0, cz + s * tz * 0.055, { ry: a, top: 0.82 });
+      slab(b, C.stoneDark, 0.19, 0.05, 0.06, cx, h, cz, { ry: a });
     }
-    b.box(C.stoneLight, 0.14, 0.03, 0.07, 0, 0.004, 0.02, 0.2);
-    b.box(C.stone, 0.07, 0.04, 0.16, 0.02, 0, 0.42 - 0.08, 0.1);
+    slab(b, C.stoneLight, 0.14, 0.03, 0.07, 0, 0.004, 0.02, { ry: 0.2 });
+    slab(b, C.stone, 0.07, 0.04, 0.16, 0.02, 0, 0.42 - 0.08, { ry: 0.1 });
     b.rock(C.stoneDark, 0.04, -0.4, 0, 0.4, [1, 0.7, 1]);
     b.rock(C.stone, 0.03, 0.41, 0, -0.41, [1, 0.7, 1]);
     b.dome(C.moss, 0.03, Math.sin(0.26) * R, H - 0.004, Math.cos(0.26) * R, { ws: 6, hs: 3, s: [1, 0.4, 0.7] });
@@ -2463,6 +2648,7 @@ const BUILDERS = {
     b.pop();
     // palms + small tomb
     for (const [x, z, s] of [[-0.37, 0.36, 1], [-0.3, 0.4, 0.75], [0.37, -0.36, 0.9]]) {
+      if (HI) { palm(b, x, z, 0.21 * s, 0.75 * s); continue; }
       b.beam(C.log, 0.02 * s, [x, 0, z], [x + 0.015, 0.2 * s, z], { round: true });
       for (let i = 0; i < 6; i++) {
         const an = (i / 6) * TAU;
@@ -2483,7 +2669,7 @@ const BUILDERS = {
       statue(b, s * 0.325, 0.1, 0.38, 1.1);
       b.cyl(C.bronze, 0.012, 0.018, 0.05, s * 0.415, 0, 0.4, 6, { k: 'metal' });
       b.cyl(C.bronze, 0.03, 0.014, 0.022, s * 0.415, 0.05, 0.4, 8, { k: 'metal' });
-      b.sph(0xffa040, 0.022, s * 0.415, 0.074, 0.4, { ws: 7, hs: 5, k: 'glow', s: [1, 0.8, 1] });
+      fireAt(b, s * 0.415, 0.068, 0.4, 0.42);
     }
     const y = 0.1;
     // main hall with full peristyle
@@ -2879,6 +3065,7 @@ function instantiate(bp, name) {
       obj = new THREE.Group();
       for (const m of s.meshes) obj.add(mkMesh(m));
     }
+    if (s.type === 'fire') { const bb = new THREE.Box3().setFromObject(obj), h = bb.max.y; obj = new THREE.Group(); obj.add(createFlame(h * 0.8, h * 1.35, HI ? 4 : 2, 0.45)); }
     obj.position.set(s.pos[0], s.pos[1], s.pos[2]);
     g.add(obj);
     if (s.type === 'spin') g.userData.spin.push({ obj, axis: s.axis, speed: s.speed });
@@ -2911,3 +3098,6 @@ export function createRuins() {
 export function createRocket() {
   return instantiate(blueprint('_rocket', buildRocket), 'rocket');
 }
+
+/** 舞台用の、ごつごつした岩と木の肌 */
+export const parts = { rock: (r, seed = 1) => hiRock(r, rng(seed)), bark: (r0, r1, h, seed = 1) => barkGeo(r0, r1, h, rng(seed), 16), foliage: (r, n, leaf, seed = 1) => foliageGeo(r, n, rng(seed), leaf), pine: (r, h, seed = 1) => pineGeo(r, h, rng(seed)), kindOf };

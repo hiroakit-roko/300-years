@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The entrance faces +Z.
 import * as THREE from 'three';
+import { crafted, flameify, roundRings, crease } from './detail.js';
 
 export const SHELTERS = {
   shelter_cave:   {name:'洞窟の避難所'},
@@ -14,7 +15,8 @@ const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
 const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
 const earth = 0x967047, turf = 0x80ac4a, moss = 0x598544, grass = 0xaacd56;
 const green = 0x08c765, cream = 0xfff8d6, gold = 0xffc548, shade = 0x312c40;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85});
+const rocky = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.9}),.001,14);
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
 const cloth = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide, toneMapped:false});
 const glow = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.5, toneMapped:false});
 
@@ -49,6 +51,7 @@ class Part {
 
   // Wind each section counterclockwise as seen from the last section.
   loft(color, rings, cap=null, base=null) {
+    { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof color === 'function') { const f_ = color; color = (k,i) => f_(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -69,7 +72,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    g.computeVertexNormals();
+    crease(g);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -92,9 +95,10 @@ export function createShelter(id) {
   const group = new THREE.Group(), root = new THREE.Group();
   root.scale.setScalar(.001);
   group.add(root);
-  function add(g,material=matte) {
+  const skin = key==='shelter_cave' ? rocky : matte;
+  function add(g,material=skin) {
     const mesh = new THREE.Mesh(g,material);
-    mesh.castShadow = mesh.receiveShadow = material===matte;
+    mesh.castShadow = mesh.receiveShadow = material===skin;
     root.add(mesh);
     return mesh;
   }
@@ -106,7 +110,7 @@ export function createShelter(id) {
     fabric.position.set(-143,793,-70);
     left.position.set(-142,0,280);
     lamp.position.set(-300,172,335);
-    lamp.material.emissive.setHex(0xff920b);
+    flameify(lamp);
     group.userData.animate = (t,alarm=0) => {
       wave(fabric,t);
       left.scale.x = 1-.89*alarm;

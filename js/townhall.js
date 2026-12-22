@@ -1,5 +1,6 @@
 // Two-tile-square village centres. Dimensions in thousandths of a tile, plaza facing +Z.
 import * as THREE from 'three';
+import { crafted, flameify, roundRings, crease } from './detail.js';
 
 export const TOWNHALLS = {
   townhall_primitive:  {name:'族長の大広間'},
@@ -22,7 +23,7 @@ const gold = 0xffbc36, blue = 0x1966e5, navy = 0x203d77, cream = 0xffedbd;
 const bronze = 0xb67a37, stone = 0x988877, marble = 0xe3cead, ivory = 0xfff5d8;
 const white = 0xf4fbfa, glass = 0x367c99, cyan = 0x55faff, sky = 0x70e1ff;
 const slate = 0x38516c, shade = 0x283549, copper = 0x419988, tile = 0xc95c37;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85});
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
 const cloth = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide, toneMapped:false});
 const glow = new THREE.MeshStandardMaterial({vertexColors:true, emissive:0xff9108, toneMapped:false});
 const water = new THREE.MeshStandardMaterial({vertexColors:true, emissive:0x24bfff, roughness:.3});
@@ -59,6 +60,7 @@ class Part {
   }
 
   loft(color, rings, cap=null, base=null) {
+    { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof color === 'function') { const f_ = color; color = (k,i) => f_(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -105,7 +107,7 @@ class Part {
       g.morphTargetsRelative = true;
       g.morphAttributes.position = this.waves.map(a => new THREE.Float32BufferAttribute(a,3));
     }
-    g.computeVertexNormals();
+    crease(g);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -137,6 +139,7 @@ export function createTownhall(id) {
     rig[name] = mesh;
   }
 
+  if (rig.fire) flameify(rig.fire);
   const {flags,fire,light,trim,pool,minute,hour,halo,globe} = rig;
   group.userData.animate = (t,life=0) => {
     const wind = 3.4*t+.38*sin(1.7*t);

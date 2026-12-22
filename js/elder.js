@@ -1,11 +1,12 @@
 // Three visits to the square. +Z forward, 1000 units per tile as in life2.
 import * as THREE from 'three';
+import { organic, crease, detail, roundRings } from './detail.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, navy=0x233d6c, leather=0x432e28, white=0xfff5dd, gold=0xf4b842;
 const silver=0xe1e7ef, snow=0xfffdf6, oak=0x613627, honey=0xd69a55, teal=0x168f87;
 const bronze=0xbb7639, brass=0xffcf63, iron=0x435065, sky=0x92d7e5, wine=0x902f48;
-const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03});
+const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const childScale=.72, spacing=94;
 const pairs=new Map(), gifts=new Map(), bouquets=new Map();
 const clampEra=era=>Math.max(0,Math.min(7,Math.trunc(era)||0));
@@ -27,6 +28,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
+    if(!this.hard) [c,rings]=organic(c,rings,2,2);
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -54,8 +56,10 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d) {
+    this.hard=true;
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) =>
       [x+i*w/2,y+s*h/2,z+j*d/2])));
+    this.hard=false;
   }
 
   beam(c,a,b,r,end=r,n=4,caps=true) {
@@ -76,7 +80,7 @@ class Part {
   finish() {
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
-    g.computeVertexNormals();
+    crease(g,50);
     const norm=g.attributes.normal;
     const rigged=this.ranges.length>0;
     if(!rigged) this.ranges.push({start:0,end:p.count});

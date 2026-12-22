@@ -1,6 +1,7 @@
 // Seasonal work and play, fire crews, spectators and memorial visits.
 // As in scenes2.js, +Z faces the action and 1000 model units span a tile.
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -8,7 +9,7 @@ const red=0xe23732, blue=0x2465cb, navy=0x233d6c, ice=0x97d8fb;
 const oak=0x603a29, wood=0x9f5931, honey=0xd69a55, bone=0xffdfad;
 const white=0xfff5dd, gold=0xf4b842, skin=0xefac79, orange=0xff6921;
 const leather=0x432e28, teal=0x168f87;
-const cloth = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03});
+const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const light = new THREE.MeshBasicMaterial({vertexColors:true});
 const cache = new Map();
 const plum=0x944692, snow=0xf7fdff, straw=0xe9b359;
@@ -38,6 +39,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
+    if(!this.hard) [c,rings]=organic(c,rings,2,2);
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -68,11 +70,13 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
       v.set(i*w/2,s*h/2,j*d/2).applyEuler(rot);
       return [x+v.x,y+v.y,z+v.z];
     })));
+    this.hard=false;
   }
 
   beam(c,a,b,r,end=r,n=4,caps=true) {
@@ -114,7 +118,7 @@ class Part {
     if(!this.positions.length) return null;
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
-    g.computeVertexNormals();
+    crease(g,48);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     const {min,max}=g.boundingBox, norm=g.attributes.normal;

@@ -1,5 +1,6 @@
 // The scientist, in life2's local coordinates. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
+import { organic, crease, detail, roundRings } from './detail.js';
 import { headTriangles } from './cast.js';
 
 export const HERO_STAGES = 8;
@@ -22,7 +23,7 @@ const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
 const red=0xe23732, wine=0x892338, navy=0x233d6c, ice=0x97d8fb, teal=0x168f87;
 const oak=0x603a29, wood=0x9f5931, honey=0xd69a55, bone=0xffdfad, leather=0x432e28;
 const white=0xfff5dd, gold=0xf4b842, skin=0xefac79;
-const cloth = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03});
+const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const light = new THREE.MeshBasicMaterial({vertexColors:true});
 // Steady light, shared by every brace. Only the piping uses this material.
 const trim = new THREE.MeshStandardMaterial({vertexColors:true,emissive:0x46eafa,emissiveIntensity:.38});
@@ -58,6 +59,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
+    if(!this.hard) [c,rings]=organic(c,rings,2,2);
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -91,11 +93,13 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
       v.set(i*w/2,s*h/2,j*d/2).applyEuler(rot);
       return [x+v.x,y+v.y,z+v.z];
     })));
+    this.hard=false;
   }
 
   beam(c,a,b,r,end=r,n=4,caps=true) {
@@ -137,7 +141,7 @@ class Part {
       g.addGroup(0,this.trimStart,0);
       g.addGroup(this.trimStart,p.count-this.trimStart,1);
     }
-    g.computeVertexNormals();
+    crease(g,50);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     const {min,max}=g.boundingBox, norm=g.attributes.normal;

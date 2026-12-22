@@ -1,5 +1,6 @@
 // Thousandths of a tile, ground at 0, portrait facing +Z.
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 export const MEMENTOS = { slab: { radius:.1 } };
 
@@ -25,6 +26,7 @@ class Part {
   }
 
   loft(color, rings, cap, base) {
+    { const R=roundRings(rings,4); if(R) { rings=R; if(typeof color==='function') { const f=color; color=(k,i)=>f(k,Math.floor(i/4)); } } }
     for (let k=1; k<rings.length; k++) {
       const a = rings[k-1], b = rings[k];
       const shade = Array.isArray(color) ? color[k-1] : color;
@@ -44,7 +46,7 @@ class Part {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    geometry.computeVertexNormals();
+    crease(geometry,48);
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     return geometry;
@@ -179,7 +181,7 @@ function flame(p) {
 }
 
 function build(id) {
-  const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85});
+  const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
   const parts = [];
   function part(name,stage,origin,pose,material=matte) {
     const buffer = new Part();

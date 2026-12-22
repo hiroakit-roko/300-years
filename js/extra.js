@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The loading yards face +Z.
 import * as THREE from 'three';
+import { crafted, flameify, roundRings, crease } from './detail.js';
 
 const builders = {
   storehouse, warehouse, depot, vault, gate,
@@ -7,7 +8,9 @@ const builders = {
 };
 export const EXTRA = Object.fromEntries(Object.keys(builders).map(id => [id, true]));
 
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8});
+const metal = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.55, metalness:.25}),1,9);
+const straw = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.9}),1,4);
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8}),1);
 const glow = new THREE.MeshStandardMaterial({
   vertexColors:true, roughness:.8, emissive:0x008aff, emissiveIntensity:1.25,
 });
@@ -52,6 +55,7 @@ class Part {
 
   // Rings wind counterclockwise as seen from the last section.
   loft(color, rings, cap=color, base=color) {
+    { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof color === 'function') { const f_ = color; color = (k,i) => f_(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base, rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -82,8 +86,8 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    crease(g);
     g.scale(.001,.001,.001);
-    g.computeVertexNormals();
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -94,10 +98,10 @@ export function createExtra(id) {
   const key = Object.hasOwn(builders,id) ? id : '?';
   if (!cache.has(key)) {
     const body = new Part();
-    let parts = [];
+    let parts = []; const skin = key === 'depot' || key === 'vault' ? metal : key === 'storehouse' ? straw : matte;
     if (key === '?') body.box(wood,0,40,0,80,80,80);
     else parts = builders[key](body) || [];
-    cache.set(key,[{part:body},...parts].map(({part,material=matte,pose}) =>
+    cache.set(key,[{part:body},...parts].map(({part,material=skin,pose}) =>
       ({geometry:part.geometry(),material,pose})));
   }
 

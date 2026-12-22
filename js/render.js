@@ -2,9 +2,13 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASONS, SEASON_TICKS } from './data.js';
+import { glassify, HI } from './detail.js';
+/** 季節ごとの葉の色：広葉樹、桜（春だけ花、夏は葉桜） */
+const LEAF_TINT = [[1.1, 1.15, 0.8], [1, 1, 1], [2.3, 0.85, 0.4], [1.35, 1.15, 1.2]], BLOOM_TINT = [[1, 0.8, 0.87], [0.3, 0.46, 0.2], [0.85, 0.3, 0.12], [0.55, 0.46, 0.42]];
+import { WIND, leafMat, treeGeo, barkMat } from './nature.js';
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
 const MUD = new THREE.Color(0.36, 0.27, 0.13);   /* 濁った水の色 */
-const DARK_WINDOW = WINDOW_MAT.clone(); DARK_WINDOW.emissiveIntensity = 0; DARK_WINDOW.color.set('#1b2634');   /* 停電した建物の窓 */
+const DARK_WINDOW = glassify(WINDOW_MAT.clone()); DARK_WINDOW.emissiveIntensity = 0; DARK_WINDOW.color.set('#1b2634');   /* 停電した建物の窓 */
 import { terrR, inTerr, windOf, DISTRICT, gridTiles, SHADE } from './sim.js';
 import { Ambient } from './ambient.js';
 import { Stage } from './stage.js';
@@ -105,7 +109,7 @@ export class View {
       for (const mat of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
         if (mat.userData.snow || !mat.isMeshStandardMaterial) continue;
         mat.userData.snow = true;
-        const prev = mat.onBeforeCompile;
+        const prev = mat.onBeforeCompile, pkey = mat.customProgramCacheKey();
         mat.onBeforeCompile = (sh, r) => {
           prev?.call(mat, sh, r);
           sh.uniforms.uSnow = this.snowU;
@@ -114,13 +118,16 @@ export class View {
           sh.fragmentShader = 'uniform float uSnow;\nvarying float vSnowUp;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
             '#include <dithering_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.9, 0.94, 1.0), uSnow * 0.7 * smoothstep(0.45, 0.8, vSnowUp));');
         };
-        mat.customProgramCacheKey = () => 'snow';
+        mat.customProgramCacheKey = () => 'snow' + pkey;
         mat.needsUpdate = true;
       }
     });
   }
   #terrify(mat) {
-    mat.onBeforeCompile = (sh) => {
+    const prev = Object.hasOwn(mat, 'onBeforeCompile') ? mat.onBeforeCompile : null, key = prev ? 'terr:' + (mat.userData.detail ? 'bark' : prev.toString().length) : 'terr';
+    mat.customProgramCacheKey = () => key;
+    mat.onBeforeCompile = (sh, r) => {
+      prev?.call(mat, sh, r);
       sh.uniforms.uTerr = this.terrU;
       sh.uniforms.uClaim = this.claimU;
       sh.uniforms.uSnow = this.snowU;
@@ -296,6 +303,7 @@ export class View {
       wheat: this.#terrify(new THREE.MeshStandardMaterial({ color: '#e3c95a', roughness: 0.9 })),
       ore: this.#terrify(new THREE.MeshStandardMaterial({ color: '#f2b544', roughness: 0.25, metalness: 0.9, emissive: '#7a4a00', emissiveIntensity: 0.5, flatShading: true })),
     };
+    if (HI && !this.treeMats.bark) { const M = this.treeMats; M.bark = this.#terrify(barkMat()); M.leaf = this.#terrify(leafMat('needle', 0.8)); M.leaf2 = this.#terrify(leafMat('broad', 0.8)); M.leaf3 = this.#terrify(leafMat('bloom', 0.8)); M.leaf3.color.setRGB(1, 0.8, 0.87); }
     const coni = trees.filter((t) => t[3] < 0.55), leaf = trees.filter((t) => t[3] >= 0.55);
     const mk = (geo, mat, list, fn) => {
       if (!list.length) return null;
@@ -313,9 +321,16 @@ export class View {
       im.setMatrixAt(k, m4);
       if (tint) im.setColorAt(k, col.setHSL(tint[0] + (t[3] - 0.5) * 0.05, tint[1], tint[2] + (h2(k, 3) - 0.5) * 0.08));
     };
+    if (HI) {
+      // 幹から枝を伸ばし、葉の房を付けた木。樹形を混ぜて並べる
+      const KS = 0.158, grown = (kind, list, mat, tint) => { const G = treeGeo(kind, 2), put = (t, k, im, c) => { place([t[0], t[1], t[2] * KS, t[3]], k, im, c); }; for (const [g, m, c] of [[G.wood, this.treeMats.bark, null], [G.leaf, mat, tint]]) { const im = mk(g, m, list, (t, k, i) => put(t, k, i, c)); if (im) im.onBeforeRender = () => { WIND.value = (performance.now() / 1000) % 3000; }; } };
+      grown('pine', coni, this.treeMats.leaf, [0.36, 0.4, 0.25]);
+      ['oak', 'tall', 'cherry'].forEach((kd, j) => grown(kd, leaf.filter((t) => Math.floor(t[3] * 997) % 3 === j), j < 2 ? this.treeMats.leaf2 : this.treeMats.leaf3, j < 2 ? [0.25, 0.5, 0.36] : [0.95, 0.3, 0.9]));
+    } else {
     mk(trunkG, this.treeMats.trunk, trees, (t, k, im) => place(t, k, im));
     mk(coniG, this.treeMats.leaf, coni, (t, k, im) => place(t, k, im, [0.36, 0.42, 0.26]));
     mk(leafG, this.treeMats.leaf2, leaf, (t, k, im) => place(t, k, im, [0.27, 0.5, 0.33]));
+    }
     mk(new THREE.ConeGeometry(0.025, 0.2, 4).translate(0, 0.1, 0), this.treeMats.wheat, wheat, (t, k, im) => { m4.makeTranslation(t[0], 0, t[1]); im.setMatrixAt(k, m4); });
     mk(new THREE.OctahedronGeometry(0.16, 0), this.treeMats.ore, ores.flatMap((o) => [0, 1, 2].map((k) => [o[0] + (h2(k, o[3] * 99) - 0.5) * 0.5, o[1] + (h2(o[3] * 77, k) - 0.5) * 0.5, o[2] * (0.75 + k * 0.1), o[3] + k])), (t, k, im) => {
       q.setFromAxisAngle(yAxis, t[3] * 9);
@@ -1098,13 +1113,17 @@ export class View {
   // ---------- 毎フレーム ----------
   /** 描画が追いつかないとき（2秒の平均で 40fps を割る）、解像度を 0.25 ずつ下げる。下限は 1。上げ直しはしない */
   #pace(dt) {
-    if (document.hidden || dt >= 0.1 || this.time < 6) { this.paceT = 0; this.paceN = 0; return; }
-    this.paceT = (this.paceT || 0) + dt; this.paceN = (this.paceN || 0) + 1;
+    const now = performance.now(), real = (now - (this.paceAt || now)) / 1000; this.paceAt = now;
+    if (this.sun && !this.sun.shadow.autoUpdate && ++this.shadowN % 4 === 0) this.sun.shadow.needsUpdate = true;
+    if (document.hidden || real >= 0.6 || this.time < 6) { this.paceT = 0; this.paceN = 0; return; }
+    this.paceT = (this.paceT || 0) + real; this.paceN = (this.paceN || 0) + 1;
     if (this.paceT < 2) return;
     const ms = (this.paceT / this.paceN) * 1000; this.paceT = 0; this.paceN = 0;
     const pr = this.renderer.getPixelRatio();
     if (ms > 25 && pr > 1) { this.renderer.setPixelRatio(Math.max(1, pr - 0.25)); this.resize(); }
-    else if (ms > 25) this.post = null;   /* それでも追いつかなければ、光の仕上げをやめる */
+    else if (ms > 25 && this.sun?.shadow.autoUpdate) { this.shadowN = 0; this.sun.shadow.autoUpdate = false; }   /* 影は4コマに1度だけ描き直す */
+    else if (ms > 25 && this.post) this.post = null;   /* それでも追いつかなければ、光の仕上げをやめる */
+    else if (ms > 30 && pr > 0.7) { this.renderer.setPixelRatio(Math.max(0.7, pr - 0.15)); this.resize(); }
   }
   /** 盤面を描く。post があれば、灯りのにじみ・色の調子・周辺の落ちを付ける（眺めるモードでは、映しているもの以外をぼかす） */
   #draw() {
@@ -1189,7 +1208,7 @@ export class View {
     sky.lerp(C('#7d8894'), (this.wetK || 0) * 0.55 * (1 - night * 0.6));
     this.scene.background.copy(sky);
     this.scene.fog.color.copy(sky);
-    WINDOW_MAT.emissiveIntensity = lerp(0.12, 2.6, night);
+    WINDOW_MAT.emissiveIntensity = lerp(0.04, 2.6, night);
     this.renderer.toneMappingExposure = lerp(1.05, 1.0, night);
 
     // 領土の拡大アニメ
@@ -1277,8 +1296,9 @@ export class View {
     }
     // 季節：広葉樹の色がゆっくり移る。冬は雪
     if (s && this.treeMats) {
-      const se = Math.floor(s.tick / SEASON_TICKS) % 4, tg = SEASONS[se].tint, c = this.treeMats.leaf2.color, k = Math.min(1, dt * 0.5);
+      const se = Math.floor(s.tick / SEASON_TICKS) % 4, tg = this.treeMats.leaf3 ? LEAF_TINT[se] : SEASONS[se].tint, c = this.treeMats.leaf2.color, k = Math.min(1, dt * 0.5);
       c.r += (tg[0] - c.r) * k; c.g += (tg[1] - c.g) * k; c.b += (tg[2] - c.b) * k;
+      if (this.treeMats.leaf3) { const b = this.treeMats.leaf3.color, g = BLOOM_TINT[se]; b.r += (g[0] - b.r) * k; b.g += (g[1] - b.g) * k; b.b += (g[2] - b.b) * k; }
       this.winter = se === 3;
       // 冬と夜は、家の煙突から白い煙がのぼる（電気のある時代より前）
       this.chimIn = (this.chimIn ?? 0) - dt;

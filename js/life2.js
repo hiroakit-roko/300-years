@@ -1,5 +1,6 @@
 // Town miniatures. As in war3.js, +Z is forward and a tile is 1000 model units.
 import * as THREE from 'three';
+import { HI, organic, crease, detail, roundRings } from './detail.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, coal=0x383540, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -7,7 +8,8 @@ const red=0xe23732, wine=0x892338, blue=0x2465cb, navy=0x233d6c, ice=0x97d8fb, c
 const oak=0x603a29, wood=0x9f5931, honey=0xd69a55, bone=0xffdfad, bronze=0xbb7639;
 const white=0xfff5dd, gold=0xf4b842, skin=0xefac79, orange=0xff6921;
 const leather=0x432e28, teal=0x168f87;
-const cloth = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03});
+const pelt = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92}),{scale:.001,type:25});
+const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const metal = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.48,metalness:.38});
 const light = new THREE.MeshBasicMaterial({vertexColors:true});
 const cache = new Map();
@@ -30,6 +32,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
+    if(!this.hard) [c,rings]=organic(c,rings,3,3);
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -63,11 +66,13 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
       v.set(i*w/2,s*h/2,j*d/2).applyEuler(rot);
       return [x+v.x,y+v.y,z+v.z];
     })));
+    this.hard=false;
   }
 
   beam(c,a,b,r,end=r,n=4,caps=true) {
@@ -83,10 +88,12 @@ class Part {
 
   // Small painted details on a forward-facing surface.
   patch(c,x,y,z,w,h) {
+    if(HI && z>0) z+=2.2;
     this.face(c,[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]);
   }
 
   diamond(c,x,y,z,w,h) {
+    if(HI && z>0) z+=2.4;
     this.face(c,[x,y-h/2,z],[x+w/2,y,z],[x,y+h/2,z],[x-w/2,y,z]);
   }
 
@@ -94,7 +101,7 @@ class Part {
     if(!this.positions.length) return null;
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
-    g.computeVertexNormals();
+    crease(g,50);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     const {min,max}=g.boundingBox, norm=g.attributes.normal;
@@ -142,7 +149,7 @@ function miniature(make,id,variants,scale=.001) {
   root.scale.setScalar(scale);
   group.add(root);
   for(const {name,x,y,z,parent,material,geo} of joints) {
-    const node=new THREE.Mesh(geo,material);
+    const node=new THREE.Mesh(geo,make===animal&&material===cloth?pelt:material);
     node.castShadow=material!==light;
     node.name=name;
     node.position.set(x,y,z);
@@ -294,9 +301,9 @@ function clothes(p,id,c,shirt) {
       p.diamond(bone,0,41,19,7,13);
       break;
     case 'villager_ancient':
-      p.face(bone,[-16,48,14],[-5,34,17],[4,39,17],[-7,52,14]);
-      p.face(bone,[-5,34,17],[10,16,15],[18,21,14],[4,39,17]);
-      p.diamond(gold,-10,46,16,9,10);
+      p.face(bone,[-16,48,18],[-5,34,23],[4,39,24],[-7,52,19]);
+      p.face(bone,[-5,34,23],[10,16,23],[18,21,20],[4,39,24]);
+      p.diamond(gold,-10,46,19,9,10);
       break;
     case 'merchant':
       p.profile([oak,wood,oak],0,-33,6,[[1,23,20],[10,27,23],[47,26,23],[55,22,21]]);
@@ -783,6 +790,7 @@ function animalLegs(part,id,coat,h,spread,base,r) {
 
 // Place a dark bead on each cheek, with a small catchlight.
 function animalEyes(p,x,y,z,r) {
+  if(HI) { x+=r*.55; z+=r*.55; }
   for(const s of sides) {
     p.beam(ink,[s*(x-r),y,z-r],[s*x,y,z],r*1.35,r,6,'end');
     p.diamond(white,s*x,y+r*.3,z+r*.55,r*.62,r*.7);

@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The ladder faces +Z.
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 export const SCAFFOLDS = {
   scaffold_wood:   {name:'丸太の足場'},
@@ -12,7 +13,7 @@ const {sin, cos, PI} = Math, signs = [-1,1];
 const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
 const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
 const ink = 0x252635, navy = 0x233e64, gold = 0xffbc36, orange = 0xff6b19;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85});
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
 const netting = new THREE.MeshStandardMaterial({
   vertexColors:true, side:THREE.DoubleSide, transparent:true, opacity:.48, depthWrite:false,
 });
@@ -48,6 +49,7 @@ class Part {
 
   // Wind each section counterclockwise as seen from the last section.
   loft(color, rings, cap=null, base=null) {
+    { const R=roundRings(rings,4); if(R) { rings=R; if(typeof color==='function') { const f=color; color=(k,i)=>f(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -68,7 +70,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    g.computeVertexNormals();
+    crease(g,48);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;

@@ -1,5 +1,6 @@
 // Roadside spectators, in thousandths of a tile. The parade is ahead (+Z).
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 export const CHEERS = {
   cheer_pair:   { eraMin:0, eraMax:7, radius:.3 },
@@ -11,7 +12,7 @@ const builders = { cheer_pair:pair, cheer_family:family, cheer_kids:kids };
 const { sin, cos, PI } = Math, sides = [-1,1];
 const ink = 0x252338, navy = 0x304872, wood = 0x99502c, cream = 0xffefbf;
 const red = 0xed3046, gold = 0xffbd22, teal = 0x0dab91, blue = 0x3876dc, pink = 0xff7b88;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8});
+const matte = detail(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8}),{scale:.004,type:13});
 const cache = new Map();
 
 function outfit(i) {
@@ -55,6 +56,7 @@ class Part {
 
   // Bands may use individual panel colours, e.g. the hair around the face.
   loft(colors,rows) {
+    if(!this.hard) [colors,rows]=organicBands(colors,rows);
     const first = rows[0], last = rows.at(-1), n = first.length;
     const tint = (k,i) => Array.isArray(colors[k]) ? colors[k][i] : colors[k];
     for (let k=0; k<rows.length-1; k++) {
@@ -71,7 +73,9 @@ class Part {
   }
 
   box(color,x,y,z,w,h,d) {
+    this.hard=true;
     this.loft([color],sides.map(s => ring(x,y+s*h/2,z,w*Math.SQRT1_2,d*Math.SQRT1_2)));
+    this.hard=false;
   }
 
   beam(color,start,end,r,tip=r) {
@@ -101,7 +105,7 @@ class Part {
       geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
       geometry.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-      geometry.computeVertexNormals();
+      crease(geometry,48);
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
     }

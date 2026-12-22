@@ -1,5 +1,6 @@
 // Tile units, +Y up. The caller owns the transform of the ground anchor.
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 export const CALAMITIES = {
   tornado: { name:'竜巻' }, meteor: { name:'隕石' }, crater: { name:'クレーター' },
@@ -19,7 +20,7 @@ export function calamityHeight(id) {
 const cache = new Map();
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const oak = 0x643623, wood = 0xb76b36, straw = 0xffcf68, iron = 0x383342;
-const solid = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.89,side:THREE.DoubleSide});
+const solid = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.89,side:THREE.DoubleSide}),{scale:.004,type:13});
 const mist = new THREE.MeshBasicMaterial({
   vertexColors:true, transparent:true, depthWrite:false, side:THREE.DoubleSide,
   forceSinglePass:true,
@@ -92,7 +93,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,4));
-    g.computeVertexNormals();
+    crease(g,48);
     if (this.target.length) g.morphAttributes.position = [new THREE.Float32BufferAttribute(this.target,3)];
     g.computeBoundingBox();
     g.computeBoundingSphere();

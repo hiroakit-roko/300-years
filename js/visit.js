@@ -1,5 +1,6 @@
 // Memorial visits in thousandths of a tile. The portrait lies ahead (+Z).
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 export const VISITS = {
   visit_child: { eraMin:0, eraMax:7, radius:.3 },
@@ -8,7 +9,7 @@ export const VISITS = {
 };
 
 const builders = { visit_child:child, visit_elder:elder, visit_pair:pair };
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8});
+const matte = detail(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8}),{scale:.004,type:13});
 const cache = new Map();
 const { sin, cos, PI } = Math, sides = [-1,1];
 const ink = 0x282337, denim = 0x36476a, cream = 0xffe6ac, blush = 0xef8073;
@@ -50,6 +51,7 @@ class Part {
   }
 
   loft(colors,rings) {
+    if(!this.hard) [colors,rings]=organicBands(colors,rings);
     const band = k => Array.isArray(colors) ? colors[k] : colors;
     const first = rings[0], last = rings.at(-1);
     for (let k=1; k<rings.length; k++) {
@@ -65,8 +67,10 @@ class Part {
   }
 
   box(color,x,y,z,w,h,d) {
+    this.hard=true;
     this.loft(color,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) =>
       [x+i*w/2,y+s*h/2,z+j*d/2])));
+    this.hard=false;
   }
 
   beam(color,start,end,r,tip=r,n=4) {
@@ -88,7 +92,7 @@ class Part {
       geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
       geometry.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-      geometry.computeVertexNormals();
+      crease(geometry,48);
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
     }

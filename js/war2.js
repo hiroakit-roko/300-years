@@ -1,5 +1,6 @@
 // Defense miniatures. Build in thousandths of a tile, with +Z forward.
 import * as THREE from 'three';
+import { crafted, flameify, roundRings, crease } from './detail.js';
 
 export const WAR2 = {
   archer:    {name:'弓兵'},
@@ -18,7 +19,7 @@ const ink = 0x1b1927, green = 0x08b768, bronze = 0xbc7736;
 const iron = 0x495971, steel = 0x96b0c9, silver = 0xd4e6ed, cyan = 0x42faff;
 const oak = 0x633929, wood = 0xaa6032, honey = 0xe3a453, bone = 0xffe1ae;
 const tan = 0xe69a63, skin = 0xffbe8c;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8});
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8}));
 const light = new THREE.MeshBasicMaterial({vertexColors:true});
 const cache = new Map();
 
@@ -40,6 +41,7 @@ class Part {
 
   // Outward winding viewed from the far end. A single final vertex makes a point.
   loft(c,rings,caps=true) {
+    { const R_ = roundRings(rings); if (R_) { rings = R_; if (typeof c === 'function') { const f_ = c; c = (k,i) => f_(k,Math.floor(i/4)); } } }
     const first = rings[0], last = rings.at(-1), n = first.length;
     const tint = (k,i) => typeof c === 'function' ? c(k,i) : c;
     for (let k=0; k<rings.length-1; k++) {
@@ -99,7 +101,7 @@ class Part {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     geo.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    geo.computeVertexNormals();
+    crease(geo);
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
     return geo;

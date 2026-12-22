@@ -1,10 +1,11 @@
 // The pad is behind the flowers (-Z). As in elder.js, 1000 units = one tile.
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, cache = new Map();
 const ivory = 0xfff5dd, brass = 0xffcf63, iron = 0x435065, teal = 0x168f87;
 const rose = 0xff5060, gold = 0xffcf32, violet = 0x9b86ff, leaf = 0x43824b;
-const matte = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,side:THREE.DoubleSide});
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,side:THREE.DoubleSide}));
 const glow = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65,toneMapped:false});
 
 function ring(x,y,z,r,n,d=r) {
@@ -33,6 +34,7 @@ class Part {
   }
 
   loft(colors,rings,top) {
+    { const R=roundRings(rings,4); if(R) { rings=R; if(typeof colors==='function') { const f=colors; colors=(k,i)=>f(k,Math.floor(i/4)); } } }
     for (let k=1;k<rings.length;k++) {
       const a = rings[k-1], b = rings[k];
       for (let i=0;i<a.length;i++) {
@@ -51,7 +53,7 @@ class Part {
     const g = new THREE.BufferGeometry();
     const pos = new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',pos);
-    g.computeVertexNormals();
+    crease(g,48);
     const normal = g.attributes.normal;
     for (let i=0;i<pos.count;i++) {
       const shade = .82+.12*Math.abs(normal.getY(i))+.16*Math.min(1,pos.getY(i)/60);

@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. Spans repeat along X.
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 const builders = { bridge_wood: wood, bridge_stone: stone, bridge_steel: steel };
 export const BRIDGES = Object.fromEntries(Object.keys(builders).map(id => [id, true]));
@@ -50,8 +51,8 @@ class Part {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+    crease(g,48);
     g.scale(.001,.001,.001);
-    g.computeVertexNormals();
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -66,7 +67,7 @@ export function createBridge(id) {
     else builders[key](p);
     cache.set(key,{
       geometry: p.geometry(),
-      material: new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}),
+      material: crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}),1),
     });
   }
   const {geometry,material} = cache.get(key);

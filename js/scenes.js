@@ -1,5 +1,6 @@
 // Stationary vignettes. Model coordinates are thousandths of a tile, facing +Z.
 import * as THREE from 'three';
+import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 
 const span = (eraMin, eraMax, radius) => ({ eraMin, eraMax, radius });
 export const SCENES = {
@@ -25,7 +26,7 @@ const teal = 0x159c94, blue = 0x327dd5, pink = 0xf56787, sky = 0x87e4ff;
 const cloth = [teal, red, blue, gold, 0x994ba3];
 const skins = [0xffbd83, 0xb66542, 0xe39762, 0xffcd94, 0x975133];
 const hairs = [oak, ink, 0x452b28, 0xad542e, 0x33202a];
-const matte = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8});
+const matte = detail(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8}),{scale:.004,type:13});
 const light = new THREE.MeshBasicMaterial({vertexColors:true});
 const cache = new Map();
 const builders = {
@@ -82,6 +83,7 @@ class Part {
 
   // Cross sections wind counterclockwise seen from the far end.
   loft(color, rings) {
+    if(!this.hard) rings=organic(0,rings,2,2)[1];
     const n = rings[0].length, last = rings.at(-1);
     for (let k=1; k<rings.length; k++) {
       const a = rings[k-1], b = rings[k];
@@ -105,11 +107,13 @@ class Part {
   }
 
   box(color, x,y,z, w,h,d, rx=0,ry=0,rz=0) {
+    this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), p = new THREE.Vector3();
     this.loft(color,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
       p.set(i*w/2,s*h/2,j*d/2).applyEuler(rot);
       return [x+p.x,y+p.y,z+p.z];
     })));
+    this.hard=false;
   }
 
   beam(color, start,end, radius, tip=radius, n=4) {
@@ -129,7 +133,7 @@ class Part {
       geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
       geometry.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-      geometry.computeVertexNormals();
+      crease(geometry,48);
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
     }

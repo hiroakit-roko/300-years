@@ -1,10 +1,11 @@
 // Hina's ribbon on a town child. Same +Z forward, hip and scale as life2.
 import * as THREE from 'three';
+import { organic, crease, detail, roundRings } from './detail.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, navy=0x233d6c, leather=0x432e28, white=0xfff5dd, gold=0xf4b842;
 const hair=0x352838, skin=0xffd19e, red=0xf22032;
-const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03});
+const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const satin=new THREE.MeshStandardMaterial({
   vertexColors:true,roughness:.58,emissive:0xff1020,emissiveIntensity:.18,
 });
@@ -27,6 +28,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
+    if(!this.hard) [c,rings]=organic(c,rings,2,2);
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -54,8 +56,10 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d) {
+    this.hard=true;
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) =>
       [x+i*w/2,y+s*h/2,z+j*d/2])));
+    this.hard=false;
   }
 
   beam(c,a,b,r,end=r,n=4,caps=true) {
@@ -76,7 +80,7 @@ class Part {
   finish() {
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
-    g.computeVertexNormals();
+    crease(g,50);
     const norm=g.attributes.normal;
     const indices=new Uint8Array(4*p.count), weights=new Uint8Array(4*p.count);
     // Keep life2's local colour gradient even when batching the limbs together.

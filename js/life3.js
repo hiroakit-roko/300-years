@@ -1,5 +1,6 @@
 // Ambient miniatures. +Z forward, 1000 units per tile. The caller owns the outer transform.
 import * as THREE from 'three';
+import { organic, crease, detail, roundRings } from './detail.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, coal=0x383540, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -9,7 +10,7 @@ const glass=0x244660, sky=0x5488a3, cyan=0x61eee7;
 const paint=[0xd64435,0x277cca,0xf6ae32,0x188f81];
 const fur=[0xad6339,0x72432c,0xcf9358,0x584042], skins=[0xefac79,0x955335,0xc68154,0xf6c59b];
 // Thin sails, feathers, spokes and sheet metal share the joint they move with.
-const cloth=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03});
+const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const metal=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.49,metalness:.32});
 const cache = new Map();
 
@@ -31,6 +32,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
+    if(this.soft) [c,rings]=organic(c,rings,3,3); else { const R=roundRings(rings,3); if(R) { if(typeof c==='function') { const f=c; c=(k,i)=>f(k,Math.floor(i/3)); } rings=R; } }
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -64,11 +66,13 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    this.hard=true;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
       v.set(i*w/2,s*h/2,j*d/2).applyEuler(rot);
       return [x+v.x,y+v.y,z+v.z];
     })));
+    this.hard=false;
   }
 
   beam(c,a,b,r,end=r,n=4,caps=true) {
@@ -91,7 +95,7 @@ class Part {
     if(!this.positions.length) return null;
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
-    g.computeVertexNormals();
+    crease(g,50);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     const {min,max}=g.boundingBox, norm=g.attributes.normal;
@@ -167,7 +171,8 @@ export function createActor3(id) {
 
 // Harness teams use the horse and cattle sections from life2. Hoof, hock and
 // thigh share one pivot here to leave room for the running gear of the coach.
-function team(part,ox,v) {
+function team(part0,ox,v) {
+  const part=(...a)=>{ const q=part0(...a); q.soft=true; return q; };
   const c=ox?[white,0xd39258,0xb27347,0xe0bc82][v]:fur[v];
   const patch=[leather,oak,white,0x48302b][v];
   const b=part('back',0,94,94), h=part('head',0,0,45,'back');
@@ -652,7 +657,8 @@ function boat(part,id,v) {
 
 // Birds. Model the eagle at half scale so the two share shoulder and head
 // landmarks. The flight feathers fan out beyond the wrist in separate fingers.
-function bird(part,id,v) {
+function bird(part0,id,v) {
+  const part=(...a)=>{ const q=part0(...a); q.soft=true; return q; };
   const eagle=id==='eagle', c=eagle?fur[v]:[white,0x71a9cd,0xd88354,0x8293ac][v];
   const crown=eagle?white:c, dark=eagle?leather:navy;
   const b=part('bird');
