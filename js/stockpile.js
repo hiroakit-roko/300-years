@@ -1,6 +1,7 @@
 // Street side +Z, dimensions in thousandths of a tile.
 import * as THREE from 'three';
 import { fineLoft, kindAttr } from './refine.js';
+import { crateTrim } from './relics.js';
 import { stoneLayer, brickLayer, sack as flourSack, openBasket, fish as hangFish } from './farmbits.js';
 import { HI, crafted, flameify, roundRings, crease } from './detail.js';
 
@@ -113,6 +114,8 @@ function yard(era) {
 }
 
 // Each entry is one delivery. Entries sharing a geometry share a single draw.
+const tint = c => { const r=(c>>16&255)*.86|0, g=(c>>8&255)*.86|0, b=(c&255)*.86|0; return r<<16|g<<8|b; };
+function crateBolt(p,x,y,z) { const s = Math.sign(x), n = 8, a = i => [x+s*.9,y+2.4*sin(i*PI/4),z+2.4*cos(i*PI/4)]; const q = Array.from({length:n},(_,i)=>a(i)); p.face(0xc2d1db,q); p.face(0xc2d1db,q.slice().reverse()); }
 function row(geo,y,x=0,z=0,turn=0) {
   return {geo,x,y:y+deck,z,turn};
 }
@@ -142,6 +145,7 @@ function timber(era) {
     const x = (i-(n-1)/2)*width;
     p.box([cedar,0xd78c42,pine][i],x,0,0,width-2,28,292-i*3,i===1?straw:pine);
   }
+  if (modern && HI) for (const s of sides) for (const f of sides) for (const dz of [-5,5]) crateBolt(p,f*61.5,14,s*93+dz);
   if (modern) {
     for (const s of sides) {
       const z = s*93;
@@ -179,6 +183,7 @@ function masonry(era) {
   } else {
     p.box(slate,0,0,0,119,30,132,steel);
     p.patch(silver,0,10,67,66,10);
+    if (HI) { crateTrim(p,119,30,132,{metal:slate,rib:0x7d8b9c}); for (const s of sides) crateTrim(p,116,12,127,{y:40,metal:steel,handle:false,latch:null}); }
     p.loft([steel,0xaebaca],[rect(0,30,0,98,112),rect(0,45,0,116,127),
       rect(0,58,0,94,105)],silver);
     p.face(steel,rect(0,59,0,15,105));
@@ -266,7 +271,8 @@ function provisions(era) {
   const p = new Part();
   p.loft([leaf,0xe3f4de,lime],[rect(0,0,0,98,117),rect(0,9,0,113,129),
     rect(0,47,0,113,129),rect(0,56,0,120,136)],0xf5ffec);
-  p.patch(leaf,0,19,65,44,15);
+  p.patch(leaf,0,19,65.4,44,15);
+  if (HI) crateTrim(p,113,46,129,{metal:0x8fb89a,rib:0xcfe3cd,latch:leaf});
   // A sprout printed on the insulated lid.
   p.face(leaf,rect(0,57,26,11,37));
   p.face(leaf,[[4,57,17],[33,57,3],[42,57,-43],[6,57,-21]]);
@@ -281,6 +287,7 @@ function cargo(food) {
   p.box(food?leaf:violet,0,0,0,116,h-1,113,food?lime:0x985dbc);
   for (const s of sides) p.face(food?straw:gold,rect(s*43,h,0,12,113));
   p.face(food?pine:gold,[[-54,3,57],[-36,3,57],[54,h-4,57],[36,h-4,57]]);
+  if (HI) crateTrim(p,116,h-1,113,{metal:0x465062,rib:tint(food?leaf:violet),latch:gold});
   if (!food) {
     p.face(cream,rect(0,h,11,17,44));
     p.face(cream,[[-29,h,-8],[29,h,-8],[0,h,-42]]);
@@ -352,6 +359,7 @@ function merchandise(era) {
     p.face(gold,rect(0,30,s*89,86,14));
   }
   p.patch(cream,-18,7,140,30,14);
+  if (HI) { crateTrim(p,113,29,278,{metal:0x55407a,rib:0x5b3d86,latch:null,handle:false}); for (let i=0;i<9;i++) p.patch(0x221a33,-28+i*3.4,23,140.4,2,3); for (let i=0;i<3;i++) p.patch([0x52f0a0,0xffc94a,0x5ac8ff][i],-49+i*4,23,140.6,2.4,2.4); }
   const g = p.geometry();
   return Array.from({length:6},(_,i)=>row(g,31*i));
 }

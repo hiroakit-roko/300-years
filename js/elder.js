@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings } from './detail.js';
 import { bevelBox } from './fine.js';
+import { via, fan, rope as cord, orb as ball, blossom as bloom, shade as tone } from './relics.js';
 import { figFace, figHead, figHair, figBeard, figHand, figShoe, figCuff, figPleats, shifted } from './figure.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
@@ -431,6 +432,15 @@ const fire=new THREE.MeshStandardMaterial({vertexColors:true,emissive:0xff8b20,r
 function flowers(index) {
   const p=new Part();
   for(const [x,y,z] of [[-28,23,53],[1,16,64],[29,29,51]]) {
+    if(HI) {
+      const q=via(fan(p)), at=t=>[x*(.62+.38*t),-3+(y+1)*t,z-13+11*t-4*sin(t*PI)];
+      cord(q,0x3f7f46,Array.from({length:8},(_,i)=>at(i/7)),1.3,7);
+      for(let l=0;l<4;l++) { const o=at(.2+.17*l), s=l%2?1:-1, w=19-2*l, m=(t,e)=>[o[0]+s*w*t,o[1]+w*(.7*t-.5*t*t),o[2]+w*.35*t+e*3.6*sin(PI*(.1+.9*t))];
+        for(let i=0;i<7;i++) for(const e of sides) { const f=[m(i/7,0),m((i+1)/7,0),m((i+1)/7,e),m(i/7,e)]; q.face(e<0?0x6f9e3e:0x5a8f42,...f); q.face(0x43824b,...f.reverse()); } }
+      ball(q,0x4a8a3c,x,y-2,z-1,2.8,2.6,2.8,12,7);
+      bloom(q,petals[index],[x,y,z],[0,.8,.6],16,index===1?0x923e1e:brass); bloom(q,tone(petals[index],1.1),[x,y+1.6,z+1.2],[0,.8,.6],10,index===1?0x923e1e:brass);
+      continue;
+    }
     p.beam(0x367545,[x*.62,-3,z-13],[x,y,z],3,2,3,false);
     for(const s of sides)
       p.face(s<0?0x6f9e3e:0x43824b,[x-5,3,z-8],[x+s*23,13,z+6],[x+5,5,z-15]);

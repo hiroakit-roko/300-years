@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings } from './detail.js';
 import { bevelBox } from './fine.js';
+import { dress, tyre, cartWheel, strakes } from './livery.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, coal=0x383540, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -148,6 +149,7 @@ function build(make,id,v) {
     return shape;
   }
   const animate=make(part,id,v);
+  if(HI) dress(id,name=>joints.find(j=>j.name===name).shape,id==='bird' ? [white,0x71a9cd,0xd88354,0x8293ac][v] : id==='eagle' ? fur[v] : paint[v]);
   return {animate,joints:joints.map(({shape,...joint})=>({...joint,geo:shape.finish()}))};
 }
 
@@ -228,15 +230,16 @@ function wagonAxle(part,name,z,r) {
   const p=part(name,0,r,z);
   p.beam(oak,[-72,0,0],[72,0,0],6,6,4,false);
   for(const s of sides) {
-    const rim=(x,f)=>axle(s*x,0,0,r*f,10);
+    const rim=(x,f)=>axle(s*x,0,0,r*f,HI?36:10);
     p.loft([ink,honey],[rim(59,1),rim(71,1),rim(71,.82)],false);
     for(let i=0;i<6;i++) {
       const a=i*PI/3;
       const spoke=(d,w)=>[s*66,d*cos(a)-w*sin(a),d*sin(a)+w*cos(a)];
       p.face(wood,spoke(0,-3),spoke(r*.85,-2),spoke(r*.85,2),spoke(0,3));
     }
-    p.beam(bronze,[s*60,0,0],[s*80,0,0],11,7,4,'end');
+    p.beam(bronze,[s*60,0,0],[s*80,0,0],11,7,HI?16:4,'end');
   }
+  if(HI) cartWheel(p,r);
 }
 
 function cart(part,id,v) {
@@ -298,20 +301,21 @@ function runningGear(part,b,z,w,r,c,name) {
   const p=part(name,0,r,z,'root',metal);
   p.beam(iron,[-w,0,0],[w,0,0],6,6,4,false);
   for(const s of sides) {
-    const ring=(x,k)=>axle(s*(w+x),0,0,r*k,10);
+    const ring=(x,k)=>axle(s*(w+x),0,0,r*k,HI?36:10);
     p.loft([ink,coal,steel],[ring(-15,1),ring(7,1),ring(11,.79),ring(11,.55)],'end');
     for(let i=0;i<5;i++) {
       const a=tau*i/5;
       const at=(d,f)=>[s*(w+11.5),r*d*cos(a+f),r*d*sin(a+f)];
       p.face(iron,at(.18,0),at(.52,-.37),at(.52,.15));
     }
-    const arch=(i,d,x)=>[s*x,r+d*sin(i*PI/6),z+d*cos(i*PI/6)];
-    for(let i=0;i<6;i++) {
+    const M=HI?18:6, arch=(i,d,x)=>[s*x,r+d*sin(i*PI/M),z+d*cos(i*PI/M)];
+    for(let i=0;i<M;i++) {
       const a=arch(i,r+5,w+5), d=arch(i+1,r+5,w+5);
       b.face(c,a,d,arch(i+1,r+10,w+3),arch(i,r+10,w+3));
       b.face(iron,a,d,arch(i+1,r+5,w-13),arch(i,r+5,w-13));
     }
   }
+  if(HI) tyre(p,w,r);
 }
 
 function road(part,id,v) {
@@ -411,10 +415,11 @@ function hover(part,id,v) {
 function hull(p,l,w,h,c,deck,open=false) {
   const stations=[[-1,open ? .05:.60],[-.84,open ? .52:.85],[-.57,.97],[-.19,1],
     [.24,1],[.55,.89],[.78,.61],[.93,.26],[1,.035]];
-  const colors=[oak,c,c,bone,honey,oak];
+  const colors=[oak,c,c,bone,honey,oak], frames=[];
+  const list=HI ? Array.from({length:37},(_,i)=>{ const f=-1+i/18; let j=1; while(j<stations.length-1&&f>stations[j][0]) j++; const g=q=>stations[Math.max(0,Math.min(stations.length-1,q))], a=g(j-1), d=g(j), u=(f-a[0])/(d[0]-a[0]), m0=(d[1]-g(j-2)[1])/(d[0]-g(j-2)[0]||1)*(d[0]-a[0]), m1=(g(j+1)[1]-a[1])/(g(j+1)[0]-a[0]||1)*(d[0]-a[0]); return [f,Math.max(.03,a[1]*(2*u**3-3*u*u+1)+m0*(u**3-2*u*u+u)+d[1]*(3*u*u-2*u**3)+m1*(u**3-u*u))]; }) : stations;
   for(const s of sides) {
     let prev;
-    for(const [f,k] of stations) {
+    for(const [f,k] of list) {
       const x=w*k*s, z=l*f, lift=f**4, y=h+lift*h*(open ? .60:.19);
       const frame=[[0,-10+lift*8,z*(1-.16*lift)],[x*.65,-4+lift*11,z*(1-.09*lift)],
         [x*.91,h*.31+lift*9,z*(1-.04*lift)],[x,y-6,z],[x,y,z],
@@ -430,9 +435,10 @@ function hull(p,l,w,h,c,deck,open=false) {
         p.face(honey,frame[4],frame[5],[0,y,z*.988],[0,y,z]);
         p.face(oak,frame[5],frame[6],[0,frame[6][1],frame[6][2]],[0,y,z*.988]);
       }
-      prev=frame;
+      prev=frame; frames.push({s,p:frame});
     }
   }
+  if(HI) strakes(p,frames,l,w,c,deck,open);
 }
 
 // Sewn panels: cut the lower edge in a shallow arc, belly both across
@@ -442,15 +448,15 @@ function canvas(p,c,y,h,w,tri,coarse) {
     const width=w*(.5-f*(tri ? .48:.12));
     return [width*u,y+h*f+5*(1-u*u)*(1-f),5+w*sin(PI*f)*(.19-.09*u*u)];
   };
-  const n=coarse?3:6;
+  const n=HI?14:coarse?3:6, J=HI?10:4, seam=[[-.5,.5],[-.6,-.2,.2,.6]][HI?1:0];
   for(let i=0;i<n;i++) {
     const t=i/n, b=(i+1)/n;
-    for(let j=-2;j<2;j++) {
-      const u=j/2;
-      const dye=i===0?c:j%2?white:0xf0dfba;
-      p.face(dye,point(u,t),point(u+.5,t),point(u+.5,b),point(u,b));
+    for(let j=0;j<J;j++) {
+      const u=j*2/J-1, e=2/J, q=Math.floor((u+1)*2);
+      const dye=t<.16?c:q%2?white:0xf0dfba;
+      p.face(dye,point(u,t),point(u+e,t),point(u+e,b),point(u,b));
     }
-    for(const u of [-.5,.5]) {
+    for(const u of seam) {
       const a=point(u,t), d=point(u,b);
       a[2]+=.8; d[2]+=.8;
       p.face(0xc99d67,a,[a[0]+1.6,a[1],a[2]], [d[0]+1.6,d[1],d[2]],d);

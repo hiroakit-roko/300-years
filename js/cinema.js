@@ -1,5 +1,6 @@
 // 映画の再生機：カット（shot）を順に映す。カメラの動き・演技・字幕・音の合図・場面のつなぎを受け持つ。
 // 画面いっぱいの 3D をその場で描くので、画質は画面に合い、時代で変わる主人公の姿もそのまま出る。
+import { Ease } from './ease.js';
 import * as THREE from 'three';
 import { Post, LOOK } from './post.js';
 import { disposeSet, quality, lerp } from './sets.js';
@@ -26,7 +27,7 @@ export class Cinema {
   }
   #cut(i) {
     const S = this.shots[i]; if (!S) return this.#end(); this.i = i; this.S = S; this.t = 0; this.cue = 0; this.subK = -1; this.cues = (S.cues || []).slice().sort((a, b) => a[0] - b[0]);
-    const was = this.o; this.o = S.set(); if (was && was !== this.o && !was.shared && !this.shots.slice(i).some((q) => q.sc && q.sc === was.sc)) disposeSet(was);
+    const was = this.o; this.o = S.set(); (this.ease ||= new Ease()).reset(this.o.scene); if (was && was !== this.o && !was.shared && !this.shots.slice(i).some((q) => q.sc && q.sc === was.sc)) disposeSet(was);
     this.sub.textContent = ''; this.sub.classList.remove('on'); if (!S.holdCard) { this.card.className = 'fcard'; this.card.innerHTML = ''; } this.count.textContent = ''; S.enter?.(this.o, this);
   }
   /** 次の区切りへ（一回のクリック） */
@@ -48,7 +49,7 @@ export class Cinema {
     if (S.hold && this.onHold && t > (this.hurry ? 1.2 : S.dur * 0.85)) { const f = this.onHold; this.onHold = null; this.untitle(); this.sub.classList.remove('on'); document.body.classList.remove('filming'); document.body.classList.add('filmhold'); f(); }
     while (this.cue < this.cues.length && this.cues[this.cue][0] <= t) this.cues[this.cue++][1](o, this);
     if (S.sub) { let n = -1; S.sub.forEach(([a], j) => { if (t >= a) n = j; }); if (n !== this.subK) { this.subK = n; const q = S.sub[n]; this.sub.classList.remove('on'); if (q && q[1]) { this.sub.innerHTML = q[1]; void this.sub.offsetWidth; this.sub.classList.add('on'); } } }
-    S.act?.(o, t, dt, k, this);
+    S.act?.(o, t, dt, k, this); this.ease.step(dt);
     const C = this.cam, c = typeof S.cam === 'function' ? S.cam(o, t, k) : S.cam, e = (EASE[c.ease || 'io'])(k), p = path(c.p, e), l = path(c.l, e), h = (c.shake ?? 0.35) * 0.012 * p.distanceTo(l) * 0.35;
     p.x += Math.sin(this.time * 0.9) * h + Math.sin(this.time * 2.3) * h * 0.3; p.y += Math.cos(this.time * 1.1) * h * 0.8 + Math.sin(this.time * 1.9 + 2) * h * 0.3; if (this.jolt > 0.001) { const j = this.jolt * p.distanceTo(l) * 0.03; p.x += (Math.random() - 0.5) * j; p.y += (Math.random() - 0.5) * j; this.jolt *= Math.exp(-dt * (S.joltDecay ?? 2.5)); }
     C.position.copy(p); C.up.set(Math.sin(c.roll ? lerp(c.roll[0], c.roll[1], e) : 0), 1, 0).normalize(); C.lookAt(l); const asp = (this.r.domElement.clientWidth || innerWidth) / (this.r.domElement.clientHeight || innerHeight), f = c.fov ? lerp(c.fov[0], c.fov[1] ?? c.fov[0], e) : 40;

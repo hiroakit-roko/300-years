@@ -1,4 +1,5 @@
 // 300 years • defence miniatures. +Z faces the target. One tile = 1000 model units.
+import { dart, missile, tracer } from './relics.js';
 import * as THREE from 'three';
 import { HI, organic, crease, detail, crafted, flameify, roundRings } from './detail.js';
 import { bevelBox } from './fine.js';
@@ -1348,7 +1349,11 @@ function wall(part,id) {
 function shot(part,id) {
   // Center the beam so scaling it along Z spans both sides of the midpoint.
   const p = part('projectile',0,0,id==='laser' ? -250 : 0,'root',id==='bullet' || id==='laser' ? light : metal);
-  if (id==='ball') {
+  if (HI && id!=='ball') {
+    if (id==='arrow' || id==='bolt') dart(p,id==='bolt',blue);
+    else if (id==='rocket') missile(p,iron,red,orange);
+    else tracer(p,id==='laser' ? cyan : 0xffef51,id==='laser' ? 500 : 80,id==='laser' ? 9 : 6);
+  } else if (id==='ball') {
     if(HI) Fine.cannonBall(p,ink); else p.profile(ink,0,0,7,[[0,14],[25,26],[50,14]]);
   } else if (id==='laser' || id==='bullet') {
     const laser = id==='laser', length = laser ? 500 : 80, r = laser ? 9 : 6;
