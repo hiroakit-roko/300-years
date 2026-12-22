@@ -120,7 +120,14 @@ function bouquet(colors) {
     p.loft([dye===gold?0x9d4920:brass],[pollen,[[x,y+10,z]]]);
     p.breeze.push([start,p.positions.length/3,k%2?1.8:.8,.6*cos(k)]);
   }
-  if (!single) {
+  if (!single && HI) {   // 円すいに巻いた紙と、輪に結んだリボン
+    const q=via(p), N=44, at=(u,t)=>{ const a=(t-.5)*3.1, w=8+32*u**1.2, ruf=u>.92?2.4*sin(t*46):u*1.3*sin(t*24), z=42-46*u; return [w*1.1*sin(a),Math.max(.6,12+15*u-(9+13*u)*cos(a)+ruf*.6),z+ruf-u*7*Math.abs(sin(a))]; };
+    for (let i=0;i<9;i++) for (let j=0;j<N;j++) { const c=shade(ivory,(i>7?1:.95)-.05*(j%2)), a=at(i/9,j/N), b=at(i/9,(j+1)/N), d=at((i+1)/9,(j+1)/N), e=at((i+1)/9,j/N); q.face(c,a,b,d,e); q.face(shade(c,.78),e,d,b,a); }
+    rope(q,teal,Array.from({length:25},(_,i)=>{ const a=i/24*tau; return [11.5*sin(a),13+11*cos(a),41]; }),2.4,8);
+    const band=(P,w)=>{ for (let i=0;i<P.length-1;i++) { const A=P[i], B=P[i+1], k=shade(i%4<2?teal:0x23a596,.95), g=[[A[0],A[1],A[2]-w],[B[0],B[1],B[2]-w],[B[0],B[1],B[2]+w],[A[0],A[1],A[2]+w]]; q.face(k,...g); q.face(shade(k,.75),...g.slice().reverse()); } };
+    for (const s of [-1,1]) { band(Array.from({length:15},(_,i)=>{ const u=i/14*tau*.92; return [s*(9.5-9.5*cos(u)),24+7*sin(u)*(1-.2*cos(u)),40+3*sin(u*.5)]; }),4.4); band(Array.from({length:12},(_,i)=>{ const u=i/11; return [s*(2+25*u),24-21*u+2.4*sin(u*9),42+20*u]; }),3.6); }
+    orb(q,0x0f7a6c,0,24.5,41,4,3.6,5,12,8);
+  } else if (!single) {
     // Folded kraft paper and a ribbon with two loose tails.
     const wrap = (z,w,h)=>[[-w,1,z],[w,1,z],[w,h,z],[-w,h,z]];
     p.loft([0xe1ae70,teal,0xffdf9f],[wrap(50,14,13),wrap(39,11,18),
@@ -189,6 +196,26 @@ function crane() {
 
 function lamp(era) {
   const base = new Part(), light = new Part();
+  if (HI && era<6) { const q = via(base), l = via(light), S = (p,pts,c,n=30)=>{ for (let k=1;k<pts.length;k++) for (let i=0;i<n;i++) { const at=([y,r,w=0],j)=>{ const a=j/n*tau, e=r+w*sin(a*3+y*.3); return [e*sin(a),y+(w?1.6*w*sin(a*2+1):0),e*cos(a)]; }; p.face(typeof c==='function'?c(k-1,i):c,at(pts[k-1],i),at(pts[k-1],i+1),at(pts[k],i+1),at(pts[k],i)); } };
+    if (era<3) {   // 素焼きの皿に立つ、蝋のたれた灯
+      S(q,[[0,.1],[0,22],[3,27],[9,37],[12,39.5],[14,39],[13,36],[8,30],[6.5,20],[6.5,.1]],(k,i)=>shade(k>4?0x8a3f28:0xa9512f,.9+.16*hash(i>>1,k)));
+      rope(q,0xe9c79a,Array.from({length:49},(_,i)=>{ const a=i/48*tau; return [33.6*sin(a),7+1.6*(i%2),33.6*cos(a)]; }),.8,5);
+      S(q,[[6.6,25],[9,23.5],[14,21.6],[30,20.8],[52,20.2],[59,20.4,.5],[62,18.6,.6],[61,15.5,.4],[57.5,9],[56.5,.1]],(k)=>k>6?0xffd486:k>4?0xfff2d8:ivory);
+      for (let i=0;i<9;i++) { const a=i*2.4+.4, L=12+26*hash(i,4), r=20.8, u=[sin(a),cos(a)]; rope(q,i%2?0xfffaea:ivory,[[r*.93*u[0],61,r*.93*u[1]],[(r+.6)*u[0],56,(r+.6)*u[1]],[(r+.5)*u[0],60-L*.6,(r+.5)*u[1]],[(r+.7)*u[0],60-L,(r+.7)*u[1]]],t=>1.7+.9*t,7); orb(q,ivory,(r+.7)*u[0],59-L,(r+.7)*u[1],2.6,3.2,2.6,8,6); }
+      rope(q,0x2a1c18,[[0,56,0],[.6,62,0],[1.6,67,.6]],1.3,6);
+      for (const [h,r,c] of [[40,9.6,0xff8a24],[30,6.6,0xffc044],[17,4,0xfff3b8]]) S(l,Array.from({length:13},(_,k)=>{ const u=k/12; return [64+h*u,Math.max(.05,r*(u<.28?Math.sqrt(u/.28):Math.pow(1-(u-.28)/.72,.85)))]; }),c,18);
+    } else {   // 屋根と障子格子のある灯籠
+      const plate=(y0,y1,r0,r1,c)=>{ const P=(y,r)=>[[r,y,r],[r,y,-r],[-r,y,-r],[-r,y,r]], a=P(y0,r0), b=P(y1,r1); for(let i=0;i<4;i++) q.face(c,a[i],a[(i+1)%4],b[(i+1)%4],b[i]); q.face(c,...b); };
+      plate(0,5,37,37,iron); plate(5,8,35,33,shade(iron,1.2)); plate(8,12,33,33,brass); plate(12,15.5,30,28,iron);
+      for (const x of [-1,1]) for (const z of [-1,1]) { rope(q,iron,[[x*27,14,z*27],[x*27,76,z*27]],2.5,8); for (const y of [18,72]) orb(q,brass,x*27,y,z*27,3.4,2.4,3.4,10,6); rope(q,brass,[[x*42,79,z*42],[x*46,82,z*46],[x*48,87,z*48]],t=>2*(1-t)+.7,6); rope(q,shade(iron,.8),[[x*42,79.6,z*42],[x*24,89,z*24],[x*10,101,z*10]],1.9,7); }
+      for (let e=0;e<4;e++) { const c=cos(e*PI/2), s=sin(e*PI/2), R=(x,y,z)=>[x*c+z*s,y,z*c-x*s]; for (const y of [16,30,45,60,75]) rope(q,shade(iron,.85),[R(-27,y,27),R(27,y,27)],y===16||y===75?2:1,6); for (const x of [-13.5,0,13.5]) rope(q,shade(iron,.85),[R(x,16,27),R(x,75,27)],1,6);
+        const prof=u=>[42-32*u,78+23*u+5*u*u-9*sin(u*PI)*.55]; for (let i=0;i<9;i++) { const [w,y]=prof(i/9), [w2,y2]=prof((i+1)/9); q.face(shade(0xac4a38,.86+.2*(i%2)),R(-w,y,w),R(w,y,w),R(w2,y2,w2),R(-w2,y2,w2)); q.face(0x6e2c22,R(-w2,y2-1.5,w2),R(w2,y2-1.5,w2),R(w,y-1.5,w),R(-w,y-1.5,w)); rope(q,0x7c3024,[R(-w,y+.3,w),R(w,y+.3,w)],.9,5); }
+        rope(q,brass,[R(-42,78,42),R(42,78,42)],1.7,6); }
+      S(q,[[103,11],[106,12],[108,8],[111,6],[114,7.5],[118,6],[121,.1]],brass,18); rope(q,brass,Array.from({length:21},(_,i)=>[7*sin(i/20*tau),127+7*cos(i/20*tau),0]),1.4,6);
+      S(l,[[14,.1],[14,24],[17,25.5],[46,25.8],[73,25.5],[76,23]],(k)=>[0xe97124,0xff9a3c,0xffc870,0xffc05c,0xff9327][k],32);
+    }
+    return {base:base.geometry(),light:light.geometry()};
+  }
   if (era<3) {
     // Beeswax in a shallow clay dish.
     base.profile(6,[[0,24],[10,37],[15,36]],[0x9d4931,brass],0x653632);
@@ -206,8 +233,10 @@ function lamp(era) {
   } else {
     // Frosted globes nestled in a metallic cup.
     base.profile(8,[[0,29],[11,36],[18,38],[25,34]],[iron,era===6?brass:0x86dce1,iron]);
-    light.profile(8,[[24,31],[47,39],[69,32],[82,17],[85,0]],
+    if (HI) orb(via(light),(i,k)=>shade([0xb77561,0xd79a78,0xf0bc90,0xffcf9d,0xffdab0,0xffe4c4,0xffecd4,ivory][Math.min(7,Math.floor((typeof k==='number'?k:7)/2))],1),0,50,0,38,36,38,36,16);
+    else light.profile(8,[[24,31],[47,39],[69,32],[82,17],[85,0]],
       [0xb77561,0xffcf9d,0xffecd4,ivory]);
+    if (HI) { const q=via(base), m=era===6?brass:0x86dce1; for (const [y,r,w] of [[1.5,30,2],[12,37.4,1.6],[24,35.6,2.2]]) rope(q,m,Array.from({length:49},(_,i)=>[r*sin(i/48*tau),y,r*cos(i/48*tau)]),w,7); for (let i=0;i<10;i++) { const a=i/10*tau; orb(q,m,36.6*sin(a),17,36.6*cos(a),1.7,1.7,1.7,8,5); } }
   }
   return {base:base.geometry(),light:light.geometry()};
 }

@@ -1,7 +1,9 @@
 // Ambient miniatures. +Z forward, 1000 units per tile. The caller owns the outer transform.
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
-import { bevelBox, shade } from './fine.js';
+import { bevelBox, shade, rope } from './fine.js';
+import { figHead, figHair, figHand, figShoe } from './figure.js';
+import { createActor2 } from './life2.js';
 import { hide, cowSpots, wingBase, birdHead } from './kit.js';
 import { dress, tyre, cartWheel, strakes } from './livery.js';
 
@@ -171,13 +173,54 @@ export function createActor3(id) {
     rig[parent].add(node);
     rig[name]=node;
   }
+  if(HI && makers[id]===cart) {   // 引くのは、単独で歩く牛・馬と同じもの。馬具だけを上に着せる
+    const beast=createActor2(id==='oxcart'?'cow':'horse');
+    beast.scale.setScalar(1000);
+    beast.position.z=94;
+    root.add(beast);
+    for(const name of ['back','head']) { const to=beast.getObjectByName(name), gear=rig[name]; gear.position.set(0,0,0); to.add(gear); }
+    rig.beast=beast.userData;
+  }
   group.userData.animate=(t,moving)=>animate(rig,t,moving);
   return group;
 }
 
 // Harness teams use the horse and cattle sections from life2. Hoof, hock and
 // thigh share one pivot here to leave room for the running gear of the coach.
+function harness(part,ox) {
+  const b=part('back',0,0,0), h=part('head',0,0,0,'back');
+  b.hard=h.hard=true;
+  const loop=(p,c,z,y,w,d,r,lean=0,n=30)=>rope(p,c,Array.from({length:n+1},(_,i)=>{ const a=i/n*tau; return [w*sin(a),y+d*cos(a),z+lean*cos(a)]; }),r,8);
+  const strap=0x4a2f24, dark=0x33211c;
+  if(ox) {
+    // 首にのせる木のくびきと、首の下を回る曲げ木
+    rope(b,wood,[[-56,46,42],[-52,46,42],[-30,51,42],[0,47,42],[30,51,42],[52,46,42],[56,46,42]],7.5,14);
+    for(const s of sides) { rope(b,honey,Array.from({length:13},(_,i)=>{ const u=i/12*PI; return [s*(24+22*sin(u*.5)*cos(u*.5)*2-24*(1-cos(u))*.5),52-104*(1-cos(u))*.5,46+3*sin(u)]; }),2.6,8); rope(b,bone,[-3,-1,1,3].map(k=>[s*41+k*.6,55,42+k]),1.5,6); loop(b,bone,42,0,.1,.1,.1); }
+    loop(h,strap,58,13,21.6,25.4,1.8);
+    for(const s of sides) { rope(h,strap,[[s*21.4,16,58],[s*26,22,42],[s*23,34,26]],1.8,7); rope(h,bronze,Array.from({length:13},(_,i)=>[s*22.8,13+4*cos(i/12*tau),58+4*sin(i/12*tau)]),1,6); }
+  } else {
+    // 厚く詰めた首輪と木の枠、背帯・腹帯・引き革
+    rope(b,(i,j)=>shade(strap,.9+.16*(j%2)),Array.from({length:33},(_,i)=>{ const a=i/32*tau; return [(31+2*cos(a))*sin(a),4+42*cos(a),46+13*cos(a)]; }),6.2,12);
+    loop(b,gold,49.5,4,30,41,1.7,13,36);
+    for(const s of sides) for(const k of [0,1]) { rope(b,gold,[[s*(9+k*3),45.5,61],[s*(10+k*3),51,63],[s*(11+k*3),54,64]],1.4,6); }
+    loop(b,dark,-2,0,36,40,2.4); loop(b,strap,4,0,36.2,40.2,2.4);
+    for(const s of sides) {
+      rope(b,strap,[[s*34,4,50],[s*40,3,28],[s*40,1,0],[s*41,-2,-34],[s*42,-8,-62]],2.5,8);
+      rope(b,strap,[[s*9,37,2],[s*13,36,-28],[s*20,28,-52],[s*24,10,-66]],1.9,7);
+      for(const z of [28,0]) rope(b,bronze,Array.from({length:13},(_,i)=>[s*42.6,3+4*cos(i/12*tau),z+4*sin(i/12*tau)]),1.1,6);
+      rope(h,strap,[[s*14.4,29,58],[s*18,38,45],[s*18.6,48,33]],1.6,7);
+      box(h,dark,s*19.4,47,41,2,11,10);
+      rope(h,bronze,Array.from({length:13},(_,i)=>[s*14.8,27+3.4*cos(i/12*tau),60+3.4*sin(i/12*tau)]),1,6);
+      rope(h,strap,[[s*15,27,60],[s*26,26,34],[s*26,24,8],[s*20,30,-20]],1.1,6);
+    }
+    loop(h,strap,59,27.6,14.4,15.2,1.7,-3); loop(h,strap,33,40.5,19.3,21.4,1.6,-2);
+  }
+  b.hard=h.hard=false;
+}
+const box=(p,...a)=>{ p.box(...a); p.hard=true; };
+
 function team(part0,ox,v) {
+  if(HI) return harness(part0,ox);
   const part=(...a)=>{ const q=part0(...a); q.soft=true; return q; };
   const c=ox?[white,0xd39258,0xb27347,0xe0bc82][v]:fur[v];
   const patch=[leather,oak,white,0x48302b][v];
@@ -272,7 +315,7 @@ function cart(part,id,v) {
     }
     p.box(wood,0,80,-66,98,41,8);
     if(ox) {
-      for(const z of [-31,25]) shell(p,[0xc98832,0xeab342,bone],[[66,43,z-26,z+26],
+      for(const z of [-31,25]) shell(p,[0xc98832,0xeab342,HI?0xe2b04c:bone],[[66,43,z-26,z+26],
         [106,47,z-27,z+27],[126,41,z-25,z+25],[132,31,z-20,z+20]],8,'end');
       for(const s of sides) p.box(oak,23*s,131,-3,5,5,100);
     } else {
@@ -283,6 +326,8 @@ function cart(part,id,v) {
   wagonAxle(part,'wheels',coach?-119:-85,48);
   const speed=ox?500:coach?840:750;
   return (r,t,moving)=>{
+    if(r.beast) r.beast.animate(t*(ox?1.41:.95),moving);
+    else {
     const phase=t*11, swing=moving?sin(phase):0, rear=phase+(ox?PI/2:PI), stride=ox ? .31:.42;
     step(r.leg0,phase,stride,moving);
     step(r.leg1,phase+PI,stride,moving);
@@ -291,6 +336,7 @@ function cart(part,id,v) {
     r.back.position.y=94+sin(2.8*t)-3*swing*swing;
     r.head.rotation.set(moving ? .08*cos(2*phase):.32*(1-cos(2*t)),moving ? .04*swing:.22*sin(t*2),0);
     r.tail.rotation.y=.32*sin(5*t);
+    }
     r.wagon.rotation.x=moving ? .018*sin(14*t):0;
     if(moving) {
       r.wheels.rotation.x=t*speed/48;
@@ -322,6 +368,26 @@ function runningGear(part,b,z,w,r,c,name) {
   if(HI) tyre(p,w,r);
 }
 
+// 屋根の柱は面に沿った帯、ワイパーはフロントガラスの下端に寝かせる
+function carCabin(b,c) {
+  const h0=b.hard; b.hard=true;
+  const slab=(k,q,n,w)=>{ const o=q.map(p=>p.map((v,i)=>v+n[i]*w)); b.face(k,...o); b.face(k,...o.slice().reverse()); for(let i=0;i<q.length;i++) { const j=(i+1)%q.length; b.face(shade(k,.8),q[i],q[j],o[j],o[i]); b.face(shade(k,.8),o[i],o[j],q[j],q[i]); } };
+  const lerp3=(a,d,t)=>a.map((v,i)=>v+(d[i]-v)*t);
+  for(const s of sides) {
+    const lo=z=>[s*55,70,z], hi=z=>[s*47,108.5,z], n=[s*.98,.2,0];
+    slab(c,[lo(72),lo(64),hi(17),hi(23)],n,1.2); slab(c,[lo(-96),lo(-84),hi(-48),hi(-56)],n,1.2); slab(c,[lo(-12),lo(-4),hi(-14),hi(-20)],n,1.2);
+    slab(c,[lo(-96),lo(72),lerp3(lo(72),hi(23),.07),lerp3(lo(-96),hi(-56),.07)],n,1.1); slab(c,[hi(-56),hi(23),lerp3(hi(23),lo(72),.08),lerp3(hi(-56),lo(-96),.08)],n,1.1);
+    // 前と後ろの角を丸く包む柱
+    rope(b,c,[[s*50.5,69,77],[s*43,109,28.5]],3.4,10); rope(b,c,[[s*50.5,69,-101],[s*43,109,-61.5]],3.4,10);
+    const g=(x,t)=>[x,70+38*t,80-49*t+.9]; // フロントガラスの面
+    const arm=[g(s*30-9,-.01),g(s*30+2,.09),g(s*30+16,.13)]; rope(b,0x20242c,arm.map((q,i)=>[q[0],q[1]+1.2,q[2]+1.6-i*.3]),(u)=>1.3-.6*u,6);
+    rope(b,0x0f1116,[g(s*30-10,.115),g(s*30+20,.145)].map(q=>[q[0],q[1]+.7,q[2]+.9]),.9,5); rope(b,0x2b303a,[[s*30-9,70,82],[s*30-9,73,81]],2.2,10);
+  }
+  for(const [y,z,w] of [[70.5,80.6,47],[107.5,32.4,40]]) rope(b,0x15181f,[[-w,y,z],[0,y,z+.4],[w,y,z]],1.1,6);
+  // 車内：ハンドルとシートの背
+  b.hard=h0;
+}
+
 function road(part,id,v) {
   const car=id==='car', steam=id==='steamtruck', bus=id==='bus', c=paint[v];
   const b=part('chassis',0,0,0,'root',metal);
@@ -345,9 +411,10 @@ function road(part,id,v) {
   if(car) {
     shell(b,c,[[56,58,-128,128],[66,61,-126,125],[73,56,-115,95]],12,'end');
     shell(b,[glass,c,c],[[70,55,-104,80],[108,47,-64,31],[114,45,-60,27],[118,35,-49,17]],8,'end');
+    if(HI) carCabin(b,c);
     for(const s of sides) {
       for(const [a,d] of [[-95,-55],[-13,-12],[71,23]])
-        b.beam(c,[s*55,70,a],[s*47,109,d],5,4,4,false);
+        if(!HI) b.beam(c,[s*55,70,a],[s*47,109,d],5,4,4,false);
       b.box(silver,s*58,77,45,16,8,15);
       b.box(steel,s*57,72,-29,4,3,13);
     }
@@ -485,8 +552,13 @@ function sailRig(part,p,id,c) {
       p.beam(leather,[0,top-30,z],[s*(tall?59:40),tall?60:34,z-42],1.65,1.65,3,false);
     }
     const flag=part(name+'Flag',0,top-6,z);
+    if(HI) { const h0=flag.hard; flag.hard=true; const at=(u,v)=>[(2+7*u)*sin(u*6+v),(10-19*v)*(1-.75*u)-3*u*u,-58*u];
+      for(let i=0;i<14;i++) for(let j=0;j<3;j++) { const q=[at(i/14,j/3),at(i/14,(j+1)/3),at((i+1)/14,(j+1)/3),at((i+1)/14,j/3)], k=shade(j===1?bone:c,.9+.14*cos(i/14*6)); flag.face(k,...q); flag.face(k,...q.reverse()); }
+      rope(flag,leather,[[0,12,0],[0,-11,0]],1.2,6); flag.hard=h0;
+    } else {
     flag.face(c,[0,-9,0],[0,10,0],[6,9,-21],[6,-8,-21]);
     flag.face(c,[6,-8,-21],[6,9,-21],[-3,1,-54]);
+    }
   }
   if(tall) {
     const line=[[-226,91],[-144,273],[0,363],[143,300],[321,131]];
@@ -512,17 +584,36 @@ function paddler(part,b,c,v) {
     b.beam(leather,[s*14,33,9],[s*13,10,27],8,6,5);
   }
   const skin=skins[v];
-  b.profile([skin,skin,skin,leather],0,-20,7,[[75,7],[83,8,9,3],[89,12,12,4],[102,13,13,3],[112,7,8]]);
+  if(HI) {
+    for(const s of sides) {   // 靴
+      const h=new Part();
+      h.profile(leather,0,0,5,[[-10,10,16,4],[-3,9,13,2],[4,7,8,-2]],'start'); h.hard=true; figShoe(h,leather);
+      for(let i=0;i<h.positions.length;i+=3) { h.positions[i]=h.positions[i]*.82+s*13; h.positions[i+1]=h.positions[i+1]*.82+14; h.positions[i+2]=h.positions[i+2]*.82+28; }
+      b.positions.push(...h.positions); b.colors.push(...h.colors);
+    }   // 町の人と同じ作りの顔・髪・えり・帯
+    const h=new Part(); h.hard=true;
+    figHead(h,skin,oak); figHair(h,leather,{hat:true,seed:v});
+    for(let i=0;i<h.positions.length;i+=3) { h.positions[i+1]+=75; h.positions[i+2]-=20; }
+    b.positions.push(...h.positions); b.colors.push(...h.colors);
+    const h0=b.hard; b.hard=true;
+    rope(b,leather,Array.from({length:25},(_,i)=>{ const a=i/24*tau; return [16.6*sin(a),41,-31+14.4*cos(a)]; }),2.6,8);
+    rope(b,shade(c,.8),Array.from({length:25},(_,i)=>{ const a=i/24*tau; return [9.6*sin(a),78,-22.5+9.4*cos(a)]; }),2,8);
+    b.hard=h0;
+  } else b.profile([skin,skin,skin,leather],0,-20,7,[[75,7],[83,8,9,3],[89,12,12,4],[102,13,13,3],[112,7,8]]);
   b.profile([oak,honey,oak],0,-18,9,[[99,19,20],[102,19,20],[110,15],[116,8]]);
-  for(const s of sides) b.patch(ink,s*5,94,-4,3,3);
-  b.beam(skin,[0,94,-6],[0,91,-1],3,0,4);
+  if(!HI) { for(const s of sides) b.patch(ink,s*5,94,-4,3,3); b.beam(skin,[0,94,-6],[0,91,-1],3,0,4); }
   // Pivot at shoulder height. Both hands and the shaft travel together.
   const a=part('paddle',0,69,-24);
   for(const s of sides) {
     const elbow=s<0?[-22,6,18]:[35,-17,12], grip=s<0?[3,9,35]:[47,-30,35];
     a.beam(c,[s*15,1,0],elbow,10,7,6);
     a.beam(skin,elbow,grip,7,5,5);
-    a.profile(skin,grip[0],35,5,[[grip[1]-6,4],[grip[1],7],[grip[1]+6,4]]);
+    if(HI) {
+      const h=new Part(); h.hard=true;
+      figHand(h,skin,s);
+      for(let i=0;i<h.positions.length;i+=3) { h.positions[i]+=grip[0]; h.positions[i+1]+=grip[1]; h.positions[i+2]+=35; }
+      a.positions.push(...h.positions); a.colors.push(...h.colors);
+    } else a.profile(skin,grip[0],35,5,[[grip[1]-6,4],[grip[1],7],[grip[1]+6,4]]);
   }
   a.beam(wood,[-3,14,35],[67,-48,35],4,3,5);
   a.beam(bone,[60,-41,35],[86,-66,35],5,11,5);
@@ -742,7 +833,13 @@ function balloon(part,id,v) {
   // Alternating seam and crown vertices give each gore a softly scalloped edge.
   const rows=[[117,52],[140,57],[201,108],[245,139],[267,150],[313,165],
     [364,164],[419,146],[464,108],[495,63],[504,26]];
-  p.loft((k,i)=>k===0?oak:k===3?gold:(i>>1)%2?c:white,
+  if(HI) {   // 12枚の布が、縫い目の間でふくらむ
+    const N=rows.length-1, R=y=>{ let i=1; while(i<N&&y>rows[i][0]) i++; const g=q=>rows[Math.max(0,Math.min(N,q))], a=g(i-1), d=g(i), u=(y-a[0])/(d[0]-a[0]), h=d[0]-a[0], m0=(d[1]-g(i-2)[1])/(d[0]-g(i-2)[0]||1)*h, m1=(g(i+1)[1]-a[1])/(g(i+1)[0]-a[0]||1)*h; return a[1]*(2*u**3-3*u*u+1)+m0*(u**3-2*u*u+u)+d[1]*(3*u*u-2*u**3)+m1*(u**3-u*u); };
+    const M=34, G=96, h0=p.hard, at=(k,i)=>{ const y=117+387*k/M, a=i/G*tau, d=R(y)*(.955+.05*Math.abs(sin(a*6))**.7); return [d*sin(a),y,d*cos(a)]; };
+    p.hard=true;
+    for(let k=0;k<M;k++) for(let i=0;i<G;i++) p.face(k<1?oak:k===13?gold:(i>>3)%2?c:white,at(k,i),at(k,i+1),at(k+1,i+1),at(k+1,i));
+    p.hard=h0;
+  } else p.loft((k,i)=>k===0?oak:k===3?gold:(i>>1)%2?c:white,
     rows.map(([y,r])=>Array.from({length:24},(_,i)=>{
       const a=i*tau/24, d=i%2?r:r*.945;
       return [d*sin(a),y,d*cos(a)];

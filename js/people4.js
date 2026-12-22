@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, rope, shade } from './fine.js';
-import { garlandRing, orb } from './season.js';
+import { orb } from './season.js';
+import { floatBody, pennant, shako, hornwork, lacing, torso, sash } from './revel.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 
@@ -290,6 +291,7 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
   const body=r.joint(base,'body',0,hip);
   const head=r.joint(body,'head',0,child?51:56,2);
   if(child) head.scale.setScalar(1.26);
+  const from=r.shape?.positions.length ?? 0;
   r.dress(body,p=>{
     p.profile([shirt,trim,shirt,shirt,shirt],0,0,6,
       [[hem,27,26],[9,20,16],[15,19,15],[39,24,17,1],[48,26,15],[54,12,10]]);
@@ -297,6 +299,7 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
     p.profile(skin,0,1,5,[[51,8],[61,8]],false);
     if(!robot) figCoat(p,shirt,{trim,hem,seed:child?1:2});
   });
+  const bust=[from,r.shape?.positions.length ?? 0];
   if(!robot) r.dress(head,p=>face(p,skin,hair,wild,covered));
 
   const solve=[], hands=[], feet=[], thighs=[], open=[], turn=HI && free ? r.loose++:0;
@@ -335,7 +338,7 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
       for(const [hand,lower,s] of open) aimPalm(hand,lower,s);
     });
   }
-  return {base,body,head,left:hands[0],right:hands[1],feet,act,grip,hip};
+  return {base,body,head,left:hands[0],right:hands[1],feet,act,grip,hip,bust};
 }
 
 // Pass the trailing boot under the hip, keeping the other sole on the road.
@@ -359,7 +362,23 @@ function festivalCoat(r,name,x,z,k,color,style,child=false,free='') {
     trim:band||name==='bearer'?white:gold,child,covered:band||wrap,
     gloves:band?white:skins[k],cuff:band?gold:white,hem:band?-11:-21,free
   });
-  r.dress(a.body,p=>{
+  if(HI) r.dress(a.body,p=>{   // えり・背の紋・肩章・飾り紐を、体の表面に沿わせる
+    const S=torso(p,a.bust);
+    if(band) {
+      for(let i=0;i<4;i++) sash(p,S,gold,[[-12+i*.8,20+i*8],[0,18.5+i*8],[12-i*.8,20+i*8]],1.1,{lift:1});
+      const h=p.hard; p.hard=true;
+      for(const s of sides) {
+        for(let i=0;i<4;i++) orb(p,gold,s*(12.4-i*.8),20+i*8,(S.cast([s*(12.4-i*.8),20+i*8,80],[0,0,-1])?.p[2] ?? 15)+1,1.9,1.9,1.5,8,5);
+        orb(p,gold,s*23,50.5,1,10,2.6,8,16,8);
+        for(let i=0;i<13;i++) { const u=i/12*PI, x=s*(23+10*sin(u)), z=1+8*cos(u); rope(p,shade(gold,i%2?.8:1),[[x,50.5,z],[x+s*1.6*sin(u),46,z*1.08],[x+s*1.4*sin(u),42,z*1.08]],1.1,5); }
+      }
+      p.hard=h;
+    } else {
+      for(const s of sides) sash(p,S,white,[[s*13,47],[s*8,30],[s*4.5,15]],3,{lift:1.7,edge:shade(color,.7)});
+      sash(p,S,white,[[-9.5,33],[0,33],[9.5,33]],9.5,{back:true,edge:gold}); sash(p,S,color,[[-5,33],[0,33],[5,33]],5,{back:true,lift:1.1});
+    }
+  });
+  else r.dress(a.body,p=>{
     for(const s of sides) {
       if(band) {
         p.beam(gold,[s*13,50,3],[s*28,49,2],5,6,5);
@@ -482,7 +501,8 @@ function snare(r,a,color) {
     for(const s of sides) p.sheet(white,[s*15-3,48,11],[s*15+3,48,11],
       [s*17+3,19,35],[s*17-3,19,35]);
     p.profile([gold,color,gold,white],0,53,10,[[-11,30],[-7,30],[18,30],[22,31],[24,29]]);
-    for(let i=0;i<10;i++) {
+    if(HI) lacing(p,'y',30,18.5,-7.5,9,bone,silver);
+    else for(let i=0;i<10;i++) {
       const u=tau*i/10;
       p.beam(bone,[30*sin(u),-7,53+30*cos(u)],[30*sin(u),19,53+30*cos(u)],1.6,1.6,3,false);
     }
@@ -597,7 +617,8 @@ function bassDrum(r,a,trim) {
       const star=(angle,r)=>[r*sin(angle),3+r*cos(angle),85];
       p.face(red,star(u,0),star(u+.63,11),star(u,28),star(u-.63,11));
     }
-    for(let i=0;i<12;i++) {
+    if(HI) lacing(p,'z',44,77,36,10,bone);
+    else for(let i=0;i<12;i++) {
       const u=i*tau/12;
       p.beam(gold,[44*sin(u),3+44*cos(u),36],[44*sin(u),3+44*cos(u),77],2,2,3,false);
     }
@@ -619,10 +640,11 @@ function horn(r,a) {
   const brass=r.joint(a.head,'brass',0,5,13);
   r.dress(brass,p=>{
     // Turn the lip back into the bell, with a dark throat.
-    p.barrel([gold,honey,gold,lemon,gold,wood,ink],0,0,10,
+    if(HI) hornwork(p);
+    p.barrel(HI?[0xe2a838,0xe2a838,0xe2a838,0xeab84c,0xf0c860,0xa8742a,0x4a3014]:[gold,honey,gold,lemon,gold,wood,ink],0,0,HI?24:10,
       [[0,4],[9,3],[48,5],[83,13],[107,27],[108,23],[83,10],[68,0]]);
-    p.barrel(gold,0,-15,6,[[16,3],[52,4]]);
-    for(const z of [17,51]) p.beam(gold,[0,-15,z],[0,0,z],4);
+    if(!HI) p.barrel(gold,0,-15,6,[[16,3],[52,4]]);
+    if(!HI) for(const z of [17,51]) p.beam(gold,[0,-15,z],[0,0,z],4);
     for(let j=0;j<3;j++) {
       p.profile([honey,silver],0,26+j*8,5,[[-12,4],[7,4],[10,4]]);
     }
@@ -645,9 +667,11 @@ function band(r,v) {
     const a=festivalCoat(r,'band',i%2?53:-53,i<2?98:-98,(i+v)%3,red,'band');
     r.dress(a.head,p=>{
       p.profile([ink,navy,red,gold],0,0,8,[[15,18,20],[19,19,20],[22,17,18],[43,21,21],[47,21,21]]);
+      if(HI) p.profile(ink,0,0,8,[[46.6,19],[47.6,18.6]],'end');
       p.barrel(ink,0,16,6,[[10,18,3],[30,13,1,-2]],'end');
       p.diamond(gold,0,32,20,12,18);
-      p.profile([gold,trim,trim],0,0,6,[[39,3,3,8],[53,8,7,5],[68,7,9,-4],[80,0,0,-17]]);
+      if(HI) shako(p,trim);
+      else p.profile([gold,trim,trim],0,0,6,[[39,3,3,8],[53,8,7,5],[68,7,9,-4],[80,0,0,-17]]);
     });
     const play=i===0?bassDrum(r,a,trim):i===3?snare(r,a,navy):horn(r,a);
     a.act((t,moving)=>{
@@ -683,17 +707,13 @@ function festivalFloat(r,v) {
       b.loft(ink,[-11,11].map(dx=>Array.from({length:12},(_,i)=>
         [x+dx,38+38*cos(tau*i/12),z+38*sin(tau*i/12)])));
     }
+    if(HI) return floatBody(b,c,[white,pink,lemon,0xff6229,0xf7a8c4]);
     b.loft([navy,gold,c,gold],[rect(0,51,0,180,360),rect(0,75,0,198,378),
       rect(0,86,0,222,407),rect(0,112,0,222,407),rect(0,119,0,227,410)]);
     b.loft([jade,white,gold],[rect(0,119,0,174,305),rect(0,135,0,174,305),
       rect(0,155,0,174,305),rect(0,161,0,182,312)]);
     b.loft([c,gold],[rect(0,161,0,120,140),rect(0,184,0,120,140),rect(0,191,0,134,155)]);
     const petals = [white,pink,lemon,0xff6229,white];
-    if(HI) {
-      garlandRing(b,petals,rect(0,114,0,226,410),70,19,1);
-      garlandRing(b,[c,white,pink],rect(0,157,0,182,312),54,16,2);
-      garlandRing(b,petals,rect(0,188,0,134,155),32,14,3);
-    }
     for (const s of sides) {
       if(!HI) for (const d of sides) flower(b,s*43,161,d*114,'up',36,s*d>0 ? pink : white);
       for (let i=-2; i<=2; i++) flower(b,s*113,107,i*74,s,35,petals[(i+2+v)%5]);
@@ -718,7 +738,8 @@ function festivalFloat(r,v) {
     });
     const flag=r.joint(car,'flag',s*82,309,-131);
     r.dress(flag,p=>{
-      for(let i=0;i<3;i++) {
+      if(HI) pennant(p,s>0?red:c,lemon,s);
+      else for(let i=0;i<3;i++) {
         const edge=(j,h)=>[s*13*sin(j*1.9),h*(1-j*.25),-j*32];
         p.sheet(i===1?lemon:s>0?red:c,edge(i,0),edge(i,-65),edge(i+1,-65),edge(i+1,0));
       }

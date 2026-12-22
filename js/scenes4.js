@@ -2,7 +2,7 @@
 // As in scenes2.js, +Z faces the action and 1000 model units span a tile.
 import * as THREE from 'three';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings, flameify, roundSec } from './detail.js';
-import { bevelBox } from './fine.js';
+import { bevelBox, rope, shade } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 import { bun } from './kit.js';
 import { orb } from './season.js';
@@ -492,11 +492,11 @@ function seminar(r,v) {
     easel(p,true);
     for(const s of sides) {
       const point=(a,w)=>[w*cos(a),132+(w/67)*(21*sin(a)+s*27*cos(a)),s>0?6:6.5];
-      for(let i=0;i<20;i++) {
-        const a=i*tau/20, b=(i+1)*tau/20;
+      for(let i=0,K=HI?72:20;i<K;i++) {
+        const a=i*tau/K, b=(i+1)*tau/K;
         p.face(s>0?blue:red,point(a,72),point(b,72),point(b,62),point(a,62));
       }
-      p.diamond(s>0?blue:red,s*67,159,7,16,16);
+      if(HI) { const q=point(s>0?.5:2.6,67); orb(p,s>0?blue:red,q[0],q[1],7,7,7,2.4,20,8); } else p.diamond(s>0?blue:red,s*67,159,7,16,16);
     }
     p.barrel(gold,0,132,10,[[6,13],[8,13]],'end');
   });
@@ -532,7 +532,11 @@ function seminar(r,v) {
   r.dress(model,p=>{
     p.profile([oak,honey,oak,wood,honey],0,0,8,[[0,39],[9,39],[16,14],[65,10],[69,54],[77,54]]);
     p.beam(gold,[0,77,0],[0,114,0],5);
-    p.profile(gold,0,0,8,[[92,0],[100,15],[113,17],[126,0]]);
+    if(HI) { const h0=p.hard; p.hard=true; orb(p,(i,k)=>k%3?gold:0xf8c860,0,110,0,17,17,17,28,18);
+      for(let i=0;i<16;i++) { const a=i/16*tau; rope(p,0xe29a30,[[16*sin(a),110,16*cos(a)],[(i%2?26:22)*sin(a),110,(i%2?26:22)*cos(a)]],u=>1.8*(1-u)+.2,6); }
+      for(const [q,w] of [[36,.9],[47,.9]]) rope(p,0xb07a28,Array.from({length:49},(_,i)=>[q*sin(i/48*tau),78.3,q*cos(i/48*tau)]),w,5);
+      rope(p,0xb07a28,Array.from({length:41},(_,i)=>[54*sin(i/40*tau),77,54*cos(i/40*tau)]),1.6,6); p.hard=h0;
+    } else p.profile(gold,0,0,8,[[92,0],[100,15],[113,17],[126,0]]);
   });
   for(const s of sides) {
     const arm=r.joint(model,'planet',0,s>0?86:79);
@@ -540,7 +544,11 @@ function seminar(r,v) {
       const d=s>0?36:61;
       p.beam(iron,[0,0,0],[d,0,0],3);
       p.beam(gold,[d,-2,0],[d,21,0],3);
-      p.profile(s>0?blue:red,d,0,6,[[15,0],[24,11],[33,0]]);
+      if(HI) { const h0=p.hard; p.hard=true; const y=28;
+        if(s>0) { orb(p,(i,k)=>sin(i*.9+k*1.7)+sin(i*.4-k)>.55?0x5a9a4c:0x2f78c8,d,y,0,11,11,11,26,16); orb(p,0xd9d6cc,d+17,y+4,0,3.4,3.4,3.4,12,8); rope(p,gold,[[d+3,y+6,0],[d+12,y+10,0],[d+17,y+6,0]],.7,5); }
+        else { orb(p,(i,k)=>[0xc9824e,0xe0b080,0xb8643a,0xeac79a][k%4],d,y,0,12,11.4,12,26,16); for(const [q,k] of [[17,0xd9b98a],[19.4,0xb08a5c],[21.6,0xe6cfa4]]) rope(p,k,Array.from({length:49},(_,i)=>{ const a=i/48*tau; return [d+q*sin(a),y+q*.28*sin(a),q*cos(a)]; }),1,4); }
+        orb(p,gold,0,0,0,5,4,5,14,8); p.hard=h0;
+      } else p.profile(s>0?blue:red,d,0,6,[[15,0],[24,11],[33,0]]);
     });
     r.motions.push(t=>{arm.rotation.y=s>0?2.1*t:1.2*t+2;});
   }
@@ -585,13 +593,32 @@ function crate(p,x,y,z,c) {
 
 function haggling(r,v) {
   const accent=[teal,red,0x944692][v];
-  r.prop('spice sacks',p=>{
+  if(!HI) r.prop('spice sacks',p=>{
     for(const [x,z,c] of [[-154,-37,red],[-147,41,gold],[-89,88,0x8aa34c]]) {
       p.profile([honey,bone,bone,oak,bone],x,z,7,
         [[0,27],[12,39],[42,42],[58,31],[63,32],[71,37]],false);
       p.profile(c,x,z,7,[[65,34],[73,30],[88,0,0,3,6]],false);
       for(let i=0;i<4;i++) p.gem(i%2?c:honey,x+15*sin(4*i),79,z+16*cos(4*i),5);
     }
+  });
+  if(HI) r.prop('open sacks',p=>{   // 口を折り返した麻袋に、粉・豆・葉の山
+    p.hard=true;
+    const h=(x,y=0)=>{ const s=sin(x*127.1+y*311.7)*43758.5453; return s-Math.floor(s); };
+    [[-154,-37,0xb8401f],[-147,41,0xd9971f],[-89,88,0x7f9440]].forEach(([x,z,c],q)=>{
+      const N=44, sec=[[0,30],[4,37],[16,41.5],[34,42],[50,37],[60,33],[67,33.5],[72,37],[70,40],[62,39.5],[57,38.5],[56,36]];
+      const at=(k,i)=>{ const a=i/N*tau, [y,w]=sec[k], f=1+.03*sin(a*5+q)+.022*sin(a*13+k*.4)*(k>3?1.6:.6); return [x+w*f*sin(a),y+(k&&k<6?1.8*sin(a*3+k+q):0)+(k>5?1.4*sin(a*7+q):0),z+w*f*cos(a)]; };
+      for(let k=0;k<sec.length-1;k++) for(let i=0;i<N;i++) p.face(shade(k>6?0xe2cfa2:0xcbb27e,.88+.16*h(i>>1,k+q*9)),at(k,i),at(k,i+1),at(k+1,i+1),at(k+1,i));
+      rope(p,0x8a6236,Array.from({length:N+1},(_,i)=>{ const v=at(5,i), a=i/N*tau; return [v[0]-1.2*sin(a),v[1]-4,v[2]-1.2*cos(a)]; }),2,6);
+      const top=(a,r)=>66+15*(1-r*r)**.8+1.3*sin(a*3+q)*(1-r);
+      for(let k=0;k<9;k++) for(let i=0;i<N;i++) { const f=(i,k)=>{ const a=i/N*tau, r=1-k/9; return [x+32.5*r*sin(a),top(a,r),z+32.5*r*cos(a)]; }; p.face(shade(c,.86+.26*h(i,k+q)),f(i,k),f(i+1,k),f(i+1,k+1),f(i,k+1)); }
+      for(let i=0;i<150;i++) { const a=i*2.4, r=.96*Math.sqrt(h(i,q)), y=top(a,r), X=x+32.5*r*sin(a), Z=z+32.5*r*cos(a), k=shade(c,.75+.6*h(i,3));
+        if(q===0) rope(p,k,[[X,y,Z],[X+4*sin(i),y+2.4,Z+4*cos(i)],[X+8*sin(i+.4),y+.6,Z+8*cos(i+.4)]],u=>1.9*sin(Math.PI*Math.min(1,u*.8+.2))+.2,5);
+        else if(q===1) orb(p,k,X,y+.6,Z,2,1.5,2.4,7,5);
+        else { const d=[sin(i),.35,cos(i)], w=[cos(i)*1.7,0,-sin(i)*1.7], A=[X,y,Z], T=A.map((v,j)=>v+d[j]*7), M=A.map((v,j)=>v+d[j]*3.5); for(const g of [[A,M.map((v,j)=>v+w[j]),T,M.map((v,j)=>v-w[j])]]) { p.face(k,...g); p.face(shade(k,.8),...g.slice().reverse()); } } }
+      // 木のすくい
+      rope(p,honey,[[x+6,83,z+4],[x+16,92,z+12],[x+24,100,z+18]],2.2,8); orb(p,wood,x+2,81,z+1,7,4,8,14,8);
+    });
+    p.hard=false;
   });
   const seller=person(r,'merchant',-73,-29,PI/2,v,{shirt:accent,trim:gold});
   r.dress(seller.head,p=>p.profile([white,bone,accent],0,0,8,[[15,16],[22,22],[28,20],[34,10]]));
@@ -611,6 +638,7 @@ function haggling(r,v) {
       }
       p.profile([honey,gold],0,0,7,[[-52,9],[-42,24],[-39,23]]);
       if(s>0) p.profile([iron,steel],0,0,6,[[-39,13],[-25,9],[-20,5]]);
+      else if(HI) { p.hard=true; orb(p,0xc8621f,0,-39,0,17,13,17,24,12); for(let i=0;i<50;i++) { const a=i*2.4, q=Math.sqrt(i/50)*.95; orb(p,shade(0xd97a28,.8+.4*((i*7)%5)/5),17*q*sin(a),-39+13*Math.sqrt(1-q*q),17*q*cos(a),1.7,1.4,1.7,6,4); } p.hard=false; }
       else p.profile(orange,0,0,7,[[-39,17],[-24,0]]);
     });
     pans.push(pan);
@@ -774,11 +802,22 @@ function cafe(r,v) {
 function smithy(r,v) {
   r.prop('hearth and anvil',p=>{
     const brick=0x9d4937;
+    if(HI) {   // 一つずつ積んだ煉瓦と、目地
+      const shades=[0xb14c35,0xa8452f,0x9f4230,0xbd5a3e,0x8d3a2b], wall=(cx,cz,w,d,y0,y1,bw=31)=>{
+        p.box(0xb9a58c,cx,(y0+y1)/2,cz,w-5,y1-y0,d-5);
+        const rows=Math.round((y1-y0)/11), h=(y1-y0)/rows;
+        for(let j=0;j<rows;j++) for(const [ax,len,off] of [[0,w,d/2],[1,d,w/2]]) for(const s of sides) { const n=Math.max(1,Math.round(len/bw)), L=len/n, o=(j%2)*L/2;
+          for(let i=0;i<=n;i++) { const a=Math.max(-len/2,-len/2+i*L-o), b=Math.min(len/2,-len/2+(i+1)*L-o); if(b-a<4) continue; const m=(a+b)/2, k=shades[Math.floor(Math.abs(sin(i*7.3+j*3.1+s+ax*5+cx))*4.99)];
+            p.box(k,ax?cx+s*(off-3):cx+m,y0+h*(j+.5),ax?cz+m:cz+s*(off-3),ax?7:b-a-1.8,h-1.8,ax?b-a-1.8:7); } }
+      };
+      wall(-120,-55,124,128,0,64); for(const s of sides) wall(-120+54*s,-55,19,126,66,92); wall(-120,-113,128,22,66,150);
+    } else {
     p.box(brick,-120,32,-55,124,64,128);
     for(const y of [12,39,64]) p.box(0x633b36,-120,y,-55,128,7,131);
+    }
     p.box(ink,-120,68,-55,116,8,118);
-    for(const s of sides) p.box(brick,-120+54*s,79,-55,18,25,125);
-    p.box(brick,-120,108,-113,127,87,21);
+    if(!HI) { for(const s of sides) p.box(brick,-120+54*s,79,-55,18,25,125);
+    p.box(brick,-120,108,-113,127,87,21); }
     p.box(iron,-120,154,-113,134,9,26);
     for(let i=0;i<7;i++) p.gem(ink,-120+37*sin(i*2.4),77,-52+39*cos(i*2.4),18,14,20);
     p.profile((k,i)=>k===1?iron:i%2?wood:oak,42,127,9,

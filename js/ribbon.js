@@ -331,8 +331,9 @@ function build(era) {
     });
     const arm=s<0 ? 'armL':'armR', wrist=s<0 ? 'wristL':'wristR';
     joint(arm,'body',25*s,46,0,p=>{
-      p.profile([sleeve,era===3 ? white:sleeve,era===3 ? white:sleeve],0,0,5,
-        [[-34,6.1],[-9,era===3 ? 12:8.5],[6,7,7.4,0,-s*2],...(HI ? [[10.2,3.2,3.6,0,-s*4]]:[])]);
+      const puff=era===3 ? white:sleeve;
+      p.profile([sleeve,puff,puff,puff,puff],0,0,5,
+        HI ? [[-34,5.6],[-22,era===3 ? 9:6.4],[-9,era===3 ? 11:7.4],[1,era===3 ? 9:7.2],[6,5.8,6.4,0,-s*2],[9.4,2.8,3.2,0,-s*4]]:[[-34,6.1],[-9,era===3 ? 12:8.5],[6,7,7.4,0,-s*2]]);
     });
     joint(wrist,arm,0,-31,0,p=>{
       const long=era===2 || era===4 || era===7;

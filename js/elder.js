@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HI, organic, crease, detail, roundRings } from './detail.js';
 import { bevelBox } from './fine.js';
+import { torso, sash } from './revel.js';
 import { GIFTS, flameOf, plinth, pocketWatch, portrait as groupPhoto } from './gift.js';
 import { via, fan, rope as cord, orb as ball, blossom as bloom, shade as tone } from './relics.js';
 import { figFace, figHead, figHair, figBeard, figHand, figShoe, figCuff, figPleats, shifted } from './figure.js';
@@ -152,7 +153,7 @@ function face(p,skin,child) {
     p.beam(hair,[-4,20,11],[6,13,14],5,0,5,false);
   } else {
     p.profile(HI ? [teal,0xcfcac2,0xd8d3cb]:[teal,silver,snow],0,-13,6,[[17,8],[21,9],[27,11],[33,7]],'end');
-    if(HI) { for(let i=0;i<14;i++) { const a=i/14*tau; p.beam(i%2 ? 0xc2bdb5:0xe4e0d9,[8*sin(a),19,-13+8*cos(a)],[5*sin(a+.7),33,-13+5*cos(a+.7)],1.5,1,4,false); } return; }   /* まげの毛筋 */
+    if(HI) { ball(p,(i)=>i%2 ? 0xc9c4bc:0xdedad2,0,33,-13,7.2,4.6,7.2,22,8); for(let i=0;i<14;i++) { const a=i/14*tau; p.beam(i%2 ? 0xc2bdb5:0xe4e0d9,[8*sin(a),19,-13+8*cos(a)],[5*sin(a+.7),33,-13+5*cos(a+.7)],1.5,1,4,false); } return; }   /* まげの毛筋 */
     for(const s of sides) p.beam(silver,[s*12,15,4],[s*11,3,2],4,0,4,false);
   }
 }
@@ -175,12 +176,21 @@ function clothes(p,era,child,skin) {
   const mantle=era===0 || era===2 || era===3 || era>=6;
   const band=[oak,coat,trim,wine,coat,coat,wine,navy][era];
   const collar=[honey,coat,navy,trim,coat,coat,trim,trim][era];
+  const p0=p.positions.length;
   p.profile([trim,coat,belt,coat,band,collar],0,0,6,
     [[hem,30,25],[hem+4,29,24],[3,25,19],[10,23,18],
       [38,mantle?28:25,mantle?20:18,1],[47,mantle?31:27,mantle?21:16],[54,13,11]],'end');
   p.profile(skin,0,2,4,[[50,9],[61,9,9,3]],false);
   figPleats(p,coat,[2,25,19],[hem+4.5,29,24]);
-  if(era===0) {
+  if(HI && era) {   // 前掛け・えり・たすきを、体の表面に沿わせる
+    const S=torso(p,[p0,p.positions.length]), both=(...a)=>{ sash(p,S,...a); sash(p,S,a[0],a[1].map(([x,y])=>[-x,y]),a[2],a[3]); };
+    if(era===1) { const c=child?teal:white; sash(p,S,c,[[-17,51],[-10,42],[2,28],[17,12]],4.2,{edge:gold,n:20}); sash(p,S,c,[[17,12],[2,28],[-10,42],[-17,51]],4.2,{edge:gold,back:true,n:20}); ball(p,gold,-9,41,S.cast([-9,41,80],[0,0,-1]).p[2]+1.6,3.6,3.6,1.8,14,8); }
+    else if(era<4) { ball(p,gold,0,39,S.cast([0,39,80],[0,0,-1]).p[2]+1.4,4.4,5.4,2,16,9); cord(p,gold,Array.from({length:21},(_,i)=>{ const a=-PI/2+i/20*PI, x=14*sin(a), y=53-14*cos(a); return [x,y,(S.cast([x,y,80],[0,0,-1])?.p[2] ?? 10)+.8]; }),1,6); }
+    else if(era===4) { sash(p,S,white,[[0,50],[0,36],[0,15]],6,{n:18}); both(tone(coat,.72),[[13,52],[9,38],[5,16]],3.2,{lift:1.2,n:16}); ball(p,wine,0,45,S.cast([0,45,80],[0,0,-1]).p[2]+1.6,3.4,2.6,2,12,7); both(wine,[[2,45],[7,46]],2.6,{lift:1.8,n:4}); }
+    else if(era===5) { sash(p,S,navy,[[0,33],[0,14]],12,{edge:tone(navy,1.5),n:14}); both(navy,[[10,32],[13,42],[15,52]],2.4,{edge:tone(navy,1.5)}); for(const s of sides) ball(p,trim,s*10,32,S.cast([s*10,32,80],[0,0,-1]).p[2]+1.4,1.8,1.8,1,10,6); sash(p,S,tone(navy,1.4),[[0,25],[0,17]],5.5,{lift:1.2}); }
+    else { if(era===6) sash(p,S,wine,[[-12,51],[-14,34],[-17,12]],4,{edge:gold,n:16}); else sash(p,S,trim,[[0,50],[0,12]],1.4,{n:16}); ball(p,trim,10,34,S.cast([10,34,80],[0,0,-1]).p[2]+1,2.6,2.6,1.2,12,7); }
+    const h0=p.hard; p.hard=true; cord(p,tone(collar,.9),Array.from({length:29},(_,i)=>[12.4*sin(i/28*tau),53.6-1.6*cos(i/28*tau),10.4*cos(i/28*tau)]),1.7,8); p.hard=h0;
+  } else if(era===0) {
     for(let i=-2;i<=2;i++)
       p.beam(i%2 ? honey:oak,[i*9,40,17-2*Math.abs(i)],[i*10,28+i%2*4,18-2*Math.abs(i)],6,0,3,false);
   } else if(era===1) {
@@ -208,6 +218,7 @@ function cane(p,era) {
   p.profile([ink,shaft,era===7?sky:gold,shaft],0,0,5,
     [[0,4],[7,4],[68,4.5],[74,5],[82,5]],'start');
   // Crooked handle, its high point cupped in the palm.
+  if(HI) { const h0=p.hard; p.hard=true; cord(p,(i,j)=>tone(shaft,.86+.24*((i*3+j)%4)/3),[[0,70,0],[0,79,-3],[0,83,-9],[0,84,-1],[0,83.6,7],[0,80,14],[0,72,17.4],[0,67,15]].slice(2),u=>5.2-1.6*u,12); ball(p,shaft,0,83,-9,5.6,5.2,4.6,14,9); ball(p,gold,0,66.4,14.8,3.8,3.2,3.6,12,8); for(const y of [61,65]) cord(p,gold,Array.from({length:21},(_,i)=>[5*sin(i/20*tau),y,5*cos(i/20*tau)]),1.1,6); p.hard=h0; return; }
   p.beam(era<5?honey:leather,[0,81,-12],[0,82,11],7,7,4,'start');
   p.beam(shaft,[0,82,10],[0,72,16],7,5,4,'end');
 }
@@ -236,7 +247,7 @@ function buildPair(era) {
         p.profile([leather,era===7?cuff:oak],0,0,5,[[-10,10,16,4],[-3,10,15,3],[5,8,9,-1]]);
         if(era) figShoe(p,leather);
       });
-      joint('arm'+side,p=>p.profile(sleeve,0,0,4,[[-34,9],[-8,13],[6,10]],'end'));
+      joint('arm'+side,p=>p.profile(sleeve,0,0,4,HI?[[-36,8.4],[-22,10],[-8,11.8],[1,11.6],[6.5,9.4,10,0,side==='L'?1.5:-1.5],[10,5.6,6.4,0,side==='L'?3:-3],[11.4,1.8,2.2,0,side==='L'?3.6:-3.6]]:[[-34,9],[-8,13],[6,10]],'end'));
       joint('wrist'+side,p=>{
         const wave=child && side==='R';
         p.profile([skin,skin,cuff,sleeve],0,0,4,
