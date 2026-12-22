@@ -4,6 +4,10 @@ import { fineLoft, kindAttr } from './refine.js';
 import { crateTrim } from './relics.js';
 import { stoneLayer, brickLayer, sack as flourSack, openBasket, fish as hangFish } from './farmbits.js';
 import { HI, crafted, flameify, roundRings, crease } from './detail.js';
+import { sheet, hem, log } from './flag.js';
+import { lathe } from './gift.js';
+import { rope, shade } from './fine.js';
+const fine = p => ({hard:true,face:(c,...v) => p.face(c,v)});
 
 const {PI,sin,cos} = Math, sides = [-1,1], cache = new Map();
 const kinds = ['wood','stone','food','goods'], duration = 1.5;
@@ -98,11 +102,19 @@ function yard(era) {
   }
 
   // A loose, striped corner hangs over the cut ends of the timber.
+  if (HI) {
+    const Z = (x,y) => 4+(-y)*.24+3.5*Math.sin(x*.16+y*.05)*Math.min(1,-y/22), g = (c,v) => tarp.face(c,v);
+    for (let i=0; i<12; i++) { const a = -40+80*i/12, b = a+80/12, h = x => 1+.7*Math.sin(x*.3); tarp.face(i%4===1 ? cream : 0x197e80,[[a,h(a),-24],[a,h(a),Z(a,0)],[b,h(b),Z(b,0)],[b,h(b),-24]]); }
+    sheet(g,0x259b91,[[18,-55],[25,-40],[40,0],[-40,0]],14,10,Z,.6); sheet(g,cream,[[-9,-24],[1,-32],[25,-40],[28,-33]],8,3,Z,1.1);
+    hem(g,0x146064,[[-40,0],[18,-55],[40,0]],Z,1); return finish();
+  }
   tarp.face(0x197e80,[[-40,0,-24],[-40,0,0],[40,0,0],[40,0,-24]]);
   tarp.face(0x259b91,[[-40,0,0],[-9,-24,5],[28,-33,9],[40,0,0]]);
   tarp.face(cream,[[-9,-24,5],[1,-32,7],[25,-40,11],[28,-33,9]]);
   tarp.face(0x186866,[[1,-32,7],[18,-55,14],[25,-40,11]]);
 
+  return finish();
+  function finish() {
   if (era>=4) {
     const x = 138, z = 157;
     p.box(slate,x,0,z,14,38,14);
@@ -111,6 +123,7 @@ function yard(era) {
     p.loft(slate,[rect(x,67,z,34,34),rect(x,77,z,12,12)],gold);
   }
   return {base:p.geometry(),tarp:tarp.geometry(),lamp:era>=4?light.geometry():null};
+  }
 }
 
 // Each entry is one delivery. Entries sharing a geometry share a single draw.
@@ -123,7 +136,10 @@ function row(geo,y,x=0,z=0,turn=0) {
 function timber(era) {
   const p = new Part();
   if (era<4) {
-    if (era<2) {
+    if (HI) {
+      if (era>=2) p.box(pine,0,0,0,40,10,294);
+      log(fine(p),0,era<2?21:10,-146,147,era<2?20.5:19.4,era<2?(era?0x884321:0x99512a):cedar,pine,era+1,era>=2);
+    } else if (era<2) {
       const end = z => Array.from({length:6},(_,i)=>
         [21*cos(i*PI/3),23+26*sin(i*PI/3),z]);
       p.loft(era?0x884321:0x99512a,[end(-147),end(147)],straw,pine);
@@ -232,6 +248,14 @@ function dryingRack() {
 
 function pottery(jar) {
   const p = new Part(), h = jar?104:76;
+  if (HI) {
+    // ろくろ目と、肩の文様、ふた代わりの縛り布
+    const C = jar?0xc55428:plum, L = jar?0xf89542:violet, S = Array.from({length:19},(_,i) => { const v = i/18, r = v<.55 ? 19+13*Math.sin(v/.55*PI/2) : v<.88 ? 32-20*Math.sin((v-.55)/.33*PI/2)**1.6 : 12+6*((v-.88)/.12); return [h*v,r*1.06,shade(v<.5?C:v<.6?cream:v<.86?L:gold,i%2?1.03:.95)]; });
+    lathe(fine(p),0,0,S,36); lathe(fine(p),0,0,[[h,19,gold],[h-1,14,oak],[h-9,0,0x2a1a14]],36);
+    for (let i=0; i<12; i++) { const a = i*PI/6, b = a+PI/12, q = (g,y,r) => [r*Math.sin(g),y*h,r*Math.cos(g)]; rope(fine(p),shade(C,.7),[q(a,.53,34),q(b,.6,33.4),q(a+PI/6,.53,34)],1.1,5); }
+    if (jar) for (const s of sides) rope(fine(p),L,Array.from({length:11},(_,i) => { const a = i/10*PI; return [s*(16+17*Math.sin(a)),h-10-32*(i/10),0]; }),3.4,8);
+    return p.geometry();
+  }
   const section = (y,r)=>ring(0,y,0,r,r*1.18,6);
   p.loft([jar?0xc55428:plum,jar?0xf89542:violet,gold],
     [section(0,19),section(h*.55,31),section(h-9,12),section(h,18)],oak);
@@ -308,6 +332,15 @@ function cargo(food) {
 
 // Hides and dyed cloth laid across the lane, with pale cut ends.
 function roll(p,c,y,z,r,end,bound=false) {
+  if (HI) {
+    // 巻いた布・毛皮。小口に渦、へりに段
+    const q = fine(p), n = 26, S = (x,k) => Array.from({length:n},(_,i) => { const a = i/n*2*PI, o = r*k*(1+.02*Math.sin(a*2+z)); return [x,y+o*Math.cos(a),z+o*Math.sin(a)]; });
+    for (let k=0; k<8; k++) { const a = S(-55+110*k/8,1+.02*Math.sin(k*2)), b = S(-55+110*(k+1)/8,1+.02*Math.sin(k*2+2)); for (let i=0; i<n; i++) q.face(shade(c,.94+.1*Math.sin(i*2.1)),a[i],a[(i+1)%n],b[(i+1)%n],b[i]); }
+    for (const f of sides) { const a = S(f*55,1); p.face(end,f>0 ? a : a.slice().reverse()); rope(q,shade(c,.8),Array.from({length:44},(_,i) => { const g = i*.42, o = r*(.12+.84*i/43); return [f*55.6,y+o*Math.cos(g),z+o*Math.sin(g)]; }),1.1,4); }
+    rope(q,shade(c,.72),[[-55,y+r*1.02,z+3],[0,y+r*1.04,z+3],[55,y+r*1.02,z+3]],1.2,5);
+    for (const x of [-31,31]) rope(q,bound?gold:0xc9a066,Array.from({length:23},(_,i) => { const a = i/22*2*PI; return [x,y+(r+1)*Math.cos(a),z+(r+1)*Math.sin(a)]; }),bound?2.6:1.8,6);
+    return;
+  }
   const n = bound?6:5;
   const section = (x,radius) => Array.from({length:n},(_,i)=>{
     const a = 2*PI*(i+.5)/n;

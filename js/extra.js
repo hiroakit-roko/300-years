@@ -4,6 +4,10 @@ import { trim } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
 import { thatchRect, hash } from './relics.js';
 import { HI, crafted, flameify, roundRings, crease } from './detail.js';
+import { rope as cord, shade as tone } from './fine.js';
+import { orb } from './season.js';
+import { sheet, hem, log as timber } from './flag.js';
+const fine = p => ({hard:true,face:(c,...v) => p.face(c,v)});
 
 const builders = {
   storehouse, warehouse, depot, vault, gate,
@@ -158,6 +162,10 @@ function storehouse(p) {
   for (let row=0; row<3; row++) for (let i=0; i<3-row; i++) {
     const x = 335+(i-1+row/2)*68, y = 38+row*58;
     const end = 122-((i+row)%2)*19;
+    if (HI) {
+      timber(fine(p),x,y,-280,end,34,i%2 ? oak : bark,pine,row*3+i);
+      continue;
+    }
     p.loft(i%2 ? oak : bark,[disk(x,y,-280,38,6),disk(x,y,end,38,6)]);
     p.face(pine,disk(x,y,end+1,30,6));
   }
@@ -178,6 +186,14 @@ function storehouse(p) {
   }
   p.box(wood,-290,190,239,280,17,22);
   for (const [x,y] of [[-365,72],[-292,43],[-220,81]]) {
+    if (HI) {
+      const q = fine(p), b = y+4, h = 150-b; // 骨つきの腿肉。脂の筋と縄
+      orb(q,(a,k) => tone([0xa82e28,0xbd3a30,0x8f2722][(k+(a|0))%3] || 0xa82e28,1),x,b+h*.4,239,22,h*.47,20,24,14,(a,v) => 1+.05*Math.sin(a*2+x)-.12*Math.max(0,Math.sin(v)));
+      cord(q,0xf0c8a8,[[x-12,b+h*.66,239+14],[x-17,b+h*.45,239+17],[x-10,b+h*.2,239+15]],3,6); cord(q,0xf0c8a8,[[x+7,b+h*.6,239+16],[x+10,b+h*.42,239+17],[x+8,b+h*.24,239+16]],2.2,6);
+      cord(q,0xf4e6cc,[[x,b+h*.7,239],[x,b+h*.95,239],[x,b+h+6,239]],5.5,8); for (const s of signs) orb(q,0xf4e6cc,x+s*5,b+h+8,239,6.5,6.5,6.5,10,6);
+      cord(q,0xc9a066,[[x-7,b+h,239],[x-4,b+h+20,239],[x-2,196,250],[x+2,202,239],[x+4,196,228],[x+4,b+h+20,239],[x+7,b+h,239]],2.4,5);
+      continue;
+    }
     p.box(cream,x,165,239,13,58,14);
     p.loft(0xc7372d,[rect(x-7,y,239,29,24),rect(x,y+35,239,53,34),rect(x,149,239,23,22)]);
     p.strip(0xff9d79,x,y+34,257,32,7,.3);
@@ -458,7 +474,13 @@ function gate(p) {
   // A forked pennant, folded so it is also visible from overhead.
   p.box(oak,0,462,0,12,176,12);
   p.box(gold,0,542,0,19,16,19);
-  for (const points of [
+  if (HI) {
+    const Z = (x,y) => 13*Math.sin(x*.035+y*.01)*Math.min(1,x/50), f = (c,v) => p.face(c,v);
+    sheet(f,blue,[[0,459],[125,455],[125,493],[0,497]],12,5,Z,1); sheet(f,blue,[[0,497],[125,493],[125,531],[0,535]],12,5,Z,1);
+    for (const k of signs) sheet(f,blue,[[125,493],[140,493],[196,493+44*k],[125,493+38*k]],7,5,Z,1);
+    sheet(f,cream,[[21,495],[48,468],[75,494],[48,521]],6,6,Z,2);
+    hem(f,gold,[[0,459],[125,455],[196,449],[140,493],[196,537],[125,531],[0,535]],Z,1.8);
+  } else for (const points of [
     [[0,459,0],[86,448,27],[86,524,27],[0,535,0]],
     [[86,448,27],[193,459,-6],[148,493,8]],
     [[86,448,27],[148,493,8],[86,524,27]],

@@ -63,7 +63,7 @@ export function detail(mat, { scale = 1, type = 0, bump = 1, stone = 0 } = {}) {
   const prev = mat.onBeforeCompile, U = { uDs: { value: scale }, uDa: { value: type }, uDm: { value: stone } }; mat.userData.detailU = U;
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r); Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'attribute vec4 dl; varying vec4 vDl; varying vec3 vDo, vDn; uniform float uDs;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDl = dl; vDo = position * uDs;\n#ifdef USE_INSTANCING\n vDo += instanceMatrix[3].xyz * 0.37;\n#endif').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vDn = objectNormal;');
+    sh.vertexShader = 'attribute vec4 dl; varying vec4 vDl; varying vec3 vDo, vDn; uniform float uDs;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDl = dl; vDo = position * uDs;\n#ifdef USE_INSTANCING\n vDo += instanceMatrix[3].xyz * 0.37;\n#endif').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n if (dot(objectNormal, objectNormal) < 1e-4) objectNormal = vec3(0.0, 1.0, 0.0);\n vDn = objectNormal;');
     sh.fragmentShader = GLSL + '\n' + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n dDetail(diffuseColor.rgb); diffuseColor.rgb *= gDetail.rgb;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor * gRough, 0.04, 1.0);')
@@ -137,7 +137,7 @@ const TAU_ = Math.PI * 2;
 /** なだらかな角だけ陰影をつなげる（index なしの面） */
 export function crease(g, deg = 38) {
   g.computeVertexNormals(); const P = g.attributes.position, N = g.attributes.normal, M = new Map(), lim = Math.cos(deg * Math.PI / 180), src = N.array.slice(); for (let i = 0; i < P.count; i++) { const k = ((Math.round(P.getX(i) * 10) + 65536) * 131072 + Math.round(P.getY(i) * 10) + 65536) * 131072 + Math.round(P.getZ(i) * 10) + 65536, l = M.get(k); if (l) l.push(i); else M.set(k, [i]); }
-  for (const l of M.values()) for (const i of l) { let x = 0, y = 0, z = 0; const a = src[i * 3], b = src[i * 3 + 1], c = src[i * 3 + 2]; for (const j of l) { const u = src[j * 3], v = src[j * 3 + 1], w = src[j * 3 + 2]; if (a * u + b * v + c * w > lim) { x += u; y += v; z += w; } } const L = Math.hypot(x, y, z) || 1; N.setXYZ(i, x / L, y / L, z / L); } return g;
+  for (const l of M.values()) for (const i of l) { let x = 0, y = 0, z = 0; const a = src[i * 3], b = src[i * 3 + 1], c = src[i * 3 + 2]; for (const j of l) { const u = src[j * 3], v = src[j * 3 + 1], w = src[j * 3 + 2]; if (a * u + b * v + c * w > lim) { x += u; y += v; z += w; } } let L = Math.hypot(x, y, z); if (L < 1e-6) { /* つぶれた三角形：隣の面の向きを借りる。長さ0のままだと、描画の計算が壊れて画面が白く飛ぶ */ x = y = z = 0; for (const j of l) { x += src[j * 3]; y += src[j * 3 + 1]; z += src[j * 3 + 2]; } L = Math.hypot(x, y, z); if (L < 1e-6) { x = z = 0; y = L = 1; } } N.setXYZ(i, x / L, y / L, z / L); } return g;
 }
 
 /** 角ばった輪の列を、なめらかな曲面に割り直す。c は輪ごとの色（値・配列・関数）。戻り値 [色, 輪] */

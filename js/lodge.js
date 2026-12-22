@@ -2,7 +2,10 @@
 import * as THREE from 'three';
 import { trim } from './models.js';
 import { fineLoft, kindAttr } from './refine.js';
-import { crafted, flameify, roundRings, crease } from './detail.js';
+import { HI, crafted, flameify, roundRings, crease } from './detail.js';
+import { sheet, hem } from './flag.js';
+import { rope as cord, shade as tone } from './fine.js';
+const fine = p => ({hard:true,face:(c,...v) => p.face(c,v)});
 
 export const LODGES = {
   lodge_primitive:  {name:'建て手の小屋'},
@@ -200,6 +203,15 @@ function flagpole(p,part,x,z,h,style) {
   if (style==='guild') {
     // The guild's gold, forked banner bears a carpenter's hammer.
     f.box(pine,-82,55,0,196,14,15);
+    if (HI) {
+      const Z = (x,y) => -(y+20)*.03*Math.sin(x*.07+1)*4*Math.min(1,(55-y)/120), g = (c,v) => f.face(c,v);
+      sheet(g,gold,[[-159,-95],[-21,-95],[-21,50],[-159,50]],10,12,Z,1);
+      for (const s of signs) sheet(g,orange,[[-90,-95],[-90+69*s,-95],[-90+69*s,-157],[-90+68*s,-157]],6,6,Z,1);
+      sheet(g,oak,[[-98.5,-73],[-81.5,-73],[-81.5,-4],[-98.5,-4]],2,6,Z,2.4); sheet(g,oak,[[-129,-8],[-51,-8],[-51,18],[-129,18]],6,3,Z,2.4);
+      hem(g,oak,[[-90,-95],[-159,-157],[-159,50],[-21,50],[-21,-157],[-90,-95]],Z,1.8);
+      for (let i=0; i<6; i++) cord(fine(f),rope,Array.from({length:9},(_,j) => [-150+i*24,55+10*Math.cos(j*PI/4),10*Math.sin(j*PI/4)]),1.8,5);
+      return;
+    }
     f.front(gold,-90,-95,0,138,145);
     for (const s of signs) {
       const u = -90+69*s;
@@ -209,6 +221,14 @@ function flagpole(p,part,x,z,h,style) {
     }
   } else {
     const streamer = style==='streamer';
+    if (HI) {
+      const Z = (x,y) => 14*Math.sin(-x*.03+y*.006)*Math.min(1,-x/70), g = (c,v) => f.face(c,v), e = streamer ? 38 : 1;
+      sheet(g,lemon,[[-265,-e],[0,-54],[0,54],[-265,e]],22,8,Z,1);
+      sheet(g,gold,[[-265,-e*.3],[0,-15],[0,15],[-265,e*.3]],22,3,Z,1.8);
+      if (streamer) for (const s of signs) sheet(g,gold,[[-265,0],[-351,44*s],[-350,44.5*s],[-265,38*s]],8,5,Z,1);
+      hem(g,0xc98a1e,streamer ? [[0,-54],[-265,-38],[-351,-44],[-265,0],[-351,44],[-265,38],[0,54]] : [[0,-54],[-265,0],[0,54]],Z,1.9);
+      return;
+    }
     const folds = [[0,54,0],[-94,57,18],[-181,streamer ? 42 : 26,-20],[-265,streamer ? 38 : 6,12]];
     for (let i=1; i<folds.length; i++) {
       const [u,a,v] = folds[i-1], [w,b,k] = folds[i];
@@ -240,7 +260,14 @@ function primitive(p,part) {
   p.rod(bark,[-374,134,-366],[84,134,-366],20,5);
   // Sagging hide panels, with a scalloped free edge and leather stitches.
   const hides = [0xcb8542,0xeba954,0xc5834b,0xdf9753];
-  for (let i=0; i<4; i++) {
+  if (HI) {
+    // 四枚の皮を縫い合わせ、柱の間でたるませる。へりは毛皮のように不ぞろい
+    const q = fine(p), N = 44, M = 16, sp = (P,v) => { const f = v*3, i = Math.min(2,Math.floor(f)), t = f-i, [a,b,c,d] = [P[Math.max(0,i-1)],P[i],P[i+1],P[Math.min(3,i+2)]]; return [0,1].map(k => b[k]+.5*t*(c[k]-a[k]+t*(2*a[k]-5*b[k]+4*c[k]-d[k]+t*(3*(b[k]-c[k])+d[k]-a[k])))); };
+    const at = (i,j,o) => { const u = i/N*4, w = u%1, v = j/M, [y,z] = sp([[190,-414],[236,-272],[353,-98],[303,-45]],v), g = Math.sin(PI*w); return [-416+134*u,y-15*g*Math.sin(PI*v)-(v>.9 ? (v-.9)*(150*g+22*Math.sin(i*2.3)) : 0)+o,z+(v===1 ? 5*Math.sin(i*1.7) : 0)]; };
+    for (let i=0; i<N; i++) for (let j=0; j<M; j++) { const c = tone(hides[Math.floor(i/N*4)],.93+.09*Math.sin(i*.7+j*.5)+.05*Math.sin(j*1.9)); q.face(c,at(i,j,0),at(i,j+1,0),at(i+1,j+1,0),at(i+1,j,0)); q.face(bark,at(i+1,j,-3),at(i+1,j+1,-3),at(i,j+1,-3),at(i,j,-3)); }
+    for (let k=1; k<4; k++) { const P = Array.from({length:M+1},(_,j) => at(k*11,j,1)); cord(q,0x8a5a2c,P,2,5); for (let j=1; j<M; j++) { const [x,y,z] = P[j]; cord(q,cream,[[x-10,y+1,z-3],[x,y+5,z],[x+10,y+1,z+3]],1.7,5); } }
+    for (const j of [0,M]) cord(q,0x8a5a2c,Array.from({length:N+1},(_,i) => at(i,j,0)),2.6,5);
+  } else for (let i=0; i<4; i++) {
     const x = -416+134*i;
     const strip = (u,dip) => [[u,190,-414],[u,236-dip,-272],[u,353,-98],[u,303-2*dip,-45]];
     const a=strip(x,0), b=strip(x+67,14+i%2*5), c=strip(x+134,0);

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { trim } from './models.js';
 import { fineLoft, kindAttr, pool } from './refine.js';
-import { crafted, roundRings, crease } from './detail.js';
+import { HI, crafted, roundRings, crease } from './detail.js';
+import { rope as cord } from './fine.js';
 
 const builders = { well_wood: wood, well_stone: stone, well_hydrant: hydrant };
 export const WELLS = Object.fromEntries(Object.keys(builders).map(id => [id,true]));
@@ -254,6 +255,15 @@ function hydrant(p) {
   p.loft(iron,[outlet(157,34),outlet(181,34)],silver);
 
   // One continuous spiral of canvas hose, with a coupling on its free end.
+  if (HI) {
+    // 丸い布ホースを三巻き。先は口金へ
+    const q = {hard:true,face:(c,...v) => p.face(c,v)}, P = [];
+    for (let i=0; i<=110; i++) { const a = i/110*3.25*2*PI, r = 34+i*.98; P.push([166+r*Math.sin(a),20+3*Math.sin(i*.4),222+r*Math.cos(a)]); }
+    const e = P.at(-1), t = P.at(-2), d = [e[0]-t[0],e[2]-t[2]], l = Math.hypot(...d), g = k => [e[0]+d[0]/l*k,20,e[2]+d[1]/l*k];
+    cord(q,0xf0a62c,P,17,14); cord(q,0xffd98a,P.map(([x,y,z]) => [x,y+15.6,z]),3.2,6);
+    cord(q,iron,[g(-4),g(18)],21,16); cord(q,silver,[g(16),g(34)],24,16); cord(q,iron,[g(32),g(72)],u => 20-8*u,16); cord(q,silver,[g(70),g(80)],14,16);
+    return;
+  }
   const coils = [];
   for (let i=0; i<=18; i++) {
     const a = i*2*PI/9, r = 30+i*6;

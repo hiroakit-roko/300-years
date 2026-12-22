@@ -7,7 +7,8 @@ import { HI, organic, crease, detail, crafted, flameify, roundRings, roundSec } 
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
 import { cavalry } from './cavalry.js';
-import { figFace, figHead, figHair, figBeard, figHand } from './figure.js';
+import { sheet, hem, closed } from './flag.js';
+import { figFace, figHead, figHair, figBeard, figHand, figCoat, figLimb, figShoe } from './figure.js';
 
 export const WAR3 = {
   hero:{name:'航'}, warrior:{name:'戦士'}, spearman:{name:'槍兵'}, knight:{name:'騎士'},
@@ -237,6 +238,19 @@ function cape(p,c,length,depth) {
   // Fold the hem back along the shoulders, with a central ridge and a gold clasp.
   const fold=(y,w,z)=>[[-w,y,z+9],[-w*.54,y,z-2],[0,y+3,z+3],[w*.54,y,z-2],[w,y,z+9]];
   const a=fold(49,25,-16), b=fold(49-length,35,-depth);
+  if(HI) {
+    // 肩で寄せた布が、すそへ向かって深いひだになる
+    const N=40, M=14, dark=c===coal?ink:navy, at=(i,j,o)=>{ const u=i/N*2-1, v=j/M, g=.35+.65*v; return [u*(25+11*v)*(1-.05*v*cos(u*9)),49-length*v+2*sin(u*8)*v*v,-16+(16-depth)*v*(.8+.2*v)+9*u*u*(1-.4*v)-o+g*(2.6*cos(u*13+v*1.1)+1.1*cos(u*23))]; };
+    for(let i=0;i<N;i++) for(let j=0;j<M;j++) {
+      const u=(i+.5)/N*2-1, k=Fine.shade(j>=M-1?gold:c,1-.17*sin(u*13+j/M*1.1)), q=[at(i,j,0),at(i+1,j,0),at(i+1,j+1,0),at(i,j+1,0)];
+      p.face(Fine.shade(dark,1-.1*sin(u*13)),q[3],q[2],q[1],q[0]);
+      p.face(k,at(i,j,1.2),at(i,j+1,1.2),at(i+1,j+1,1.2),at(i+1,j,1.2));
+    }
+    Fine.rope(p,gold,Array.from({length:11},(_,i)=>{ const x=-16+3.2*i; return [x,45-2.4*sin(i/10*Math.PI),Math.abs(x)>14?12:16.4]; }),1.1,6);
+    p.diamond(gold,16,45,11,9,12);
+    p.diamond(gold,-16,45,11,9,12);
+    return;
+  }
   for(let i=0;i<4;i++) {
     p.face(i%2?c:c===coal?ink:navy,a[i],a[i+1],b[i+1],b[i]);
     p.face(c,b[i],b[i+1],a[i+1],a[i]);
@@ -320,18 +334,26 @@ function headwear(p,id,face,mark) {
 
 function tricorn(p,x,y,z) {
   p.profile(navy,x,z,7,[[y,17],[y+14,14]],'end');
-  const ring=(h,r)=>[[0,1],[.89,.25],[1,-.65],[0,-.67],[-1,-.65],[-.89,.25]]
-    .reverse().map(([a,b])=>[x+r*a,y+h,z+r*b]);
+  const tri=[[0,1],[.89,.25],[1,-.65],[0,-.67],[-1,-.65],[-.89,.25]].reverse();
+  const ring=(h,r)=>(HI?closed(tri,6):tri).map(([a,b])=>[x+r*a,y+h+(HI&&r>30?4*(1-Math.hypot(a,b)):0),z+r*b]);
   p.loft([navy,gold,navy],[ring(0,20),ring(8,34),ring(10,34),ring(8,19)]);
 }
 
 function shield(p,wild,foe,kite) {
   const rim=wild?oak:foe?iron:gold, field=wild?honey:foe?coal:blue;
-  const points=kite?[[0,-56],[35,-8],[36,31],[0,44],[-36,31],[-35,-8]]:null;
-  const ring=(z,r)=>kite?points.map(([x,y])=>[x*r,y*r,z]):bore(0,0,z,39*r,10);
+  const corner=[[0,-56],[35,-8],[36,31],[0,44],[-36,31],[-35,-8]], points=kite?HI?closed(corner,7):corner:null;
+  const ring=(z,r)=>kite?points.map(([x,y])=>[x*r,y*r,z]):bore(0,0,z,39*r,HI?44:10);
   p.loft([rim,rim,field],[ring(4,.94),ring(11,1),ring(14,.89),ring(18,.38)]);
   p.barrel([rim,silver],0,0,7,[[17,13],[21,10],[25,4]],'end');
-  if(HI) Fine.shieldTrim(p,wild,foe,kite);
+  if(HI) {
+    Fine.shieldTrim(p,wild,foe,kite);
+    // 紋章は盾の面の丸みに沿わせる
+    const edge=(x,y)=>{ if(!kite) return Math.hypot(x,y)/39; let m=0; const l=Math.hypot(x,y)||1; for(const [a,b] of points) if((a*x+b*y)/l/Math.hypot(a,b)>.985) m=Math.max(m,Math.hypot(a,b)); return l/(m||45); };
+    const Z=(x,y)=>14+4*Math.min(1,Math.max(0,(.89-edge(x,y))/.51)), f=(k,q)=>p.face(k,...q), c=foe?red:wild?blue:white;
+    for(const s of sides) { const t=kite?(s>0?30:-42):s*33; sheet(f,c,[[-8,s*12],[8,s*12],[.4,t],[-.4,t]],4,12,Z,.8); if(kite) sheet(f,c,[[s*12,-6],[s*12,8],[s*28,1.4],[s*28,.6]],4,10,Z,.8); }
+    if(kite) hem(f,gold,[...points,points[0]].map(([x,y])=>[x*.76,y*.76]),(x,y)=>Z(x,y)+.5,.8);
+    return;
+  }
   for(const s of sides) {
     const c=foe?red:wild?blue:white;
     p.face(c,[-8,s*12,19],[8,s*12,19],[0,s*34,16]);
@@ -859,11 +881,24 @@ function rider(part,back) {
 // crew step in unison, so both left legs can share a single moving buffer.
 function crewTorso(p,x,enemy,heavy) {
   const coat=enemy?coal:blue;
+  if(HI) {
+    const q=new Part(); q.hard=true;
+    const S=[[-13,27,23],[9,20,16],[15,19,15],[39,24,17],[48,24,14.5],[54,11,10]], at=(k,i)=>{ const a=tau*i/32; return [S[k][1]*sin(a),S[k][0],S[k][2]*cos(a)]; };
+    q.loft([coat,leather,coat,coat,coat],S.map((_,k)=>Array.from({length:32},(_,i)=>at(k,i))));
+    figCoat(q,coat,{hem:-13,w:27,d:23,open:true,seed:enemy?1:0});
+    const h=new Part(); h.hard=true;
+    figHead(h,skin,ink); figHair(h,ink,{hat:true});
+    if(!enemy&&!heavy) tricorn(h,0,15,0); else headwear(h,enemy?'raider_spear':'rifleman',skin,enemy?red:blue);
+    for(let i=0;i<h.positions.length;i+=3) h.positions[i+1]+=56,h.positions[i+2]+=2;
+    q.positions.push(...h.positions); q.colors.push(...h.colors);
+    for(let i=0;i<q.positions.length;i+=3) q.positions[i]+=x;
+    p.positions.push(...q.positions); p.colors.push(...q.colors);
+    return;
+  }
   p.profile([coat,enemy?red:white,coat,coat],x,0,6,
     [[-10,22,16],[8,18,14],[15,19,14],[42,24,16],[50,11,10]]);
-  if(HI) { p.profile([skin],x,2,8,[[48,7],[56,6.5]]); const q=new Part(); q.hard=true; figHead(q,skin,ink); figHair(q,ink,{hat:true}); for(let i=0;i<q.positions.length;i+=3) p.positions.push(q.positions[i]+x,q.positions[i+1]+53,q.positions[i+2]+3); p.colors.push(...q.colors); }
-  else { p.profile([skin,skin,skin],x,2,6,[[48,8],[56,9,10],[62,13,13,1],[74,12]]);
-  for(const s of sides) p.patch(ink,x+5*s,65,15,4,3); }
+  p.profile([skin,skin,skin],x,2,6,[[48,8],[56,9,10],[62,13,13,1],[74,12]]);
+  for(const s of sides) p.patch(ink,x+5*s,65,15,4,3);
   if(!enemy&&!heavy) tricorn(p,x,69,2);
   else p.profile([enemy?wine:blue,iron,iron],x,1,6,[[68,17],[73,18],[82,12],[85,6]]);
 }
@@ -874,6 +909,15 @@ function crewLegs(part,ram) {
     const thigh=part(name,x,74,z), lower=part(name+'Knee',0,-36,0,name);
     for(const center of ram?[-130,130]:[0]) {
       const a=center+11*s;
+      if(HI) {
+        figLimb(thigh,ram?coal:navy,[a,2,0],[a,-37,0],[[0,11.5],[.4,10.6],[1,8.4]],16);
+        const q=new Part();
+        q.profile([ink,leather,leather,leather,Fine.shade(leather,1.4)],0,0,8,[[-42,10,15,3],[-38,10,15,3],[-31,8,10,0],[-17,9,10,-3],[-7,9.6,10.6,-1],[3,8.4,9.4]]);
+        figShoe(q,leather);
+        for(let i=0;i<q.positions.length;i+=3) lower.positions.push(q.positions[i]+a,q.positions[i+1]+5,q.positions[i+2]);
+        lower.colors.push(...q.colors);
+        continue;
+      }
       thigh.profile(ram?coal:navy,a,0,5,[[-40,8],[3,12]]);
       lower.profile([ink,leather],a,0,5,[[-38,10,16,4],[-27,9,10],[3,8]]);
     }
@@ -901,6 +945,15 @@ function ram(part) {
     const x=s*130;
     crewTorso(crew,x,true,false);
     for(const j of sides) {
+      if(HI) {
+        const el=[x+j*25,18,15], w=[s*99+j*8,23,45];
+        figLimb(crew,coal,[x+j*23,44,0],el,[[0,8.6],[.4,8.2],[1,6.6]]);
+        figLimb(crew,t=>t<.72?coal:t<.8?wine:skin,el,w,[[0,6.6],[.5,6.2],[.72,5.6],[.8,6],[.81,4.8],[1,4.4]]);
+        const q=new Part(); q.hard=true; figHand(q,skin,j,.95);
+        for(let i=0;i<q.positions.length;i+=3) crew.positions.push(q.positions[i]+w[0],-q.positions[i+2]+w[1],q.positions[i+1]+w[2]+4);
+        crew.colors.push(...q.colors);
+        continue;
+      }
       crew.beam(coal,[x+j*21,42,0],[x+j*22,16,17],10,7);
       crew.beam(leather,[x+j*22,16,17],[s*99+j*8,23,45],8,6,4,false);
     }
@@ -975,10 +1028,18 @@ function fieldGun(part,id) {
   crewLegs(part,false);
   for(const s of sides) {
     const name=s<0?'port':'starboard';
-    part(name,s*22,42,0,'crew').beam(blue,[0,0,0],[s*7,-29,7],10,8,5);
+    const upper=part(name,s*22,42,0,'crew');
+    if(HI) figLimb(upper,blue,[0,1,0],[s*7,-29,7],[[0,8.8],[.4,8.4],[1,6.8]]); else upper.beam(blue,[0,0,0],[s*7,-29,7],10,8,5);
     const arm=part(name+'Hand',s*7,-29,7,name);
-    arm.beam(blue,[0,0,0],[s*6,-3,26],9,6,5);
-    arm.beam(skin,[s*6,-3,24],[s*6,-3,34],7,6,5);
+    if(HI) {
+      figLimb(arm,t=>t<.74?blue:t<.9?white:skin,[0,0,0],[s*6,-3,30],[[0,6.8],[.5,6.2],[.73,5.8],[.75,6.6],[.89,6.4],[.9,4.7],[1,4.5]]);
+      const q=new Part(); q.hard=true; figHand(q,skin,s,.95);
+      for(let i=0;i<q.positions.length;i+=3) arm.positions.push(q.positions[i]+s*6,-q.positions[i+2]-3,q.positions[i+1]+35);
+      arm.colors.push(...q.colors);
+    } else {
+      arm.beam(blue,[0,0,0],[s*6,-3,26],9,6,5);
+      arm.beam(skin,[s*6,-3,24],[s*6,-3,34],7,6,5);
+    }
     if(!heavy&&s<0) arm.beam(oak,[-6,-53,-21],[-6,56,85],4);
   }
   return (r,data)=>{

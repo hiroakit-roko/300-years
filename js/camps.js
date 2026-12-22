@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import { trim } from './models.js';
 import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
-import { bevelBox, skull, rope } from './fine.js';
+import { bevelBox, skull, rope, shade } from './fine.js';
 import { dress, kindAttr } from './refine.js';
+import { sheet, hem, log } from './flag.js';
+import { boulder } from './relics.js';
 import { smokeBall, softMaterial } from './storm.js';
 import { flameify, createFlame } from './detail.js';
 const haze = softMaterial(false,1.2);
@@ -136,6 +138,7 @@ function build(id,tier) {
   if (ruin) {
     wreckage(base,tier);
     burn(part,0,96,0);
+    if (HI) dress(base,tier<3 ? 14 : 9);
   } else {
     // A pair of red chevrons marks the exit, even from directly overhead.
     const glow = part('glow',0,0,0,'root',true);
@@ -286,6 +289,32 @@ function smoke(r,t,damage) {
 
 function wreckage(p,tier) {
   const salvage = [rock,wood,iron,steel,wine][tier];
+  if (HI) {
+    // 灰の山に、砕けた岩・折れた丸太・曲がった板が、その拠点の素材で積もる
+    const q = {face:(c,v) => p.face(c,...v)}, h1 = i => { const v = Math.sin(i*91.7+tier*17.3)*4375.85; return v-Math.floor(v); };
+    const M = 10, N = 40, ash = (k,j) => { const g = j/N*tau, r = 300*k/M*(1+.09*sin(g*3+tier)+.05*sin(g*7)); return [r*sin(g),20+74*(1-k/M)**1.4+(k<M ? 7*sin(g*5+k*1.7) : 0),r*cos(g)]; };
+    for (let k=0; k<M; k++) for (let j=0; j<N; j++) p.face(shade([ink,soot,coal][(j*7+k*3)%3],.8+.4*h1(j+k*41)),ash(k,j),ash(k+1,j),ash(k+1,j+1),ash(k,j+1));
+    for (let i=0; i<(tier<3 ? 46 : 24); i++) {
+      const a = 2.4*i+tier, r = 44*Math.sqrt(i), w = (tier===1 ? 24 : 34)+26*h1(i);
+      boulder(q,[soot,salvage,coal,rock][i%4]===wood ? soot : [soot,tier===4 ? coal : salvage,coal,rock][i%4],r*sin(a),30+70*(1-r/300),r*cos(a),w,w*(.6+.4*h1(i+9)),0x837684,i*1.9+50);
+    }
+    // 折れて焦げた柱。片側の端はささくれる
+    const post = (x,y,z,u,v,w,r,c) => {
+      const n = 14, at = (t,j) => { const g = j/n*tau, o = r*(1+.1*sin(g*4+x)); return [x+u*t+o*Math.cos(g),y+v*t+(t===1 ? 26*h1(j+x) : 0)+o*sin(g)*.35,z+w*t+o*sin(g)]; };
+      for (let k=0; k<5; k++) for (let j=0; j<n; j++) p.face(shade(k>2 ? ink : c,.8+.4*h1(j+k)),at(k/5,j+1),at(k/5,j),at((k+1)/5,j),at((k+1)/5,j+1));
+      for (let j=0; j<n; j++) p.face(shade(honey,.7),at(1,j+1),at(1,j),[x+u*.97,y+v*.97,z+w*.97]);
+    };
+    for (const [x,z,u,v,w] of [[142,-47,46,200,-34],[-142,-60,-60,132,-30],[40,-170,20,150,-70],[-60,130,-90,110,60]]) post(x,30,z,u,v,w,19,oak);
+    for (const [x,y,z,l,r,g] of [[-94,84,30,165,21,.95],[104,80,-20,170,20,-.8],[-20,104,-90,130,17,1.7],[60,66,150,120,16,.4]]) {
+      const S = sin(g), C = Math.cos(g);
+      log({face:(c,...v) => p.face(c,...v.map(([a,b,e]) => [x+a*C+e*S,y+b+e*.14,z-a*S+e*C]))},0,0,-l,l,r,tier<3 ? shade(oak,.8) : coal,tier<3 ? honey : iron,x);
+    }
+    // 焼け残った幕と、材料ごとの板
+    const drape = (x,y,z,g,c,w,d,b) => { const S = sin(g), C = Math.cos(g), Z = (a,e) => b*Math.cos(a*.045)*Math.cos(e*.04)+4*sin(a*.13+e*.09); sheet((k,v) => p.face(k,...v.map(([a,e,o]) => [x+a*C+e*S,y+o-e*.22,z-a*S+e*C])),c,[[-w,-d],[w*.86,-d*1.1],[w,d*.8],[-w*.8,d]],14,12,Z,1.4); };
+    drape(-126,76,140,.4,wine,84,66,20); drape(150,64,118,-.5,shade(red,.62),58,46,16);
+    if (tier>2) for (let i=0; i<9; i++) { const a = i*2.4+1, r = 110+i*17; drape(r*sin(a),58+30*h1(i),r*Math.cos(a),a*1.7,[steel,iron,tier===4 ? wine : 0x596573][i%3],58+18*h1(i),42,12+14*h1(i+3)); }
+    return;
+  }
   for (let i=0; i<21; i++) {
     const a = 2.4*i, r = 57*Math.sqrt(i), h = 120-r*.3;
     p.box([soot,salvage,coal,ink][i%4],r*sin(a),19+h/2,r*cos(a),85,h,99,.12,a,.18);
@@ -303,6 +332,23 @@ function banner(part,p,x,y,z,h,ragged=false) {
   p.beam(ragged ? bone : iron,[x,y+h-77,z],[x,y+h,z],32,0,5);
   const cloth = part('cloth',x,y+h-210,z,'crown');
   const tail = part('tail',158,0,0,'cloth');
+  if (HI) {
+    // 一枚の布として波打たせ、紋章も同じうねりに乗せる
+    const Z = (x,y) => 9*Math.sin(x*.045+y*.007)*Math.min(1,x/60), T = (x,y) => Z(x+158,y), f = q => (c,v) => q.face(c,...v);
+    sheet(f(cloth),red,[[0,-101],[160,-101],[160,101],[0,101]],16,10,Z,1);
+    for (const s of sides) sheet(f(cloth),ink,[[0,s*93-9],[160,s*93-9],[160,s*93+9],[0,s*93+9]],16,1,Z,1.8);
+    sheet(f(cloth),ink,[[23,0],[81,-67],[138,0],[81,67]],8,8,Z,2.4);
+    sheet(f(cloth),bone,[[66,0],[81,-42],[96,0],[81,42]],4,8,Z,3.2);
+    hem(f(cloth),gold,[[81,-74],[145,0],[81,74],[16,0],[81,-74]],Z,1.7);
+    for (const s of sides) {
+      const e = ragged ? 87 : 119, P = [[0,0],[43,0],[e,s*114],[0,s*101]];
+      sheet(f(tail),red,P,10,8,T,1);
+      if (ragged) for (let i=0; i<4; i++) { const u = .2+i*.22, x = 43+(e-43)*u, y = s*114*u; sheet(f(tail),i%2 ? wine : red,[[x-6,y-9*s],[x+7,y+11*s],[x+34-i*5,y+3*s],[x+26-i*5,y-3*s]],4,2,T,.9); }
+      hem(f(tail),wine,[[0,s*101],[e,s*114],[43,0]],T,1.7);
+      for (const y0 of [1,.33]) rope(p,bone,Array.from({length:15},(_,i) => [x+19*Math.cos(i*tau/14),y+h-210+s*92*y0+3*Math.sin(i),z+19*Math.sin(i*tau/14)]),3,6);
+    }
+    return;
+  }
   cloth.box(red,79,0,0,158,202,6);
   for (const s of sides) {
     cloth.box(ink,79,s*93,0,158,16,8);
@@ -371,6 +417,12 @@ function den(part,p,g) {
     totem(p,314*s,163,301+29*s);
   }
 
+  if (HI) {
+    // 大きな面のままだった岩山に、割れた岩を積み重ねる
+    const q = {face:(c,v) => p.face(c,...v)};
+    for (const [x,y,z,r,h] of [[-300,70,60,128,104],[300,70,70,118,100],[-205,96,150,92,96],[222,92,152,88,92],[-352,60,-120,104,92],[360,64,-110,112,104],[-282,196,-70,112,100],[290,216,-80,104,112],[-170,268,-40,96,84],[150,300,-60,92,84],[-60,330,-110,104,78],[60,372,-170,92,66],[-228,60,-330,112,92],[0,80,-400,140,108],[230,70,-320,118,100],[-130,230,-300,120,104],[140,232,-290,124,108],[-352,34,190,52,42],[372,30,176,48,40]])
+      boulder(q,stone[Math.abs(Math.round(x+z))%4],x,y,z,r,h,0x988680,x*.013+z*.007+40);
+  }
   // The deep black opening slopes back, keeping the eyes visible from above.
   const arch = [[-162,21,194],[-141,171,142],[-76,247,101],
     [71,258,99],[151,169,143],[168,21,194]];
@@ -508,9 +560,10 @@ function fort(part,p,g) {
   banner(part,crown,-68,147,-36,315);
   crown.beam(ink,[339,0,18],[339,311,18],14);
   const flag = part('pennant',339,0,18,'crown');
+  if (HI) { const Z=(x,y)=>8*Math.sin(x*.05+y*.006)*Math.min(1,x/50), f=(c,v)=>flag.face(c,...v); sheet(f,ink,[[0,120],[180,120],[180,258],[0,258]],16,8,Z,1); sheet(f,red,[[0,195],[180,195],[180,231],[0,231]],16,2,Z,1.9); sheet(f,red,[[52,167],[81,132],[110,167],[81,202]],5,5,Z,2.6); hem(f,wine,[[0,120],[180,120],[180,258],[0,258]],Z,1.6); } else {
   flag.box(ink,90,189,0,180,137,6);
   flag.box(red,91,213,0,182,36,9);
-  flag.diamond(red,81,167,4,59,69);
+  flag.diamond(red,81,167,4,59,69); }
 
   // An unfinished ram on its wheeled chassis, with the front yoke still open.
   p.box(oak,340,74,7,154,29,319);
@@ -554,6 +607,13 @@ function truck(p,g) {
 
 function outpost(part,p,g) {
   function sandbag(x,y,z,w,d,i) {
+    if (HI) {
+      // 中身の重みでつぶれ、口を縛った袋
+      const c = i%2 ? 0xb3976a : 0xd3b988, n = 24, m = 9, long = w>d, at = (k,j) => { const v = -Math.PI/2+Math.PI*k/m, a = tau*j/n, C = Math.cos(a), S = Math.sin(a), e = q => Math.sign(q)*Math.abs(q)**.62, r = Math.max(.02,Math.cos(v))**.5; return [x+w*.7*e(C)*r,Math.max(y,y+27+31*Math.sin(v)+2*Math.sin(a*2+i)*Math.cos(v)),z+d*.7*e(S)*r]; };
+      for (let k=0; k<m; k++) for (let j=0; j<n; j++) p.face(shade(c,.95+.07*Math.sin(tau*j/n*2+k*.6+i)),at(k,j),at(k+1,j),at(k+1,j+1),at(k,j+1));
+      for (const s of sides) { const q = long ? [x+s*w*.68,y+30,z] : [x,y+30,z+s*d*.68]; rope(p,shade(c,.7),[-1,-.4,.4,1].map(u => long ? [q[0]+s*(3-2*u*u),q[1]+4*u,z+u*d*.3] : [x+u*w*.3,q[1]+4*u,q[2]+s*(3-2*u*u)]),2.2,5); }
+      return;
+    }
     p.profile(i%2 ? 0xb3976a : 0xd3b988,x,z,4,
       [[y,w-14,d-14],[y+12,w,d],[y+43,w,d],[y+55,w-18,d-18]]);
   }

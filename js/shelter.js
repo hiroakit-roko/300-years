@@ -2,7 +2,12 @@
 import * as THREE from 'three';
 import { trim } from './models.js';
 import { fineLoft, kindAttr, dress } from './refine.js';
-import { crafted, flameify, roundRings, crease } from './detail.js';
+import { HI, crafted, flameify, roundRings, crease } from './detail.js';
+import { boulder as rock } from './relics.js';
+import { orb } from './season.js';
+import { rope as cord, shade as tone } from './fine.js';
+import { sheet, hem } from './flag.js';
+const fine = p => ({hard:true,face:(c,...v) => p.face(c,v)});
 
 export const SHELTERS = {
   shelter_cave:   {name:'洞窟の避難所'},
@@ -167,6 +172,14 @@ function wave(flag,t) {
 
 // Fold the cloth along vertical seams. The streamer has a split fly end.
 function pennant(p,short) {
+  if (HI) {
+    const Z = (x,y) => 15*Math.sin(x*.026+y*.006)*Math.min(1,x/70), f = (c,v) => p.face(c,v), e = short ? 24 : 54;
+    sheet(f,green,[[0,-62],[225,-e],[225,e],[0,62]],20,8,Z,1);
+    if (short) { sheet(f,green,[[225,-24],[307,-1],[307,1],[225,24]],7,4,Z,1); hem(f,0x0b8a4c,[[0,-62],[225,-24],[307,0],[225,24],[0,62]],Z,2); }
+    else { for (const s of signs) sheet(f,green,[[225,0],[232,0],[330,s*64],[225,s*54]],8,6,Z,1); hem(f,0x0b8a4c,[[0,-62],[225,-54],[330,-64],[232,0],[330,64],[225,54],[0,62]],Z,2); }
+    sheet(f,cream,[[20,-11],[89,-11],[89,11],[20,11]],10,3,Z,2.2); for (const s of signs) sheet(f,cream,[[44,s*11],[65,s*11],[65,s*35],[44,s*35]],3,4,Z,2.2);
+    return;
+  }
   const panels = short
     ? [[0,63,0],[94,53,22],[158,37,-12],[225,24,19]]
     : [[0,60,0],[94,60,22],[166,54,-15],[242,54,17]];
@@ -187,6 +200,7 @@ function pennant(p,short) {
 }
 
 function boulder(p,x,y,z,w,h,d,c,top) {
+  if (HI) { const q = {hard:true,face:(k,v) => p.face(k,v.map(([a,b,e]) => [x+(a-x)*w/100,Math.max(0,b),z+(e-z)*d/100]))}; rock(q,c,x,y+h*.42,z,118,h*.72,top,x*.013+z*.007); return; }
   const section = (v,r) => ring(0,0,0,r,6,x*.01).map(([a,,b],i) =>
     [x+w*(a+.12*v),Math.max(0,y+h*(v+.07*sin(5*i+x))),z+d*(b-.08*v)]);
   p.loft([c,top],[section(0,.88),section(.59,1),section(1,.58)],top);
@@ -200,10 +214,11 @@ function jar(p,x,z,r) {
 
 function cave(p,door,fire,flag) {
   // Flatten the front of the hill behind the tunnel.
+  const smooth = r => { if (!HI) return r; const n = r.length, o = []; for (let i=0; i<n; i++) for (let j=0; j<6; j++) { const t = j/6, [a,b,c,d] = [r[(i+n-1)%n],r[i],r[(i+1)%n],r[(i+2)%n]]; o.push(b.map((_,k) => b[k]+.5*t*(c[k]-a[k]+t*(2*a[k]-5*b[k]+4*c[k]-d[k]+t*(3*(b[k]-c[k])+d[k]-a[k]))))); } return o; };
   const rim = [[-189,228],[189,228],[359,169],[435,-36],[357,-280],
     [143,-425],[-188,-405],[-371,-249],[-434,-23],[-345,178]];
-  const hill = (y,k) => rim.map(([x,z],i) =>
-    [x*k,y+(i>1 && y ? 20*cos(i*4) : 0),(z+70)*k-70]);
+  const hill = (y,k) => smooth(rim.map(([x,z],i) =>
+    [x*k,y+(i>1 && y ? 20*cos(i*4) : 0),(z+70)*k-70]));
   p.loft([earth,0xb28b55,moss,turf],[hill(0,1),hill(155,.91),hill(270,.74),
     hill(312,.69),hill(373,.43)],grass);
   const rocks = [0x83776b,0x9a8971,0x756c66,0x958674];
@@ -257,6 +272,7 @@ function cave(p,door,fire,flag) {
 
 // Broad, pinched ends on each course of sandbags.
 function sandbag(p,x,y,z,c) {
+  if (HI) { const q = fine(p), e = u => Math.sign(u)*Math.abs(u)**.62; for (let k=0,n=26,m=10; k<m; k++) for (let j=0; j<n; j++) { const at = (a,b) => { const v = -PI/2+PI*a/m, g = b*2*PI/n, r = Math.max(.02,Math.cos(v))**.5; return [x+82*e(Math.sin(g))*r,Math.max(y,y+23+26*Math.sin(v)+2*Math.sin(g*3)*Math.cos(v)),z+52*e(Math.cos(g))*r]; }; q.face(tone(c,.95+.07*Math.sin(j*.5+k*.6)),at(k,j),at(k,j+1),at(k+1,j+1),at(k+1,j)); } for (const s of signs) cord(q,tone(c,.68),[-1,-.4,.4,1].map(u => [x+s*(80-3*u*u),y+25+4*u,z+u*28]),2.4,5); return; }
   const section = (v,w,d) => ring(0,0,0,1,6,0).map(([a,,b]) => [x+w*a,y+v,z+d*b]);
   p.loft([0xa18051,c],[section(0,69,39),section(23,85,55),section(48,74,41)],0xe5c48a);
 }

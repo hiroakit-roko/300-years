@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { trim } from './models.js';
 import { fineLoft, kindAttr, dress } from './refine.js';
-import { organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { organic, organicBands, crease, crafted, detail, roundRings, HI } from './detail.js';
+import { bag } from './flag.js';
+const fine = p => ({hard:true,face:(c,...v) => p.face(c,v)});
 
 export const LEVEES = {
   levee_earth:    {name:'土の堤防'},
@@ -217,6 +219,7 @@ function earth(p,light,grass) {
   // A short stack of bulging canvas sandbags.
   for (const [x,y,z,c] of [[-272,179,-135,0xc6975c],[-272,179,-45,0xe6ba78],
     [-261,239,-94,0xf6d597],[310,179,97,0xeabd79]]) {
+    if (HI) { bag(fine(p),c,x,y,z,102,46,64); continue; }
     const sack = (h,w,d) => [[-w,0],[-w+24,d],[w-24,d],[w,0],[w-24,-d],[-w+24,-d]]
       .map(([u,v]) => [x+u,y+h,z+v]);
     p.loft(c,[sack(0,80,33),sack(32,104,49),sack(64,81,35)],c);
