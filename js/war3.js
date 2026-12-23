@@ -532,7 +532,7 @@ function firearm(part,p,id) {
   const rocket=id==='rebel', long=id==='musketeer'||id==='brigand', length=rocket?98:long?135:97;
   if(HI) {
     const gun=part('gun',0,0,0,'grip',metal);
-    if(rocket) Arms.launcher(gun,red); else if(long) Arms.musket(gun,length); else Arms.rifle(gun,length,blue);
+    if(rocket) Arms.launcher(gun,red,part('warhead',0,0,0,'grip',metal)); else if(long) Arms.musket(gun,length); else Arms.rifle(gun,length,blue);
   } else if(rocket) {
     p.beam(oak,[0,-10,1],[0,10,4],5);
     p.barrel([red,iron,khaki,ink,red,wine,red],0,17,7,
@@ -552,7 +552,7 @@ function firearm(part,p,id) {
       p.beam(ink,[0,9,13],[0,20,13],4);
     }
   }
-  const flash=part('flash',0,rocket?17:12,length,'grip',light);
+  const flash=part('flash',0,rocket?17:12,rocket&&HI?50:length,'grip',light);
   flash.barrel([white,gold],0,0,5,[[0,4],[7,14],[34,0]]);
 }
 
@@ -826,6 +826,7 @@ function infantry(part,id) {
           r.right.rotation.x=kneel?.28:.26; r.rightKnee.rotation.x=kneel?1.2:.12;
         } else if(state!=='walk') r.left.position.y=r.right.position.y=78;
         r.flash.visible=a?attack&&a.p>=0&&a.p<.14:kick>.5;
+        if(r.warhead) r.warhead.visible=!attack||(a?a.p<0||a.p>.6:kick<.12);   // 撃つと弾頭が飛び、しばらくして次を込める
         r.flash.scale.setScalar(a?.7:1);
       }
       left();
@@ -1182,7 +1183,7 @@ function ram(part) {
 
 function fieldGun(part,id) {
   const heavy = id==='artillery', radius = heavy ? 57 : 65;
-  const cart = part('cart'), wheels = part('wheels',0,radius,0);
+  const cart = part('cart'), wheels = part('wheels',0,radius,0); part('stash');   // stash: 地面に下ろした弾の山・水おけ・弾薬箱
   cart.box(heavy ? navy : oak,0,65,-13,147,36,95);
   cart.plate(blue,0,88,-9,110,31,77);
   for (const s of sides) {
@@ -1253,6 +1254,8 @@ function fieldGun(part,id) {
       const kick=state==='attack'?(a?kickOf(a):strike(t)**(heavy?3:6)):0;
       const slide=(heavy?73:37)*kick;
       r.wheels.rotation.x=state==='walk'?8*t:0;
+      // 移動中は片付け、停まると下ろす
+      const down=data.down=state==='walk'?Math.max(0,(data.down??1)-.12):Math.min(1,(data.down??1)+.06); r.stash.visible=down>.02; r.stash.scale.setScalar(Math.max(.02,down*(2-down)));
       r.crew.position.y=74+sin(t*4)-3*move*move;
       r.crew.rotation.set(-.21*kick,-.42-.1*move,0);
       r.port.rotation.x=.21*move;
@@ -1328,7 +1331,7 @@ function vehicle(part,id) {
     for(const x of [-36,36]) for(const y of [-35,35]) {
       rack.barrel([blue,white,blue,ice,navy],x,y,7,
         [[-46,34],[-22,34],[180,34],[207,35],[207,25],[194,25]]);
-      rack.beam(gold,[x,y,195],[x,y,218],17,0,6);
+      part('nose'+(x>0?1:0)+(y>0?1:0),x,y,195,'rack',metal).beam(gold,[0,0,0],[0,0,23],17,0,HI?20:6);
     }
   } else {
     const top=part('top',0,130,tank?-19:-34,'root',metal);
@@ -1355,6 +1358,9 @@ function vehicle(part,id) {
         const back=a?kick:hit**8;
         r.pivot.rotation.x=-.24-.58*hit+.08*back;
         r.rack.position.z=-24*back;
+        // 4本を順に撃つ。撃った筒は空になり、しばらくして次が込められる
+        const gone=state==='attack'&&(a?a.p>=0&&a.p<.6:back>.3); if(gone&&!data.gone) data.shot=((data.shot??-1)+1)%4; data.gone=gone;
+        [r.nose01,r.nose11,r.nose00,r.nose10].forEach((n,i)=>{ n.visible=!(gone&&i===data.shot); });
       } else {
         r.top.rotation.y=state==='idle' ? .19*sin(2*t):0;
         r.top.rotation.x=moving ? .025*sin(17*t):-.09*kick;
