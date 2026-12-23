@@ -17,13 +17,16 @@ const mats = {}; const matOf = (n) => (mats[n] ||= detail(new THREE.MeshStandard
 
 // ---------- 形 ----------
 /** 角の丸い箱 */
+const BOX = new Map();   /* 分け方ごとの、丸い角の向きと左右の印。寸法だけを変えて使い回す */
+function boxOf(n) {
+  let b = BOX.get(n); if (b) return b; const s = 2 * n + 1, g = new THREE.BoxGeometry(1, 1, 1, s, s, s), p = g.attributes.position, N = p.count, dir = new Float64Array(N * 3), side = new Int8Array(N * 3), a = V();
+  for (let i = 0; i < N; i++) { const c = [p.getX(i), p.getY(i), p.getZ(i)].map((v, k) => { const j = Math.round((v + 0.5) * s), left = j <= n; side[i * 3 + k] = left ? -1 : 1; return Math.tan((left ? j / n - 1 : (j - n - 1) / n) * PI / 4); }); a.set(...c).normalize().toArray(dir, i * 3); }
+  BOX.set(n, b = { N, dir, side, nor: new Float32Array(dir), uv: g.attributes.uv.array, index: g.index.array, groups: g.groups }); return b;
+}
 export function rbox(w, h, d, r = 0.01, n = seg(3, 1)) {
-  r = min(r, w / 2, h / 2, d / 2); const s = 2 * n + 1, g = new THREE.BoxGeometry(1, 1, 1, s, s, s), p = g.attributes.position, q = g.attributes.normal, H = [w / 2 - r, h / 2 - r, d / 2 - r], a = V();
-  for (let i = 0; i < p.count; i++) {
-    const c = [p.getX(i), p.getY(i), p.getZ(i)], o = []; c.forEach((v, k) => { const j = Math.round((v + 0.5) * s), left = j <= n, u = left ? j / n - 1 : (j - n - 1) / n; o[k] = left ? -H[k] : H[k]; c[k] = Math.tan(u * PI / 4); });
-    a.set(...c).normalize(); q.setXYZ(i, a.x, a.y, a.z); p.setXYZ(i, o[0] + a.x * r, o[1] + a.y * r, o[2] + a.z * r);
-  }
-  return g;
+  r = min(r, w / 2, h / 2, d / 2); const { N, dir, side, nor, uv, index, groups } = boxOf(n), P = new Float32Array(N * 3), H = [w / 2 - r, h / 2 - r, d / 2 - r], g = new THREE.BufferGeometry();
+  for (let i = 0; i < N * 3; i++) P[i] = side[i] * H[i % 3] + dir[i] * r;
+  g.setIndex(new THREE.BufferAttribute(index.slice(), 1)); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(), 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv.slice(), 2)); for (const q of groups) g.addGroup(q.start, q.count, q.materialIndex); return g;
 }
 export const lathe = (pts, n = seg(36, 14), smooth = 0) => new THREE.LatheGeometry((smooth ? new THREE.SplineCurve(pts.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(smooth) : pts.map(([x, y]) => new THREE.Vector2(x, y))), n);
 const cyl = (a, b, h, n = seg(20, 10), open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open), ball = (r, n = seg(20, 10)) => new THREE.SphereGeometry(r, n, Math.ceil(n * 0.7)), torus = (R, r, n = seg(40, 18), m = seg(10, 6)) => new THREE.TorusGeometry(R, r, m, n);
@@ -49,11 +52,19 @@ export class Kit {
   constructor() { this.by = new Map(); this.n = 0; this.M = new THREE.Matrix4(); }
   /** 形を足す。o: {t:質感, m:材質, p:位置, r:回転, s:倍率, ax:木目の向き} */
   add(g, color, p = [0, 0, 0], { t = T.plain, m = 'matte', r = [0, 0, 0], s = 1, ax = null, order = 'XYZ', vary = 0 } = {}) {
-    let q = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(q.attributes)) if (!['position', 'normal'].includes(k)) q.deleteAttribute(k); if (!q.attributes.normal) q.computeVertexNormals();
-    q.computeBoundingBox(); const b = q.boundingBox.getSize(V()), a = ax ?? (b.x >= b.y && b.x >= b.z ? 0 : b.z > b.y ? 2 : 1), P = q.attributes.position, n = P.count, D = new Float32Array(n * 4), K = new Float32Array(n * 3), k = this.n++, c = C(color); if (vary) c.offsetHSL(0, 0, (hash(k, 5) - 0.5) * vary); const off = hash(k) * 3;
-    for (let i = 0; i < n; i++) { const l = [P.getX(i), P.getY(i), P.getZ(i)], y = l[a], x = l[a === 0 ? 1 : 0], z = l[a === 2 ? 1 : 2]; D.set([x * SC + off, y * SC + off, z * SC, t], i * 4); K.set([c.r, c.g, c.b], i * 3); }
-    q.setAttribute('dl', new THREE.BufferAttribute(D, 4)); q.setAttribute('color', new THREE.BufferAttribute(K, 3));
-    const S = typeof s === 'number' ? V(s, s, s) : V(...s); q.applyMatrix4(this.M.compose(p.isVector3 ? p : V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r, order)), S)); if (this.pre) q.applyMatrix4(this.pre);
+    if (!g.attributes.normal) { if (g.index) g = g.toNonIndexed(); g.computeVertexNormals(); }
+    const I = g.index?.array, A = g.attributes.position.array, B = g.attributes.normal.array, n = I ? I.length : A.length / 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3), D = new Float32Array(n * 4), K = new Float32Array(n * 3), k = this.n++, c = C(color); if (vary) c.offsetHSL(0, 0, (hash(k, 5) - 0.5) * vary); const off = hash(k) * 3;
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity; for (let v = 0; v < n; v++) { const i = (I ? I[v] : v) * 3, x = A[i], y = A[i + 1], z = A[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    const bx = x1 - x0, by = y1 - y0, bz = z1 - z0, a = ax ?? (bx >= by && bx >= bz ? 0 : bz > by ? 2 : 1), a1 = a === 0 ? 1 : 0, a2 = a === 2 ? 1 : 2;
+    const S = typeof s === 'number' ? V(s, s, s) : V(...s); this.M.compose(p.isVector3 ? p : V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r, order)), S); if (this.pre) this.M.premultiply(this.pre); const e = this.M.elements, w = new THREE.Matrix3().getNormalMatrix(this.M).elements;
+    /* 並べ直し・質感の座標・色・置き場所への移動を、一度の走査で済ませる */
+    for (let v = 0; v < n; v++) {
+      const i = (I ? I[v] : v) * 3, x = A[i], y = A[i + 1], z = A[i + 2], f = B[i], h = B[i + 1], u = B[i + 2], q = v * 3, o = v * 4;
+      D[o] = A[i + a1] * SC + off; D[o + 1] = A[i + a] * SC + off; D[o + 2] = A[i + a2] * SC; D[o + 3] = t; K[q] = c.r; K[q + 1] = c.g; K[q + 2] = c.b;
+      P[q] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[q + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[q + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      const X = w[0] * f + w[3] * h + w[6] * u, Y = w[1] * f + w[4] * h + w[7] * u, Z = w[2] * f + w[5] * h + w[8] * u, l = Math.sqrt(X * X + Y * Y + Z * Z) || 1; N[q] = X / l; N[q + 1] = Y / l; N[q + 2] = Z / l;
+    }
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.BufferAttribute(N, 3)); q.setAttribute('dl', new THREE.BufferAttribute(D, 4)); q.setAttribute('color', new THREE.BufferAttribute(K, 3));
     if (!this.by.has(m)) this.by.set(m, []); this.by.get(m).push(q); return this;
   }
   /** この中で足したものを、まとめて動かす */

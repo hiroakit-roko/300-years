@@ -23,6 +23,7 @@ import * as Pr from './props.js';
 import { Shape, createPerson, wataruArgs, photoHands } from './cast.js';
 import { ready } from './human.js';
 import { createHuman, humanSteps, tribe, FOLK } from './wardrobe.js';
+import { reveal } from './reveal.js';
 import { leap, poseLeap } from './leap.js';
 const createWar = (id) => createWar3(id) || createWar1(id);
 
@@ -125,13 +126,13 @@ export function motes(n, box, color, size, k = 1) {
 /** 家族の写真（美咲と陽菜と航）。本物の3Dモデルを撮って焼いたもの */
 let photoTex; export function familyPhoto(renderer) { const g = photoSteps(renderer); while (!g.next().done); return photoTex; }
 /** 写真と研究所の航を、ロード画面の間に少しずつ用意しておく（一度に作ると1秒以上止まる）。rest() は画面へ手を返す待ち */
-export async function prepareLab(renderer, rest) { let t = performance.now(); const go = async (g) => { let r; while (!(r = g.next()).done) if (performance.now() - t > 24) { await rest(); t = performance.now(); } return r.value; }; await go(photoSteps(renderer)); if (ready()) labHero = await go(humanSteps(...wataruArgs())); }
-function* photoSteps(renderer) {
+export async function prepareLab(renderer, rest) { let t = performance.now(); const go = async (g) => { let r; while (!(r = g.next()).done) if (r.value?.then) await r.value; else if (performance.now() - t > 24) { await rest(); t = performance.now(); } return r.value; }; await go(photoSteps(renderer, true)); if (ready()) labHero = await go(humanSteps(...wataruArgs())); }
+function* photoSteps(renderer, soft) {   /* soft：描く準備を小分けに済ませてから撮る（途中で約束を返す） */
   if (photoTex) return; const ok = ready(), b = base({ span: 3 }), s = b.scene; s.background = C('#a9d4ea'); const w = ok ? yield* humanSteps(...wataruArgs({ coat: false })) : createPerson('wataru', { coat: false }), m = ok ? yield* humanSteps('misaki', { outfit: 'knit' }) : createPerson('misaki'), h = ok ? yield* humanSteps('hina', { outfit: 'girl' }) : createPerson('hina'); yield; w.position.set(-0.27, 0, -0.1); m.position.set(0.27, 0, -0.06); h.position.set(0.02, 0.0, 0.26); w.rotation.y = 0.12; m.rotation.y = -0.14;
   for (const [p, f] of [[h, { smile: 1, open: 0.45 }], [w, { smile: 0.8 }], [m, { smile: 0.9, open: 0.12 }]]) { Object.assign(p.userData.face, f, { auto: false }); s.add(p); p.userData.update(0, 0, (r) => { r.head.rotation.z = p === w ? -0.07 : p === m ? 0.09 : 0.05; const u = p.userData; if (!u.grip) return; const hs = V(h.position.x, u.height && h.userData.rig.armL.getWorldPosition(V()).y || 0.9, h.position.z); if (p === w) { u.reach('L', V(hs.x - 0.1, hs.y + 0.045, hs.z - 0.01), V(0.2, -1, -0.5), { f: V(0.35, -0.35, 0.85), p: V(0.15, -1, -0.2) }); u.grip('L', 'palm'); } if (p === m) { u.reach('R', V(hs.x + 0.115, hs.y + 0.03, hs.z - 0.01), V(-0.2, -1, -0.5), { f: V(-0.3, -0.35, 0.85), p: V(-0.2, -1, -0.2) }); u.grip('R', 'palm'); } if (p === h) { u.reach('L', V(0.2, hs.y + 0.09, hs.z + 0.13), V(1, -1, 0), { f: V(0.1, 1, 0.1), p: V(0, 0, 1) }); u.grip('L', 'peace'); } }); }
   yield; mesh(new THREE.CircleGeometry(40, 48).rotateX(-PI / 2), detail(std('#86b65c'), { type: T.turf }), 0, 0, 0, s); s.add(grass(9000, (i) => [(hash(i, 1) - 0.5) * 9, 1 - hash(i, 2) * 9], () => 0, { h: 0.12 })); s.add(forest([[-2.6, -3.4, 0.9], [0.4, -5.6, 1.1], [3.0, -3.8, 0.95], [-5.5, -7, 1.2], [5.8, -7.5, 1.2]], () => 0, 1, { kinds: ['cherry'] })); { const sk = makeSky(60); sk.userData.u.mid.value.set('#a9d4f2'); sk.userData.u.low.value.set('#e4f1f6'); s.add(sk); }
   b.sun.position.set(2, 4, 5); b.sun.intensity = 3; b.hemi.intensity = 1.6; const cam = new THREE.PerspectiveCamera(26, 1.4, 0.1, 50); cam.position.set(0, 1.3, 3.1); cam.lookAt(0, 1.24, 0);
-  const rt = new THREE.WebGLRenderTarget(700, 500, { samples: 4, colorSpace: THREE.NoColorSpace, type: THREE.HalfFloatType }), old = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(s, cam); renderer.setRenderTarget(old); photoTex = rt.texture;
+  const rt = new THREE.WebGLRenderTarget(700, 500, { samples: 4, colorSpace: THREE.NoColorSpace, type: THREE.HalfFloatType }), old = renderer.getRenderTarget(); if (soft) yield reveal(renderer, s, cam, rt).catch(() => {}); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(s, cam); renderer.setRenderTarget(old); photoTex = rt.texture;
 }
 export function photoCard(renderer, w = 0.13) { const g = new THREE.Group(), h = w / 1.4; mesh(boxG(w * 1.1, h * 1.14, 0.0014), std('#f7f1e2', { roughness: 0.6 }), 0, 0, 0, g); mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: familyPhoto(renderer), roughness: 0.45, color: '#dddddd', emissive: '#ffffff', emissiveMap: familyPhoto(renderer), emissiveIntensity: 0 }), 0, 0, 0.0012, g, false); g.userData.lit = (k) => { g.children[1].material.emissiveIntensity = k; }; return g; }
 
