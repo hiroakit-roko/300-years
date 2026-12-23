@@ -641,11 +641,13 @@ function bind(r,data,model,era) {
   const left=armSolver(r.armL,r.wristL,-1,pose.left);
   const right=armSolver(r.armR,r.wristR,1,pose.right);
   const robe=HI && outfits[era]==='villager_ancient', stride=outfits[era]==='villager_ancient' ? (robe?.28:.34) : .44;   /* 長衣は小またで、膝も深く折らない */
-  let loaded=true, time=0, walking=false;
+  let loaded=true, time=0, walking=false, phase=0;
   data.animate=(t,moving)=>{
+    // Accumulate, so that dropping the load changes the pace but not the pose.
+    const dt=Math.max(0,Math.min(.1,t-time));
     time=t;
     walking=moving;
-    const phase=t*cadence[era]*(loaded ? .86 : 1);
+    phase+=dt*cadence[era]*(loaded ? .86 : 1);
     const step=moving?sin(phase):0, lift=moving?cos(phase):0;
     const reach=step*stride*(loaded ? .67 : 1), flex=loaded ? (robe?.16:.43) : 0;
     strideLeg(r.left,r.leftKnee,-reach,Math.max(0,lift),moving,flex);
@@ -664,7 +666,7 @@ function bind(r,data,model,era) {
       r.cart.rotation.x=pitch;
       r.cart.position.set(0,deckY+(r.wheels?wheelZ*sin(pitch):3*sin(3.7*t)),deckZ);
       r.load.position.y=moving ? .85*step*step : 0;
-      if(r.wheels && moving) r.wheels.rotation.x=t*(loaded?290:380)/radius;
+      if(r.wheels && moving) r.wheels.rotation.x=(r.wheels.rotation.x+dt*(loaded?290:380)/radius)%tau;
     }
     swayHem(r.root,r.left.rotation.x-r.body.rotation.x,r.right.rotation.x-r.body.rotation.x,t,step,moving,robe?.8:.62);
     const swing=moving?step*(loaded ? .24 : .42):.045*sin(2.2*t);

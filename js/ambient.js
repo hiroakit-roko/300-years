@@ -1,5 +1,6 @@
 // 街のにぎわい：住民・動物・乗り物・船・鳥や飛行機を動かす（モデルは life.js）
 import { bounce } from './leap.js';
+import { mark, settle } from './crossfade.js';
 import * as THREE from 'three';
 import { ACTORS, createActor } from './life.js';
 import { createScene } from './scenes.js';
@@ -416,7 +417,8 @@ export class Ambient {
           let df = want - a.rot;
           while (df > Math.PI) df -= 2 * Math.PI;
           while (df < -Math.PI) df += 2 * Math.PI;
-          a.rot += df * Math.min(1, dt * (a.slot === 'water' ? 2 : 9) * Math.max(mv, 0.5));
+          const tr = dt * (a.flee > this.t ? 12 : 6.5) * Math.max(mv, 0.5);   /* 向きを変える速さの上限（ラジアン/秒）：真後ろへも半秒かけて回る */
+          a.rot += Math.max(-tr, Math.min(tr, df * Math.min(1, dt * (a.slot === 'water' ? 2 : 9) * Math.max(mv, 0.5))));
         }
       }
       if (a.slot === 'water') y = WATER_Y + Math.sin(this.t * 1.4 + a.x * 2) * 0.012;
@@ -432,7 +434,9 @@ export class Ambient {
         (moving ? a.walk : a.pose).userData.animate(this.t, true);
       }
       const f = o.userData.animate;
-      if (f) f(this.t * (a.go ? Math.max(mv, 0.4) : 1) + i, a.go && mv > 0 && !(a.chat > this.t));
+      if (f) { const on = a.go && mv > 0 && !(a.chat > this.t);
+        a.gp = (a.gp ?? rnd() * 9) + dt * (a.go ? Math.max(mv, 0.4) * (a.flee > this.t ? 1.7 : 1) : 1);   /* 歩調は積み上げる。「時刻×速さ」だと、速さが変わった瞬間に脚が飛ぶ */
+        mark(o, on); f(a.gp, on); settle(o, dt); }
       /* 雨具：降りだすと、歩いている人が葉・笠・傘を出す */
       if (a.slot === 'person' && !a.hero && !a.mark) {
         const wet = this.rain > 0.45;

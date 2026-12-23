@@ -1,6 +1,7 @@
 // 荷を運ぶ人：生産の建物から、いちばん近い倉庫か集落へ荷を担いで歩き、空手で戻る（見た目だけ。資源の計算は変えない）
 // 模型は porter.js（Astra 6.3 作）
 import * as THREE from 'three';
+import { mark, settle } from './crossfade.js';
 import { BUILDINGS as B, TERRAIN as T } from './data.js';
 import { decked, isRoad } from './roads.js';
 import { createPorter } from './porter.js';
@@ -88,13 +89,13 @@ export class Haul {
           if (a.at >= a.pts.length) { a.back = true; a.at = a.pts.length - 2;
             /* 倉庫がいっぱいなら下ろせない：首を振って、荷を担いだまま重い足どりで戻る */
             if (s.full?.[{ wood: 'wood', stone: 'stone', food: 'food', goods: 'gold' }[a.kind]]) { a.full = true; a.pause = this.t + 1.6; a.r0 = o.rotation.y; this.onFull?.(a.x, a.z, a.kind, a.to); }
-            else { o.userData.setLoaded?.(false); this.onDrop?.(a.x, a.z, a.kind); } }
+            else { mark(o, 'true1'); o.userData.setLoaded?.(false); this.onDrop?.(a.x, a.z, a.kind); } }
           if (a.at < 0) a.dead = this.t; else { a.tx = a.pts[a.at][0]; a.tz = a.pts[a.at][1]; }
-        } else { a.x += dx / d * step; a.z += dz / d * step; let df = Math.atan2(dx, dz) - o.rotation.y; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI; o.rotation.y += df * Math.min(1, dt * 8 * Math.max(mv, 0.5)); }
+        } else { a.x += dx / d * step; a.z += dz / d * step; let df = Math.atan2(dx, dz) - o.rotation.y; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI; o.rotation.y += Math.max(-dt * 6 * Math.max(mv, 0.5), Math.min(dt * 6 * Math.max(mv, 0.5), df * Math.min(1, dt * 8 * Math.max(mv, 0.5)))); }
         o.scale.setScalar(Math.min(1, Math.max(0.01, (this.t - a.born) / 0.35)) * HAUL.sc);
       }
       o.position.set(a.x + ox, 0, a.z + oz);
-      o.userData.animate?.(this.t + a.ph, mv > 0 && !a.dead && !(a.pause > this.t));
+      const on = mv > 0 && !a.dead && !(a.pause > this.t); mark(o, on + (a.back && !a.full ? '1' : '0')); o.userData.animate?.(this.t + a.ph, on); settle(o, dt);
     }
   }
 }

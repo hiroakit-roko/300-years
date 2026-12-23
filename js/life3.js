@@ -364,9 +364,11 @@ function cart(part,id,v) {
     }
     r.wagon.rotation.x=moving ? .018*sin(14*t):0;
     if(moving) {
-      r.wheels.rotation.x=t*speed/48;
-      if(coach) r.front.rotation.x=t*speed/33;
+      const dt=Math.max(0,Math.min(.1,t-(r.rolled??t)));   // Accumulate: a stop must not spin the wheels on restart.
+      r.wheels.rotation.x=(r.wheels.rotation.x+dt*speed/48)%tau;
+      if(coach) r.front.rotation.x=(r.front.rotation.x+dt*speed/33)%tau;
     }
+    r.rolled=t;
   };
 }
 
