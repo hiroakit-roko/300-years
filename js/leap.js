@@ -12,13 +12,13 @@ export function leap(t, { h = 0.15, d = 0.17, e = 0.06, seed = 0, start = 0, unt
     const dip = 0.34, up = 0.46, wait = rest * (0.6 + 0.9 * rnd(seed + 3, g)); let len = dip + up; for (let i = 0; i < n; i++) len += push[i] * 2 + fly[i];
     if (at + len > until) return idle;
     if (T >= len + wait) { T -= len + wait; at += len + wait; continue; }
-    const swing = push[0] + 0.45 * fly[0], a = T - dip;   /* 振り上げは、蹴り始めから最初の頂点の手前まで */
-    const armUp = -2.62, end = len - up, arm = a < 0 ? 0.62 * sm(0, dip, T) : a < swing ? mix(0.62, armUp, sm(0, swing, a)) : armUp * (1 - sm(end - 0.05, len + 0.25, T)), out = (o) => ({ y: 0, air: 0, s: 0, arm, bend: a < 0 ? 0.25 + 0.35 * sm(0, dip, T) : 0.2, busy: 1, ...o });
+    const s0 = dip * 0.45, s1 = dip + push[0] + 0.9 * fly[0], a = T - dip;   /* 腕は沈みきる前から前へ振り出し、最初の跳びの間に上げきる。肘はたたんで振り、上で伸ばす（一気に振ると、投球なみの速さになる） */
+    const armUp = -2.62, end = len - up, u = max(0, min(1, (T - s0) / (s1 - s0))), first = 0.25 - 0.05 * sm(0, dip, T) + 0.7 * sin(PI * u) ** 2, arm = T < s1 ? mix(0.55 * sm(0, dip * 0.85, T), armUp, sm(s0, s1, T)) : armUp * (1 - sm(end - 0.05, len + min(0.25, wait), T)), out = (o) => ({ y: 0, air: 0, s: 0, arm, bend: T < s1 ? first : 0.2, busy: 1, ...o });
     if (T < dip) return out({ y: -d * sm(0, dip, T) });
     let q = a; for (let i = 0; i < n; i++) {
       const A = v[i] * v[i] / (2 * (d + e));
-      if (q < push[i]) return out({ y: -d + A * q * q / 2, bend: 0.2 + (i ? 0.75 * (1 - sm(0, push[i], q)) : 0.55 * sin(q / push[i] * PI)) }); q -= push[i];
-      if (q < fly[i]) return out({ y: e + v[i] * q - G * q * q / 2, air: sin(q / fly[i] * PI), s: q / fly[i], bend: 0.2 }); q -= fly[i];
+      if (q < push[i]) return out({ y: -d + A * q * q / 2, bend: i ? 0.2 + 0.75 * (1 - sm(0, push[i], q)) : first }); q -= push[i];
+      if (q < fly[i]) return out({ y: e + v[i] * q - G * q * q / 2, air: sin(q / fly[i] * PI), s: q / fly[i], bend: i ? 0.2 : first }); q -= fly[i];
       if (q < push[i]) { const r = push[i] - q; return out({ y: -d + A * r * r / 2, bend: 0.2 + 0.75 * sm(0, push[i], q) }); } q -= push[i];
     }
     return out({ y: -d * (1 - sm(0, up, q)), bend: mix(0.95, 0.25, sm(0, up, q)) });
