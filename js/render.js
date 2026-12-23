@@ -1163,7 +1163,7 @@ export class View {
   /** 遠くの物は、軽い形に差し替える（js/lod.js） */
   #lod() {
     const L = (this.lod ||= new Lod(this.camera)), R = (this.lodR ||= []), I = (this.lodI ||= []);
-    if ((this.lodN = (this.lodN || 0) + 1) % 20 === 1) { R.length = 0; I.length = 0; R.push(...this.bgroup.children, ...(this.ambient?.g?.children || []), ...(this.war?.g?.children || []), ...(this.ruinObjs || [])); this.decor?.traverse((o) => { if (o.isInstancedMesh) I.push(o); }); }
+    if ((this.lodN = (this.lodN || 0) + 1) % 20 === 1) { R.length = 0; I.length = 0; R.push(...this.bgroup.children, ...(this.ambient?.g?.children || []), ...(this.war?.g?.children || []), ...(this.ruinObjs || [])); for (const k of ['haul', 'stage', 'cachev', 'build']) for (const o of this[k]?.g?.children || []) { o.userData.lodAny = true; R.push(o); } this.decor?.traverse((o) => { if (o.isInstancedMesh) I.push(o); }); }
     L.update(R, I, this.controls.target);
   }
   /** 盤面を描く。post があれば、灯りのにじみ・色の調子・周辺の落ちを付ける（眺めるモードでは、映しているもの以外をぼかす） */

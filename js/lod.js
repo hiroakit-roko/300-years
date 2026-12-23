@@ -52,7 +52,7 @@ export class Lod {
   /** roots: 物ごとの Group の並び（毎フレーム少しずつ見て回る）。inst: まとめて描いている木など */
   update(roots, inst, target) {
     const cp = this.camera.position, n = roots.length;
-    for (let k = Math.min(n, Math.max(12, n / 12 | 0)); k > 0; k--) { const r = roots[this.at++ % n]; if (!r || !r.visible) continue; v.setFromMatrixPosition(r.matrixWorld); if (r.scale.y < 0.99) continue; const L = this.on ? this.level(cp.distanceTo(v), r.userData.lodL) : 0; r.userData.lodL = L; r.traverse((m) => { if (usable(m)) put(m, L); }); }
+    for (let k = Math.min(n, Math.max(12, n / 12 | 0)); k > 0; k--) { const r = roots[this.at++ % n]; if (!r || !r.visible) continue; v.setFromMatrixPosition(r.matrixWorld); if (r.scale.y < 0.99 && !r.userData.lodAny) continue;   /* 建築の途中で伸びている建物は触らない */ const L = this.on ? this.level(cp.distanceTo(v), r.userData.lodL) : 0; r.userData.lodL = L; r.traverse((m) => { if (usable(m)) put(m, L); }); }
     const L = this.on ? this.level(cp.distanceTo(target) * 0.9, this.iL) : 0; this.iL = L; for (const m of inst) if (usable(m)) put(m, L);
     for (const t0 = performance.now(); queue.length && performance.now() - t0 < 2.5;) { const [g, l, cell] = queue.shift(), c = cache.get(g); c[l] = lighten(g, cell); }
   }

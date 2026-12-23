@@ -31,7 +31,9 @@ export function leafMat(kind, sway = 1) {
       #ifdef USE_INSTANCING
       { vec3 ip = instanceMatrix[3].xyz; float w = uWind * 1.5 + ip.x * 0.4 + ip.z * 0.3; float hh = max(0.0, position.y) * ${(0.012 * sway).toFixed(4)}; transformed.x += (sin(w) + 0.4 * sin(w * 2.3 + position.y * 2.0)) * hh; transformed.z += cos(w * 0.8) * hh * 0.6; transformed += 0.018 * sin(uWind * 5.0 + position.zxy * 9.0 + ip.x) * ${sway.toFixed(2)}; }
       #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', `{ vec2 q = vMapUv * 512.0; float lod = max(0.0, 0.5 * log2(max(dot(dFdx(q), dFdx(q)), dot(dFdy(q), dFdy(q))))); diffuseColor.a *= 1.0 + lod * 0.28; }
+    s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', `{ vec2 q = vMapUv * 512.0; float lod = max(0.0, 0.5 * log2(max(dot(dFdx(q), dFdx(q)), dot(dFdy(q), dFdy(q))))); diffuseColor.a *= 1.0 + lod * 0.28;
+        /* 真横を向いた葉の札は細い破片に見えるので、葉のかたまりごとに溶かして消す */
+        vec3 fx = dFdx(vViewPosition), fy = dFdy(vViewPosition), fn = cross(fx, fy); float face = abs(dot(fn, vViewPosition)) / max(1e-9, length(fn) * length(vViewPosition)); vec2 lc = floor(vMapUv * 7.0); float ln = fract(sin(dot(lc, vec2(12.9898, 78.233))) * 43758.5453); diffuseColor.a *= smoothstep(-0.06, 0.06, face - 0.22 - 0.34 * ln); }
       #include <alphatest_fragment>`).replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0

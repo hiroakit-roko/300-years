@@ -1,7 +1,7 @@
 // Stationary vignettes. Same model space as life2.js: a tile is 1000 units, +Z forward.
 import { kindAttr } from './refine.js';
 import * as THREE from 'three';
-import { HI, organic, organicBands, crease, crafted, detail, roundRings, roundSec } from './detail.js';
+import { HI, organic, organicBands, crease, sole, crafted, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 import { bun, awning, lantern, lanternCap, pennant, creel, hamper } from './kit.js';
@@ -107,6 +107,7 @@ class Part {
 
   finish() {
     if(!this.positions.length) return null;
+    sole(this);
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
     kindAttr(this,g);
@@ -216,7 +217,7 @@ class Cast {
 
   finish() {
     if(this.shape) {
-      const geo=digits(this.shape.finish(),this.shape);
+      const geo=digits((sole(this.shape,this.indices),this.shape.finish()),this.shape);
       const weights=this.hems.weigh(this.shape.positions,this.indices);
       geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(this.indices,4));
       geo.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));
