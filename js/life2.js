@@ -9,7 +9,7 @@ import { garb, hat as fineHat, gear } from './garb.js';
 import { orb } from './season.js';
 import { rope } from './fine.js';
 import { figLoose, digits, skirt, swayHem, flex } from './soft.js';
-import { pacer, tread, runPhase } from './pace.js';
+import { pacer, tread, runPhase, soleDepth } from './pace.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, coal=0x383540, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -230,8 +230,9 @@ function strideLeg(leg,knee,angle,lift,moving) {
   const swing=angle+(moving?Math.atan2(knee.position.z-2,36):0);
   leg.rotation.x=swing-.34*lift;
   knee.rotation.x=.82*lift;
-  const sole=swing>0?17:-12;
-  leg.position.y=78*cos(swing)+(knee.position.z+sole)*sin(swing)+4*lift;
+  // 靴の形から、いちばん低い所がちょうど地面に着く高さを決める
+  const u=leg.rotation.x;
+  leg.position.y=leg.scale.y*(-knee.position.y*cos(u)+knee.position.z*sin(u)+soleDepth(knee.geometry,u+knee.rotation.x))+4*lift;
 }
 
 function gait(r,t,moving,rate,stride) {
@@ -499,7 +500,7 @@ function person(part,id,v) {
   return (r,data)=>{
     if(child) {
       r.head.scale.setScalar(1.26);
-      r.left.scale.y=r.right.scale.y=68/78;
+      r.left.scale.setScalar(68/78); r.right.scale.setScalar(68/78);   // 脚は太さも一緒に小さく（縦だけ縮めると、足先が傾きに合わず地面にもぐる）
     }
     const base=child ? .62:bot ? .32:long ? .34:.44;
     data.pace=r.pace=pacer(base,cadence[id],{S:base*1.12,R:cadence[id]*1.5,L:child?.049:.078,D:.36});
@@ -514,8 +515,6 @@ function person(part,id,v) {
       flex(r.wristL,t,v*1.7,moving?.42:.3); flex(r.wristR,t,v*1.7+2.4,moving?.42:.3);
       if(child) {
         r.body.position.y-=10;
-        r.left.position.y-=10;
-        r.right.position.y-=10;
       }
     };
   };
@@ -1074,9 +1073,8 @@ function animal(part,id,v) {
         legs[i].rotation.x=upper;
         feet[i].rotation.x=bend;
         // Keep the supporting hoof planted as it rolls from heel to toe.
-        const contact=contacts[i], knee=contact.knee;
-        const end=lower>0?contact.toe:contact.heel;
-        legs[i].position.y=(h-knee)*cos(upper)+knee*cos(lower)+end*sin(lower)+h*.09*lift;
+        const knee=contacts[i].knee;
+        legs[i].position.y=(h-knee)*cos(upper)+soleDepth(feet[i].geometry,lower)+h*(chicken?.22:trot?.13:.09)*lift;
       }
     };
   };

@@ -7,7 +7,7 @@ import {swing,hop,load,pulse,kickOf} from './swing.js';
 import { HI, organic, crease, sole, detail, crafted, flameify, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
-import { pacer, tread, runPhase } from './pace.js';
+import { pacer, tread, runPhase, soleDepth } from './pace.js';
 import { skirt, swayHem, capeMorph, swayCape, digits, flex } from './soft.js';
 import { shieldBack, pelt, hat } from './garb.js';
 import { orb } from './season.js';
@@ -291,7 +291,7 @@ function gait(r,t,walk,rate=12) {
   r.leftKnee.rotation.x=.73*l;
   r.rightKnee.rotation.x=.73*h;
   // 開いた足が宙に浮かず、つま先とかかとが地面にもぐらないように、脚の付け根の高さを決める
-  if(g&&walk) for(const [leg,knee,up] of [[r.left,r.leftKnee,l],[r.right,r.rightKnee,h]]) { const u=leg.rotation.x, k=u+knee.rotation.x; leg.userData.y=36*cos(u)+2*sin(u)+42*cos(k)+(k>0?19:-13)*sin(k)+5*up+hop; }
+  if(g&&walk) for(const [leg,knee,up] of [[r.left,r.leftKnee,l],[r.right,r.rightKnee,h]]) { const u=leg.rotation.x, k=u+knee.rotation.x; leg.userData.y=36*cos(u)+2*sin(u)+soleDepth(knee.geometry,k)+5*up+hop; }
   return step;
 }
 
@@ -1016,7 +1016,7 @@ function beast(part,id) {
         feet[i].rotation.x=.84*lift;
         // ひづめ・足先を地面の高さに保つ（背の上下に引きずられず、もぐりもしない）
         const u=legs[i].rotation.x, k=u+feet[i].rotation.x;
-        legs[i].position.y=attack?0:(h-knee)*cos(u)+knee*cos(k)+(k>0?horse?19.5:17:horse?-9.2:-5)*sin(k)+h*.07*lift+10*air-r.back.position.y;
+        legs[i].position.y=attack?0:(h-knee)*cos(u)+soleDepth(feet[i].geometry,k)+h*(horse?.07:.13)*lift+10*air-r.back.position.y+legs[i].position.z*sin(r.back.rotation.x);
       }
       r.head.rotation.set(.05*breath+.08*step+(attack?(horse ? .17*hit:.83*hit-.42):0),.055*sin(3*t),0);
       if(attack&&a) {

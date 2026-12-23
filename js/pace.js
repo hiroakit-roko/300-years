@@ -6,6 +6,17 @@ export function tread(ph) {
   if (a >= PI / 2) return (p < 0 ? -1 : 1) * (PI - a) * 2 / PI;   // 着いている間：一定の速さで後ろへ
   const u = p / PI + 0.5; return ((-8 * u + 12) * u - 2) * u - 1;   // 浮いている間：少し行き過ぎてから折り返し、着く時には、もう後ろへ動いている
 }
+const soles = new WeakMap(), SOLE = 48;
+/** 足の形そのものから求めた、関節から足のいちばん低い所までの深さ。th: 足の傾き（ラジアン、±1.5） */
+export function soleDepth(geo, th) {
+  let t = soles.get(geo);
+  if (!t) {
+    const p = geo.attributes.position; t = new Float32Array(SOLE + 1).fill(-1e9);
+    for (let j = 0; j <= SOLE; j++) { const a = j / SOLE * 3 - 1.5, c = Math.cos(a), s = Math.sin(a); for (let i = 0; i < p.count; i++) t[j] = max(t[j], p.getZ(i) * s - p.getY(i) * c); }
+    soles.set(geo, t);
+  }
+  const x = max(0, min(SOLE - 0.001, (th + 1.5) / 3 * SOLE)), i = Math.floor(x); return t[i] + (t[i + 1] - t[i]) * (x - i);
+}
 /** S0: ふだんの歩幅（脚の振れ角）、R0: 歩調（ラジアン/秒）、L: 脚の長さ（模型の寸法） */
 /** 走り：足が着いている時間の割合 d が半分より短いとき、片脚の位相を「長い振り出し・短い着地」へ組み替える。d = 0.5 なら歩き */
 export function runPhase(ph, d) {

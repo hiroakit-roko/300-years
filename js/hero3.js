@@ -1,6 +1,6 @@
 // The scientist, in life2's local coordinates. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
-import { pacer, tread, runPhase } from './pace.js';
+import { pacer, tread, runPhase, soleDepth } from './pace.js';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { figCoat, figShoe, figCuff, shifted } from './figure.js';
 import { bevelBox } from './fine.js';
@@ -429,8 +429,7 @@ function strideLeg(leg,knee,swing,lift,moving) {
   leg.rotation.x=upper;
   knee.rotation.x=.68*lift;
   // The front and back of the pentagonal sole have unequal reaches.
-  const sole=lower>0?4+16*cos(PI/5):-12;
-  leg.position.y=36*cos(upper)+knee.position.z*sin(upper)+42*cos(lower)+sole*sin(lower)+7*lift;
+  leg.position.y=36*cos(upper)+knee.position.z*sin(upper)+soleDepth(knee.geometry,lower)+7*lift;
 }
 
 function support(p,era) {
