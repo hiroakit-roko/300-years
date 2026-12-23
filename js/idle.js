@@ -328,7 +328,7 @@ function build(kind,era) {
       // Stack the elbows in depth so both diagonals read from above.
       const y=s<0?16:21, z=s<0?18:25;
       p.profile(sleeve,5,[...(HI?[[y-8.5,2.6,3,z,s*23],[y-6,6,6.8,z,s*23]]:[]),[y-3,8,9,z,s*23],[43,9.4,10.4,3,s*24],...(HI?[[50,9,10,1,s*22],[55,4.5,6,0,s*18]]:[[51,7,8,0,s*22]])]);
-      forearm([s*23,y,z],[-s*19,s<0?26:38,s<0?17:22]);
+      forearm([s*23,y,z],[-s*19,s<0?26:era===7?30:38,s<0?17:era===7?25:22]);
     }
   } else {
     // 半そでは、ひじの上でまくった袖口にして、中から腕を出す
@@ -348,7 +348,7 @@ function build(kind,era) {
     p.joint('rest');
     if(sit) {
       forearm([-23,55,29],[-8,35,52]);
-      forearm([21,55,29],era===7?[11,85,49]:[6,88,39]);
+      forearm([21,55,29],era===7?[9,72,50]:[6,88,39]);
     } else {
       forearm([-37,39,6],[-17,49,31]);
       // The point sweeps a circular furrow about the elbow's vertical axis.
@@ -373,7 +373,7 @@ function pulse(t,start,end,ramp) {
   return u*u*(3-2*u);
 }
 
-function pose(r,kind) {
+function pose(r,kind,era) {
   const axis=new THREE.Vector3();
   function reach(joint,length) {
     axis.sub(joint.position);
@@ -405,7 +405,8 @@ function pose(r,kind) {
     body.rotation.set(.62+.015*breath-.14*look,0,-.065);
     shoulder(r.armL,-24);
     shoulder(r.armR,24);
-    head.rotation.set(-.31+.035*breath-.84*look,.09*sin(t)+.37*look,-.17+.22*look);
+    head.rotation.set(-.31+.035*breath-(era===7?.3:.84)*look,   // ヘルメットは、首の輪から外れない角度まで
+      .09*sin(t)+.37*look,-.17+.22*look);
   };
   return t=>{
     const pause=pulse(t%8.8,5.2,8,.8);
@@ -445,7 +446,7 @@ export function createIdler(kind,era) {
   mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,75,0),130);
   group.add(mesh);
   group.addEventListener('removed',()=>skeleton.dispose());
-  const animate=pose(r,kind);
+  const animate=pose(r,kind,era);
   group.userData.animate=t=>{
     animate(t);
     r.root.updateMatrixWorld(true);
