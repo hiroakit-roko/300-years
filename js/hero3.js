@@ -1,6 +1,6 @@
 // The scientist, in life2's local coordinates. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
-import { pacer, tread } from './pace.js';
+import { pacer, tread, runPhase } from './pace.js';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { figCoat, figShoe, figCuff, shifted } from './figure.js';
 import { bevelBox } from './fine.js';
@@ -477,15 +477,19 @@ function walker(part,id,era) {
   }
   return (r,data)=>{
     const axis=new THREE.Vector3(), inverse=new THREE.Quaternion();
-    const gait=data.pace=pacer(stride0,rate,{S:[.52,.5,.46,.36,.4,.34,.27,.4][era],R:18});   // 進む速さに合わせた歩幅と歩調
+    const gait=data.pace=pacer(stride0,rate,{S:[.52,.5,.46,.36,.4,.34,.27,.4][era],R:18,D:[.5,.5,.5,.36,.36,.34,.3,.36][era]});   // 進む速さに合わせた歩幅と歩調
     data.animate=(t,moving)=>{
       const phase=gait.step(t), stride=gait.S, step=moving?sin(phase):0, lift=moving?cos(phase):0;
       const pace=stride/.44;
       const raise=Math.min(pace,[1,.9,.85,.5,.6,.5,.35,.62][era]);   // 長い上着のすそから、ひざが突き出ない高さまで
-      strideLeg(r.left,r.leftKnee,moving?-stride*tread(phase):0,Math.max(0,lift)*raise,moving);
-      strideLeg(r.right,r.rightKnee,moving?stride*tread(phase):0,Math.max(0,-lift)*raise,moving);
+      // 歩きでは追いつかない速さのときは、小走り：両足が宙に浮くあいだ、体ごと少し持ち上がる
+      const pl=runPhase(phase,gait.d), pr=runPhase(phase+Math.PI,gait.d), ll=moving?Math.max(0,cos(pl)):0, lr=moving?Math.max(0,cos(pr)):0;
+      const hop=11*Math.min(ll,lr);
+      strideLeg(r.left,r.leftKnee,moving?-stride*tread(pl):0,ll*raise,moving);
+      strideLeg(r.right,r.rightKnee,moving?-stride*tread(pr):0,lr*raise,moving);
+      r.left.position.y+=hop; r.right.position.y+=hop;
       const load=aided && moving ? Math.max(0,-lift):0;
-      r.body.position.y=78-4*pace*step*step+1.1*sin(3*t)-5*lean*load;
+      r.body.position.y=78-4*pace*step*step+1.1*sin(3*t)-5*lean*load+hop;
       r.body.rotation.set(lean+(moving ? .085*pace:.018*sin(2*t))+.09*lean*load,
         -.13*pace*step,.026*step+.016*sin(1.9*t)-lean*(.19+.18*load));
       r.head.rotation.set(.035*cos(2*t)-r.body.rotation.x+.35*lean,

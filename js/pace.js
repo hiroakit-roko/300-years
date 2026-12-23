@@ -3,12 +3,18 @@ const { PI, min, max, sqrt, abs, sin, asin } = Math;
 /** 脚の振り。着いた足が一定の速さで後ろへ動く（振り子のような波だと、着いた足が速くなったり遅くなったりして滑る） */
 export const tread = (ph) => asin(0.97 * sin(ph)) / 1.3252;
 /** S0: ふだんの歩幅（脚の振れ角）、R0: 歩調（ラジアン/秒）、L: 脚の長さ（模型の寸法） */
-export function pacer(S0, R0, { S = 0.62, R = 14, L = 0.078 } = {}) {
+/** 走り：足が着いている時間の割合 d が半分より短いとき、片脚の位相を「長い振り出し・短い着地」へ組み替える。d = 0.5 なら歩き */
+export function runPhase(ph, d) {
+  if (d >= 0.5) return ph; const p = ph - 2 * PI * Math.round(ph / (2 * PI)), a = abs(p), w = PI * (1 - d);
+  return a < w ? p * 0.5 / (1 - d) : (p < 0 ? -1 : 1) * (PI / 2 + (a - w) * 0.5 / d);
+}
+/** D: 着地している割合の下限（0.5 なら走らない） */
+export function pacer(S0, R0, { S = 0.62, R = 14, L = 0.078, D = 0.5 } = {}) {
   const w0 = S0 * R0; let last = null, u = null;
   return {
-    S: S0, R: R0, ph: 0,
+    S: S0, R: R0, ph: 0, d: 0.5,
     /** v: 模型の寸法で見た、進む速さ（画面での速さ ÷ 大きさ）。呼ばれなければ、ふだんの歩き */
-    set(v, dt) { u = u === null || abs(u - v) > 3 ? v : u + (v - u) * min(1, dt * 6); const q = max(0.5, PI * u / (2 * L) / w0); this.S = q <= 1 ? S0 : min(S, S0 * sqrt(q)); this.R = q <= 1 ? R0 * q : min(max(R, R0), w0 * q / this.S); },
+    set(v, dt) { u = u === null || abs(u - v) > 3 ? v : u + (v - u) * min(1, dt * 6); const q = max(0.5, PI * u / (2 * L) / w0); this.S = q <= 1 ? S0 : min(S, S0 * sqrt(q)); this.R = q <= 1 ? R0 * q : min(max(R, R0), w0 * q / this.S); this.d = max(D, min(0.5, 0.5 * this.S * this.R / (w0 * q))); },
     step(t) { if (last === null) this.ph = t * R0; else this.ph += max(0, min(0.1, t - last)) * this.R; last = t; return this.ph; },
   };
 }
