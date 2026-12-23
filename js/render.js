@@ -152,9 +152,10 @@ export class View {
       }
     });
   }
-  #terrify(mat) {
+  /** rock=岩山。まだらでなく、上を向いた棚と頂に雪が積もる */
+  #terrify(mat, rock = false) {
     const prev = Object.hasOwn(mat, 'onBeforeCompile') ? mat.onBeforeCompile : null, key = prev ? 'terr:' + (mat.userData.detail ? 'bark' : prev.toString().length) : 'terr';
-    mat.customProgramCacheKey = () => key;
+    mat.customProgramCacheKey = () => key + (rock ? 'R' : '');
     mat.onBeforeCompile = (sh, r) => {
       prev?.call(mat, sh, r);
       sh.uniforms.uTerr = this.terrU;
@@ -162,7 +163,7 @@ export class View {
       sh.uniforms.uSnow = this.snowU; sh.uniforms.uSnN = { value: noiseTable() };
       sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\nvec4 wp4 = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwp4 = instanceMatrix * wp4;\n#endif\nvWPos = (modelMatrix * wp4).xyz;');
-      sh.fragmentShader = 'uniform vec3 uTerr;\nuniform vec3 uClaim[10];\nuniform float uSnow;\nvarying vec3 vWPos;\n' + View.SNOW + sh.fragmentShader.replace('#include <lights_physical_fragment>', 'snowOn(diffuseColor.rgb, vWPos, smoothstep(-0.03, 0.01, vWPos.y) * smoothstep(0.1, 0.7, dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.38);\n#include <lights_physical_fragment>').replace('#include <dithering_fragment>',
+      sh.fragmentShader = 'uniform vec3 uTerr;\nuniform vec3 uClaim[10];\nuniform float uSnow;\nvarying vec3 vWPos;\n' + View.SNOW + sh.fragmentShader.replace('#include <lights_physical_fragment>', 'snowOn(diffuseColor.rgb, vWPos, smoothstep(-0.03, 0.01, vWPos.y) * ' + (rock ? 'smoothstep(0.38, 0.72, dot(normal, viewMatrix[1].xyz)), 0.12);' : 'smoothstep(0.1, 0.7, dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.38);') + '\n#include <lights_physical_fragment>').replace('#include <dithering_fragment>',
         `#include <dithering_fragment>
         float dT = distance(vWPos.xz, uTerr.xy) - uTerr.z;
         for (int ci = 0; ci < 10; ci++) if (uClaim[ci].z > -1.0) dT = min(dT, distance(vWPos.xz, uClaim[ci].xy) - uClaim[ci].z);
@@ -306,7 +307,7 @@ export class View {
     this.world.add(d);
     const trees = [], wheat = [];
     let mk0 = s.w; for (let i = 0; i < s.terrain.length; i++) if (s.terrain[i] === T.MOUNTAIN || (s.feat[i] && s.feat[i] !== FEAT.FERTILE && s.feat[i] !== FEAT.RUINS)) mk0 = (Math.imul(mk0, 31) + i * 8 + (s.terrain[i] === T.MOUNTAIN ? 1 : 0) + (s.feat[i] | 0) * 977) | 0;   /* 山と鉱脈が変わっていなければ、作った物を使い回す */
-    const mt = this.mount && this.mountK === mk0 ? this.mount : (this.mount = buildMountains(s, this.ox, this.oz, (m) => this.#terrify(m))); this.mountK = mk0; d.add(mt.group); this.veins.set(mt.spots, this.ox, this.oz);
+    const mt = this.mount && this.mountK === mk0 ? this.mount : (this.mount = buildMountains(s, this.ox, this.oz, (m) => this.#terrify(m, true))); this.mountK = mk0; d.add(mt.group); this.veins.set(mt.spots, this.ox, this.oz);
     this.ruinObjs = [];
     for (let i = 0; i < s.w * s.h; i++) {
       const x = i % s.w, y = (i / s.w) | 0, wx = x + 0.5 + this.ox, wz = y + 0.5 + this.oz;

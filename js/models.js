@@ -243,13 +243,14 @@ function mergeParts(parts) {
       _col.set(p.color); const gc = g.attributes.color, kd = kindOf(p.color), ty = p.t ?? (kd === T.cotton && (p.k === 'smooth' || p.k === 'metal' || p.k === 'glossy') ? T.metal : kd);   /* 塗ったものには布目を出さない */
       /* いちばん長い向きを y とした、部品ごとの座標（木目や茅の向きになる） */
       g.computeBoundingBox(); const bs = g.boundingBox, e = p.m.elements, sx = Math.hypot(e[0], e[1], e[2]), sy = Math.hypot(e[4], e[5], e[6]), sz = Math.hypot(e[8], e[9], e[10]), lx = (bs.max.x - bs.min.x) * sx, ly = (bs.max.y - bs.min.y) * sy, lz = (bs.max.z - bs.min.z) * sz, ax = p.ax ?? (ly >= lx && ly >= lz ? 1 : lx >= lz ? 0 : 2), jit = ty === T.ends ? 0 : (vo * 0.137) % 7;
+      const lit = k === 'window' ? (list.length < 8 ? 0.4 + 0.6 * ((vo * 0.618) % 1) : (Math.sin(vo * 12.9898 + e[12] * 78.2 + e[13] * 37.7) * 43758.5453 % 1 + 1) % 1) : 0;   /* 窓の明かり。小さな家はどの窓も灯る */
       for (let i = 0; i < pos.count; i++) {
         _v.fromBufferAttribute(pos, i).applyMatrix4(p.m);
         _n.fromBufferAttribute(nor, i).applyMatrix3(_nm).normalize();
         const o = (vo + i) * 3;
         P[o] = _v.x; P[o + 1] = _v.y; P[o + 2] = _v.z;
         N[o] = _n.x; N[o + 1] = _n.y; N[o + 2] = _n.z;
-        const c0 = gc ? gc.getX(i) : 1, c1 = gc ? gc.getY(i) : 1, c2 = gc ? gc.getZ(i) : 1; K[o] = _col.r * c0; K[o + 1] = _col.g * c1; K[o + 2] = _col.b * c2;
+        const c0 = gc ? gc.getX(i) : 1, c1 = gc ? gc.getY(i) : 1, c2 = gc ? gc.getZ(i) : 1; K[o] = _col.r * c0; K[o + 1] = _col.g * c1; K[o + 2] = _col.b * c2; if (lit) { K[o] = lit; K[o + 1] = 0; K[o + 2] = 0.25; }
         if (UV) { UV[(vo + i) * 2] = g.attributes.uv.getX(i); UV[(vo + i) * 2 + 1] = g.attributes.uv.getY(i); }
         const qx = pos.getX(i) * sx, qy = pos.getY(i) * sy, qz = pos.getZ(i) * sz, w = (vo + i) * 4; D[w] = (ax === 0 ? qy : qx) + jit; D[w + 1] = (ax === 0 ? qx : ax === 1 ? qy : qz) + jit; D[w + 2] = (ax === 2 ? qy : qz) + jit; D[w + 3] = ty;
       }
