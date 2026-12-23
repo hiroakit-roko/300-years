@@ -1,6 +1,7 @@
 // 映画の再生機：カット（shot）を順に映す。カメラの動き・演技・字幕・音の合図・場面のつなぎを受け持つ。
 // 画面いっぱいの 3D をその場で描くので、画質は画面に合い、時代で変わる主人公の姿もそのまま出る。
 import { Ease } from './ease.js';
+import { reveal } from './reveal.js';
 import * as THREE from 'three';
 import { Post, LOOK } from './post.js';
 import { disposeSet, quality, lerp } from './sets.js';
@@ -31,11 +32,7 @@ export class Cinema {
   async warm(film, on = () => {}) {
     const S = film[0], o = S.set(), r = this.r, C = this.cam, T = this.post.a, t = r.getRenderTarget(), rest = () => new Promise((q) => setTimeout(q)); await on(0.5);
     C.position.set(0, 2, 6); C.lookAt(0, 1.4, 0); C.updateMatrixWorld();
-    const into = (f) => { if (T) r.setRenderTarget(T); try { return f(); } finally { r.setRenderTarget(t); } };
-    await Promise.race([into(() => r.compileAsync(o.scene, C)), new Promise((q) => setTimeout(q, 12000))]); await on(0.7);
-    /* 1回で全部を描くと、材質の準備・頂点の転送・境界球の計算が重なって画面が止まる。少しずつ現して、何コマかに分けて送る */
-    const L = [], seen = new Set(); o.scene.traverse((m) => { if (m.isMesh || m.isPoints || m.isLine || m.isSprite) { L.push([m, m.layers.mask]); m.layers.mask = 0; } });
-    try { for (let n = 0; n < L.length;) { const t0 = performance.now(); let big = 0, fresh = 0; while (n < L.length && performance.now() - t0 < 8 && big < 250000 && fresh < 4) { const [m, k] = L[n++], g = m.geometry; m.layers.mask = k; if (g && !g.boundingSphere) g.computeBoundingSphere(); big += g?.attributes.position?.count || 0; for (const q of [m.material].flat()) if (!seen.has(q)) { seen.add(q); fresh++; } } into(() => r.render(o.scene, C)); await rest(); } } finally { for (const [m, k] of L) m.layers.mask = k; }
+    await on(0.6); await reveal(r, o.scene, C, T, rest);   /* 少しずつ現して、何コマかに分けて送る */
     await on(0.9); this.post.render(o.scene, C, { ...LOOK, fade: 1, focus: 6 }, 0); await on(1);
   }
   #cut(i) {

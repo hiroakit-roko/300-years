@@ -47,6 +47,7 @@ function districtFx() {
 const DIS_TIP = { panic: '集落から道で遠い（10マスより先・道なし）商いの建物が、ほとんど稼げなくなる。市場や貯蔵庫の中継は効かない。', tornado: '領土を横切り、通り道の建物を壊す。森は風よけになり、木をなぎ倒すたびに弱まる。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。航がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
 import { View } from './render.js';
 import { owing } from './spare.js';
+import { reveal } from './reveal.js';
 import { music } from './music.js';
 import { sfx } from './sfx.js';
 import { voice } from './voice.js';
@@ -1201,7 +1202,8 @@ async function launch(make) {
     await on(0.06); await humans; cin.stop(); await on(0.15);
     const st = make();
     if (st.intro != null) try { let n = 0; await prepareLab(view.renderer, () => { bar.style.transform = `scaleX(${0.15 + 0.2 * (1 - Math.exp(-++n / 20))})`; return new Promise((q) => setTimeout(q)); }); film0 = introFilm(view.renderer); await cin.warm(film0, (k) => on(0.35 + k * 0.5)); } catch (e) { console.warn('warm', e); film0 = null; }
-    startGame(st); await on(0.95);
+    startGame(st); await on(0.88);
+    if (st.intro == null) await reveal(view.renderer, view.scene, view.camera, view.post?.a, undefined, () => s === st).catch((e) => console.warn('reveal', e)); await on(0.95);   /* 盤面も、幕の裏で少しずつ描いておく */
   } finally { loading = false; }
   await painted(); if (!cin.active) for (let i = 0; i < 40 && owing(); i++) await painted();   /* 人や情景がそろってから、幕を上げる */
   await on(1); L.classList.add('off'); setTimeout(() => { if (!loading) L.hidden = true; }, 500);

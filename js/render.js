@@ -72,6 +72,8 @@ export class View {
     this.canvas = canvas;
     const lowEnd = matchMedia('(pointer: coarse)').matches;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false /* 輪郭は js/post.js の側でなめらかにする */, powerPreference: 'high-performance' });
+    /* シェーダーの誤りの確認は、描画の装置からの返事を1つずつ待つので画面が止まる。手元で作るときだけ行う（?real で公開と同じ条件） */
+    this.renderer.debug.checkShaderErrors = /^(localhost|127\.)/.test(location.hostname) && !/[?&]real\b/.test(location.search);
     this.prMax = 9; this.lowEnd = lowEnd; this.gfx = 'auto';
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
