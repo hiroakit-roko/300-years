@@ -1,7 +1,11 @@
 // 盤面の人の歩幅と歩調を、実際に進む速さに合わせる（足が地面を滑らないように）。
-const { PI, min, max, sqrt, abs, sin, asin } = Math;
+const { PI, min, max, sqrt, abs } = Math;
 /** 脚の振り。着いた足が一定の速さで後ろへ動く（振り子のような波だと、着いた足が速くなったり遅くなったりして滑る） */
-export const tread = (ph) => asin(0.97 * sin(ph)) / 1.3252;
+export function tread(ph) {
+  const p = ph - 2 * PI * Math.round(ph / (2 * PI)), a = abs(p);
+  if (a >= PI / 2) return (p < 0 ? -1 : 1) * (PI - a) * 2 / PI;   // 着いている間：一定の速さで後ろへ
+  const u = p / PI + 0.5; return ((-8 * u + 12) * u - 2) * u - 1;   // 浮いている間：少し行き過ぎてから折り返し、着く時には、もう後ろへ動いている
+}
 /** S0: ふだんの歩幅（脚の振れ角）、R0: 歩調（ラジアン/秒）、L: 脚の長さ（模型の寸法） */
 /** 走り：足が着いている時間の割合 d が半分より短いとき、片脚の位相を「長い振り出し・短い着地」へ組み替える。d = 0.5 なら歩き */
 export function runPhase(ph, d) {

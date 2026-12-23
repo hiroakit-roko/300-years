@@ -1025,7 +1025,9 @@ function bounder(L) {
       const w=ph/tau-(front?0:.44), k=w-Math.floor(w);
       if(k<this.D) return [Math.asin(sin(this.S)*(1-2*k/this.D)),0];
       const f=(k-this.D)/(1-this.D);
-      return [-this.S*cos(PI*f),sin(PI*f)];
+      // 着く時に、もう後ろへ動いているように折り返す（止まったまま着くと滑る）
+      const m=Math.max(-3,-2*(1-this.D)/this.D);
+      return [this.S*(((2*m-4)*f+6-3*m)*f*f+m*f-1),sin(PI*f)];
     },
     air(ph) { const w=ph/tau, k=w-Math.floor(w), a=.44+this.D; return k>a?sin(PI*(k-a)/(1-a)):0; },
   };
@@ -1051,7 +1053,7 @@ function animal(part,id,v) {
     const trot=dog||id==='wolf'||id==='horse'||id==='deer';
     const stride=big ? .18:rabbit ? .55:trot ? .42:.31;
     // 進む速さに合わせた歩幅と歩調（小さい動物ほど、足を細かく速く動かせる）
-    const gait=data.pace=rabbit?bounder(h/1000):pacer(stride,rate,{L:h/1000,S:big?.26:rabbit?.75:chicken?.5:.62,R:big?7:h<45?24:17,D:trot||chicken?.36:.5});
+    const gait=data.pace=rabbit?bounder(h/1000):pacer(stride,rate,{L:h/1000,S:big?.26:rabbit?.75:chicken?.62:.62,R:big?7:h<45?24:17,D:chicken?.3:trot?.36:.5});
     data.animate=(t,moving)=>{
       const phase=gait.step(t), step=moving?sin(phase):0, hop=rabbit&&moving?gait.air(phase):0;
       const breath=sin(t*2.8), graze=.5-.5*cos((chicken?7:2.4)*t);

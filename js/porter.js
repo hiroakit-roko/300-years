@@ -654,9 +654,9 @@ function bind(r,data,model,era) {
     walking=moving;
     phase+=dt*(rate??cadence[era]*(loaded ? .86 : 1));
     const step=moving?sin(phase):0, lift=moving?cos(phase):0;
-    const reach=moving?tread(phase)*full():0, flex=loaded ? (robe?.16:.43) : 0;
-    strideLeg(r.left,r.leftKnee,-reach,Math.max(0,lift),moving,flex);
-    strideLeg(r.right,r.rightKnee,reach,Math.max(0,-lift),moving,flex);
+    const reach=moving?full():0, flex=loaded ? (robe?.16:.43) : 0;
+    strideLeg(r.left,r.leftKnee,-reach*tread(phase),Math.max(0,lift),moving,flex);
+    strideLeg(r.right,r.rightKnee,-reach*tread(phase+PI),Math.max(0,-lift),moving,flex);
     const dip=4*step*step, breath=sin(3*t);
     r.body.position.y=(loaded?(robe?77.4:74):78)-dip+1.1*breath;
     const lean=loaded ? pose.lean+.006*dip : moving ? .085 : 0;

@@ -477,7 +477,7 @@ function walker(part,id,era) {
   }
   return (r,data)=>{
     const axis=new THREE.Vector3(), inverse=new THREE.Quaternion();
-    const gait=data.pace=pacer(stride0,rate,{S:[.52,.5,.46,.36,.4,.34,.27,.4][era],R:18,D:[.5,.5,.5,.36,.36,.34,.3,.36][era]});   // 進む速さに合わせた歩幅と歩調
+    const gait=data.pace=pacer(stride0,rate,{S:[.52,.5,.46,.36,.4,.34,.27,.4][era],R:19,D:[.43,.41,.38,.3,.32,.3,.26,.32][era]});   // 進む速さに合わせた歩幅と歩調
     data.animate=(t,moving)=>{
       const phase=gait.step(t), stride=gait.S, step=moving?sin(phase):0, lift=moving?cos(phase):0;
       const pace=stride/.44;
