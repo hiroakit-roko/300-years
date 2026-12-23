@@ -23,6 +23,7 @@ import { BUILDINGS as B, UNITS, FOES, UNIT_OF_ERA, WILD } from './data.js';
 import { visible as fogVis, seen as fogSeen } from './fog.js';
 import { unitMaxHp, bldMaxHp, WIND } from './battle.js';
 import { Fray } from './fray.js';   /* 火花・残光・爆発・傷の数字 */
+import { createBlaze } from './detail.js';
 import { KIND, ARC, moveOf } from './swing.js';   /* 打ち合いの型 */
 
 const SC = 2.3;   // 兵の見やすさ（建物の間でも目立つ大きさ）
@@ -117,6 +118,7 @@ export class WarView {
     this.ringGeo = new THREE.RingGeometry(0.24, 0.31, 28).rotateX(-Math.PI / 2);
     this.ringMat = new THREE.MeshBasicMaterial({ color: '#7dd3ff', transparent: true, opacity: 0.95, depthTest: false });
     this.fire = new Map();      // 塔のタイル番号 -> 発砲の残り時間
+    this.burn = new Map(); this.blaze = createBlaze(); this.g.add(this.blaze);   /* 燃えている建物の炎 */
     this.t = 0; this.acc = 0;
     this.warn = null; this.banner = null;
     this.fx = new Fray(this.g); this.stuck = []; this.jolts = new Map();
@@ -132,12 +134,36 @@ export class WarView {
     for (const p of this.props) this.g.remove(p.obj);
     this.props.length = 0;
     for (const b of this.bbars.values()) b.dispose(this.g);
-    this.bbars.clear();
+    this.bbars.clear(); this.burn.clear();
     for (const sc of this.scaf.values()) this.g.remove(sc); this.scaf.clear();
     for (const e of (this.camps || new Map()).values()) { this.g.remove(e.obj, e.ring, e.beam); e.bar.dispose(this.g); }
     this.camps?.clear();
     for (const r of this.ruins || []) this.g.remove(r.obj);
     this.ruins = [];
+  }
+  /** 建物 i の炎の強さを決める。形（屋根の高さと広さ）は、燃え始めに一度だけ測る */
+  #ignite(i, want, n) {
+    let q = this.burn.get(i);
+    if (!want) { if (q) q.want = 0; return; }
+    if (!q) {
+      const m = this.view.models.get(i); if (!m) return;
+      const bx = new THREE.Box3(), sz = new THREE.Vector3(), c = new THREE.Vector3(), one = new THREE.Box3(); m.g.updateMatrixWorld(true);
+      m.g.traverse((o) => { if (o.isMesh && o.visible && !o.isInstancedMesh) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); bx.union(one.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } });
+      if (bx.isEmpty()) return; bx.getSize(sz); bx.getCenter(c);
+      q = { x: c.x, z: c.z, w: Math.min(sz.x, 1.1), d: Math.min(sz.z, 1.1), top: Math.min(Math.max(sz.y, 0.12), 1.3), k: 0 }; this.burn.set(i, q);
+    }
+    q.want = want; q.n = n; q.at = this.t;
+  }
+  #flames(dt) {
+    for (const [i, q] of this.burn) {
+      if (this.t - q.at > 0.7) q.want = 0;   /* 建物が無くなった */
+      q.k += (q.want - q.k) * Math.min(1, dt * 1.6); if (!q.want && q.k < 0.04) { this.burn.delete(i); continue; }
+      for (let j = 0; j < q.n; j++) {
+        const a = j * 2.4 + i, r = j ? 0.36 : 0, big = j ? 0.62 + 0.3 * Math.abs(Math.sin(i * 1.7 + j * 2.3)) : 1, y = q.top * (j ? 0.3 + 0.16 * (j % 3) : 0.5);   /* 真ん中は屋根から、まわりは軒や窓の高さから */
+        this.blaze.put(q.x + Math.cos(a) * q.w * r, y, q.z + Math.sin(a) * q.d * r, 0.5 * big, 0.85 * big, (i * 0.37 + j * 0.618) % 3, q.k);
+      }
+    }
+    this.blaze.commit();
   }
   #make(o, foe) {
     let obj;
@@ -524,6 +550,7 @@ export class WarView {
       this.fx.tailTo(sh.tail, sh.obj, k * sh.d, Math.min(1.4, this.zf));
       if (sh.kind === 'ball' || sh.kind === 'rocket') { sh.sm = (sh.sm || 0) - dt; if (sh.sm <= 0) { sh.sm = 0.035; const q = sh.obj.position; this.fx.puff(q.x, q.y, q.z, sh.kind === 'rocket' ? 0.16 : 0.11, sh.kind === 'rocket' ? '#f1ece4' : '#8d867c', 0.55, 0.1, 0.55); if (sh.kind === 'rocket') this.fx.flash(q.x, q.y, q.z, 0.22, '#ffa640', 0.08, true); } }
     }
+    this.#flames(dt);
     // 塔の反動・発光
     for (const [i, left] of this.fire) {
       const m = this.view.models.get(i);
@@ -594,6 +621,7 @@ export class WarView {
         else bar.set((i % s.w) + 0.5 + ox, 0.95, ((i / s.w) | 0) + 0.5 + oz, k, true, 0.6);
         // 傷んだ建物は煙を上げ、半分を切ると燃える
         if ((k < 0.8 || b.fire) && !B[b.id].bridge && (k < 0.5 || b.fire || Math.random() < 0.5)) this.view.smoke((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, k < 0.5 || !!b.fire);
+        this.#ignite(i, b.fire ? Math.min(1, 0.55 + b.fire / 12) : k < 0.5 && !B[b.id].bridge && !B[b.id].wall ? 0.5 : 0, b.fire ? 6 : 2);
         if (b.fire) this.view.blaze((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5);
       }
       for (const [i, bar] of this.bbars) if (!live.has(i)) { bar.dispose(this.g); this.bbars.delete(i); }

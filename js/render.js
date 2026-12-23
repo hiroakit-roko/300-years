@@ -727,16 +727,14 @@ export class View {
   /** 火事の炎：屋根の高さまで立ちのぼる炎と、舞い上がる火の粉 */
   blaze(x, y) {
     const at = (h) => new THREE.Vector3(x + this.ox + (Math.random() - 0.5) * 0.7, h, y + this.oz + (Math.random() - 0.5) * 0.7);
-    for (let i = 0; i < 7; i++) this.#emit(at(0.35 + Math.random() * 0.7), ['#ff7a1a', '#ffc23d', '#ff4a12'][i % 3], 0.75, 0.9, 0.55, 0.04);
-    for (let i = 0; i < 2; i++) this.#emit(at(1.1), '#ffe08a', 0.12, 1.6, 1.3, 0.12);
-    this.#emit(at(1.3), '#2e2a27', 0.7, 0.8, 2.4, 0.06);
+    for (let i = 0; i < 2; i++) this.#emit(at(0.7 + Math.random() * 0.4), i ? '#ffd27a' : '#ff9a3a', 0.035, 1.3, 1.1, 0.14);   /* 炎そのものは warview の createBlaze */
+    this.#emit(at(1.25), '#2e2a27', 0.42, 0.8, 2.4, 0.06);
   }
   smoke(x, y, fire) {
     const at = () => new THREE.Vector3(x + this.ox + (Math.random() - 0.5) * 0.5, 0.3 + Math.random() * 0.3, y + this.oz + (Math.random() - 0.5) * 0.5);
     this.#emit(at(), '#4a4541', 0.42, 0.6, 1.8, 0.05);
     if (fire) {
-      this.#emit(at(), '#3a3632', 0.5, 0.7, 1.9, 0.06);
-      for (let i = 0; i < 6; i++) this.#emit(at(), ['#ff9a2a', '#ffd166', '#ff5a1f'][i % 3], 0.5, 0.45, 0.7, 0.03);
+      const p = at(); p.y += 0.35; this.#emit(p, '#3a3632', 0.4, 0.7, 1.9, 0.06);
     }
   }
   /** 建設・解体の土煙 */

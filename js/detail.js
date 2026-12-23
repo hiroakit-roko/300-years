@@ -118,6 +118,20 @@ let fseed = 0; export function createFlame(w = 1, h = 1.4, layers = 3, gain = 1)
   g.userData.life = (v) => g.children.forEach((m) => { m.material.uniforms.life.value = v; }); return g;
 }
 
+/** 火事の炎：たき火と同じ炎を、何か所あっても1回の描画でまとめて出す。put(x,y,z,w,h,seed,life) を並べて commit() */
+export function createBlaze(max = 160) {
+  const m = flameMat(), iv = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2), g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), M = new THREE.Matrix4();
+  m.vertexShader = 'attribute vec2 iv; varying vec2 vIv;\n' + m.vertexShader.replaceAll('modelMatrix', 'instanceMatrix').replace('u = uv;', 'u = uv; vIv = iv;');
+  m.fragmentShader = 'varying vec2 vIv;\n' + m.fragmentShader.replace('uniform float t, seed, life, gain;', 'uniform float t, gain;').replace('void main(){', 'void main(){ float seed = vIv.x, life = vIv.y;').replace('vec4(c * a', 'vec4(c * vec3(1.0, 0.72, 0.42) * a');
+  m.uniforms.gain.value = 0.4; iv.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iv', iv);
+  const o = new THREE.InstancedMesh(g, m, max); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.count = 0; o.visible = false; o.frustumCulled = false; o.renderOrder = 4; o.raycast = () => {};
+  o.onBeforeRender = () => { FT.value = (performance.now() / 1000) % 1000; };
+  let n = 0;
+  o.put = (x, y, z, w, h, seed, life) => { if (n >= max) return; o.setMatrixAt(n, M.makeScale(w, h, 1).setPosition(x, y, z)); iv.setXY(n++, seed, life); };
+  o.commit = () => { if (!n && !o.count) return; o.count = n; o.visible = n > 0; n = 0; o.instanceMatrix.needsUpdate = iv.needsUpdate = true; };
+  return o;
+}
+
 /** 窓ガラス：空と地面の映り込み。clone した材質にも、もう一度かける */
 export function glassify(m) {
   if (m.userData.glassy === m.uuid) return m; m.userData.glassy = m.uuid;

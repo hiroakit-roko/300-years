@@ -35,9 +35,44 @@ const dry = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side
 const wet = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.22,metalness:.05,side:THREE.DoubleSide,transparent:true});
 const plain = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,side:THREE.DoubleSide});
 function fineMaterial(id,name,material) {
+  if (id==='flood' && name==='water') return edgeWet;
+  if (id==='drought' && name==='earth') return edgeDry;
   const has = list => list[id]?.includes(name);
   return has(softParts) ? soft : has(fireParts) ? softFire : has(dryParts) ? dry : has(wetParts) ? wet : material===solid ? plain : material;
 }
+
+/* 洪水と干ばつの縁。マスごとの濃さを1枚の小さな絵（1マス = 1点）に持ち、縁を地形らしく崩す。
+   水は縁で地面へ下がり、土の色は広い範囲でゆるやかに変わる（同じ模様の繰り返しを目立たなくする） */
+export const edgeMask = { uMask: { value: null }, uMaskAt: { value: new THREE.Vector4(0,0,1,1) }, uMaskOn: { value: 0 }, uFlow: { value: 0 } };
+const NOISE = `
+uniform sampler2D uMask; uniform vec4 uMaskAt; uniform float uMaskOn, uFlow;
+float eH(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+float eN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(eH(i),eH(i+vec2(1,0)),f.x), mix(eH(i+vec2(0,1)),eH(i+vec2(1,1)),f.x), f.y); }
+float eT(vec2 w){ vec4 t = texture2D(uMask, (w-uMaskAt.xy)/uMaskAt.zw); return CH; }
+float eM(vec2 w, float n){ float a = eT(w); vec2 b = w+(vec2(eN(w*.8+3.),eN(w*.8+31.))-.5)*1.5;
+  return mix(1., smoothstep(.5,.6,a)*smoothstep(.5,.72,min(eT(b),mix(a,1.,.35))+n*.5*(1.-a)), uMaskOn); }
+`;
+function masked(base,water) {
+  const m = base.clone(), noise = NOISE.replaceAll('CH',water ? 't.r' : 't.g');
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms,edgeMask);
+    sh.vertexShader = 'varying vec2 vEw;\n'+noise+sh.vertexShader.replace('#include <project_vertex>',
+      `vEw = (modelMatrix*vec4(transformed,1.)).xz;\n${water ? 'transformed.y -= .2*(1.-eM(vEw,0.));\n' : ''}#include <project_vertex>`);
+    sh.fragmentShader = 'varying vec2 vEw;\n'+noise+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float eR = eN(vEw*2.3)*.6+eN(vEw*6.1)*.28+eN(vEw*15.)*.12, eA = eM(vEw,(eR-.5)*.9);
+      diffuseColor.rgb *= .86+.28*(eN(vEw*.9+7.)*.6+eN(vEw*2.1)*.4);
+      ${water ? `{ vec2 q = vec2(vEw.x*.8+vEw.y*.6, vEw.y*.8-vEw.x*.6); q += .55*(vec2(eN(vEw*1.3+uFlow*.12),eN(vEw*1.3+19.-uFlow*.1))-.5);
+        vec2 f = vec2(q.x*1.1-uFlow*.32, q.y*3.); float a = eN(f)*.55+eN(f*2.3+5.)*.3+eN(f*5.1-uFlow*.2)*.15, b = eN(vEw*.55+3.)*.6+eN(vEw*1.7-uFlow*.05)*.4;
+        vec3 c = mix(vec3(.055,.125,.135), vec3(.21,.165,.095), smoothstep(.3,.75,b)); c *= .72+.62*a;   /* 青緑の深みと、土で濁った筋 */
+        float foam = (1.-smoothstep(.0,.035,abs(a-.56)))*smoothstep(.42,.7,eN(vEw*1.9+uFlow*.08))*(.35+.65*eN(q*17.));
+        diffuseColor.rgb = mix(c, vec3(.72,.76,.68), foam*.75); }
+      ` : ''}${water ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82,.86,.76), .6*eA*(1.-smoothstep(.45,1.,eA)));' : 'diffuseColor.rgb *= mix(.72,1.,eA);'}
+      diffuseColor.a *= eA;`);
+  };
+  m.customProgramCacheKey = () => 'edge'+(water ? 'w' : 'd');
+  return m;
+}
+const edgeWet = masked(HI ? wet : mist,true), edgeDry = masked(HI ? dry : mist,false);
 
 // Only materials whose opacity changes need a private copy.
 function fade(node) {
@@ -147,7 +182,7 @@ export function createCalamity(id) {
     if (HI) {
       refineCalamity(id,name => parts.find(p => p.name===name).shape,clayCell);
       for (const p of parts) p.material = fineMaterial(id,p.name,p.material);
-    }
+    } else for (const p of parts) if (p.name==='water' || p.name==='earth') p.material = fineMaterial(id,p.name,p.material);
     for (const {name,material,shape} of parts) {
       const mesh = new THREE.Mesh(shape.finish(!/coil|dust|tail|smoke|fog|vapour|cloud|drift|snow|water/.test(name)),material);
       mesh.name = name;
@@ -504,6 +539,13 @@ function flood(part) {
   };
 }
 
+// The seeds together with their copies on the eight neighbouring tiles.
+function around(seeds) {
+  const out = [...seeds];
+  for (const i of [-1,0,1]) for (const j of [-1,0,1]) if (i || j) for (const [x,z] of seeds) out.push([x+i,z+j]);
+  return out;
+}
+
 // Clip a tile to the perpendicular bisectors of the other seed points.
 function clayCell(tile,seed,seeds) {
   const [x,z] = seed;
@@ -528,12 +570,13 @@ function clayCell(tile,seed,seeds) {
 function drought(part) {
   const p = part('earth',mist);
   if (HI) part('bones',mist);   // 頭骨と枯れ木。置くマスを選べるように分ける
-  const tile = [[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]];
+  const tile = [[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]], wide = tile.map(q => q.map(v => v*2.4));
   const clay = [0xe6b578,0xedc48b,0xdca967,0xf4cf92,0xe1b77e];
   p.face(0x72462f,tile.map(([x,z]) => [x,.01,z]));
   const seeds = Array.from({length:17},(_,i) =>
-    [((i*.618+.09)%1)-.5,((i*.277+.13)%1)-.5]);
-  seeds.forEach((seed,i) => p.face(clay[i%5],clayCell(tile,seed,seeds)));
+    [((i*.618+.09+.07*sin(i*5.3)+1)%1)-.5,((i*.277+.13+.07*sin(i*8.7+2)+1)%1)-.5]);
+  const all = around(seeds);   // 隣のマスの種まで見て、ひびをマスの境でつなげる
+  seeds.forEach((seed,i) => p.face(clay[i%5],clayCell(wide,seed,all)));
 
   for (const s of sides) {
     const x = .32*s, z = -.18+.126*s;
@@ -566,10 +609,9 @@ function drought(part) {
     p.face(bone,[horn,[s*.164,.105,.083],[s*.192,.135,.009]]);
   }
   return r => {
-    const surface = fade(r.earth);
-    if (r.bones) r.bones.material = surface;
+    const surface = fade(r.earth), dead = r.bones && fade(r.bones);
     return (t,k=1) => {
-      surface.opacity = k;
+      surface.opacity = k; if (dead) dead.opacity = k;
       r.earth.visible = k>0;
       if (r.bones) r.bones.visible = k>0;
     };

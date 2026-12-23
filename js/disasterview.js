@@ -1,6 +1,6 @@
 // 災害の描画：状態（s.dis）を読んで、Astra のモデル（calamity.js）を置いて動かすだけ
 import * as THREE from 'three';
-import { createCalamity } from './calamity.js';
+import { createCalamity, edgeMask } from './calamity.js';
 import { createRubble } from './rubble.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -18,6 +18,23 @@ export class DisasterView {
   }
   #make(id) { const m = createCalamity(id); this.g.add(m); return m; }
   #drop(o) { for (const m of o.all) this.g.remove(m); }
+  /** 洪水(0)と干ばつ(1)の濃さを、1マス1点の絵に書く（縁を崩すのに使う） */
+  #paint(s, ox, oz, i, ch, lv) {
+    let q = this.mask;
+    if (!q || q.w !== s.w || q.h !== s.h) {
+      q?.tex.dispose();
+      const px = new Uint8Array(s.w * s.h * 4), tex = new THREE.DataTexture(px, s.w, s.h);
+      tex.magFilter = tex.minFilter = THREE.LinearFilter; q = this.mask = { w: s.w, h: s.h, px, tex, next: new Uint8Array(px.length) };
+      edgeMask.uMask.value = tex; edgeMask.uMaskOn.value = 1;
+    }
+    edgeMask.uMaskAt.value.set(ox, oz, s.w, s.h);
+    const k = i * 4 + ch; q.next[k] = Math.max(q.next[k], Math.round(lv * 255)); q.used = true;
+  }
+  #commit() {
+    const q = this.mask; if (!q || (!q.used && !q.was)) return;
+    if (q.next.some((v, i) => v !== q.px[i])) { q.px.set(q.next); q.tex.needsUpdate = true; }
+    q.next.fill(0); q.was = q.used; q.used = false;
+  }
   /** 壊れた建物の跡にがれきを残す（era で見た目が変わる。90秒で沈んで消える。同じマスに建て直すとすぐ消える） */
   rubble(x, y, era, ox, oz) {
     const kind = era < 2 ? 'wood' : era < 4 ? 'stone' : 'modern';
@@ -71,11 +88,11 @@ export class DisasterView {
       } else if (d.k === 'flood' || d.k === 'drought') {
         if (!o.built) {
           o.built = true;
-          for (const [x, y, dist] of d.tiles) { const m = add(d.k); m.position.set(x + 0.5 + ox, 0, y + 0.5 + oz); m.rotation.y = d.k === 'drought' ? ((x * 7 + y * 3) % 4) * Math.PI / 2 : 0; m.userData.dist = dist || 1; if ((x * 5 + y * 3 + ((x * y) % 3)) % 4) { const q = m.children.find((c) => c.name === 'flotsam' || c.name === 'bones'); if (q) m.remove(q); }   /* 流木や頭骨は、ところどころに */ m.userData.ph = (x * 13 + y * 7) % 10; }
+          for (const [x, y, dist] of d.tiles) { const m = add(d.k); m.position.set(x + 0.5 + ox, 0, y + 0.5 + oz); const bn = m.children.find((c) => c.name === 'bones'); if (bn) bn.rotation.y = ((x * 7 + y * 3) % 4) * Math.PI / 2; m.userData.at = y * s.w + x; m.userData.dist = dist || 1; if ((x * 5 + y * 3 + ((x * y) % 3)) % 4) { const q = m.children.find((c) => c.name === 'flotsam' || c.name === 'bones'); if (q) m.remove(q); }   /* 流木や頭骨は、ところどころに */ m.userData.ph = (x * 13 + y * 7) % 10; }
         }
         for (const m of o.all) {
           const lv = d.k === 'flood' ? clamp((d.rise - (m.userData.dist === 1 ? 0 : 0.35)) / 0.65) : clamp(d.t / 4) * clamp(left / 4);
-          m.visible = lv > 0.01; if (m.visible) m.userData.animate(t + m.userData.ph, lv);
+          this.#paint(s, ox, oz, m.userData.at, d.k === 'flood' ? 0 : 1, lv); m.visible = lv > 0.01; if (m.visible) m.userData.animate(t + m.userData.ph, lv);
         }
       } else if (d.k === 'plague') {
         for (const key of Object.keys(d.sick)) {
@@ -88,6 +105,7 @@ export class DisasterView {
         }
       }
     }
+    this.#commit(); edgeMask.uFlow.value = t % 1000;
     for (const [uid, o] of this.objs) {
       if (seen.has(uid)) continue;
       // 地割れは跡としてしばらく残し、閉じていく
