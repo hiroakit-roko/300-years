@@ -601,7 +601,7 @@ function stern(p,l,w,h,c,trim) {
 function hull(p,l,w,h,c,deck,open=false) {
   const stations=[[-1,open ? .05:.60],[-.84,open ? .52:.85],[-.57,.97],[-.19,1],
     [.24,1],[.55,.89],[.78,.61],[.93,.26],[1,.035]];
-  const colors=[oak,c,c,bone,honey,oak], frames=[];
+  const colors=HI&&open ? [shade(oak,.9),c,c,c,honey,oak] : [oak,c,c,bone,honey,oak], frames=[];
   const list=HI ? Array.from({length:37},(_,i)=>{ const f=-1+i/18; let j=1; while(j<stations.length-1&&f>stations[j][0]) j++; const g=q=>stations[Math.max(0,Math.min(stations.length-1,q))], a=g(j-1), d=g(j), u=(f-a[0])/(d[0]-a[0]), m0=(d[1]-g(j-2)[1])/(d[0]-g(j-2)[0]||1)*(d[0]-a[0]), m1=(g(j+1)[1]-a[1])/(g(j+1)[0]-a[0]||1)*(d[0]-a[0]); return [f,Math.max(.03,a[1]*(2*u**3-3*u*u+1)+m0*(u**3-2*u*u+u)+d[1]*(3*u*u-2*u**3)+m1*(u**3-u*u))]; }) : stations;
   for(const s of sides) {
     let prev;
@@ -624,7 +624,14 @@ function hull(p,l,w,h,c,deck,open=false) {
       prev=frame; frames.push({s,p:frame});
     }
   }
-  if(HI) strakes(p,frames,l,w,c,deck,open);
+  if(HI&&open) {   // 丸木舟：継ぎ目のない丸太に、手斧の削り跡と、赤土で描いた模様
+    const h0=p.hard; p.hard=true;
+    for(const s of sides) { const F=frames.filter(f=>f.s===s).map(f=>f.p), N=F.length-1, out=s*.5;
+      const at=(u,v)=>{ const x=Math.max(0,Math.min(N-1e-6,u*N)), i=Math.floor(x), t=x-i, q=[1,2,3,4], y=Math.max(0,Math.min(2.999,v*3)), j=Math.floor(y), e=y-j, m=(a,b,k)=>a.map((g,n)=>g+(b[n]-g)*k), P=m(m(F[i][q[j]],F[i][q[j+1]],e),m(F[i+1][q[j]],F[i+1][q[j+1]],e),t); return [P[0]+out,P[1],P[2]]; };
+      for(let i=0;i<150;i++) { const a=Math.abs(sin(i*12.9898+s)*43758.5)%1, b=Math.abs(sin(i*78.233+s)*24634.6)%1, u=.03+.93*a, v=.06+.58*b, L=.012+.014*(Math.abs(sin(i*3.7))); rope(p,shade(c,b>.3?.74:1.2),[at(u,v),at(u+L*.5,v+.012),at(u+L,v)],t=>.15+1.1*sin(PI*t),5); }
+      const z=[]; for(let i=0;i<=44;i++) z.push(at(.1+.8*i/44,i%2?.94:.76)); rope(p,0xb8442a,z,1.15,6); rope(p,0xe6d3a8,Array.from({length:60},(_,i)=>at(.09+.82*i/59,.7)),.7,5); }
+    p.hard=h0;
+  } else if(HI) strakes(p,frames,l,w,c,deck,open);
 }
 
 // Sewn panels: cut the lower edge in a shallow arc, belly both across
@@ -697,13 +704,15 @@ function sailRig(part,p,id,c) {
   }
 }
 
+// 丸木舟の漕ぎ手：毛皮の服に素腕と素足。原始・古代の川に出る
 function paddler(part,b,c,v) {
+  const hide=HI ? fur[v] : c, skin=skins[v];
   b.box(honey,0,24,-30,68,7,32);
-  b.profile([navy,c,c,c],0,-31,7,[[25,16,14],[38,17,14],[54,16,13,1],[72,23,14,6],[80,10,9,9]]);
+  b.profile([HI?hide:navy,hide,hide,hide],0,-31,7,[[25,16,14],[38,17,14],[54,16,13,1],[72,23,14,6],[80,10,9,9]]);
   for(const s of sides) {
     if(HI) {   // 腰・ひざ・足首をつないだ脚と、底まで詰まった靴
       const h=new Part(), k=.82, at=(x,y,z)=>[x/k,(y-14)/k,(z-28)/k], n0=b.positions.length/3;
-      bentLeg(h,navy,at(s*8,34,-33),at(s*14.5,37,4),at(s*13.5,16.5,24),false,0);
+      bentLeg(h,skin,at(s*8,34,-33),at(s*14.5,37,4),at(s*13.5,16.5,24),false,skin);
       for(let i=0;i<h.positions.length;i+=3) { h.positions[i]*=k; h.positions[i+1]=h.positions[i+1]*k+14; h.positions[i+2]=h.positions[i+2]*k+28; }
       b.positions.push(...h.positions); b.colors.push(...h.colors); (b.kinds||=[]).push(...h.kinds.map(([i,j,t])=>[i+n0,j+n0,t]));
     }
@@ -712,22 +721,27 @@ function paddler(part,b,c,v) {
     b.beam(leather,[s*14,33,9],[s*13,10,27],8,6,5);
     }
   }
-  const skin=skins[v];
   if(HI) {
     // 町の人と同じ作りの顔・髪・えり・帯
     const h=new Part(); h.hard=true;
-    figHead(h,skin,oak); figHair(h,leather,{hat:true,seed:v});
+    figHead(h,skin,oak); figHair(h,[leather,0x2a211d,oak,0x8a5a36][v],{wild:true,seed:v});
     for(let i=0;i<h.positions.length;i+=3) { h.positions[i+1]+=75; h.positions[i+2]-=20; }
     b.positions.push(...h.positions); b.colors.push(...h.colors);
     const h0=b.hard; b.hard=true;
-    rope(b,leather,Array.from({length:35},(_,i)=>{ const a=PI+(i-.5)/33*tau; return [16.2*sin(a),41,-31+14*cos(a)]; }),2.3,10); rope(b,0xf4b842,[[-3.4,38.6,-15.2],[3.4,38.6,-15.2],[3.4,43.4,-15.2],[-3.4,43.4,-15.2],[-3.4,38.6,-15.2],[3.4,38.6,-15.2]],.8,7);
-    rope(b,shade(c,.8),Array.from({length:25},(_,i)=>{ const a=i/24*tau; return [9.6*sin(a),78,-22.5+9.4*cos(a)]; }),2,8);
+    // 腰と肩の、裂いた毛皮のふち。先は細くとがり、長さはふぞろい
+    const fringe=(n,R,len,tone)=>{ for(let i=0;i<n;i++) { const a=i/n*tau, e=tau/n*.62, L=len*(.75+.5*Math.abs(sin(i*12.9898))), [w,y,z,d]=R(a), at=(t,r,h)=>[(w+r)*sin(a+t),y-h,z+(d+r)*cos(a+t)], k=shade(tone,.86+.26*Math.abs(sin(i*7.1)));
+      b.face(k,at(-e,.4,0),at(0,2.6,L*.5),at(e,.4,0)); b.face(k,at(-e,.4,0),at(0,1.6,L),at(0,2.6,L*.5)); b.face(k,at(e,.4,0),at(0,2.6,L*.5),at(0,1.6,L)); b.face(shade(k,.7),at(-e,.4,0),at(e,.4,0),at(0,1.6,L)); } };
+    fringe(26,a=>[16.4,39,-31,14.4],12,hide); fringe(30,a=>[17.6,75,-26,11.4],11,shade(hide,1.2)); fringe(26,a=>[14.4,78,-24.6,10.4],8,shade(hide,1.34));
+    rope(b,0x4a3020,Array.from({length:35},(_,i)=>{ const a=PI+(i-.5)/33*tau; return [15.9*sin(a),41,-31+13.1*cos(a)]; }),2,10); for(const s of sides) rope(b,0x4a3020,[[0,41,-16],[s*2.4,37,-14.6],[s*3.4,30,-14.4]],t=>1.5-.6*t,7); orb(b,0x4a3020,0,41,-15.8,2.6,2.6,2,10,7);
+    // 牙の首飾りと、髪の革ひも
+    rope(b,0x3a2620,Array.from({length:21},(_,i)=>{ const a=-1.35+i/20*2.7; return [13.6*sin(a),80-10*cos(a)**2,-24+13.6*cos(a)]; }),.7,6);
+    for(let i=0;i<7;i++) { const a=-.9+i*.3, x=13.8*sin(a), y=79.4-10*cos(a)**2, z=-24+14.2*cos(a); rope(b,bone,[[x,y,z],[x*1.02,y-3,z+.9],[x*1.02,y-6.4+Math.abs(i-3)*.6,z+.6]],t=>1.5*(1-t)+.12,8); }
     b.hard=h0;
   } else b.profile([skin,skin,skin,leather],0,-20,7,[[75,7],[83,8,9,3],[89,12,12,4],[102,13,13,3],[112,7,8]]);
-  if(HI) {   // 編んだ麦わら帽。髪の上まで深くかぶる
-    const h0=b.hard, S=[[92.5,19.6,20.4],[93.4,21,21.8],[94.6,20.6,21.4],[96,16.6,17.4],[101,15.6,16.4],[106,13.6,14.4],[109.4,9.4,10],[110.6,4,4.2]]; b.hard=true;
-    b.profile(k=>shade(honey,.92+.1*(k%2)),0,-18.5,30,S,'end');
-    for(const [y,w,d] of [[95.2,20.7,21.5],[98,16.6,17.4],[100,16.2,17],[103.4,15.3,16],[106.6,13.6,14.2],[109,10.2,10.8]]) rope(b,y===98||y===100?0x892338:shade(honey,.8),Array.from({length:37},(_,i)=>{ const a=i/36*tau; return [w*sin(a),y,-18.5+d*cos(a)]; }),y===98||y===100?1.2:.5,6);
+  if(HI) {   // 積み荷：骨の先をつけた銛と、獲った魚、つるで編んだかご
+    const h0=b.hard; b.hard=true;
+    rope(b,0x8a5a34,[[-19,31,-96],[-20,30,-20],[-20,31,52]],t=>1.9-.3*t,10); rope(b,bone,[[-20,31,50],[-20,31.2,62],[-20,31.4,76]],t=>2.3*(1-t)+.15,9); for(const [z,s] of [[57,1],[62,-1],[67,1]]) rope(b,bone,[[-20,31.2,z+2],[-20+s*2.2,31.4,z-1],[-20+s*4.2,31.6,z-3.4]],t=>1.1*(1-t)+.12,6); for(let i=0;i<5;i++) rope(b,0xcbb083,Array.from({length:13},(_,j)=>{ const a=j/12*tau; return [-20+2.5*cos(a),31+2.5*sin(a),46+i*1.5]; }),.8,5);
+    for(const [x,z,t,k] of [[6,-86,.5,1],[-5,-80,-.3,.86],[3,-73,1.2,.78]]) { const u=[cos(t),sin(t)], P=e=>[x+u[0]*e*k,14.5+1.2*k,z+u[1]*e*k], w=[[-15,.5],[-12,1.6],[-6,3.6],[0,4.6],[6,4.4],[11,3],[14,.8]]; rope(b,0x7f98a6,w.map(([e])=>P(e)),f=>w[Math.round(f*6)][1]*k,12); const T=P(-14), n=[-u[1],u[0]]; for(const s of sides) b.face(0x5f7886,T,[T[0]-u[0]*7*k+n[0]*s*4.4*k,T[1]+.6,T[2]-u[1]*7*k+n[1]*s*4.4*k],[T[0]-u[0]*3.4*k,T[1]+.8,T[2]-u[1]*3.4*k]); const E=P(11); orb(b,ink,E[0],E[1]+2.2*k,E[2],.8,.8,.8,8,5); }
     b.hard=h0;
   } else b.profile([oak,honey,oak],0,-18,9,[[99,19,20],[102,19,20],[110,15],[116,8]]);
   if(!HI) { for(const s of sides) b.patch(ink,s*5,94,-4,3,3); b.beam(skin,[0,94,-6],[0,91,-1],3,0,4); }
@@ -739,9 +753,9 @@ function paddler(part,b,c,v) {
       const h0=a.hard, S=[s*13,1,-1], mix=(p,q,t)=>p.map((v,k)=>v+(q[k]-v)*t); a.hard=true;
       const bend=t=>mix(mix(mix(S,elbow,.55),elbow,t),mix(elbow,mix(elbow,grip,.45),t),t);
       rope(a,skin,[mix(S,elbow,.3),...Array.from({length:9},(_,i)=>bend(i/8)),mix(elbow,grip,.62),mix(elbow,grip,.8),mix(elbow,grip,.97)],t=>7.3-2.7*t*t,18);
-      const L=[[-.16,.4],[-.13,4.6],[-.06,7.8],[.06,9.8],[.22,10.3],[.42,9.9],[.6,9.5],[.7,9.6]];
-      rope(a,c,L.map(([t])=>mix(S,elbow,t)),t=>L[Math.round(t*(L.length-1))][1],20);
-      rope(a,shade(c,.82),[.695,.7,.74,.76,.765].map(t=>mix(S,elbow,t)),t=>[9.4,10.1,10.1,9.4,7][Math.round(t*4)],20);
+      const L=[[-.16,.4],[-.13,4],[-.06,6.8],[.06,8.6],[.22,9],[.42,8.4],[.6,7.6],[.8,7]];
+      rope(a,skin,L.map(([t])=>mix(S,elbow,t)),t=>L[Math.round(t*(L.length-1))][1],20);
+      rope(a,0x4a3020,[.7,.74,.82,.86].map(t=>mix(elbow,grip,t)),t=>[4.6,5.6,5.6,4.6][Math.round(t*3)],16);
       a.hard=h0;
     } else {
     a.beam(c,[s*15,1,0],elbow,10,7,6);
@@ -757,7 +771,7 @@ function paddler(part,b,c,v) {
   if(HI) {   // 丸い柄と、薄く平たい水かき
     rope(a,wood,[[-9,19.3,35],[-3,14,35],[30,-15.2,35],[60,-41.8,35],[73,-53.3,35],[76,-56,35]],t=>t>.99?.3:3.4-.7*t,14); { const G=[[0,.3],[.12,2.6],[.4,4.2],[1,4.9],[1.6,4.6],[2,3.4]]; rope(a,oak,G.map(([d])=>[-12.4+2.6*d,22.2-2.3*d,35]),t=>G[Math.round(t*5)][1],16); }
     const h0=a.hard, D=[.748,-.663], U=[.663,.748], S=[[0,3,2.6],[8,6.4,2],[18,9.6,1.5],[30,10.8,1.2],[40,10,1.1],[46,7,.9],[48.5,2.4,.5]]; a.hard=true;
-    a.loft(k=>k>=18?honey:bone,dense(S,5)[0].map(([d,w,h])=>Array.from({length:24},(_,i)=>{ const e=i/24*tau, q=w*cos(e); return [60+D[0]*d+U[0]*q,-41.8+D[1]*d+U[1]*q,35+h*sin(e)]; })));
+    a.loft(k=>shade(wood,k>=22?.72:1.12),dense(S,5)[0].map(([d,w,h])=>Array.from({length:24},(_,i)=>{ const e=i/24*tau, q=w*cos(e); return [60+D[0]*d+U[0]*q,-41.8+D[1]*d+U[1]*q,35+h*sin(e)]; })));
     a.hard=h0; return;
   }
   a.beam(wood,[-3,14,35],[67,-48,35],4,3,5);
