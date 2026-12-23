@@ -279,7 +279,7 @@ function legs(part,pants,boots,trim,slim=false) {
     const shin=part(name+'Knee',0,-36,2,name,boots===steel?metal:cloth);
     shin.profile([boots,boots,trim,boots],0,0,5,
       [[-35,7,7,-2],[-17,9,10,-3],[-10,10,10,-2],[-6,10,11,-1],[3,8,9]],'end');
-    shin.profile([ink,boots],0,0,5,[[-42,10,15,3],[-38,10,15,3],[-31,8,10,0]]);
+    shin.profile(HI?boots:[ink,boots],0,0,5,HI?[[-41.6,9.4,14,3],[-38,9.6,14.4,3],[-31,8,10,0]]:[[-42,10,15,3],[-38,10,15,3],[-31,8,10,0]]);
   }
 }
 
@@ -329,9 +329,10 @@ const unitv=a=>{ const l=Math.hypot(...a); return a.map(v=>v/l); };
 function strap(p,c,s=1) {
   if(HI) {   // 肩から腰へ、体の表面をなぞって一周する革ひも
     const S=surface(p), k=s, N=44, C=[0,28,0], h0=p.hard, L=[], n0=unitv([k*.72,.69,0]), u=unitv([-n0[1]*k*k,n0[0],0]);
-    for(let i=0;i<=N;i++) { const a=i/N*tau, d=[u[0]*cos(a),u[1]*cos(a),sin(a)], o=C.map((v,j)=>v+300*d[j]), e=S.cast(o,d.map(v=>-v)); if(e) L.push([e.p,d]); }
+    for(let i=0;i<=N;i++) { const a=i/N*tau, d=[u[0]*cos(a),u[1]*cos(a),sin(a)], hit=w=>S.cast(C.map((v,j)=>v+300*d[j]+n0[j]*w*3),d.map(v=>-v)), e=hit(0); if(!e) continue; const rad=q=>q?q.p.reduce((m,v,j)=>m+(v-C[j])*d[j],0):-1e3, r0=rad(e), lift=[-1,1].map(w=>Math.max(-3.4,Math.min(3.4,rad(hit(w))-r0))); L.push([e.p,d,lift]); }   // 両の縁も体の丸みに沿わせる
+    for(let k=0;k<3;k++) { const M=L.map(q=>q[2]), n=M.length; L.forEach((q,i)=>{ q[2]=q[2].map((v,j)=>(M[(i+n-1)%n][j]+2*v+M[(i+1)%n][j])/4); }); }
     p.hard=true;
-    const W=3, at=([q,d],e,r)=>q.map((v,j)=>v+n0[j]*e*W+d[j]*r);
+    const W=3, at=([q,d,lift],e,r)=>q.map((v,j)=>v+n0[j]*e*W+d[j]*(r+Math.abs(e)*lift[e<0?0:1]));
     for(let i=0;i<L.length-1;i++) { const a=L[i], b=L[i+1]; for(const [e0,r0,e1,r1,t] of [[-1,1.5,1,1.5,1],[1,1.5,1.05,-1,.7],[-1.05,-1,-1,1.5,.7],[-1,1.7,-.8,1.7,.75],[.8,1.7,1,1.7,.75]]) { const q=[at(a,e0,r0),at(a,e1,r1),at(b,e1,r1),at(b,e0,r0)]; p.face(Fine.shade(c,t),...q); p.face(Fine.shade(c,t),...q.reverse()); } }
     p.hard=h0; return;
   }
@@ -391,7 +392,17 @@ function headwear(p,id,face,mark) {
     else p.profile([c,c,bandit?wine:blue,c],0,1,8,[[15,bandit?31:20,bandit?30:24],
       [18,bandit?31:20,bandit?30:24],[19,17],[23,17],[29,14]]);
     if(!bandit) p.diamond(gold,0,23,17,7,8);
-    else p.profile(red,0,3,7,[[-4,14,14],[7,13,13]],false);
+    else if(HI) {   // 鼻まで引き上げた布。横に波うつひだを寄せ、首の後ろで結ぶ
+      const h0=p.hard, N=44, M=16; p.hard=true;
+      const at=(k,i)=>{ const t=k/M, a=i/N*tau, f=.5+.5*cos(a), q=t*4.3*PI+1.1*sin(a*2+.6)+.8*f*t, e=sin(PI*Math.min(1,Math.max(0,t)));
+        const r=14.9-1.9*t+(.95*sin(q)+.3*sin(a*9+t*7))*Math.sqrt(e)+.9*(1-t)*f;
+        return [r*sin(a),-5.5+13.2*t-2.6*f*(1-t)+(f>.5?1.4*(f-.5):0)*t,2.6+r*1.02*cos(a)]; };
+      for(let k=0;k<M;k++) for(let i=0;i<N;i++) { const t=(k+.5)/M, a=(i+.5)/N*tau, f=.5+.5*cos(a), c2=Fine.shade(red,.86+.2*sin(t*4.3*PI+1.1*sin(a*2+.6)+.8*f*t)); p.face(c2,at(k,i),at(k,i+1),at(k+1,i+1),at(k+1,i)); }
+      Fine.rope(p,Fine.shade(red,.8),Array.from({length:N+1},(_,i)=>at(M,i%N)),.75,7); Fine.rope(p,Fine.shade(red,.8),Array.from({length:N+1},(_,i)=>at(0,i%N)),.7,7);
+      orb(p,Fine.shade(red,.9),0,2,-13.6,3.6,3,2.6,14,9);
+      for(const s of sides) Fine.rope(p,Fine.shade(red,s<0?.82:.95),[[s*1,1.6,-14.4],[s*4,-1.5,-17],[s*6.5,-8,-18.4],[s*7.4,-15,-18]],t=>1.2+2*t-1.6*t*t*t,8);
+      p.hard=h0;
+    } else p.profile(red,0,3,7,[[-4,14,14],[7,13,13]],false);
   } else if(knight&&HI) {
     hat(p,'knight',blue);
   } else if(knight) {
@@ -701,8 +712,8 @@ function infantry(part,id) {
     const left=s<0, name=left?'L':'R';
     const upper=part('arm'+name,24*s,46,0,'body',blade?metal:cloth);
     if(blade||id==='musketeer') {
-      upper.profile([sleeve,blade?iron:sleeve,trim,blade?silver:blue],0,0,5,
-        [[-36,7],[-14,11],[-11,15],[-7,15],[6,9]],'end');
+      upper.profile(HI&&!blade?[sleeve,sleeve,trim,sleeve,sleeve]:[sleeve,blade?iron:sleeve,trim,blade?silver:blue],0,0,5,
+        HI&&!blade?[[-36,6.4],[-19,8.8],[-16.4,10.6],[-12.6,10.9],[-6,10.6],[6,8.6]]:[[-36,7],[-14,11],[-11,15],[-7,15],[6,9]],'end');
       if(HI) { const h0=upper.hard; upper.hard=true; orb(upper,blade?silver:blue,0,5.4,0,9.2,5.6,9.2,22,10); upper.hard=h0; }
     } else {
       upper.profile(sleeve,0,0,5,[[-36,5.8],[-24,7],[-10,8.8],[1,8.8],[6.5,6.8],[9.6,3.2]],'end');
@@ -802,9 +813,9 @@ function infantry(part,id) {
         r.body.rotation.y-=.18*draw;
         if(a&&attack) { r.body.rotation.x-=.1*draw-.06*kick; r.head.rotation.x+=.05*draw; }
       } else {
-        hand.position.set(id==='rebel'?30:18,attack?38:29,21-9*kick+4*walk);
+        hand.position.set(id==='rebel'?28:16,attack?38:29,17-9*kick+3*walk);
         hand.rotation.x=(attack?-.04-.22*kick:.4+.07*walk)+.025*breath;
-        off.position.set(-6,0,id==='rebel'?36:39).applyQuaternion(hand.quaternion).add(hand.position);
+        off.position.set(-6,0,!HI?36:id==='rebel'?26:id==='rifleman'?33:29).applyQuaternion(hand.quaternion).add(hand.position);
           if(a&&attack) {
           // Every third soldier drops to one knee; the shoulder takes the recoil.
           const kneel=a.kneel?1:0, rock=kick*.16;
