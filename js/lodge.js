@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The open work bay faces +Z.
 import * as THREE from 'three';
+import { glassy } from './pane.js';
 import { trim } from './models.js';
 import { fineLoft, kindAttr, tint } from './refine.js';
 import { HI, crafted, flameify, roundRings, crease, sole } from './detail.js';
@@ -27,7 +28,7 @@ const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
 const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
 const gold = 0xffbd23, lemon = 0xffdc50, orange = 0xf48a18, cream = 0xffedbd;
 const navy = 0x304d6a, glass = 0x367c99, teal = 0x138c9c, white = 0xf4fbfa;
-const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85})); if (HI) glassy(matte, [0x367c99], 1.5, 1);
 const cloth = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide, toneMapped:false});
 const glow = new THREE.MeshStandardMaterial({vertexColors:true, emissive:0xff9108, toneMapped:false});
 

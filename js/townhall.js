@@ -1,11 +1,12 @@
 // Two-tile-square village centres. Dimensions in thousandths of a tile, plaza facing +Z.
 import * as THREE from 'three';
+import { glassy } from './pane.js';
 import { trim as finish } from './models.js';
 import { split, ripple } from './soft.js';
 import { HI } from './detail.js';
 import { fineLoft, kindAttr, pool as wet } from './refine.js';
 import { rope as cord } from './fine.js';
-import { sweep, heights } from './curve.js';
+import { sweep, heights, DOME } from './curve.js';
 import { figHead, figHair, figBeard, figHand, figPalm, figLimb, figShoe, shifted } from './figure.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
@@ -30,7 +31,7 @@ const gold = 0xffbc36, blue = 0x1966e5, navy = 0x203d77, cream = 0xffedbd;
 const bronze = 0xb67a37, stone = 0x988877, marble = 0xe3cead, ivory = 0xfff5d8;
 const white = 0xf4fbfa, glass = 0x367c99, cyan = 0x55faff, sky = 0x70e1ff;
 const slate = 0x38516c, shade = 0x283549, copper = 0x419988, tile = 0xc95c37;
-const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85})); if (HI) glassy(matte, [0x367c99, 0x307591, 0x428eac, 0x62b7ca, 0x336683, 0x5595b0, 0x1683b2, 0x146099], 1.5, 1);
 const cloth = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide, toneMapped:false});
 const glow = new THREE.MeshStandardMaterial({vertexColors:true, emissive:0xff9108, toneMapped:false});
 const water = new THREE.MeshStandardMaterial({vertexColors:true, emissive:0x24bfff, roughness:.3});
@@ -503,7 +504,12 @@ function arch(x,y,z,r,h,n=6) {
 
 function sideWindow(p,s,x,y,z,r,h) {
   const side = points => points.map(([u,v,d]) => [s*d,v,z-s*u]);
-  p.face(navy,side(arch(0,y,x,r,h,4)));
+  p.face(HI ? glass : navy,side(arch(0,y,x,r,h,HI ? 12 : 4)));
+  if (HI) {   // 石の縁・桟・窓台
+    const strip=(a,b,w,c=cream,d=2.5) => { const [dx,dy]=[b[0]-a[0],b[1]-a[1]], l=Math.hypot(dx,dy) || 1, nx=-dy/l*w, ny=dx/l*w; p.face(c,side([[a[0]-nx,a[1]-ny,x+d],[b[0]-nx,b[1]-ny,x+d],[b[0]+nx,b[1]+ny,x+d],[a[0]+nx,a[1]+ny,x+d]])); };
+    strip([0,y],[0,y+h+r],4.5); strip([-r,y+h*.5],[r,y+h*.5],4);
+    const rim=[[-r,y,0],...arch(0,y,0,r,h,12).slice(2).reverse(),[r,y,0]]; for (let i=1; i<rim.length; i++) strip(rim[i-1],rim[i],7,marble,3.5);
+  }
   for (const b of [y+8,y+h]) {
     p.face(marble,side([[-r-8,b-8,x+2],[r+8,b-8,x+2],[r+8,b+8,x+2],[-r-8,b+8,x+2]]));
   }
@@ -607,7 +613,7 @@ function medieval(p,f,part) {
       const gable = z => [[x-104,791,z],[x+104,791,z],[x,988,z]];
       const d=-370+s*313;
       p.loft(bark,[gable(d-120),gable(d+120)],cream,cream);
-      p.front(navy,x,804,-370+s*434,s*74,105);
+      p.front(HI ? glass : navy,x,804,-370+s*434,s*74,105);
     }
     p.rod(bronze,[s*310,674,151],[s*503,674,151],14,4,gold);
     p.box(bronze,s*406,674,105,20,22,99);
@@ -689,7 +695,8 @@ function industrial(p,f,part) {
     for (const x of [-504,-302,302,504]) {
       const d=z+s*402;
       p.block(marble,x,949,d,124,121,92);
-      p.front(navy,x,955,d+47*s,87*s,92);
+      p.front(HI ? glass : navy,x,955,d+47*s,87*s,92);
+      if (HI) { p.front(cream,x,955,d+49*s,7*s,92); p.front(cream,x,998,d+49*s,87*s,7); for (const e of signs) p.front(marble,x+e*46,949,d+50*s,11*s,106); p.front(marble,x,1044,d+50*s,103*s,11); p.front(marble,x,945,d+52*s,112*s,12); }
       const gable = a => [[x-82,1070,a],[x+82,1070,a],[x,1135,a]];
       p.loft(copper,[gable(d-59),gable(d+59)],copper,copper);
     }
@@ -706,16 +713,33 @@ function industrial(p,f,part) {
     p.front(cream,s*37,533,93,16,242);
     sideWindow(p,s,209,1190,-127,73,107);
   }
-  p.face(navy,arch(0,1190,-345,73,107).reverse());
+  p.face(HI ? glass : navy,arch(0,1190,-345,73,107).reverse());
+  if (HI) { p.front(cream,0,1190,-347,-7,178); for (const y of [1236,1290]) p.front(cream,0,y,-347,-144,7); for (const x of [-37,37]) p.front(cream,x,1190,-347,-5,168); for (const x of [-79,79]) p.front(marble,x,1184,-348,-14,114); p.front(marble,0,1182,-349,-178,13); }
   p.front(ivory,0,1181,-347,-169,19);
   for (const y of [464,866,1014,1422]) p.box(ivory,0,y,-127,472,52,485);
   clock(p,part,1224,90,163);
   p.turn([slate,marble,bronze],0,-127,10,[[1448,231],[1479,204],[1616,204],[1645,247]],copper);
   for (let i=0; i<10; i++) {
     const a=i*PI/5;
-    p.face(navy,arch(0,1490,196,36,73).map(([u,y,v]) => [u*cos(a)+v*sin(a),y,-127+v*cos(a)-u*sin(a)]));
+    if (HI) {   // 丸い壁に沿わせ、縁と桟を付ける
+      const DR=206;
+      const bend=(P,R) => P.map(([u,y]) => { const t=a+u/R; return [R*sin(t),y,-127+R*cos(t)]; }), W=arch(0,1490,0,33,73,12), bar=(x0,y0,x1,y1) => p.face(cream,bend([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],DR+3));
+      const loop=[W[1],...W.slice(2),W[0]];   // 右下から上を回って左下まで
+      for (let i=1; i<loop.length; i++) { const f=(q,k) => [q[0]*k,q[1]<1500 ? q[1] : 1563+(q[1]-1563)*k]; p.face(marble,bend([f(loop[i-1],1),f(loop[i-1],1.24),f(loop[i],1.24),f(loop[i],1)],DR+2)); }
+      for (let i=0; i<6; i++) { const x0=-33+i*11, x1=x0+11, t=(x) => 1563+Math.sqrt(Math.max(0,33*33-x*x)); p.face(glass,bend([[x0,1490],[x1,1490],[x1,t(x1)],[x0,t(x0)]],DR)); }
+      bar(-2.5,1490,2.5,1594); bar(-33,1538,33,1543); bar(-42,1481,42,1491);
+    } else p.face(navy,arch(0,1490,196,36,73).map(([u,y,v]) => [u*cos(a)+v*sin(a),y,-127+v*cos(a)-u*sin(a)]));
   }
-  p.turn([0x277769,copper,0x54a892,0x73baa0,bronze],0,-127,12,[[1645,251],[1711,245],
+  if (HI) {   // 緑青の丸屋根：なめらかな曲面で、てっぺんほど明るく
+    const mix=(t) => [16,8,0].reduce((o,s) => o | Math.round(((0x3a917f>>s)&255)*(1-t)+((0x73baa0>>s)&255)*t)<<s,0), D=DOME.map(([r,y]) => [y,r]);
+    p.turn([0x277769,bronze,0x277769],0,-127,48,[[1645,251],[1700,247],[1709,249],[1711,245]]);
+    p.turn(D.slice(1).map((_,i) => mix(i/(D.length-2))),0,-127,48,D);
+    for (let i=0; i<20; i++) {   // 縦の骨：継ぎ目なしの1本
+      const a=i*PI/10, S=sin(a), C=cos(a);
+      p.loft(0x2f7a6c,DOME.map(([r,y]) => { const w=6.5-2*(y-1711)/236, h=5; return [[-w*.7,r+h],[w*.7,r+h],[w,r-4],[-w,r-4]].map(([u,v]) => [u*C+v*S,y,-127+v*C-u*S]); }));
+    }
+    p.turn([bronze,gold,bronze],0,-127,24,[[1945,70],[1956,72],[1966,58],[1982,54]],gold);
+  } else p.turn([0x277769,copper,0x54a892,0x73baa0,bronze],0,-127,12,[[1645,251],[1711,245],
     [1813,218],[1891,160],[1947,63],[1982,54]],gold);
   mast(p,f,0,-127,1971,2370,424,217,bronze);
   fountain(p,part,'industrial');

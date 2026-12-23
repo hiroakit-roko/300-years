@@ -1,5 +1,6 @@
 // Dimensions in thousandths of a tile. The open side faces +Z.
 import * as THREE from 'three';
+import { glassy } from './pane.js';
 import { trim } from './models.js';
 import { split, ripple } from './soft.js';
 import { HI } from './detail.js';
@@ -21,7 +22,7 @@ const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
 const teal = 0x247983, jade = 0x54c6be, slate = 0x385673, glass = 0x69c7df;
 const brass = 0xcc8023, gold = 0xffb51e, honey = 0xffd35c, cream = 0xfff4ca, white = 0xf7fbff;
 const stone = [0x998e80,0xb6aa95,0x837e79,0xd2c5aa,0xa69d8f];
-const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85})); if (HI) glassy(matte, [0x69c7df], 1.5, 1);
 const glow = new THREE.MeshBasicMaterial({vertexColors:true, toneMapped:false});
 const cloth = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide, toneMapped:false});
 const hologram = cloth.clone();

@@ -1,5 +1,6 @@
 // One-tile guard posts. Dimensions in thousandths of a tile, gate facing +Z.
 import * as THREE from 'three';
+import { glassy } from './pane.js';
 import { trim } from './models.js';
 import { split, ripple } from './soft.js';
 import { HI } from './detail.js';
@@ -38,7 +39,7 @@ const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
 const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
 const gold = 0xffbc36, orange = 0xf48a18, cream = 0xffedbd;
 const glass = 0x367c99, white = 0xfff9e9;
-const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
+const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85})); if (HI) glassy(matte, [0x367c99], 1.5, 1);
 const cloth = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide, toneMapped:false});
 const glow = new THREE.MeshStandardMaterial({vertexColors:true, emissive:0xff9108, toneMapped:false});
 

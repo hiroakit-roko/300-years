@@ -94,3 +94,5 @@ export function sweep(rows) {
 }
 /** 断面の間を each 等分した高さの列 */
 export const heights = (rows, each) => rows.slice(1).flatMap((r, i) => Array.from({ length: each }, (_, j) => rows[i][1] + (r[1] - rows[i][1]) * j / each)).concat(rows.at(-1)[1]);
+/** 産業の集会所の丸屋根。[半径, 高さ] の列（1マス=1000）。屋根と、その上の骨が同じ曲線を使う */
+export const DOME = (() => { const R = [[245, 1711], [218, 1813], [161, 1891], [64, 1947]], o = []; const at = sweep(R.map(([r, y]) => [r * r, y])); for (let i = 0; i <= 16; i++) { const y = 1711 + 236 * (1 - (1 - i / 16) ** 1.5); o.push([Math.sqrt(at(Math.min(1947, y))[0]), y]); } return o; })();
