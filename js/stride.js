@@ -11,7 +11,7 @@ const legs = (H, r) => (H.userData.legs ||= (() => { const y = (o) => H.worldToL
  */
 export function stride(H, r, d, total, n, { run = 0, ground = null, swing = 1 } = {}) {
   if (d <= 0 || d >= total) return;
-  const L = legs(H, r), len = total / n, cyc = 2 * len, B = run ? 0.4 : 0.61, on = sm(0, len * 0.5, d) * sm(0, len * 0.5, total - d), foot = {};
+  const L = legs(H, r), len = total / n, cyc = 2 * len, B = run ? 0.4 : 0.61, on = sm(0, len * 0.5, d) * sm(0, len * 0.5, total - d), sw = sm(0, len * 1.6, d) * sm(0, len, total - d), foot = {};
   let low = 0;
   for (const [s, o] of [['L', 0], ['R', 0.5]]) {
     const p = (d / cyc + B / 2 + o) % 1, a = B * cyc / 2, mid = d - (p - B / 2) * cyc, g0 = ground ? ground(mid) : 0; let z, y = g0, tilt;
@@ -23,7 +23,7 @@ export function stride(H, r, d, total, n, { run = 0, ground = null, swing = 1 } 
   for (const s of ['L', 'R']) {
     const f = foot[s], dy = L.hip + y - f.y, D = max(softLeg(hypot(dy, f.z), L.T + L.S), abs(L.T - L.S) + 0.01), k = PI - acos(clamp((L.T * L.T + L.S * L.S - D * D) / (2 * L.T * L.S), -1, 1)), th = -atan2(f.z, dy) - acos(clamp((L.T * L.T + D * D - L.S * L.S) / (2 * L.T * D), -1, 1)), q = f.w;
     r['thigh' + s].rotation.x = th; r['knee' + s].rotation.x = k; r['foot' + s].rotation.x = f.tilt - th - k; for (const b of ['thigh', 'knee', 'foot']) r[b + s].userData.fast = true;
-    r['arm' + s].rotation.x += on * swing * (run ? 0.6 : 0.34) * q; r['fore' + s].rotation.x -= on * swing * ((run ? 0.9 : 0.08) + 0.14 * max(0, -q));
+    r['arm' + s].rotation.x += sw * swing * (run ? 0.6 : 0.34) * q; r['fore' + s].rotation.x -= sw * swing * ((run ? 0.9 : 0.08) + 0.14 * max(0, -q)); if (run) for (const b of ['arm', 'fore', 'hand']) r[b + s].userData.fast = true;   /* 走る腕は振り子の動き。速さの上限で遅らせない */
   }
   const tw = foot.L.w; r.spine.rotation.x += on * (run ? 0.12 : 0.03); r.spine.rotation.y -= on * 0.07 * tw;
 }
