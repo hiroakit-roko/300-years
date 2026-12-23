@@ -475,7 +475,7 @@ export const blend = (H, side, k, f) => { const J = ['arm', 'fore', 'hand'].map(
 function awe(a, t, dt, i) {
   const u = a.userData, W = a.position, r = a.rotation.y, h = u.height / 1.72, up3 = THREE.Object3D.DEFAULT_UP, wd = (x, y, z) => V(x, y, z).applyAxisAngle(up3, r), at = (x, y, z) => wd(x * h, y * h, z * h).add(W), k = sm(1.2 + i * 0.25, 2.4 + i * 0.25, t), m = i % 4; Object.assign(u.face, { smile: 0.4 + 0.5 * k, open: 0.3 * k * (0.5 + 0.5 * sin(t * 1.3 + i)), brow: 0.5 * k, lookY: 0.3 }); u.pose('stand');
   u.update(t + i * 1.7, dt, (R) => { R.head.rotation.x = -0.18 * k; R.head.rotation.y = 0.18 * sin(t * 0.5 + i * 2);
-    if (m < 3 && k <= 0) return;
+    if (m < 2 && k <= 0) return;   /* 跳ねる人は、初めから同じ立ち方にしておく（途中で腰が 1 コマ沈まない） */
     if (m === 0) { const c = 0.045 + 0.05 * abs(sin(t * 5 + i)); for (const [n, q] of [['L', 1], ['R', -1]]) { blend(a, n, k, () => u.reach(n, at(q * c, 1.22, 0.3), V(q * 0.7, -1, -0.1), { f: wd(-q * 0.25, 0.8, 0.7), p: wd(-q, 0, 0.1) })); u.grip(n, 'flat', k); } }
     else if (m === 1) { blend(a, 'R', k, () => u.reach('R', at(-0.3, 1.5, 0.46), V(-0.6, -1, 0), { f: wd(0.05, 0.45, 1), p: wd(0.2, -1, 0.2) })); u.grip('R', 'point', k); }
     else if (m === 2) { const L = leap(t, { h: 0.16, seed: i + 1, start: 1.3 + i * 0.25, rest: 1.6 }); poseLeap(R, L, h); for (const n of ['L', 'R']) u.grip(n, 'open', max(0, min(1, -L.arm / 1.6))); }

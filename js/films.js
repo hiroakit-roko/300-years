@@ -190,8 +190,8 @@ export function inventFilm(id, made = null) {
 const PALM_UP = { f: [[0.16, 0.16, 0.1], [0.16, 0.18, 0.1], [0.18, 0.2, 0.12], [0.22, 0.22, 0.14]], sp: 0.2, th: [-0.59, -0.5, 0, 0] };
 /** 父の手のひらに重ねる、娘の右手と左手（親指は手のひらの脇に寝かせる） */
 const LAY = [[0.05, 0.05, 0.03], [0.05, 0.05, 0.03], [0.05, 0.05, 0.03], [0.05, 0.05, 0.03]], LAY_R = { f: LAY, sp: 0.03, th: [-0.51, -0.4, 0, 0] }, LAY_L = { f: LAY, sp: 0.03, th: [-0.4, -0.2, -0.1, 0] };
-/** 抱きつく子の腕：首のうしろへ回す */
-const hug = (h, s, p, g) => { for (const [n, q] of [['L', 1], ['R', -1]]) hand(h, n, V(p.x + lerp(q * 0.24, q > 0 ? 0.08 : -0.25, g) + q * 0.13 * sin(g * PI), lerp(0.72, q > 0 ? 1.102 : 1.13, g), p.z + lerp(0.12, 0.31, Math.pow(g, 0.6))), V(q, lerp(-0.6, 0.1, g), 0), V(q * lerp(0.1, -0.3, g), lerp(-0.7, -0.14, g), lerp(0.7, 0.93, g)), V(-q * lerp(1, 0.12, g), -g, -0.24 * g), 'palm', g); };
+/** 抱きつく子の腕：まず両手を低く前へ伸ばし（自分の顔の前を横切らない）、届いてから首のうしろへ回す */
+const hug = (h, s, p, g) => { const up = g * g * (1.6 - 0.6 * g), fw = Math.pow(g, 0.6); for (const [n, q] of [['L', 1], ['R', -1]]) hand(h, n, V(p.x + lerp(q * 0.24, q > 0 ? 0.08 : -0.25, up) + q * 0.03 * sin(g * PI), lerp(0.72, q > 0 ? 1.102 : 1.13, up), p.z + lerp(0.12, 0.31, fw) + 0.1 * sin(g * PI)), V(q, lerp(-0.8, 0.1, g * g), 0), V(q * lerp(0.1, -0.3, up), lerp(-0.3, -0.14, g) + 0.5 * sin(g * PI), lerp(0.7, 0.93, g)), V(-q * lerp(1, 0.12, g), -g, -0.24 * g), 'palm', g); };
 /** 抱きとめる腕：広げた両手を、背中へ回して閉じる */
 const hold = (H, g) => { hand(H, 'L', V(lerp(-0.34, 0.06, g), lerp(0.92, 0.74, g), lerp(3.98, 3.945, g)), V(-1, -0.5, 0.3), V(lerp(-0.2, 1, g), 0.12, lerp(-1, -0.05, g)), V(lerp(1, 0, g), 0.15 * (1 - g), g), 'palm'); hand(H, 'R', V(lerp(0.5, 0.13, g), lerp(0.96, 0.92, g), lerp(3.98, 3.94, g)), V(1, -0.4, 0.3), V(lerp(0.2, -1, g), 0.2, lerp(-1, -0.05, g)), V(lerp(-1, 0, g), 0.15 * (1 - g), g), 'palm'); };
 export function winFilm(renderer, wi, era, text, year) {
