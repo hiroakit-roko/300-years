@@ -125,11 +125,11 @@ function ink(m, code) {
   q.customProgramCacheKey = () => (k0 ? k0() : '') + 'ink' + code; had[code] = q; inked.set(m, had); return q;
 }
 export const glc = (hex) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
-function shell(c, K, { paint = null, from = 'tights', lv = c.lod ?? (HI ? 2 : 1), f, ease = () => 0.008, color, type = T.cotton, fold = 0.0022, mat, rim = 0.004, dirt = 0, move = null, freq = 1, span = null }) {   /* span(p, info)：布が張り渡る強さ。体のくぼみ（背筋・腰）へ落ち込まず、出っぱりからまっすぐ渡す */
+function shell(c, K, { paint = null, from = 'tights', lv = c.lod ?? (HI ? 2 : 1), f, ease = () => 0.008, color, type = T.cotton, fold = 0.0022, mat, rim = 0.004, dirt = 0, move = null, freq = 1, span = null, fall = 1 }) {   /* span(p, info)：布が張り渡る強さ。体のくぼみ（背筋・腰）へ落ち込まず、出っぱりからまっすぐ渡す。fall：腰のくびれを、まっすぐ下ろした線へどれだけ寄せるか（0〜1） */
   const { S, s } = c, A = c.part(from, lv), { tp, r } = A, n = tp.n, D = data(), p = V(), F = new Float32Array(n), pos = new Float32Array(A.pos), J = tp.si, W = tp.sw, at = (v) => p.set(r[v * 3], r[v * 3 + 1], r[v * 3 + 2]), g = A.g, info = (v) => ({ arm: g.arm[v], leg: g.leg[v], head: g.head[v] });
   for (let v = 0; v < n; v++) F[v] = f(at(v), info(v), v); if (from === 'tights' && !c.noHide) (c.covers ||= []).push(f);
   const cr = (x, y, z) => { const a = 1 - abs(sin(y * 78 + x * 34 + 1.6 * sin(z * 26 + x * 13))), b = 1 - abs(sin(y * 53 - z * 47 + 1.9 * sin(x * 31 + y * 9))); return a * a * 0.7 + b * b * 0.6 - 0.35; }, wr = (x, y, z) => sin(x * 41 + 2.1 * sin(y * 23 + z * 17)) * 0.5 + sin(y * 37 + x * 19 + 1.7 * sin(z * 31 + y * 11)) * 0.35 + sin((x + z) * 83 + y * 29) * 0.15;
-  if (span) { const Qs = tp.quads, k = new Float32Array(n), a = new Float32Array(n * 3), w = new Float32Array(n), use = [], hangW = plumb(c); for (let v = 0; v < n; v++) { k[v] = span(at(v), info(v)); const e = ease(p, info(v)) * s; for (let q = 0; q < 3; q++) pos[v * 3 + q] += A.nor[v * 3 + q] * e; if (k[v] > 0) { const w = hangW(r[v * 3 + 1]), x = pos[v * 3], z = pos[v * 3 + 2], q = (abs(x / (w[0] + e)) ** 2.22 + abs(z / (w[2] + e)) ** 2.22) ** 0.45; if (q < 1 && q > 0.3) { const f = 1 + (1 / q - 1) * k[v] * sm(c.S.J.chest.p.y, c.S.J.chest.p.y - 0.12 * s, r[v * 3 + 1]); pos[v * 3] *= f; pos[v * 3 + 2] *= f; } } }
+  if (span) { const Qs = tp.quads, k = new Float32Array(n), a = new Float32Array(n * 3), w = new Float32Array(n), use = [], hangW = plumb(c); for (let v = 0; v < n; v++) { k[v] = span(at(v), info(v)); const e = ease(p, info(v)) * s; for (let q = 0; q < 3; q++) pos[v * 3 + q] += A.nor[v * 3 + q] * e; if (fall && k[v] > 0) { const w = hangW(r[v * 3 + 1]), x = pos[v * 3], z = pos[v * 3 + 2], q = (abs(x / (w[0] + e)) ** 2.22 + abs(z / (w[2] + e)) ** 2.22) ** 0.45; if (q < 1 && q > 0.3) { const f = 1 + (1 / q - 1) * k[v] * fall * sm(c.S.J.chest.p.y, c.S.J.chest.p.y - 0.12 * s, r[v * 3 + 1]); pos[v * 3] *= f; pos[v * 3 + 2] *= f; } } }
     for (let i = 0; i < Qs.length; i += 4) for (let j = 0; j < 4; j++) { const u = Qs[i + j], v = Qs[i + (j + 1) % 4]; if (u !== v && (k[u] > 0 || k[v] > 0)) use.push(u, v); }
     const E2 = Int32Array.from(use), on = Int32Array.from({ length: n }, (_, v) => v).filter((v) => k[v] > 0), N0 = A.nor;
     for (let it = 0; it < 36; it++) { a.fill(0); w.fill(0); for (let i = 0; i < E2.length; i += 2) { const u = E2[i], v = E2[i + 1], x = u * 3, y = v * 3; a[x] += pos[y]; a[x + 1] += pos[y + 1]; a[x + 2] += pos[y + 2]; a[y] += pos[x]; a[y + 1] += pos[x + 1]; a[y + 2] += pos[x + 2]; w[u]++; w[v]++; }
@@ -155,8 +155,8 @@ function shell(c, K, { paint = null, from = 'tights', lv = c.lod ?? (HI ? 2 : 1)
 }
 /** 外套の胴まわり：肩甲骨の張りから尻までをまっすぐ下ろした半径 [横, 前, 後ろ]。腰のくびれをなぞらない */
 export function plumb(c) {
-  const yC = c.S.J.chest.p.y, yH = c.S.J.thighL.p.y, wC = c.wide(yC), wH = [0, 1, 2].map((q) => max(...[0.06, 0.03, 0, -0.03, -0.06].map((d) => c.wide(yH + d * c.s)[q])));
-  return (y) => { const w = c.wide(y), t = min(1, max(0, (yC - y) / (yC - yH))); return [mix(w[0], max(w[0], mix(wC[0], wH[0], t)), 0.35), w[1], max(w[2], mix(wC[2], wH[2], t))]; };
+  const W0 = c.wide, yC = c.S.J.chest.p.y, yH = c.S.J.thighL.p.y, wC = W0(yC), wH = [0, 1, 2].map((q) => max(...[0.06, 0.03, 0, -0.03, -0.06].map((d) => W0(yH + d * c.s)[q])));
+  return (y) => { const w = W0(y), t = min(1, max(0, (yC - y) / (yC - yH))); return [mix(w[0], max(w[0], mix(wC[0], wH[0], t)), 0.35), w[1], max(w[2], mix(wC[2], wH[2], t))]; };
 }
 /** 腰から下がる布（スカート・外套のすそ・腰巻き）。脚の動きに連れて動く */
 function drape(c, K, { y0, y1, flare = 1.25, ease = 0.01, folds = 9, deep = 0.018, open = null, color, type = T.cotton, nx = HI ? 110 : 56, ny = HI ? 26 : 12, hem = null, tight = 0.9, mat, back = 0, waist = false, tuck = 0, hang = 0 }) {   /* hang：外套のように、背中の張りから尻までをまっすぐ下ろす（腰のくびれをなぞらない） */   /* tuck：上端を上着の内側へ滑り込ませる深さ */
