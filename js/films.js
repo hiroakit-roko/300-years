@@ -226,6 +226,8 @@ export function loseFilm(renderer, era, text) {
 }
 
 // ---------- タイトル：時の大河をさかのぼらず、くだっていく空撮 ----------
+/** タイトルの最初の街を、画面を止めずに少しずつ用意する。できたら true */
+export function titleReady(ms = 8) { const o = theRiver(), t0 = performance.now(); for (const e of [0, 1]) for (;;) { const left = ms - (performance.now() - t0); if (left <= 0) return false; if (o.step(e, left)) break; } return true; }
 export function titleFilm(onYear) {
   const D = 150, set = () => { const o = theRiver(); o.heroes?.forEach((h) => h && (h.visible = false)); if (o.last) o.last.g.visible = false; if (!o.eras[0]) { o.build(0); o.build(1); } return o; }, xAt = (t) => 3 + (SPAN * 8 - 14) * Math.min(1, t / D);
   const shot = { sc: 'river', set, near: 0.05, far: 420, dur: D, fade: [2.2, 2.2], cam: (o, t) => { const x = xAt(t), z = riverZ(x), h = 2.7 + 0.8 * sin(t * 0.11), s = 6.2 + 1.3 * sin(t * 0.073 + 1), e = x / SPAN, up = sm(6.6, 7.4, e) * 1.4; return { p: [[x - 5.5, h + up, z + s]], l: [[x + 4, 0.9 + up * 1.4, riverZ(x + 3) - 2.2]], fov: [44], shake: 0.12 }; }, look: { bloom: 0.55, vignette: 0.38, aperture: 0.12, focus: 8.5, exposure: 1.18 },

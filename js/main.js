@@ -7,7 +7,7 @@ import * as Fog from './fog.js';
 import { Cinema } from './cinema.js';
 import { loadHumans } from './human.js';
 import { Prep } from './prep.js';
-import { introFilm, eraFilm, inventFilm, winFilm, timeFilm, loseFilm, titleFilm } from './films.js';
+import { introFilm, eraFilm, inventFilm, winFilm, timeFilm, loseFilm, titleFilm, titleReady } from './films.js';
 import * as Dz from './disaster.js';
 /* 置くときの印：🌊 洪水で浸かる／🏜️ 干ばつで枯れる／🤒 井戸がなく病がうつる／🛣️ 道の効き目／📉 恐慌で止まる（道で遠い）／♨️ 火のそばで吹雪でも凍らない */
 /* 街ができた・育った瞬間：敷石の色の粉と印、煉瓦と小銭の音 */
@@ -1124,7 +1124,14 @@ function renderTitle() {
 function hushWorld() { sfx.ambient({ active: false }); if (s) setHoverOff(); }
 const setHoverOff = () => { view.setHover(null); $('#tip').hidden = true; $('#hint').hidden = true; };
 /** タイトルの後ろで、八つの時代を空から渡っていく */
-function playTitle() { cin.play(titleFilm((e, y) => { const t = $('#titleYear'), h = `<b>${ERAS[e].name}</b>${y}`; if (t.dataset.h !== h) { t.dataset.h = h; t.innerHTML = h; } }), { quiet: true, bars: 0, done: () => { if (!s) playTitle(); } }); }
+const titleFilmNow = () => titleFilm((e, y) => { const t = $('#titleYear'), h = `<b>${ERAS[e].name}</b>${y}`; if (t.dataset.h !== h) { t.dataset.h = h; t.innerHTML = h; } });
+function playTitle() { if (!titleReady(0.01)) { airing = 1; document.body.classList.remove('air'); return; } airing = 0; cin.play(titleFilmNow(), { quiet: true, bars: 0, done: () => { if (!s) playTitle(); } }); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('air'))); }
+/** 最初の街ができるまで、1コマに少しずつ組み立てる。題字とボタンは、そのあいだも動く */
+let airing = 0;
+function airStep() {
+  if (s) { airing = 0; return; } if (airing !== 1 || !titleReady(8)) return; airing = 2;
+  cin.warm(titleFilmNow()).catch(() => {}).then(() => { if (airing === 2 && !s && !loading) playTitle(); });
+}
 function toTitle() {
   clearSmoke(); clearLights(); wasNight = null; view.auraExtra = []; view.showAura([], null); view.haul.reset(); view.stage.reset();
   setCine(false);   /* 眺めるモードのまま戻ると、カメラが消えた盤面を追い続ける */
@@ -1778,6 +1785,7 @@ function frame(now) {
   if (now - last < (!cin.active && (!$('#modal').hidden || !$('#tech').hidden) ? 30 : 12.5)) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now; if (loading) return;   /* 始まる前の準備中は、何も描かない */
+  if (airing) return airStep();
   if (s && !s.over) { const id = s.labDone?.at(-1) || s.lab?.id; if (id) prep.want(id); prep.step(!$('#tech').hidden || !$('#modal').hidden, !!s.labDone?.length); } else prep.drop();
   if (cin.active) return cin.update(dt);   /* 映画のあいだは、盤面を描かず、時間も進めない */
   if (s) {
@@ -1920,7 +1928,7 @@ for (const k of ['pointerup', 'click', 'keydown']) addEventListener(k, openGate)
 renderTitle();
 /* 人体の形を読み終えてからタイトルの空撮を始める。遅い回線では先に始める */
 const humans = Promise.race([loadHumans().catch((e) => console.warn('people.bin', e)), new Promise((r) => setTimeout(r, 6000))]);
-humans.then(() => { if (!s && !loading) playTitle(); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('air'))); });
+humans.then(() => { if (!s && !loading) playTitle(); });
 requestAnimationFrame(frame);
 setTimeout(() => { if (!s) view.renderer.compileAsync(view.scene, view.camera).catch(() => {}); }, 2500);   /* 盤面の絵の準備を、タイトルのあいだに済ませる */
 
