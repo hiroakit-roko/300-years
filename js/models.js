@@ -510,6 +510,7 @@ function shade(hex, f) {
 /* Reusable props                                                      */
 /* ------------------------------------------------------------------ */
 function plot(b, c = C.dirt, k) {
+  if (HI && [C.grass, C.grassDark, C.grassDry].includes(c)) { b.lawn = { p: null, y: 0, w: 0.9, d: 0.9, c }; b.push(0, 0.002, 0); return; }   /* 草の土台は敷かず、本物の草地の上にじかに建てる。板を敷くと、そこだけ平らな緑の四角に見える */
   b.box(c, 0.92, G, 0.92, 0, 0, 0, { k }); if ([C.grass, C.grassDark, C.grassDry].includes(c)) b.lawn = { p: b.parts[b.parts.length - 1], y: G, w: 0.9, d: 0.9, c };
   b.push(0, G, 0);
 }
@@ -2694,9 +2695,7 @@ const BUILDERS = {
   stonehenge(b) {
     plot(b, C.grass);
     const r = b.rand;
-    b.cyl(C.grassDark, 0.44, 0.44, 0.004, 0, 0, 0, 20);
-    b.cyl(C.grass, 0.39, 0.39, 0.006, 0, 0, 0, 20);
-    b.cyl(C.grassDry, 0.2, 0.2, 0.008, 0, 0, 0, 14);
+    if (!HI) { b.cyl(C.grassDark, 0.44, 0.44, 0.004, 0, 0, 0, 20); b.cyl(C.grass, 0.39, 0.39, 0.006, 0, 0, 0, 20); b.cyl(C.grassDry, 0.2, 0.2, 0.008, 0, 0, 0, 14); }
     const n = 12, R = 0.35, H = 0.26;
     const stones = [];
     for (let i = 0; i < n; i++) {
