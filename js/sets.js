@@ -143,7 +143,7 @@ export function warpSet(renderer) {
   const hero = createPerson('wataru'); scene.add(hero); o.hero = hero; const photo = photoCard(renderer, 0.3); scene.add(photo); o.photo = photo;
   /* 流れ去る時代の残像 */
   const rel = ['spacecenter', 'tower', 'factory', 'cathedral', 'castle', 'pyramid', 'stonehenge'].map((id, i) => { const g = createBuildingModel(id); g.scale.setScalar(1.9); g.traverse((m) => { if (m.isMesh) m.castShadow = false; }); scene.add(g); g.userData.i = i; return g; });
-  o.update = (t, dt, back = 1) => { u.t.value = t * back; rel.forEach((g, i) => { const z = ((t * 13 + i * 11) % 77); g.position.set(cos(i * 2.4) * 2.7, sin(i * 2.4) * 2.1 - 0.5, 8 - 77 + z + (back < 0 ? 0 : 0)); if (back > 0) g.position.z = 8 - z; g.rotation.set(t * 0.5 + i, t * 0.8 + i, 0); g.visible = g.position.z < 3; }); }; return o;
+  o.update = (t, dt, back = 1) => { u.t.value = t * back; rel.forEach((g, i) => { const z = ((t * 13 + i * 11) % 77); const w = [1, 1.25, 1, 1.75, 1, 1, 1.7][i]; /* 航の体をかすめる建物は、外側を通す */ g.position.set(cos(i * 2.4) * 2.7 * w, sin(i * 2.4) * 2.1 * w - 0.5, 8 - 77 + z + (back < 0 ? 0 : 0)); if (back > 0) g.position.z = 8 - z; g.rotation.set(t * 0.5 + i, t * 0.8 + i, 0); g.visible = g.position.z < 3; }); }; return o;
 }
 
 // ================= 大地（草原） =================
