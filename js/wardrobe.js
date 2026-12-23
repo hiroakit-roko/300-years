@@ -173,7 +173,7 @@ const OUTFIT = {
     yield;
     const py = nk - 0.15 * s; panel(c, K, [[0.066, 0.132, py, 0.002], [0.066, 0.132, py - 0.012 * s, 0.002], [0.066, 0.132, py - 0.07 * s, 0.002], [0.072, 0.126, py - 0.08 * s, 0.001]], { col: dk, off: 0.026, th: 0.002 }); { const g = new THREE.Group(), z = frontZ(c, py, 0.1 * s) + 0.03 * s; for (const [x, cc] of [[0.09, '#c8a24a'], [0.106, '#27456b']]) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.0038 * s, 0.05 * s, 4, 10), metal(cc)); m.position.set(x * s, py + 0.006 * s, z).sub(J(c, 'chest')); g.add(m); } K.rig.chest.add(g); }
     yield;
-    tails(c, K, tl); c.coat = tl; c.pocket = hipPockets(c, tl, white, 0.2);
+    tails(c, K, tl); c.coat = tl; if (tl?.isMesh) tl.name = 'coat'; c.pocket = hipPockets(c, tl, white, 0.2);
   },
   /** 美咲：ニットとジーンズ */
   knit(c, K, o) { const s = c.s, nk = J(c, 'neck').y, col = o.shirt || '#ead9c2', h = J(c, 'thighL').y + 0.02 * s, a1 = J(c, 'handL').y; top(c, K, { ease: 0.008, sleeve: 0.97, hem: h, neck: 0.012, type: T.knit, wide: 0.007, bell: 0.007, fold: 0.0034, color: (p, C, g) => { C.set(col); if (g.arm > 0.5 ? p.y < a1 + 0.05 * s : p.y < h + 0.05 * s || p.y > nk + 0.0 * s) C.multiplyScalar(0.9 + 0.08 * sin((abs(p.z) > abs(p.x) || g.arm > 0.5 ? p.x : p.z) * 900 / s)); } }); pants(c, K, { col: '#4d668c', to: 0.05, ease: 0.006 }); shoes(c, K, { col: '#e8ddcf', sole: '#c9b79c', high: 0.05, ease: 0.006 });
