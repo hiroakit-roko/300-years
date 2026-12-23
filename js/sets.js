@@ -275,6 +275,41 @@ function nightView() {
     for (let L = 0; L < 3; L++) { g.fillStyle = (day ? ['#b9cfae', '#8fb27c', '#5f8f4c'] : ['#26305a', '#1a2346', '#0e1630'])[L]; if (L < 2) for (let i = 0; i < 7; i++) { const x = i * 125 - 40 + L * 50, y = 330 + L * 45 + hash(i, L) * 40, w = 100; g.beginPath(); g.moveTo(x, 544); g.lineTo(x, y); g.lineTo(x - 8, y); g.lineTo(x + w / 2, y - 44); g.lineTo(x + w + 8, y); g.lineTo(x + w, y); g.lineTo(x + w, 544); g.fill(); if (!day) for (let k = 0; k < 4; k++) if (hash(i * 5 + k, L) > 0.45) { const f = g.fillStyle; g.fillStyle = '#ffc470'; g.fillRect(x + 16 + (k % 2) * 48, y + 14 + (k >> 1) * 38, 15, 18); g.fillStyle = f; } } else for (let i = 0; i < 260; i++) { g.beginPath(); g.arc(hash(i) * 768, 470 + hash(i, 2) * 90 - 26 * sin(hash(i) * 20), 12 + 16 * hash(i, 4), 0, 7); if (day) g.fillStyle = `hsl(${88 + 20 * hash(i, 5)},38%,${32 + 20 * hash(i, 6)}%)`; g.fill(); } }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }; return { night: one(false), day: one(true) };
 }
+/** 絵本の見開き。向かって左の頁（side=0）は星の海を渡る小舟、右の頁（side=1）は灯りのついた家で待つ母と子 */
+function bookPage(side) {
+  const c = document.createElement('canvas'), W = c.width = 512, H = c.height = 672, g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round';
+  const grad = (a, b, y0, y1) => { const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, a); q.addColorStop(1, b); return q; }, dot = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }, poly = (col, ...P) => { g.fillStyle = col; g.beginPath(); P.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fill(); }, hill = (col, y, a, w, q) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, 520); for (let x = 0; x <= W; x += 8) g.lineTo(x, y + a * sin(x / w + q)); g.lineTo(W, 520); g.fill(); };
+  const star = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * PI / 5 - PI / 2, q = k % 2 ? r * 0.45 : r; g.lineTo(x + q * cos(a), y + q * sin(a)); } g.fill(); };
+  g.fillStyle = '#fbf4e2'; g.fillRect(0, 0, W, H); g.save(); g.beginPath(); g.roundRect(26, 26, W - 52, 474, 18); g.clip();
+  if (!side) {
+    g.fillStyle = grad('#24346e', '#6d7fc0', 0, 500); g.fillRect(0, 0, W, 520); for (let k = 0; k < 60; k++) dot(hash(k, 1) * W, hash(k, 2) * 360, 1.2 + 2 * hash(k, 3), '#f4ecc8'); for (const [x, y, r] of [[90, 90, 17], [300, 60, 12], [440, 190, 19], [150, 240, 11]]) star(x, y, r, '#ffd766'); dot(400, 105, 46, '#ffe9a6'); dot(420, 92, 42, '#33457f');
+    for (let k = 0; k < 4; k++) hill(['#4e63a8', '#4257a0', '#364a92', '#2c3f82'][k], 356 + k * 38, 11, 34 + 6 * k, k * 1.7);
+    poly('#fff6e0', [262, 150], [262, 322], [150, 322]); poly('#f2b8a0', [274, 176], [274, 322], [352, 322]); g.strokeStyle = '#7a4a2c'; g.lineWidth = 8; g.beginPath(); g.moveTo(268, 138); g.lineTo(268, 345); g.stroke(); poly('#e0563f', [268, 138], [310, 150], [268, 164]); g.fillStyle = '#b5603a'; g.beginPath(); g.moveTo(140, 340); g.lineTo(380, 340); g.quadraticCurveTo(350, 408, 300, 408); g.lineTo(215, 408); g.quadraticCurveTo(165, 402, 140, 340); g.fill(); g.strokeStyle = '#8a4326'; g.lineWidth = 5; g.beginPath(); g.moveTo(158, 366); g.lineTo(366, 366); g.stroke();
+    poly('#f7f3ea', [300, 340], [308, 298], [334, 298], [342, 340]); dot(321, 280, 20, '#f0c19a'); g.fillStyle = '#3a2a20'; g.beginPath(); g.arc(321, 274, 21, PI, 0); g.fill(); dot(327, 281, 2.6, '#2a2320');
+    g.strokeStyle = '#c8d3f2'; g.lineWidth = 5; for (const [x, y] of [[90, 420], [330, 440], [200, 470], [420, 400]]) { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 22, y - 12, x + 46, y); g.stroke(); }
+  } else {
+    g.fillStyle = grad('#f3a77c', '#fbe0b0', 0, 420); g.fillRect(0, 0, W, 520); dot(110, 120, 40, '#fff0b8'); hill('#a9c27a', 300, 26, 90, 0.6); hill('#86ad62', 360, 18, 120, 2.4); hill('#6b9950', 408, 8, 70, 1);
+    poly('#fbf1dc', [220, 250], [430, 250], [430, 420], [220, 420]); poly('#c4553f', [196, 256], [325, 150], [454, 256]); for (let k = 0; k < 4; k++) { g.strokeStyle = '#a84433'; g.lineWidth = 4; g.beginPath(); g.moveTo(222 + k * 26 - 4, 238 - k * 21); g.lineTo(428 - k * 26 + 4, 238 - k * 21); g.stroke(); } poly('#c4553f', [382, 150], [408, 150], [408, 214], [382, 194]); for (const [x, y, r] of [[398, 128, 13], [414, 104, 17], [440, 82, 21]]) dot(x, y, r, '#fff5e6');
+    for (const x of [244, 364]) { poly('#ffd766', [x, 288], [x + 44, 288], [x + 44, 336], [x, 336]); g.strokeStyle = '#8a5a36'; g.lineWidth = 5; g.strokeRect(x, 288, 44, 48); g.beginPath(); g.moveTo(x + 22, 288); g.lineTo(x + 22, 336); g.moveTo(x, 312); g.lineTo(x + 44, 312); g.stroke(); } poly('#8d5b36', [302, 312], [350, 312], [350, 420], [302, 420]); dot(341, 368, 4, '#f2cf74');
+    for (const [x, h, col, hair] of [[120, 1, '#e8d3b0', '#4a2c1e'], [178, 0.66, '#f6c33f', '#3a241a']]) { const y = 440; poly(col, [x - 15 * h, y - 92 * h], [x + 15 * h, y - 92 * h], [x + 30 * h, y - 22 * h], [x - 30 * h, y - 22 * h]); g.strokeStyle = '#f0c19a'; g.lineWidth = 8 * h; for (const q of [-1, 1]) { g.beginPath(); g.moveTo(x + q * 9 * h, y - 22 * h); g.lineTo(x + q * 9 * h, y); g.stroke(); } g.beginPath(); g.moveTo(x - 14 * h, y - 82 * h); g.lineTo(x - 42 * h, y - 122 * h); g.stroke(); dot(x, y - 116 * h, 25 * h, hair); dot(x, y - 111 * h, 20 * h, '#f0c19a'); for (const q of [-1, 1]) { dot(x + q * 7 * h, y - 111 * h, 2.6, '#2a2320'); if (h < 1) dot(x + q * 27 * h, y - 118 * h, 9 * h, hair); } g.strokeStyle = '#c4553f'; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 106 * h, 7 * h, 0.3, PI - 0.3); g.stroke(); }
+    for (let k = 0; k < 26; k++) { const x = 30 + hash(k, 7) * 450, y = 446 + hash(k, 8) * 46; g.strokeStyle = '#4f7c3c'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 2, y - 11); g.stroke(); dot(x + 2, y - 13, 5, ['#fff', '#f2889a', '#ffd766'][k % 3]); }
+  }
+  g.restore(); g.fillStyle = '#3d332b'; g.textAlign = 'center'; g.font = '600 33px "Hiragino Maru Gothic ProN","Yu Gothic",sans-serif'; (side ? ['あかりの ついた おうちで', 'ふたりが まっていました。'] : ['ちいさな ふねは ほしの うみを', 'どこまでも すすみます。']).forEach((q, k) => g.fillText(q, W / 2, 556 + k * 50));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+/** 開いた絵本：布張りの表紙、背、ふくらんだ頁の束。読む人（-z 側）から見て正しい向き */
+function pictureBook() {
+  const book = new THREE.Group(), k = new Pr.Kit(), N = HI ? 18 : 8, D = 0.105, top = (u) => 0.0035 + 0.0125 * pow(sin(PI * pow(u, 0.55)), 0.8) + 0.002 * (1 - u);
+  k.add(Pr.rbox(0.016, 0.006, 0.224, 0.003), '#9c3329', [0, -0.0065, 0], { t: T.cloth, m: 'cloth' }); k.put(book);
+  for (const s of [-1, 1]) {
+    const p = new THREE.Group(); p.rotation.z = s * 0.13; book.add(p); const q = new Pr.Kit(); q.add(Pr.rbox(0.172, 0.0055, 0.224, 0.0026), '#c2453a', [s * 0.088, -0.0035, 0], { t: T.cloth, m: 'cloth' });
+    /* 頁の束：上の面のふくらみに沿って、薄い紙を何枚か重ねる */
+    const L = HI ? 7 : 3, P = [], I = []; for (let l = 0; l < L; l++) { const f = l / L, w = 0.16 - 0.004 * (1 - f) - 0.0016 * hash(l, s); const o = P.length / 3; for (let i = 0; i <= N; i++) { const u = i / N, y = lerp(-0.0006, top(u), f), y1 = lerp(-0.0006, top(u), f + 0.78 / L); for (const [yy, z] of [[y, -D], [y1, -D], [y1, D], [y, D]]) P.push(s * (0.002 + u * w), yy, z); } for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) { const a = o + i * 4 + j, b = a + 4; s > 0 ? I.push(a, a + 1, b, b, a + 1, b + 1) : I.push(a, b, a + 1, b, b + 1, a + 1); } const e = o + N * 4; s > 0 ? I.push(e, e + 1, e + 2, e, e + 2, e + 3) : I.push(e, e + 2, e + 1, e, e + 3, e + 2); }
+    { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const h = g.toNonIndexed(); h.computeVertexNormals(); q.add(h, '#efe5cd'); } q.put(p);
+    const g = new THREE.PlaneGeometry(1, 1, N, 1), A = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < A.count; i++) { const u = A.getX(i) + 0.5, far = A.getY(i) > 0; A.setXYZ(i, s * (0.002 + u * 0.16), top(u) + 0.0005, far ? D : -D); U.setXY(i, s > 0 ? 1 - u : u, far ? 1 : 0); } if (s > 0) g.index.array.reverse(); g.computeVertexNormals(); mesh(g, new THREE.MeshStandardMaterial({ map: bookPage(s > 0 ? 0 : 1), roughness: 0.62, side: THREE.DoubleSide }), 0, 0, 0, p);
+  }
+  return book;
+}
 /** 陽菜の描いた、家族の絵 */
 function childDrawing() {
   const c = document.createElement('canvas'); c.width = 594; c.height = 420; const g = c.getContext('2d'); g.fillStyle = '#fbf7ea'; g.fillRect(0, 0, 594, 420); g.lineCap = g.lineJoin = 'round'; const ln = (col, w, ...P) => { g.strokeStyle = col; g.lineWidth = w; for (let r = 0; r < 2; r++) { g.beginPath(); P.forEach(([x, y]) => g.lineTo(x + (random() - 0.5) * 4, y + (random() - 0.5) * 4)); g.stroke(); } }, O = (col, x, y, r, w = 5) => ln(col, w, ...Array.from({ length: 19 }, (_, i) => [x + r * cos(i / 18 * TAU), y + r * sin(i / 18 * TAU)]));
@@ -303,11 +338,11 @@ export function homeSet(renderer) {
   Pr.houseplant(k, -2.7, -1.3, 1); Pr.houseplant(k, 2.7, -1.4, 0.8); k.put(scene);
   const mi = createPerson('misaki'), hi = createPerson('hina'); mi.position.set(-0.28, 0.02, -0.92); hi.position.set(0.26, 0.17, -0.86); mi.userData.pose('sit'); hi.userData.pose('sit'); scene.add(mi, hi); o.misaki = mi; o.hina = hi;
   /* 絵本 */
-  const book = new THREE.Group(); scene.add(book); for (const s of [-1, 1]) { const c = document.createElement('canvas'); c.width = 128; c.height = 160; const g = c.getContext('2d'); g.fillStyle = s > 0 ? '#bfe3f2' : '#fdf3d8'; g.fillRect(0, 0, 128, 160); g.fillStyle = '#7fb85c'; g.fillRect(0, 110, 128, 50); g.fillStyle = '#e8b64a'; g.beginPath(); g.moveTo(20, 112); g.lineTo(64, 50); g.lineTo(108, 112); g.fill(); g.fillStyle = '#ffd766'; g.beginPath(); g.arc(98, 30, 13, 0, 7); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const p = new THREE.Group(); p.rotation.z = -s * 0.22; book.add(p); mesh(boxG(0.17, 0.008, 0.22), std('#c2453a'), s * 0.085, -0.004, 0, p); mesh(new THREE.PlaneGeometry(0.16, 0.21).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }), s * 0.083, 0.003, 0, p); } o.book = book; const hero = null; o.hero = hero;
+  const book = pictureBook(); scene.add(book); o.book = book; const hero = null; o.hero = hero;
   const dust = motes(70, [5, 2.4, 3], '#ffd9a0', 0.018, 0.9); scene.add(dust);
   o.addHero = (era) => { if (!o.hero) { o.hero = createPerson('wataru', { era, worn: min(1, 0.2 + era * 0.12) }); scene.add(o.hero); } return o.hero; };
   o.morning = () => { pane.material.map = view.day; pane.material.color.set('#ffe9c8').multiplyScalar(1.7); sun.intensity = 4.2; sun.color.set('#ffe0b0'); o.lamps.forEach((l) => (l.intensity *= 0.25)); hemi.intensity = 1; };
-  o.update = (t, dt) => { dust.userData.step(t, dt, 0.03, 0.06); if (book.visible) { book.position.set(-0.03, 0.75, -0.5); book.rotation.set(0.62, 0, 0); } }; return o;
+  o.update = (t, dt) => { dust.userData.step(t, dt, 0.03, 0.06); if (book.visible) { book.position.set(-0.03, 0.75, -0.5); book.rotation.set(0.16, 0, 0); } }; return o;
 }
 
 // ================= 玄関先 =================
