@@ -31,6 +31,12 @@ const DOF = {
 
 /** にじみだけを作る（元の絵へは書き戻さない。FINAL で同じ量を足す）。書き戻すと、輪郭処理（MSAA）の面をもう一度まとめ直すことになって重い */
 class Glow extends UnrealBloomPass {
+  /** cap=にじみに入れる明るさの上限。灯りのすぐ後ろの壁のような極端に明るい所が、手前の人まで白く消すのを防ぐ */
+  limit(cap) {
+    const m = this.materialHighPassFilter;
+    if (!m.uniforms.cap) { const src = m.fragmentShader, cut = src.replace(/(vec4 texel\s*=\s*texture2D\(\s*tDiffuse,\s*vUv\s*\);)/, '$1 texel.rgb *= min(1.0, cap / max(1e-4, max(texel.r, max(texel.g, texel.b))));'); m.uniforms.cap = { value: cap }; if (cut !== src) { m.fragmentShader = 'uniform float cap;\n' + cut; m.needsUpdate = true; } else console.warn('bloomMax: 差し込む所が見つからない'); }
+    m.uniforms.cap.value = cap;
+  }
   make(r, texture) {
     const q = this._fsQuad, clear = r.autoClear, a = r.getClearAlpha(); r.getClearColor(this._oldClearColor); r.autoClear = false; r.setClearColor(this.clearColor, 0);
     const pass = (m, to) => { q.material = m; r.setRenderTarget(to); r.clear(); q.render(r); };
@@ -85,7 +91,7 @@ const FINAL = {
 const mat = (d) => new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(d.uniforms), vertexShader: d.vertexShader, fragmentShader: d.fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
 
 /** 仕上げの既定値。シーンごとに必要な所だけ上書きする */
-export const LOOK = { bloom: 0.35, bloomR: 0.6, bloomT: 1.0, aperture: 0, focus: 6, exposure: 1, vignette: 0.3, grain: 0.025, aberration: 0, saturation: 1.05, contrast: 1.03, lift: [0, 0, 0], tint: [1, 1, 1], fade: 0, fadeColor: [0, 0, 0], bars: 0, radial: 0 };
+export const LOOK = { bloom: 0.35, bloomR: 0.6, bloomT: 1.0, bloomMax: 1e4, aperture: 0, focus: 6, exposure: 1, vignette: 0.3, grain: 0.025, aberration: 0, saturation: 1.05, contrast: 1.03, lift: [0, 0, 0], tint: [1, 1, 1], fade: 0, fadeColor: [0, 0, 0], bars: 0, radial: 0 };
 
 export class Post {
   constructor(renderer, samples = 4) {
@@ -119,7 +125,7 @@ export class Post {
       u.near.value = camera.near; u.far.value = camera.far; u.focus.value = L.focus; u.aperture.value = L.aperture;
       r.setRenderTarget(this.b); this.qDof.render(r); src = this.b;
     }
-    if (L.bloom > 0.001) { this.bloom.strength = L.bloom * 0.5; this.bloom.radius = L.bloomR; this.bloom.threshold = L.bloomT;
+    if (L.bloom > 0.001) { this.bloom.strength = L.bloom * 0.5; this.bloom.radius = L.bloomR; this.bloom.threshold = L.bloomT; this.bloom.limit(L.bloomMax ?? 1e4);
       glow = this.bloom.make(r, src.texture); }
     const f = this.fin.uniforms; f.tColor.value = src.texture; f.tGlow.value = glow; f.glow.value = glow ? 1 : 0; f.time.value = time;
     for (const k of ['exposure', 'vignette', 'grain', 'aberration', 'saturation', 'contrast', 'fade', 'bars', 'radial']) f[k].value = L[k];
