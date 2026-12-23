@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HI, T } from './detail.js';
 import { rnd, shape, skeleton, cut, skinMat, garb } from './human.js';
-import { prepare, makeHead, glc, shell, drape, guard, furry, fixed, round3, belt, strand, tone, Cloth, beardAt } from './people.js';
+import { prepare, makeHead, glc, shell, drape, plumb, guard, furry, fixed, round3, belt, strand, tone, Cloth, beardAt } from './people.js';
 import { makePoses } from './poses.js';
 
 const { floor, sin, cos, PI, exp, abs, min, max, hypot, sqrt, round, sign, acos, atan2 } = Math, TAU = PI * 2;
@@ -28,9 +28,9 @@ const J = (c, k) => c.J[k].p;
 const pat = (cols, f) => (p, C) => C.set(cols).multiplyScalar(1 + 0.05 * sin(p.y * 90) * (f || 0));
 const neckF = (c, drop = 0, tilt = 0.55) => (p) => J(c, 'neck').y + (0.03 - drop) * c.s - p.y - tilt * max(-0.02 * c.s, p.z - 0.01 * c.s) * 1;
 /** 上半身。sleeve：袖の長さ(0〜1、0=袖なし) hem：すその高さ open：前開きの幅 */
-function top(c, K, { col, ease = 0.01, sleeve = 1, hem, neck = 0, tilt = 0.55, open = 0, type = T.cotton, fold, dirt, wide = 0, lv, color, trim, bell = 0, vee = 0, slim = 0, show, paint }) {   /* vee：前をV字に開ける深さ（ベスト・背広） */
+function top(c, K, { col, ease = 0.01, sleeve = 1, hem, neck = 0, tilt = 0.55, open = 0, type = T.cotton, fold, dirt, wide = 0, lv, color, trim, bell = 0, vee = 0, slim = 0, show, paint, span }) {   /* vee：前をV字に開ける深さ（ベスト・背広） */
   const a0 = J(c, 'armL').y, a1 = J(c, 'handL').y, s = c.s, nb = neckF(c, neck, tilt), ny = J(c, 'neck').y, nk = vee ? (p) => min(nb(p), p.z > 0 ? abs(p.x) - 0.062 * s * min(1.3, max(0, (p.y - ny + vee * s) / (vee * s))) ** 0.8 : 1) : nb, h = hem ?? J(c, 'thighL').y - 0.02 * s, ys = mix(a0, a1, sleeve) + 0.004 * s;
-  return shell(c, K, { type, fold, dirt, lv, paint, f: (p, g) => min(nk(p), g.leg > 0.5 && !open ? p.y - h : p.y - h, g.arm > 0.5 && (sleeve || !vee) ? (sleeve ? p.y - ys : -0.1) : sleeve ? 1 : vee ? J(c, 'armL').x + 0.035 * s - abs(p.x) - (p.y < a0 - 0.13 * s && g.arm > 0.5 ? 1 : 0) : (0.5 - g.arm) * 0.12 * s, open && p.z > 0 && g.arm < 0.4 ? abs(p.x) - open * s * (1 + 1.2 * sm(J(c, 'chest').y, J(c, 'neck').y, p.y)) : 1, show ? show(p, g) : 1),
+  return shell(c, K, { type, fold, dirt, lv, paint, span, f: (p, g) => min(nk(p), g.leg > 0.5 && !open ? p.y - h : p.y - h, g.arm > 0.5 && (sleeve || !vee) ? (sleeve ? p.y - ys : -0.1) : sleeve ? 1 : vee ? J(c, 'armL').x + 0.035 * s - abs(p.x) - (p.y < a0 - 0.13 * s && g.arm > 0.5 ? 1 : 0) : (0.5 - g.arm) * 0.12 * s, open && p.z > 0 && g.arm < 0.4 ? abs(p.x) - open * s * (1 + 1.2 * sm(J(c, 'chest').y, J(c, 'neck').y, p.y)) : 1, show ? show(p, g) : 1),
     ease: (p, g) => ease - slim * g.arm * sm(J(c, 'armL').x, J(c, 'armL').x + 0.06 * s, abs(p.x)) + wide * (1 - g.arm) * sm(a0, h, p.y) + bell * g.arm * sm(a0 - 0.15 * s, ys, p.y), move: bell ? (p, g) => V(0, 0, -bell * 0.8 * g.arm * sm(a0 - 0.2 * s, ys, p.y)) : null, color: color || ((p, C, g) => { C.set(col); if (trim && (g.arm > 0.5 ? p.y < ys + 0.02 * s : p.y < h + 0.025 * s || nk(p) < 0.018 * s)) C.set(trim); }) });
 }
 const sideArm = (f) => (p, g) => (g.arm > 0.5 ? 1 : f(p, g));
@@ -46,6 +46,11 @@ function shoes(c, K, { col, sole = '#1c1512', high = 0.07, ease = 0.008, type = 
     const rows = [[-thick, 0.96], [-thick, 1], [0.003, 1.01], [0.009, 0.99]].map(([y, q]) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, r = (R[i] + (ease + 0.004) * s) * q; return cl.v(V(cx + sin(a) * r, y * s, cz + cos(a) * r * (cos(a) > 0.8 ? 1.03 : 1)), sole, [0, 0, 0, T.leather], Jn, [1]); })); for (let r = 0; r < 3; r++) for (let i = 0; i < n; i++) { const a = rows[r][i], b = rows[r][(i + 1) % n]; cl.i.push(a, b, rows[r + 1][(i + 1) % n], a, rows[r + 1][(i + 1) % n], rows[r + 1][i]); } const ce = cl.v(V(cx, -thick * s, cz), sole, [0, 0, 0, T.leather], Jn, [1]); for (let i = 0; i < n; i++) cl.i.push(ce, rows[0][(i + 1) % n], rows[0][i]);
     if (lace) for (let i = 0; i < 4; i++) { const z = f.z + (0.055 + i * 0.018) * s, y = (0.083 - i * 0.0105) * s; strand2(cl, [V(cx - 0.018 * s, y - 0.006 * s, z), V(cx, y + 0.002 * s, z + 0.002), V(cx + 0.018 * s, y - 0.006 * s, z)], 0.0028 * s, lace, Jn); }
     K.bindRest(cl.geo(), c.clothM); } return m;
+}
+function backBelt(c, K, col, y) {
+  const s = c.s, cl = new Cloth(), W = plumb(c), Jn = [c.jx.spine], put = (th, yy, off) => { const w = W(yy), S1 = sin(th), C1 = cos(th); return V(sign(S1) * abs(S1) ** 0.9 * (w[0] + off * s), yy, sign(C1) * abs(C1) ** 0.9 * (w[2] + off * s)); }, A = 0.82, N = 44, rows = [[-0.0215, 0.022], [-0.021, 0.0285], [-0.018, 0.0305], [-0.0165, 0.0298], [0, 0.031], [0.0165, 0.0298], [0.018, 0.0305], [0.021, 0.0285], [0.0215, 0.022]].map(([d, o]) => Array.from({ length: N + 1 }, (_, i) => { const u = i / N * 2 - 1, e = sm(1, 0.965, abs(u)), tip = 1 - 0.35 * sm(0.9, 1, abs(u)); return cl.v(put(PI + u * A, y + d * s * tip, 0.02 + (o - 0.02) * e), abs(d) > 0.016 && abs(d) < 0.0175 ? Cl(col).multiplyScalar(0.86) : col, [0, 0, 0, T.cotton], Jn, [1]); }));
+  for (let r = 0; r < rows.length - 1; r++) for (let i = 0; i < N; i++) { const a = rows[r][i], b = rows[r][i + 1], d = rows[r + 1][i], e = rows[r + 1][i + 1]; cl.i.push(a, b, d, b, e, d); } K.bindRest(cl.geo(), c.clothM);
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#d8d2c4', roughness: 0.42 }); for (const q of [-1, 1]) { const p = put(PI + q * A * 0.86, y, 0.032), n = V(p.x, 0, p.z).normalize(), b = new THREE.Mesh(new THREE.CylinderGeometry(0.0085 * s, 0.0092 * s, 0.0035 * s, 20), m), d = new THREE.Mesh(new THREE.TorusGeometry(0.0068 * s, 0.0012 * s, 6, 20), m); for (const o of [b, d]) { o.position.copy(p).sub(J(c, 'spine')); g.add(o); } b.quaternion.setFromUnitVectors(V(0, 1, 0), n); d.quaternion.setFromUnitVectors(V(0, 0, 1), n); d.position.addScaledVector(n, 0.0018 * s); } K.rig.spine.add(g);
 }
 /** 外套の後ろの裾：片脚だけ前に出したとき（片膝）は、脚について行かずに下へ垂れる。両脚が前（座る）なら一緒に曲がる */
 function tails(c, K, m) {
@@ -172,9 +177,9 @@ const OUTFIT = {
     { const pt = pants(c, K, { col: '#39404f', to: 0.028, wide: 0.007, top: o.coat === false ? 0.034 : 0.056, dirt: worn * 0.5 }); if (pt?.isMesh && o.coat !== false) pt.material = behind(pt.material, bindY(c, K, pt, J(c, 'hips').y - 0.03 * s), 9, 0.055, 0.06, bindY(c, K, pt, J(c, 'kneeL').y - 0.14 * s)); } yield; belt(c, K, { y: wa, h: 0.032, off: 0.014, color: '#3a261a', arc: o.coat === false ? 9 : 0.75 }); shoes(c, K, { col: '#35251c', lace: '#1a120d', high: 0.1 });
     if (o.coat === false) { buttons(c, K, [0.1, 0.18, 0.26, 0.34].map((d) => nk - d * s), 0.013, '#f4f4f0'); return; }
     yield;
-    const dk = white.clone().multiplyScalar(0.88), hem = J(c, 'hips').y + 0.0 * s, up = top(c, K, { ease: 0.016, sleeve: 0.93, neck: 0.024, hem, open: 0.034, wide: 0.007, bell: 0.013, slim: 0.009, fold: 0.0045, color: (p, C) => C.copy(white).lerp(Cl('#8a6f4c'), worn * 0.25 * sm(0, 0.3, sin(p.x * 23) * sin(p.y * 17) * sin(p.z * 19 + 1))) });
+    const dk = white.clone().multiplyScalar(0.88), hem = J(c, 'hips').y + 0.0 * s, up = top(c, K, { ease: 0.016, sleeve: 0.93, neck: 0.024, hem, open: 0.034, wide: 0.007, bell: 0.013, slim: 0.009, fold: 0.0045, span: (p, g) => (1 - sm(0.1, 0.45, g.arm)) * sm(0.035 * s, -0.03 * s, p.z) * sm(nk + 0.01 * s, nk - 0.05 * s, p.y) * sm(J(c, 'thighL').y - 0.2 * s, J(c, 'thighL').y - 0.1 * s, p.y), color: (p, C) => C.copy(white).lerp(Cl('#8a6f4c'), worn * 0.25 * sm(0, 0.3, sin(p.x * 23) * sin(p.y * 17) * sin(p.z * 19 + 1))) });
     yield;
-    const tl = drape(c, K, { y0: J(c, 'spine').y + 0.075 * s, y1: J(c, 'kneeL').y + 0.02 * s, open: 0.2, ease: 0.024, flare: 1.24, folds: 7, deep: 0.012, color: (a, u) => white.clone().multiplyScalar(1 - (0.05 + 0.2 * worn) * u ** 3), hem: worn ? (a) => worn * (0.007 * sin(a * 2.3 + 1) + 0.0045 * sin(a * 5.9 + 2.2) + 0.003 * sin(a * 11.3 + 0.6) * sin(a * 3.1) + 0.012 * Math.pow(max(0, sin(a * 3.7 + 0.9) * sin(a * 8.3)), 6))  /* すり切れ：ゆるく波打ち、ところどころだけ欠ける */ : null, waist: true });
+    const tl = drape(c, K, { y0: J(c, 'spine').y + 0.075 * s, y1: J(c, 'kneeL').y + 0.02 * s, open: 0.2, ease: 0.024, flare: 1.24, folds: 7, deep: 0.012, color: (a, u) => white.clone().multiplyScalar(1 - (0.05 + 0.2 * worn) * u ** 3), hem: worn ? (a) => worn * (0.007 * sin(a * 2.3 + 1) + 0.0045 * sin(a * 5.9 + 2.2) + 0.003 * sin(a * 11.3 + 0.6) * sin(a * 3.1) + 0.012 * Math.pow(max(0, sin(a * 3.7 + 0.9) * sin(a * 8.3)), 6))  /* すり切れ：ゆるく波打ち、ところどころだけ欠ける */ : null, waist: true, hang: 1 });
     if (up?.isMesh) up.material = behind(up.material, bindY(c, K, up, J(c, 'spine').y + 0.07 * s), 0.26 * s, 0.03, 0.012);   /* 腰から下は裾の布を必ず上に。食い込んで波形の継ぎ目になるのを防ぐ */
     /* 下襟と胸ポケット */
     yield;
@@ -182,6 +187,7 @@ const OUTFIT = {
     yield;
     const py = nk - 0.15 * s; panel(c, K, [[0.066, 0.132, py, 0.002], [0.066, 0.132, py - 0.012 * s, 0.002], [0.066, 0.132, py - 0.07 * s, 0.002], [0.072, 0.126, py - 0.08 * s, 0.001]], { col: dk, off: 0.026, th: 0.002 }); { const g = new THREE.Group(), z = frontZ(c, py, 0.1 * s) + 0.03 * s; for (const [x, cc] of [[0.09, '#c8a24a'], [0.106, '#27456b']]) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.0038 * s, 0.05 * s, 4, 10), metal(cc)); m.position.set(x * s, py + 0.006 * s, z).sub(J(c, 'chest')); g.add(m); } K.rig.chest.add(g); }
     yield;
+    /* 背の帯：腰の切り替えを覆う細い帯を、ボタン2つで留める */ backBelt(c, K, dk, J(c, 'spine').y + 0.074 * s);
     tails(c, K, tl); c.coat = tl; if (tl?.isMesh) tl.name = 'coat'; c.pocket = hipPockets(c, tl, white, 0.2);
   },
   /** 美咲：ニットとジーンズ */

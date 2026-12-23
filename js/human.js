@@ -130,7 +130,8 @@ export function irisMap(col, k = 0.5) {
   g = x.createRadialGradient(n / 2, n / 2, R * 0.24, n / 2, n / 2, R * 0.36); g.addColorStop(0, '#050304'); g.addColorStop(0.8, '#0a0605'); g.addColorStop(1, 'rgba(10,6,5,0)'); x.fillStyle = g; x.beginPath(); x.arc(n / 2, n / 2, R * 0.38, 0, TAU); x.fill();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; irisCache.set(key, t); return t;
 }
-export const skinMat = (o = {}) => detail(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.6, sheen: 0.3, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ff9a78'), specularIntensity: 0.55, ...o }), {});
+/** 肌。口の中（唇の裏と頬の内側。暗い色で塗ってある面）は、つやを出さない。灯りは頭を通り抜けて当たるので、背後の灯りで口の中が光ってしまう */
+export const skinMat = (o = {}) => { const m = detail(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.6, sheen: 0.3, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ff9a78'), specularIntensity: 0.55, ...o }), {}), b0 = m.onBeforeCompile, k0 = m.customProgramCacheKey?.bind(m); m.onBeforeCompile = (sh, r) => { b0?.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n { float mk = smoothstep(0.006, 0.016, vColor.g); reflectedLight.directSpecular *= mk; reflectedLight.directDiffuse *= mix(0.3, 1.0, mk);\n#ifdef USE_SHEEN\n sheenSpecularDirect *= mk;\n#endif\n }`); }; m.customProgramCacheKey = () => (k0 ? k0() : '') + 'mouthskin'; return m; };
 export const garb = (o = {}) => detail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, ...o }), {});
 export const data = () => D;
 export { unit };
