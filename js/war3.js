@@ -7,6 +7,7 @@ import {swing,hop,load,pulse,kickOf} from './swing.js';
 import { HI, organic, crease, sole, detail, crafted, flameify, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
+import { pacer } from './pace.js';
 import { skirt, swayHem, capeMorph, swayCape, digits, flex } from './soft.js';
 import { shieldBack, pelt, hat } from './garb.js';
 import { orb } from './season.js';
@@ -283,12 +284,14 @@ function legs(part,pants,boots,trim,slim=false) {
 }
 
 function gait(r,t,walk,rate=12) {
-  const step=walk?sin(t*rate):0, lift=walk?cos(t*rate):0;
+  const g=r.pace, S=g?g.S:.46, ph=g?g.step(t):t*rate, step=walk?sin(ph):0, lift=walk?cos(ph):0;
   const l=Math.max(0,lift), h=Math.max(0,-lift);
-  r.left.rotation.x=-.46*step-.32*l;
-  r.right.rotation.x=.46*step-.32*h;
+  r.left.rotation.x=-S*step-.32*l;
+  r.right.rotation.x=S*step-.32*h;
   r.leftKnee.rotation.x=.73*l;
   r.rightKnee.rotation.x=.73*h;
+  // 大またのとき、開いた足が宙に浮かないように、脚の付け根を下げる
+  if(g&&walk) for(const [leg,knee,up] of [[r.left,r.leftKnee,l],[r.right,r.rightKnee,h]]) leg.userData.y=36*cos(leg.rotation.x)+42*cos(leg.rotation.x+knee.rotation.x)+5*up;
   return step;
 }
 
@@ -746,6 +749,7 @@ function infantry(part,id) {
   return (r,data)=>{
     const left=armSolver(r.armL,r.wristL,r.off,-1), right=armSolver(r.armR,r.wristR,r.grip,1);
     const hand=r.grip, off=r.off;
+    if(!hero) data.pace=r.pace=pacer(.46,12);
     if(hero) heroPoses(r,data);
     const gear=hero ? {...keepsakes,pen:hand.geometry,notes:r.book.geometry} : null;
     const fight=blade?'blade':spear?'spear':wild?'club':null;
@@ -769,9 +773,9 @@ function infantry(part,id) {
         left(); right();
         return;
       }
-      if(fight) { r.left.position.set(r.left.position.x,78,4); r.right.position.set(r.right.position.x,78,-4); }
+      if(fight||data.pace) { const w=state==='walk', z=fight?4:0; r.left.position.set(r.left.position.x,w&&r.left.userData.y||78,z); r.right.position.set(r.right.position.x,w&&r.right.userData.y||78,-z); }
       const hit=attack?(a?pulse(a):strike(t)):0, kick=a&&attack?kickOf(a):hit**5;
-      r.body.position.set(0,78+1.35*breath-3*walk*walk,spear?12*hit:0);
+      r.body.position.set(0,78+1.35*breath-(data.pace&&state==='walk'?.85*(78-Math.min(78,r.left.userData.y,r.right.userData.y)):3*walk*walk),spear?12*hit:0);
       r.body.rotation.set(.028*breath+(melee ? .16*hit:-.09*kick),-.12*walk-(blade ? .31*hit:0),.025*walk);
       r.head.rotation.set(-.018*breath,.1*walk+.08*sin(2*t),0);
       if(hero) scientistPose(r,t,state,walk,breath,gear);
@@ -996,17 +1000,18 @@ function beast(part,id) {
   }
   return (r,data)=>{
     const legs=[r.leg0,r.leg1,r.leg2,r.leg3], feet=[r.foot0,r.foot1,r.foot2,r.foot3];
+    const G=data.pace=pacer(.44,horse?12:15,{S:.6,R:17});
     data.animate=(t,state,a)=>{
       const moving=state==='walk', attack=state==='attack', hit=attack?(a?pulse(a):strike(t)):0;
       const wind=attack&&a?load(a):0, style=a?(a.v%3+3)%3:0;
-      const phase=t*(horse?12:15), step=moving?sin(phase):0, breath=sin(4*t);
+      const phase=G.step(t), step=moving?sin(phase):0, breath=sin(4*t);
       r.back.position.set(0,h+1.1*breath-5*step*step,horse?0:hit*16);
       r.back.rotation.x=.026*step+.05*hit;
       r.tail.rotation.set(.1*breath,.24*sin(6*t)+.25*step,.1*step);
       for(let i=0;i<4;i++) {
         const sign=i===0||i===3?1:-1;
         const lift=moving?Math.max(0,sign*cos(phase)):0;
-        legs[i].rotation.x=-sign*.44*step-.35*lift;
+        legs[i].rotation.x=-sign*G.S*step-.35*lift;
         feet[i].rotation.x=.84*lift;
       }
       r.head.rotation.set(.05*breath+.08*step+(attack?(horse ? .17*hit:.83*hit-.42):0),.055*sin(3*t),0);

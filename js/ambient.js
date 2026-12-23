@@ -22,6 +22,8 @@ const actor = (id) => createActor2(id) || createActor3(id) || createActor(id);
 const rnd = Math.random;
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 const WATER_Y = -0.085;
+/** 足を滑らせずに進める速さ（大きさ1のとき）。歩調を、実際に進む速さに合わせるのに使う */
+const GAIT = { caveman: 0.174, hunter_p: 0.235, villager_ancient: 0.151, farmer: 0.162, merchant: 0.171, soldier: 0.214, knight: 0.188, monk: 0.119, noble: 0.158, worker: 0.218, citizen: 0.207, child: 0.283, businessman: 0.24, scientist: 0.19, astronaut: 0.153, robot: 0.168, mammoth: 0.106, deer: 0.268, boar: 0.101, wolf: 0.171, sheep: 0.099, cow: 0.161, horse: 0.272 };
 const SCALE = { person: 1.45, land: 1.3, farm: 1.3, animal: 1.4, water: 1.25, air: 1.5 };
 
 export class Ambient {
@@ -202,7 +204,7 @@ export class Ambient {
     if (hero) { id = 'scientist'; a.hero = true; }
     if (!id) return;
     a.id = id;
-    a.speed = (ACTORS[id].speed || 0.4) * (0.85 + rnd() * 0.3);
+    a.speed = (ACTORS[id].speed || 0.4) * (0.85 + rnd() * 0.3) * (slot === 'person' ? 0.86 : 1);
     a.obj = actor(id);
     if (hero) {
       // 主人公：歩くときは歩行モデル、立ち止まると手帳を出して見回す
@@ -434,7 +436,7 @@ export class Ambient {
       }
       const f = o.userData.animate;
       if (f) { const on = a.go && mv > 0 && !(a.chat > this.t);
-        a.gp = (a.gp ?? rnd() * 9) + dt * (a.go ? Math.max(mv, 0.4) * (a.flee > this.t ? 1.7 : 1) : 1);   /* 歩調は積み上げる。「時刻×速さ」だと、速さが変わった瞬間に脚が飛ぶ */
+        a.gp = (a.gp ?? rnd() * 9) + dt * (a.go ? (GAIT[a.id] && on ? Math.max(0.7, Math.min(1.6, a.speed / (GAIT[a.id] * a.sc))) : 1) * Math.max(mv, 0.4) * (a.flee > this.t ? 1.7 : 1) : 1);   /* 歩調は積み上げる。「時刻×速さ」だと、速さが変わった瞬間に脚が飛ぶ */
         mark(o, on); f(a.gp, on); settle(o, dt); }
       /* 雨具：降りだすと、歩いている人が葉・笠・傘を出す */
       if (a.slot === 'person' && !a.hero && !a.mark) {

@@ -1,5 +1,6 @@
 // The scientist, in life2's local coordinates. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
+import { pacer } from './pace.js';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { figCoat, figShoe, figCuff, shifted } from './figure.js';
 import { bevelBox } from './fine.js';
@@ -445,7 +446,7 @@ function support(p,era) {
 }
 
 function walker(part,id,era) {
-  const {coat,lean,stride,rate}=stages[era];
+  const {coat,lean,stride:stride0,rate}=stages[era];
   const aided=era>=2 && era<=6, gripHeight=era<4?98:81;
   const radius=era<4?3:4;
   legs(part,era);
@@ -476,11 +477,13 @@ function walker(part,id,era) {
   }
   return (r,data)=>{
     const axis=new THREE.Vector3(), inverse=new THREE.Quaternion();
+    const gait=data.pace=pacer(stride0,rate,{S:[.52,.5,.46,.36,.4,.34,.27,.4][era],R:era<3?14:15});   // 進む速さに合わせた歩幅と歩調
     data.animate=(t,moving)=>{
-      const phase=rate*t, step=moving?sin(phase):0, lift=moving?cos(phase):0;
+      const phase=gait.step(t), stride=gait.S, step=moving?sin(phase):0, lift=moving?cos(phase):0;
       const pace=stride/.44;
-      strideLeg(r.left,r.leftKnee,-stride*step,Math.max(0,lift)*pace,moving);
-      strideLeg(r.right,r.rightKnee,stride*step,Math.max(0,-lift)*pace,moving);
+      const raise=Math.min(pace,[1,.9,.85,.5,.6,.5,.35,.62][era]);   // 長い上着のすそから、ひざが突き出ない高さまで
+      strideLeg(r.left,r.leftKnee,-stride*step,Math.max(0,lift)*raise,moving);
+      strideLeg(r.right,r.rightKnee,stride*step,Math.max(0,-lift)*raise,moving);
       const load=aided && moving ? Math.max(0,-lift):0;
       r.body.position.y=78-4*pace*step*step+1.1*sin(3*t)-5*lean*load;
       r.body.rotation.set(lean+(moving ? .085*pace:.018*sin(2*t))+.09*lean*load,
