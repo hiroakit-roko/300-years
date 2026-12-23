@@ -35,3 +35,7 @@ export function pacer(S0, R0, { S = 0.62, R = 14, L = 0.078, D = 0.5 } = {}) {
     step(t) { if (last === null) this.ph = t * R0; else this.ph += max(0, min(0.1, t - last)) * this.R; last = t; return this.ph; },
   };
 }
+/** 車輪を回す。止まった角度から続けて回り、止まればその角度で止まる。印（roll）を付けた物は、姿勢のつなぎ（crossfade.js）で角度を混ぜない（混ぜると、動き出しに空回りして見える） */
+export function roll(o, t, rate, moving) {
+  const u = (o.userData.roll ||= { t }), dt = max(0, min(0.1, t - u.t)); u.t = t; if (moving) o.rotation.x = (o.rotation.x + dt * rate) % (2 * PI);
+}

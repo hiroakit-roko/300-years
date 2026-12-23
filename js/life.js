@@ -1,5 +1,6 @@
 // Moving miniatures. Coordinates below are thousandths of a tile, facing +Z.
 import * as THREE from 'three';
+import { roll } from './pace.js';
 
 const meta = kind => (eraMin, eraMax, speed, weight) => ({ kind, eraMin, eraMax, speed, weight });
 const person = meta('person'), animal = meta('animal'), land = meta('land');
@@ -548,7 +549,7 @@ function buildCart(part,id,v) {
   axle(part,'wheels',-85,65,48,true);
   return (p,t,moving) => {
     walk(p,t,moving);
-    if (moving) p.wheels.rotation.x = t*ACTORS[id].speed/.048;
+    roll(p.wheels,t,ACTORS[id].speed/.048,moving);
     p.wagon.rotation.x = moving ? .019*sin(14*t) : 0;
   };
 }
@@ -618,7 +619,7 @@ function buildLand(part,id,v) {
   }
   const rate = ACTORS[id].speed*1000/r;
   return (p,t,moving) => {
-    if (moving) p.front.rotation.x = p.back.rotation.x = t*rate;
+    roll(p.front,t,rate,moving); roll(p.back,t,rate,moving);
     p.chassis.position.y = moving ? 1.45*sin(18*t) : .45*sin(9*t);
     p.chassis.rotation.z = moving ? .012*cos(8*t) : 0;
   };
@@ -759,7 +760,7 @@ function buildBoat(part,id,v) {
         p.fore.rotation.y = .05+.08*sin(t*3+.6);
       }
     }
-    if (steam && moving) p.wheel.rotation.x = t*7;
+    if (steam) roll(p.wheel,t,7,moving);
     if (row) {
       const stroke = moving ? sin(5*t) : .12*sin(t*2);
       const lift = moving ? cos(5*t) : .4;

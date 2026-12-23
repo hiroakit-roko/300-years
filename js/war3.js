@@ -7,7 +7,7 @@ import {swing,hop,load,pulse,kickOf} from './swing.js';
 import { HI, organic, crease, sole, detail, crafted, flameify, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
-import { pacer, tread, runPhase, soleDepth } from './pace.js';
+import { pacer, tread, runPhase, soleDepth, roll } from './pace.js';
 import { skirt, swayHem, capeMorph, swayCape, digits, flex } from './soft.js';
 import { shieldBack, pelt, hat } from './garb.js';
 import { orb } from './season.js';
@@ -1173,7 +1173,7 @@ function ram(part) {
       const move=gait(r,t,state==='walk',10);
       r.log.position.z=state==='attack'?(a?132*pulse(a)-104*load(a)-10:121*strike(t)-36):move*6+4*sin(3*t);
       r.cart.rotation.x=move*.018;
-      r.front.rotation.x=r.rear.rotation.x=state==='walk'?t*6:0;
+      roll(r.front,t,6,state==='walk'); roll(r.rear,t,6,state==='walk');
       r.crew.rotation.x=.29+.04*move;
       r.crew.position.y=74+sin(4*t)-2*move*move;
     };
@@ -1253,7 +1253,7 @@ function fieldGun(part,id) {
       const move=gait(r,t,state==='walk',10);
       const kick=state==='attack'?(a?kickOf(a):strike(t)**(heavy?3:6)):0;
       const slide=(heavy?73:37)*kick;
-      r.wheels.rotation.x=state==='walk'?8*t:0;
+      roll(r.wheels,t,8,state==='walk');
       // 移動中は片付け、停まると下ろす
       const down=data.down=state==='walk'?Math.max(0,(data.down??1)-.12):Math.min(1,(data.down??1)+.06); r.stash.visible=down>.02; r.stash.scale.setScalar(Math.max(.02,down*(2-down)));
       r.crew.position.y=74+sin(t*4)-3*move*move;

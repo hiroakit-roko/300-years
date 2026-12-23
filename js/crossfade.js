@@ -5,7 +5,7 @@ export function mark(obj, key) {
   const u = obj.userData, s = (u.fade ||= { key, age: 9, n: null });
   if (s.key === key) return;
   s.key = key; s.n = []; s.age = 0;
-  for (const c of obj.children) c.traverse((o) => { s.n.push(o, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w, o.position.x, o.position.y, o.position.z); });
+  for (const c of obj.children) c.traverse((o) => { if (o.userData.roll) return; s.n.push(o, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w, o.position.x, o.position.y, o.position.z); });
 }
 const lerp = (a, b, k) => a + (b - a) * k;
 export function settle(obj, dt, len = 0.26) {

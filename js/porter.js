@@ -4,7 +4,7 @@ import { curve } from './curve.js';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { skirt, swayHem } from './soft.js';
-import { tread } from './pace.js';
+import { tread, roll as rollWheel } from './pace.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figStrip, figWrap, figFringe, figPalm, shifted } from './figure.js';
 import { hat as fineHat, garb } from './garb.js';
 import { orb, basket as wicker } from './season.js';
@@ -671,7 +671,7 @@ function bind(r,data,model,era) {
       r.cart.rotation.x=pitch;
       r.cart.position.set(0,deckY+(r.wheels?wheelZ*sin(pitch):3*sin(3.7*t)),deckZ);
       r.load.position.y=moving ? .85*step*step : 0;
-      if(r.wheels && moving) r.wheels.rotation.x=(r.wheels.rotation.x+dt*(loaded?290:380)/radius)%tau;
+      if(r.wheels) rollWheel(r.wheels,t,(loaded?290:380)/radius,moving);
     }
     swayHem(r.root,r.left.rotation.x-r.body.rotation.x,r.right.rotation.x-r.body.rotation.x,t,step,moving,robe?.8:.62);
     const swing=moving?step*(loaded ? .24 : .42):.045*sin(2.2*t);

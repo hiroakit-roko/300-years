@@ -1,5 +1,6 @@
 // Ambient miniatures. +Z forward, 1000 units per tile. The caller owns the outer transform.
 import * as THREE from 'three';
+import { roll } from './pace.js';
 import { curve } from './curve.js';
 import { HI, organic, crease, sole, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, shade, rope } from './fine.js';
@@ -401,12 +402,7 @@ function cart(part,id,v) {
     }
     r.wagon.rotation.x=moving ? .018*sin(14*t):0;
     if(r.driver) { r.driver.rotation.x=moving ? .02*sin(14*t+1.1):.012*sin(1.7*t); r.dhead.rotation.set(.03*sin(1.3*t),.42*sin(.61*t)*cos(.37*t),0); }
-    if(moving) {
-      const dt=Math.max(0,Math.min(.1,t-(r.rolled??t)));   // Accumulate: a stop must not spin the wheels on restart.
-      r.wheels.rotation.x=(r.wheels.rotation.x+dt*(r.v??speed)/48)%tau;
-      if(coach) r.front.rotation.x=(r.front.rotation.x+dt*(r.v??speed)/33)%tau;
-    }
-    r.rolled=t;
+    roll(r.wheels,t,(r.v??speed)/48,moving); if(coach) roll(r.front,t,(r.v??speed)/33,moving);
   };
 }
 
@@ -544,7 +540,7 @@ function road(part,id,v) {
   }
   const rate=(car?1150:bus?840:steam?650:900)/r;
   return (p,t,moving)=>{
-    if(moving) p.front.rotation.x=p.back.rotation.x=t*rate;
+    roll(p.front,t,rate,moving); roll(p.back,t,rate,moving);
     p.chassis.position.y=(moving?1.45:.45)*sin((moving?18:9)*t);
     p.chassis.rotation.z=moving ? .012*cos(8*t):0;
   };
@@ -956,7 +952,7 @@ function boat(part,id,v) {
         r.foreFlag.rotation.y=.36*sin(7*t+.8);
       }
     }
-    if(steam&&moving) r.wheel.rotation.x=t*7;
+    if(steam) roll(r.wheel,t,7,moving);
     if(gal||canoe) {
       const sweep=moving?sin(5*t):.12*sin(t*2), lift=moving?cos(5*t):.4;
       if(canoe) r.paddle.rotation.set(-sweep*.43,0,.06+.13*lift);

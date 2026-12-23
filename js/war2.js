@@ -1,5 +1,6 @@
 // Defense miniatures. Build in thousandths of a tile, with +Z forward.
 import * as THREE from 'three';
+import { roll } from './pace.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
 export const WAR2 = {
@@ -410,7 +411,7 @@ function fieldGun(part,id) {
     data.animate = (t,state) => {
       const walk=steps(r,t,state,10), kick=state==='attack' ? strike(t)**(heavy ? 3 : 6) : 0;
       const slide=(heavy ? 73 : 37)*kick;
-      r.wheels.rotation.x = state==='walk' ? 8*t : 0;
+      roll(r.wheels,t,8,state==='walk');
       r.crew.position.y = 55+2*sin(t*4)+3*walk*walk;
       r.crew.rotation.set(-.21*kick,-.47+.1*walk,0);
       r.gun.position.set(0,y-slide*sin(pitch),-slide*cos(pitch));
