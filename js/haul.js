@@ -36,10 +36,10 @@ export class Haul {
     const want = new Set();
     for (let i = 0; i < s.b.length && want.size < 16; i++) { const b = s.b[i]; if (!b || b.id === 'site') continue; const def = B[b.id]; if (!def.workers || def.tw || def.gar) continue;
       if (b.out || b.nowire || b.flood || (b.eff !== undefined && b.eff < 0.5)) want.add(i); }
-    for (const [i, p] of this.idle) if (!want.has(i) || p.era !== (s.era || 0)) { free(this.g, p.obj); this.idle.delete(i); }
+    for (const [i, p] of this.idle) if (!want.has(i) || p.era !== (s.era || 0)) { p.gone = true; }
     for (const i of want) { if (this.idle.has(i)) continue; const x = i % s.w, y = (i / s.w) | 0, h = (x * 37 + y * 91) % 97 / 97;
       const obj = createIdler(IDLE_KINDS[(x * 3 + y * 5) % IDLE_KINDS.length], s.era || 0); if (!obj) continue;
-      obj.scale.setScalar(HAUL.sc); obj.rotation.y = (h - 0.5) * 1.2; this.g.add(obj); this.idle.set(i, { obj, era: s.era || 0, x: x + 0.22 + h * 0.56, z: y + 0.93, ph: h * 9 }); }
+      obj.scale.setScalar(HAUL.sc); obj.rotation.y = (h - 0.5) * 1.2; this.g.add(obj); this.idle.set(i, { obj, era: s.era || 0, x: x + 0.22 + h * 0.56, z: y + 0.93, ph: h * 9, k: 0 }); }
   }
   /** 積み荷：倉庫と集落のとなりの空き地（手前を優先）に置き、蓄えの割合で高さを変える */
   #piles(s) {
@@ -76,7 +76,7 @@ export class Haul {
     const rest = night > 0.4 || s.raid?.live || s.over;   /* 夜と侵攻中は新しく出さない（歩いている人は運び終える） */
     if (this.acc > 1.1) { this.acc = 0; if (!rest && this.list.length < Math.ceil(HAUL.max * this.k * (rain > 0.6 ? 0.5 : 1))) this.#spawn(s); }
     this.pacc += dt; if (this.pacc > 1.5) { this.pacc = 0; this.#piles(s); this.#idlers(s); }
-    for (const p of this.idle.values()) { p.obj.position.set(p.x + ox, 0, p.z + oz); p.obj.userData.animate?.(this.t + p.ph); }
+    for (const [i, p] of this.idle) { /* 一瞬で出入りしないように、伸び縮みさせる */ p.k = Math.max(0, Math.min(1, p.k + dt / (p.gone ? -0.35 : 0.35))); if (p.gone && !p.k) { free(this.g, p.obj); this.idle.delete(i); continue; } p.obj.scale.setScalar(HAUL.sc * Math.max(0.01, p.k * p.k * (3 - 2 * p.k))); p.obj.position.set(p.x + ox, 0, p.z + oz); p.obj.userData.animate?.(this.t + p.ph); }
     for (const p of this.piles.values()) { p.obj.position.set(p.x + ox, 0, p.z + oz); p.obj.userData.animate?.(this.t, 1); }
     for (let k = this.list.length - 1; k >= 0; k--) {
       const a = this.list[k], o = a.obj;

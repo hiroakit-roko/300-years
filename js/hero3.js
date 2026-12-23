@@ -626,11 +626,13 @@ function bentLegs(p,photo,hip,z,era) {
       p.profile([leather,skin,oak],ankle[0],ankle[2],5,[[0,10,16,4],[3,10,16,4],[9,9,12,2],[13,9,12,2]]);
     } else p.barrel(leather,ankle[0],11,6,[[ankle[2]-8,7,10],[ankle[2]+3,9,11],[ankle[2]+16,8,7,-3]]);
   }
-  if(photo && HI) stump(p,-3,37);
-  else if(photo) {
-    // A low stump supports his weight, leaving the soles on the ground.
-    p.profile([oak,wood,honey],0,-3,6,[[0,27,23],[6,24,21],[37,21,19],[40,22,20]]);
-  }
+}
+
+// A low stump supports his weight. It is a part of its own, so that it can
+// rise from the ground before he sits instead of stretching with his legs.
+function stool(p) {
+  if(HI) stump(p,-3,37);
+  else p.profile([oak,wood,honey],0,-3,6,[[0,27,23],[6,24,21],[37,21,19],[40,22,20]]);
 }
 
 // Each writing surface sits at y=5.5 in page coordinates, from split bark
@@ -697,6 +699,7 @@ function researcher(part,id,era) {
   const hip=photo?47:sketch?60:78, z=sketch?-5:0;
   const base=part('legs');
   if(photo||sketch) bentLegs(base,photo,hip,z,era);
+  if(photo) stool(part('seat'));
   else legs(part,era,base);
   if(sketch) tablet(base);
   if(!photo && !sketch && era>=2 && era<=6) {

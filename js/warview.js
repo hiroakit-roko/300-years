@@ -149,7 +149,9 @@ export class WarView {
       const keep = { photo: heroKeep('hero_photo', era), sketch: heroKeep('hero_sketch', era), wave: heroKeep('hero_wave', era) };
       for (const k of Object.values(keep)) { k.scale.setScalar(1.05); k.visible = false; }
       obj.add(walk, pose, ...Object.values(keep));
-      obj.userData = { walk, pose, keep, still: 0, esc: [], escType: null, era };
+      /* 切り株は姿の外に置き、腰を下ろすのに合わせて地面からせり上げる */
+      const stool = keep.photo.getObjectByName('seat'); if (stool) { const k = stool.parent.scale.x * 1.05, g = new THREE.Group(); g.scale.setScalar(k); g.add(stool); g.visible = false; obj.add(g); }
+      obj.userData = { stool, up: 0, walk, pose, keep, still: 0, esc: [], escType: null, era };
     } else obj = foe === 'wild' ? actor(o.type) : createWar(o.type);
     obj.rotation.order = 'YXZ';   /* 倒れる・のけぞる向きを、体の向きに合わせる */
     const sc = foe === 'wild' ? WILD_SC[o.type] || 2 : SC * (BIG[o.type] ? BIG[o.type] / 1.3 : 1) * (o.boss ? 1.28 : 1);
@@ -271,7 +273,8 @@ export class WarView {
         if (!moving && !o.down && this.t < (this.waveBack || 0)) show = u.keep.wave;
         this.heroPose = moving ? 'walk' : show === u.pose ? 'note' : Object.keys(u.keep).find((k) => u.keep[k] === show);
         this.heroObj = obj;
-        { const now = heroStep(u, moving, show, this.t, dt); for (const q of [u.walk, u.pose, ...Object.values(u.keep)]) q.visible = q === now; }
+        { const now = heroStep(u, moving, show, this.t, dt); for (const q of [u.walk, u.pose, ...Object.values(u.keep)]) q.visible = q === now;
+          if (u.stool) { const on = now === u.keep.photo; u.up = Math.max(0, Math.min(1, u.up + (on ? dt / 0.4 : -dt / 0.3))); const k = u.up * u.up * (3 - 2 * u.up); u.stool.parent.visible = u.up > 0; u.stool.scale.set(0.7 + 0.3 * k, Math.max(0.01, k), 0.7 + 0.3 * k); u.stool.position.z = -26 * (1 - k);   /* 立った足と重ならないよう、後ろへ引きながら沈む */ } }
         e.lay = (e.lay || 0) + ((o.down ? 1 : 0) - (e.lay || 0)) * Math.min(1, dt * (o.down ? 6 : 3));
         obj.rotation.x = -(Math.PI / 2) * e.lay * e.lay;
         obj.position.y = 0.04 * e.lay;
