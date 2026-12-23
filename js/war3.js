@@ -329,7 +329,7 @@ const unitv=a=>{ const l=Math.hypot(...a); return a.map(v=>v/l); };
 function strap(p,c,s=1) {
   if(HI) {   // 肩から腰へ、体の表面をなぞって一周する革ひも
     const S=surface(p), k=s, N=44, C=[0,28,0], h0=p.hard, L=[], n0=unitv([k*.72,.69,0]), u=unitv([-n0[1]*k*k,n0[0],0]);
-    for(let i=0;i<=N;i++) { const a=i/N*tau, d=[u[0]*cos(a),u[1]*cos(a),sin(a)], hit=w=>S.cast(C.map((v,j)=>v+300*d[j]+n0[j]*w*3),d.map(v=>-v)), e=hit(0); if(!e) continue; const rad=q=>q?q.p.reduce((m,v,j)=>m+(v-C[j])*d[j],0):-1e3, r0=rad(e), lift=[-1,1].map(w=>Math.max(-3.4,Math.min(3.4,rad(hit(w))-r0))); L.push([e.p,d,lift]); }   // 両の縁も体の丸みに沿わせる
+    for(let i=0;i<=N;i++) { const a=i/N*tau, d=[u[0]*cos(a),u[1]*cos(a),sin(a)], hit=w=>S.cast(C.map((v,j)=>v+300*d[j]+n0[j]*w*3),d.map(v=>-v)), e=hit(0); if(!e) continue; const rad=q=>q?q.p.reduce((m,v,j)=>m+(v-C[j])*d[j],0):-1e3, r0=rad(e), lift=[-1,1].map(w=>{ const e1=hit(w); return e1?Math.max(-3.4,Math.min(1.2,rad(e1)-r0)):0; }); L.push([e.p,d,lift]); }   // 両の縁も体の丸みに沿わせる
     for(let k=0;k<3;k++) { const M=L.map(q=>q[2]), n=M.length; L.forEach((q,i)=>{ q[2]=q[2].map((v,j)=>(M[(i+n-1)%n][j]+2*v+M[(i+1)%n][j])/4); }); }
     p.hard=true;
     const W=3, at=([q,d,lift],e,r)=>q.map((v,j)=>v+n0[j]*e*W+d[j]*(r+Math.abs(e)*lift[e<0?0:1]));
@@ -441,8 +441,8 @@ function headwear(p,id,face,mark) {
 function tricorn(p,x,y,z) {
   if(HI) { const h=p.hard; p.hard=true; p.profile([gold,navy,navy,navy,navy],x,z,32,[[y,17.2],[y+3,17],[y+8,16.2],[y+12.4,13.4],[y+14.8,8],[y+15.6,.1]],false); p.hard=h; }
   else p.profile(navy,x,z,7,[[y,17],[y+14,14]],'end');
-  const tri=[[0,1],[.89,.25],[1,-.65],[0,-.67],[-1,-.65],[-.89,.25]].reverse();
-  const ring=(h,r)=>(HI?closed(tri,6):tri).map(([a,b])=>[x+r*a,y+h+(HI&&r>30?4*(1-Math.hypot(a,b)):0),z+r*b]);
+  const tri=[[0,1],[.89,.25],[1,-.65],[0,-.67],[-1,-.65],[-.89,.25]];
+  const ring=(h,r)=>(HI?closed(tri,6):tri).map(([a,b])=>[x+r*a,y+h+(HI&&r>30?15*(1-Math.hypot(a,b)):0),z+r*b]);
   p.loft([navy,gold,navy],[ring(0,20),ring(8,34),ring(10,34),ring(8,19)]);
 }
 
