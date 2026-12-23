@@ -385,7 +385,7 @@ export function lapSkirt(rig, coat = null, top = 0.478, front = -0.705, len = nu
 /** 眠る陽菜に掛けた毛布。腰から足先までの体の線（rig の関節）に沿って盛り上がり、座面の前へ垂れる。座面の高さ top、前の縁 front */
 export function blanket(rig, top = 0.478, front = -0.705) {
   const at = (k) => rig[k].getWorldPosition(V()), NX = 150, NZ = 90, X0 = 0.235, X1 = 1.0, Z0 = -1.13, LEN = 0.66, flat = front - Z0, R = 0.035;
-  const spine = at('spine'), hips = at('hips'), bones = [[spine, hips, 0.09, 0.078], ...['L', 'R'].flatMap((n) => { const h = at('thigh' + n), k = at('knee' + n), f = at('foot' + n), toe = f.clone().add(V(0.045, 0.085, n === 'L' ? -0.012 : 0.012)); return [[h, k, 0.066, 0.05], [k, f, 0.048, 0.042], [f, toe, 0.055, 0.058], [toe, toe.clone().add(V(0.02, -0.03, 0)), 0.06, 0.055]]; })];
+  const spine = at('spine'), hips = at('hips'), bones = [[spine, hips, 0.09, 0.078], ...['L', 'R'].flatMap((n) => { const h = at('thigh' + n), k = at('knee' + n), f = at('foot' + n), toe = f.clone().add(V(0.045, 0.085, n === 'L' ? -0.012 : 0.012)); return [[h, k, 0.066, 0.05], [k, f, 0.05, 0.054], [f, toe, 0.066, 0.07], [toe, toe.clone().add(V(0.02, -0.03, 0)), 0.071, 0.066]]; })];
   const H = new Float32Array((NX + 1) * (NZ + 1)), B = new Float32Array(H.length), id = (i, j) => j * (NX + 1) + i, ab = V(), ap = V();
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) { const x = lerp(X0, X1, i / NX), z = Z0 + LEN * j / NZ; let h = 0; for (const [a, b, r0, r1] of bones) { ab.subVectors(b, a); ap.set(x - a.x, 0, z - a.z); const f = max(0, min(1, (ap.x * ab.x + ap.z * ab.z) / (ab.x * ab.x + ab.z * ab.z))), r = lerp(r0, r1, f), d = hypot(x - a.x - ab.x * f, z - a.z - ab.z * f), y = a.y + ab.y * f - top; h = max(h, d < r ? y + Math.sqrt(r * r - d * d) + 0.012 : 0); } H[id(i, j)] = B[id(i, j)] = h; }
   /* 布の張り：体に触れる所は支えられ、あいだはたるむ */
@@ -399,7 +399,7 @@ export function blanket(rig, top = 0.478, front = -0.705) {
   const n = (NX + 1) * (NZ + 1); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = id(i, j), b = a + 1, d = id(i, j + 1), e = d + 1; I.push(a, d, b, b, d, e, n + a, n + b, n + d, n + b, n + e, n + d); }
   const rim = (a, b) => I.push(a, b, n + a, b, n + b, n + a); for (let i = 0; i < NX; i++) { rim(id(i, 0), id(i + 1, 0)); rim(id(i + 1, NZ), id(i, NZ)); } for (let j = 0; j < NZ; j++) { rim(id(0, j + 1), id(0, j)); rim(id(NX, j), id(NX, j + 1)); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setAttribute('dl', new THREE.Float32BufferAttribute(D, 4)); g.setIndex(I); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, detail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), {})); m.castShadow = m.receiveShadow = true; return m;
+  const m = new THREE.Mesh(g, detail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), {})); m.castShadow = m.receiveShadow = true; /* 手のひら1つぶんの範囲で、いちばん高い布の面 */ m.userData.at = (x, z) => { let y = top; for (let v = 0; v < n; v++) if (abs(P[v * 3] - x) < 0.03 && abs(P[v * 3 + 2] - z) < 0.025) y = max(y, P[v * 3 + 1]); return y; }; return m;
 }
 /** 地面に落ちた航の眼鏡。つるを開いたまま、リムの下とつるの先で立っている。片方のレンズはひび割れている（単位 m、横幅およそ 14cm） */
 function fallenSpecs(scene) {
