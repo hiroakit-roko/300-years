@@ -7,7 +7,7 @@ import {swing,hop,load,pulse,kickOf} from './swing.js';
 import { HI, organic, crease, sole, detail, crafted, flameify, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
-import { pacer } from './pace.js';
+import { pacer, tread } from './pace.js';
 import { skirt, swayHem, capeMorph, swayCape, digits, flex } from './soft.js';
 import { shieldBack, pelt, hat } from './garb.js';
 import { orb } from './season.js';
@@ -286,8 +286,9 @@ function legs(part,pants,boots,trim,slim=false) {
 function gait(r,t,walk,rate=12) {
   const g=r.pace, S=g?g.S:.46, ph=g?g.step(t):t*rate, step=walk?sin(ph):0, lift=walk?cos(ph):0;
   const l=Math.max(0,lift), h=Math.max(0,-lift);
-  r.left.rotation.x=-S*step-.32*l;
-  r.right.rotation.x=S*step-.32*h;
+  const reach=walk?S*tread(ph):0;
+  r.left.rotation.x=-reach-.32*l;
+  r.right.rotation.x=reach-.32*h;
   r.leftKnee.rotation.x=.73*l;
   r.rightKnee.rotation.x=.73*h;
   // 大またのとき、開いた足が宙に浮かないように、脚の付け根を下げる
@@ -1011,7 +1012,7 @@ function beast(part,id) {
       for(let i=0;i<4;i++) {
         const sign=i===0||i===3?1:-1;
         const lift=moving?Math.max(0,sign*cos(phase)):0;
-        legs[i].rotation.x=-sign*G.S*step-.35*lift;
+        legs[i].rotation.x=-sign*(moving?G.S*tread(phase):0)-.35*lift;
         feet[i].rotation.x=.84*lift;
       }
       r.head.rotation.set(.05*breath+.08*step+(attack?(horse ? .17*hit:.83*hit-.42):0),.055*sin(3*t),0);

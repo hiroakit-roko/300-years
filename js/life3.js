@@ -205,6 +205,7 @@ export function createActor3(id) {
     root.add(beast);
     for(const name of ['back','head']) { const to=beast.getObjectByName(name), gear=rig[name]; gear.position.set(0,0,0); to.add(gear); }
     rig.beast=beast.userData;
+    group.userData.pace={set(v,dt) { rig.beast.pace.set(v,dt); rig.v=v*1000; }};   // 馬の脚も車輪も、実際に進む速さで回す
   }
   group.userData.animate=(t,moving)=>animate(rig,t,moving);
   return group;
@@ -351,7 +352,7 @@ function cart(part,id,v) {
   wagonAxle(part,'wheels',coach?-119:-85,48);
   const speed=ox?500:coach?840:750;
   return (r,t,moving)=>{
-    if(r.beast) r.beast.animate(t*(ox?1.41:.95),moving);
+    if(r.beast) r.beast.animate(r.v?t:t*(ox?1.41:.95),moving);
     else {
     const phase=t*11, swing=moving?sin(phase):0, rear=phase+(ox?PI/2:PI), stride=ox ? .31:.42;
     step(r.leg0,phase,stride,moving);
@@ -365,8 +366,8 @@ function cart(part,id,v) {
     r.wagon.rotation.x=moving ? .018*sin(14*t):0;
     if(moving) {
       const dt=Math.max(0,Math.min(.1,t-(r.rolled??t)));   // Accumulate: a stop must not spin the wheels on restart.
-      r.wheels.rotation.x=(r.wheels.rotation.x+dt*speed/48)%tau;
-      if(coach) r.front.rotation.x=(r.front.rotation.x+dt*speed/33)%tau;
+      r.wheels.rotation.x=(r.wheels.rotation.x+dt*(r.v??speed)/48)%tau;
+      if(coach) r.front.rotation.x=(r.front.rotation.x+dt*(r.v??speed)/33)%tau;
     }
     r.rolled=t;
   };

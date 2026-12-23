@@ -276,7 +276,7 @@ export class WarView {
         obj.rotation.x = -(Math.PI / 2) * e.lay * e.lay;
         obj.position.y = 0.04 * e.lay;
       } else if (foe === 'wild') {
-        e.ph += dt * (o.run > 0 || o.mad > 0 ? 1.8 : 1); mark(obj, act === 'walk'); obj.userData.animate?.(e.ph, act === 'walk'); settle(obj, dt);
+        e.ph += dt; mark(obj, act === 'walk'); obj.userData.animate?.(e.ph, act === 'walk'); settle(obj, dt);
         if (act === 'attack') { const a = this.#blow(e, o, o.cd, WILD[o.type].cd), f = a.p < 0 ? -0.09 * Math.min(1, (1 + a.p) * 2) * (a.p < -0.18 ? 1 : -a.p / 0.18) + (a.p > -0.18 ? 0.2 * (1 + a.p / 0.18) : 0) : 0.2 * (1 - a.p) ** 2; obj.position.x += Math.sin(e.rot) * f * e.sc * 0.6; obj.position.z += Math.cos(e.rot) * f * e.sc * 0.6; obj.rotation.x += f * 0.9; }   /* 突き上げ */
       } else { mark(obj, act); obj.userData.animate?.(this.t + (o.uid % 7) * 0.13, act, act === 'attack' ? this.#blow(e, o, o.cd, (foe ? FOES : UNITS)[o.type].cd) : undefined); settle(obj, dt, act === 'attack' ? 0.12 : 0.22); }
       // 撃退の直後、兵は跳ねて喜ぶ

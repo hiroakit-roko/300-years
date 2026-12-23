@@ -9,6 +9,7 @@ import { garb, hat as fineHat, gear } from './garb.js';
 import { orb } from './season.js';
 import { rope } from './fine.js';
 import { figLoose, digits, skirt, swayHem, flex } from './soft.js';
+import { pacer, tread } from './pace.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, coal=0x383540, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -234,9 +235,9 @@ function strideLeg(leg,knee,angle,lift,moving) {
 }
 
 function gait(r,t,moving,rate,stride) {
-  const step=moving?sin(t*rate):0, lift=moving?cos(t*rate):0;
-  strideLeg(r.left,r.leftKnee,-stride*step,Math.max(0,lift),moving);
-  strideLeg(r.right,r.rightKnee,stride*step,Math.max(0,-lift),moving);
+  const g=r.pace, ph=g?g.step(t):t*rate, step=moving?sin(ph):0, lift=moving?cos(ph):0, reach=moving?(g?g.S:stride)*tread(ph):0;
+  strideLeg(r.left,r.leftKnee,-reach,Math.max(0,lift),moving);
+  strideLeg(r.right,r.rightKnee,reach,Math.max(0,-lift),moving);
   const dip=4*step*step;
   r.body.position.y=78-dip+1.1*sin(3*t);
   r.body.rotation.set(moving ? .085:.018*sin(2*t),-.13*step,.026*step+.016*sin(1.9*t));
@@ -497,6 +498,8 @@ function person(part,id,v) {
       r.head.scale.setScalar(1.26);
       r.left.scale.y=r.right.scale.y=68/78;
     }
+    const base=child ? .62:bot ? .32:long ? .34:.44;
+    data.pace=r.pace=pacer(base,cadence[id],{S:base*1.12,R:cadence[id]*1.5,L:child?.049:.078});
     data.animate=(t,moving)=>{
       const step=gait(r,t,moving,cadence[id],child ? .62:bot ? .32:long ? .34:.44);
       const swing=moving?step*(child ? .69:.42):.045*sin(2.2*t);
@@ -1020,8 +1023,10 @@ function animal(part,id,v) {
     const legs=[rig.leg0,rig.leg1,rig.leg2,rig.leg3], feet=[rig.foot0,rig.foot1,rig.foot2,rig.foot3];
     const trot=dog||id==='wolf'||id==='horse'||id==='deer';
     const stride=big ? .18:rabbit ? .55:trot ? .42:.31;
+    // 進む速さに合わせた歩幅と歩調（小さい動物ほど、足を細かく速く動かせる）
+    const gait=data.pace=pacer(stride,rate,{L:h/1000,S:big?.26:rabbit?.75:chicken?.5:.62,R:big?7:h<45?24:17});
     data.animate=(t,moving)=>{
-      const phase=rate*t, step=moving?sin(phase):0, hop=rabbit?Math.max(0,step):0;
+      const phase=gait.step(t), step=moving?sin(phase):0, hop=rabbit?Math.max(0,step):0;
       const breath=sin(t*2.8), graze=.5-.5*cos((chicken?7:2.4)*t);
       rig.root.position.y=hop*.022;
       rig.back.position.y=h*(1+.011*breath-.04*step*step);
@@ -1034,7 +1039,7 @@ function animal(part,id,v) {
         const angle=phase+(rabbit?0:(i%2)*PI)+(front?0:rabbit?2.4:trot?PI:PI/2);
         const lift=moving?Math.max(0,cos(angle)):0;
         const bend=lift*(big ? .32:front ? .82:-.8);
-        const upper=(moving?-stride*sin(angle):0)-.44*bend, lower=upper+bend;
+        const upper=(moving?-gait.S*tread(angle):0)-.44*bend, lower=upper+bend;
         legs[i].rotation.x=upper;
         feet[i].rotation.x=bend;
         // Keep the supporting hoof planted as it rolls from heel to toe.

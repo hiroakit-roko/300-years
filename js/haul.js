@@ -11,8 +11,6 @@ import { createIdler, IDLE_KINDS } from './idle.js';   /* Astra 6.3 作：止ま
 const rnd = Math.random;
 const KIND = (def) => (!def.prod || def.fixed ? null : def.prod.wood ? 'wood' : def.prod.stone ? 'stone' : def.prod.food ? 'food' : def.prod.gold ? 'goods' : null);
 export const HAUL = { max: 14, reach: 10, sc: 1.45, heavy: 0.32, light: 0.5 };
-/** 運ぶ人が、足を滑らせずに進める速さ（時代ごと：荷あり・荷なし。大きさ1のとき） */
-const GAIT = [[0.114, 0.175], [0.081, 0.125], [0.081, 0.125], [0.112, 0.169], [0.237, 0.321], [0.237, 0.321], [0.126, 0.203], [0.091, 0.145]];
 
 /** 歩ける所だけを通る道筋（マスの列）。建物・水・山は避け、道と橋は通れる。見つからなければ null */
 export function route(s, from, to, limit = 260) {
@@ -68,7 +66,7 @@ export class Haul {
       obj.userData.setLoaded?.(true); obj.scale.setScalar(0.01); this.g.add(obj);
       /* 出発は職場の戸口（道筋の2マス目との境）、終点は倉庫の手前 */
       const pts = path.map((j) => [(j % s.w) + 0.5, ((j / s.w) | 0) + 0.5]); pts[0] = [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2]; const L = pts.length - 1; pts[L] = [(pts[L][0] + pts[L - 1][0]) / 2, (pts[L][1] + pts[L - 1][1]) / 2];
-      this.list.push({ obj, gait: GAIT[Math.min(7, s.era || 0)], gp: rnd() * 9, kind: KIND(B[s.b[i].id]), from: i, to: best, x: pts[0][0], z: pts[0][1], pts, at: 1, tx: pts[1][0], tz: pts[1][1], back: false, born: this.t, ph: rnd() * 9 });
+      this.list.push({ obj, gp: rnd() * 9, kind: KIND(B[s.b[i].id]), from: i, to: best, x: pts[0][0], z: pts[0][1], pts, at: 1, tx: pts[1][0], tz: pts[1][1], back: false, born: this.t, ph: rnd() * 9 });
       return;
     }
   }
@@ -97,7 +95,7 @@ export class Haul {
         o.scale.setScalar(Math.min(1, Math.max(0.01, (this.t - a.born) / 0.35)) * HAUL.sc);
       }
       o.position.set(a.x + ox, 0, a.z + oz);
-      const on = mv > 0 && !a.dead && !(a.pause > this.t); mark(o, on + (a.back && !a.full ? '1' : '0')); { const light = a.back && !a.full; a.gp += dt * (on ? mv * Math.min(1.9, (light ? HAUL.light : HAUL.heavy) / (a.gait[light ? 1 : 0] * HAUL.sc)) : 1); } o.userData.animate?.(a.gp, on); settle(o, dt);
+      const on = mv > 0 && !a.dead && !(a.pause > this.t); mark(o, on + (a.back && !a.full ? '1' : '0')); { const light = a.back && !a.full; o.userData.pace?.set((light ? HAUL.light : HAUL.heavy) / HAUL.sc); a.gp += dt * (on ? mv : 1); } o.userData.animate?.(a.gp, on); settle(o, dt);
     }
   }
 }

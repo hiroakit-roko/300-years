@@ -4,6 +4,7 @@ import { curve } from './curve.js';
 import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { skirt, swayHem } from './soft.js';
+import { tread } from './pace.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figStrip, figWrap, figFringe, figPalm, shifted } from './figure.js';
 import { hat as fineHat, garb } from './garb.js';
 import { orb, basket as wicker } from './season.js';
@@ -644,14 +645,16 @@ function bind(r,data,model,era) {
   const right=armSolver(r.armR,r.wristR,1,pose.right);
   const robe=HI && outfits[era]==='villager_ancient', stride=outfits[era]==='villager_ancient' ? (robe?.28:.34) : .44;   /* 長衣は小またで、膝も深く折らない */
   let loaded=true, time=0, walking=false, phase=0;
+  let rate=null; const full=()=>stride*(loaded ? .67 : 1);
+  data.pace={set(v) { rate=Math.min(18,Math.max(3,PI*v/(2*.078*full()))); }};   // 進む速さに合わせた歩調
   data.animate=(t,moving)=>{
     // Accumulate, so that dropping the load changes the pace but not the pose.
     const dt=Math.max(0,Math.min(.1,t-time));
     time=t;
     walking=moving;
-    phase+=dt*cadence[era]*(loaded ? .86 : 1);
+    phase+=dt*(rate??cadence[era]*(loaded ? .86 : 1));
     const step=moving?sin(phase):0, lift=moving?cos(phase):0;
-    const reach=step*stride*(loaded ? .67 : 1), flex=loaded ? (robe?.16:.43) : 0;
+    const reach=moving?tread(phase)*full():0, flex=loaded ? (robe?.16:.43) : 0;
     strideLeg(r.left,r.leftKnee,-reach,Math.max(0,lift),moving,flex);
     strideLeg(r.right,r.rightKnee,reach,Math.max(0,-lift),moving,flex);
     const dip=4*step*step, breath=sin(3*t);
