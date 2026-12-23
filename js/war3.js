@@ -7,7 +7,7 @@ import {swing,hop,load,pulse,kickOf} from './swing.js';
 import { HI, organic, crease, sole, detail, crafted, flameify, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
-import { pacer, tread } from './pace.js';
+import { pacer, tread, runPhase } from './pace.js';
 import { skirt, swayHem, capeMorph, swayCape, digits, flex } from './soft.js';
 import { shieldBack, pelt, hat } from './garb.js';
 import { orb } from './season.js';
@@ -284,15 +284,14 @@ function legs(part,pants,boots,trim,slim=false) {
 }
 
 function gait(r,t,walk,rate=12) {
-  const g=r.pace, S=g?g.S:.46, ph=g?g.step(t):t*rate, step=walk?sin(ph):0, lift=walk?cos(ph):0;
-  const l=Math.max(0,lift), h=Math.max(0,-lift);
-  const reach=walk?S*tread(ph):0;
-  r.left.rotation.x=-reach-.32*l;
-  r.right.rotation.x=reach-.32*h;
+  const g=r.pace, S=g?g.S:.46, ph=g?g.step(t):t*rate, step=walk?sin(ph):0, d=g?g.d:.5;
+  const pl=runPhase(ph,d), pr=runPhase(ph+PI,d), l=walk?Math.max(0,cos(pl)):0, h=walk?Math.max(0,cos(pr)):0, hop=9*Math.min(l,h);   // 速いときは小走り
+  r.left.rotation.x=-(walk?S*tread(pl):0)-.32*l;
+  r.right.rotation.x=-(walk?S*tread(pr):0)-.32*h;
   r.leftKnee.rotation.x=.73*l;
   r.rightKnee.rotation.x=.73*h;
-  // 大またのとき、開いた足が宙に浮かないように、脚の付け根を下げる
-  if(g&&walk) for(const [leg,knee,up] of [[r.left,r.leftKnee,l],[r.right,r.rightKnee,h]]) leg.userData.y=36*cos(leg.rotation.x)+42*cos(leg.rotation.x+knee.rotation.x)+5*up;
+  // 開いた足が宙に浮かず、つま先とかかとが地面にもぐらないように、脚の付け根の高さを決める
+  if(g&&walk) for(const [leg,knee,up] of [[r.left,r.leftKnee,l],[r.right,r.rightKnee,h]]) { const u=leg.rotation.x, k=u+knee.rotation.x; leg.userData.y=36*cos(u)+2*sin(u)+42*cos(k)+(k>0?19:-13)*sin(k)+5*up+hop; }
   return step;
 }
 
@@ -750,7 +749,7 @@ function infantry(part,id) {
   return (r,data)=>{
     const left=armSolver(r.armL,r.wristL,r.off,-1), right=armSolver(r.armR,r.wristR,r.grip,1);
     const hand=r.grip, off=r.off;
-    if(!hero) data.pace=r.pace=pacer(.46,12,{R:id==='knight'?18:14});   // 騎士は歩兵でいちばん足が速い
+    if(!hero) data.pace=r.pace=pacer(.46,12,{R:id==='knight'?18:14,D:.38});   // 騎士は歩兵でいちばん足が速い
     if(hero) heroPoses(r,data);
     const gear=hero ? {...keepsakes,pen:hand.geometry,notes:r.book.geometry} : null;
     const fight=blade?'blade':spear?'spear':wild?'club':null;
@@ -814,7 +813,7 @@ function infantry(part,id) {
           r.left.position.y=r.right.position.y=78-30*kneel;
           r.left.rotation.x=kneel?-1.25:-.24; r.leftKnee.rotation.x=kneel?1.3:.1;
           r.right.rotation.x=kneel?.28:.26; r.rightKnee.rotation.x=kneel?1.2:.12;
-        } else r.left.position.y=r.right.position.y=78;
+        } else if(state!=='walk') r.left.position.y=r.right.position.y=78;
         r.flash.visible=a?attack&&a.p>=0&&a.p<.14:kick>.5;
         r.flash.scale.setScalar(a?.7:1);
       }
@@ -1001,19 +1000,23 @@ function beast(part,id) {
   }
   return (r,data)=>{
     const legs=[r.leg0,r.leg1,r.leg2,r.leg3], feet=[r.foot0,r.foot1,r.foot2,r.foot3];
-    const G=data.pace=pacer(.44,horse?12:15,{S:.6,R:17});
+    const G=data.pace=pacer(.44,horse?12:15,{S:.6,R:17,D:.36,L:h/1000});
     data.animate=(t,state,a)=>{
       const moving=state==='walk', attack=state==='attack', hit=attack?(a?pulse(a):strike(t)):0;
       const wind=attack&&a?load(a):0, style=a?(a.v%3+3)%3:0;
       const phase=G.step(t), step=moving?sin(phase):0, breath=sin(4*t);
-      r.back.position.set(0,h+1.1*breath-5*step*step,horse?0:hit*16);
+      const pa=runPhase(phase,G.d), pb=runPhase(phase+PI,G.d), air=moving?Math.max(0,Math.min(cos(pa),cos(pb))):0;   // 速足：対角の脚がそろって浮くあいだ、背も持ち上がる
+      r.back.position.set(0,h+1.1*breath-5*step*step+10*air,horse?0:hit*16);
       r.back.rotation.x=.026*step+.05*hit;
       r.tail.rotation.set(.1*breath,.24*sin(6*t)+.25*step,.1*step);
       for(let i=0;i<4;i++) {
         const sign=i===0||i===3?1:-1;
-        const lift=moving?Math.max(0,sign*cos(phase)):0;
-        legs[i].rotation.x=-sign*(moving?G.S*tread(phase):0)-.35*lift;
+        const p=sign>0?pa:pb, lift=moving?Math.max(0,cos(p)):0;
+        legs[i].rotation.x=-(moving?G.S*tread(p):0)-.35*lift;
         feet[i].rotation.x=.84*lift;
+        // ひづめ・足先を地面の高さに保つ（背の上下に引きずられず、もぐりもしない）
+        const u=legs[i].rotation.x, k=u+feet[i].rotation.x;
+        legs[i].position.y=attack?0:(h-knee)*cos(u)+knee*cos(k)+(k>0?horse?19.5:17:horse?-9.2:-5)*sin(k)+h*.07*lift+10*air-r.back.position.y;
       }
       r.head.rotation.set(.05*breath+.08*step+(attack?(horse ? .17*hit:.83*hit-.42):0),.055*sin(3*t),0);
       if(attack&&a) {

@@ -9,7 +9,7 @@ import { garb, hat as fineHat, gear } from './garb.js';
 import { orb } from './season.js';
 import { rope } from './fine.js';
 import { figLoose, digits, skirt, swayHem, flex } from './soft.js';
-import { pacer, tread } from './pace.js';
+import { pacer, tread, runPhase } from './pace.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, coal=0x383540, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -235,10 +235,13 @@ function strideLeg(leg,knee,angle,lift,moving) {
 }
 
 function gait(r,t,moving,rate,stride) {
-  const g=r.pace, ph=g?g.step(t):t*rate, step=moving?sin(ph):0, lift=moving?cos(ph):0, reach=moving?(g?g.S:stride)*tread(ph):0;
-  strideLeg(r.left,r.leftKnee,-reach,Math.max(0,lift),moving);
-  strideLeg(r.right,r.rightKnee,reach,Math.max(0,-lift),moving);
-  const dip=4*step*step;
+  const g=r.pace, ph=g?g.step(t):t*rate, step=moving?sin(ph):0, S=moving?(g?g.S:stride):0, d=g?g.d:.5;
+  // 速いときは小走り（両足が浮くあいだ、体ごと少し持ち上がる）。ふだんの速さでは d=.5 で、ただの歩き
+  const pl=runPhase(ph,d), pr=runPhase(ph+PI,d), ll=moving?Math.max(0,cos(pl)):0, lr=moving?Math.max(0,cos(pr)):0, hop=9*Math.min(ll,lr);
+  strideLeg(r.left,r.leftKnee,-S*tread(pl),ll,moving);
+  strideLeg(r.right,r.rightKnee,-S*tread(pr),lr,moving);
+  r.left.position.y+=hop; r.right.position.y+=hop;
+  const dip=4*step*step-hop;
   r.body.position.y=78-dip+1.1*sin(3*t);
   r.body.rotation.set(moving ? .085:.018*sin(2*t),-.13*step,.026*step+.016*sin(1.9*t));
   r.head.rotation.set(.035*cos(2*t)-r.body.rotation.x,.11*step+(moving ? .08:.48)*sin(1.47*t)*cos(.58*t),0);
@@ -499,7 +502,7 @@ function person(part,id,v) {
       r.left.scale.y=r.right.scale.y=68/78;
     }
     const base=child ? .62:bot ? .32:long ? .34:.44;
-    data.pace=r.pace=pacer(base,cadence[id],{S:base*1.12,R:cadence[id]*1.5,L:child?.049:.078});
+    data.pace=r.pace=pacer(base,cadence[id],{S:base*1.12,R:cadence[id]*1.5,L:child?.049:.078,D:.36});
     data.animate=(t,moving)=>{
       const step=gait(r,t,moving,cadence[id],child ? .62:bot ? .32:long ? .34:.44);
       const swing=moving?step*(child ? .69:.42):.045*sin(2.2*t);
@@ -1048,11 +1051,12 @@ function animal(part,id,v) {
     const trot=dog||id==='wolf'||id==='horse'||id==='deer';
     const stride=big ? .18:rabbit ? .55:trot ? .42:.31;
     // 進む速さに合わせた歩幅と歩調（小さい動物ほど、足を細かく速く動かせる）
-    const gait=data.pace=rabbit?bounder(h/1000):pacer(stride,rate,{L:h/1000,S:big?.26:rabbit?.75:chicken?.5:.62,R:big?7:h<45?24:17});
+    const gait=data.pace=rabbit?bounder(h/1000):pacer(stride,rate,{L:h/1000,S:big?.26:rabbit?.75:chicken?.5:.62,R:big?7:h<45?24:17,D:trot||chicken?.36:.5});
     data.animate=(t,moving)=>{
       const phase=gait.step(t), step=moving?sin(phase):0, hop=rabbit&&moving?gait.air(phase):0;
       const breath=sin(t*2.8), graze=.5-.5*cos((chicken?7:2.4)*t);
-      rig.root.position.y=hop*.022;
+      const air=moving&&!rabbit&&gait.d<.5?Math.max(0,Math.min(cos(runPhase(phase,gait.d)),cos(runPhase(phase+PI,gait.d)))):0;
+      rig.root.position.y=hop*.022+air*h*.00012;
       rig.back.position.y=h*(1+.011*breath-.04*step*step);
       rig.back.rotation.x=.026*step-.13*hop;
       rig.head.rotation.set(moving ? .075*cos(2*phase):dip*graze*graze,moving ? .04*step:.29*sin(t*2),.026*breath);
@@ -1060,7 +1064,7 @@ function animal(part,id,v) {
       // Walk in four beats, trot in diagonal pairs, or tuck both hocks in a bound.
       for(let i=0;i<contacts.length;i++) {
         const front=i<2;
-        const angle=phase+(rabbit?0:(i%2)*PI)+(front?0:rabbit?2.4:trot?PI:PI/2);
+        const angle=runPhase(phase+(rabbit?0:(i%2)*PI)+(front?0:rabbit?2.4:trot?PI:PI/2),rabbit?.5:gait.d);
         const bound=rabbit&&moving?gait.leg(phase,front):null;
         const lift=bound?bound[1]:moving?Math.max(0,cos(angle)):0;
         const bend=lift*(big ? .32:front ? .82:-.8);
