@@ -1,6 +1,6 @@
 // UIとゲームループ
 import * as S from './sim.js';
-import { RES, RES_KEYS, ERAS, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS, WILD, VEIN, IRON } from './data.js';
+import { RES, RES_KEYS, ERAS, eraTitle, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS, WILD, VEIN, IRON } from './data.js';
 import { network, roads, isRoad } from './roads.js';
 import * as Bt from './battle.js';
 import * as Fog from './fog.js';
@@ -885,7 +885,7 @@ function renderInfo() {
 }
 /* 建物の強化：3段の印と、いまの伸び・次の費用・足りない条件 */
 const boostAmt = (k, n) => { const q = S.BOOST.kinds[k]; return q.unit ? `+${(q.per * n).toFixed(1)}${q.unit}` : `+${Math.round(q.per * n * 100)}%`; };
-const boostWhy = (q) => ({ era: `${ERAS[q.era]?.icon} ${ERAS[q.era]?.name}の時代から`, iron: '🔩 鉄の産地が必要', print: '📖 印刷の技術が必要', cost: '資源が足りない' })[q.why];
+const boostWhy = (q) => ({ era: `${ERAS[q.era]?.icon} ${eraTitle(q.era)}から`, iron: '🔩 鉄の産地が必要', print: '📖 印刷の技術が必要', cost: '資源が足りない' })[q.why];
 function boostHTML(b, i, same) {
   const ks = S.boostKinds(b.id); if (!ks.length) return '';
   return `<div class="bst"><span class="bh" data-tip="x:この建物だけを少し強くする（3段まで）。働き手も建物の枠も使わない。同じ費用なら、もう1つ建てるほうが効き目は大きい">⬆ 強化</span>${ks.map((k) => {

@@ -45,6 +45,8 @@ export const MAP_W = 44;
 export const MAP_H = 30;
 
 // need: この時代へ進む条件（人口・資源・前時代の技術数）
+/** 時代の呼び名。「現代の時代」のように重ならないようにする */
+export const eraTitle = (e) => { const n = ERAS[e]?.name || ''; return /[代世ス]$/.test(n) ? n : n + 'の時代'; };
 export const ERAS = [
   { name: '原始', icon: '🦴', year: -10000, rate: 20, color: '#c98a45' },
   { name: '古代', icon: '🏺', year: -3000, rate: 8, color: '#d9a93c', need: { pop: 15, techs: 3, cost: { food: 100, wood: 80, stone: 40 } } },

@@ -1,7 +1,7 @@
 // シミュレーション本体（DOM非依存）
 import { network, roads, isRoad, ROAD } from './roads.js';
 import {
-  RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY,
+  RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, eraTitle, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY,
   LEADERS, DIFFS, CRISES, STAT_ICON, WORK_ORDER, LIFE, STORY, STORE_BASE, RULES, UNITS, UNIT_CAP, SEASONS, SEASON_TICKS , ERA_PTS, TECH_RES, CAPS, VEIN, IRON, BOOST,
 } from './data.js';
 
@@ -1156,7 +1156,7 @@ export function advance(s) {
   s.era = a.next; s.eraUp = (s.eraUp || 0) + 1;
   s.year = Math.max(s.year, ERAS[s.era].year);
   (s.eraAt ||= [0])[s.era] = Math.floor(age(s));
-  log(s, ERAS[s.era].icon, `${ERAS[s.era].name}の時代へ進んだ`, 'era');
+  log(s, ERAS[s.era].icon, `${eraTitle(s.era)}へ進んだ`, 'era');
   if (CRISES[s.era]) s.crises.push({ i: s.era, at: s.tick + CRISES[s.era].delay });
   { const gv = Object.keys(GOVS).filter((id) => GOVS[id].era === s.era); if (gv.length) s.pend.push({ type: 'gov', opts: gv }); }   /* 時代が進んだら、国家の体制を選び直す */
   recalc(s);
