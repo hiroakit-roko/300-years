@@ -14,6 +14,7 @@ import { createHeroWalk3, createHeroScene3, createHeroKeepsake3 } from './hero3.
 const heroKeep = (id, era = 0) => createHeroKeepsake3(id, era) || createHeroKeepsake2(id) || createKeepsake(id);
 
 const createWar = (id) => createWar3(id) || (WAR2[id] ? createWar2(id) : createWar1(id));
+import { room, spend } from './spare.js';
 import { createCamp, createCampRuin } from './camps.js';
 import { createScaffold } from './scaffold.js';
 import { createScene } from './scenes.js';
@@ -252,7 +253,7 @@ export class WarView {
       let e = this.ents.get(o.uid);
       /* 時代が進んだら、主人公を年を重ねた姿に作り替える */
       if (e && (e.type !== o.type || (o.type === 'hero' && e.obj.userData.era !== (this.era || 0)))) { this.g.remove(e.obj, e.base); if (e.pin) this.g.remove(e.pin); e.bar.dispose(this.g); e = null; }
-      if (!e) { e = this.#make(o, foe); e.born = this.t; this.ents.set(o.uid, e); }
+      if (!e) { if (o.type !== 'hero' && !room(60)) continue; e = spend(() => this.#make(o, foe)); e.born = this.t; this.ents.set(o.uid, e); }
       seen.add(o.uid);
       const obj = e.obj, x = o.x + ox, z = o.y + oz;
       let df = (o.a ?? e.rot) - e.rot;
@@ -573,8 +574,8 @@ export class WarView {
     for (const c of s.camps || []) {
       seenC.add(c.uid);
       let e = this.camps.get(c.uid);
-      if (!e) {
-        const obj = createCamp(CAMP_ID[c.tier] || 'den'); obj.scale.setScalar(CAMP_SC); obj.rotation.y = Math.atan2(s.cx - c.x, s.cy - c.y);
+      if (!e) { if (!room()) continue;
+        const obj = spend(() => createCamp(CAMP_ID[c.tier] || 'den')); obj.scale.setScalar(CAMP_SC); obj.rotation.y = Math.atan2(s.cx - c.x, s.cy - c.y);
         this.g.add(obj);
         const ring = new THREE.Mesh(CAMP_RING, new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.8, depthWrite: false }));
         const beam = new THREE.Mesh(CAMP_BEAM, new THREE.MeshBasicMaterial({ color: '#ff4a3a', transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));

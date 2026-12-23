@@ -45,6 +45,7 @@ function districtFx() {
 }
 const DIS_TIP = { panic: '集落から道で遠い（10マスより先・道なし）商いの建物が、ほとんど稼げなくなる。市場や貯蔵庫の中継は効かない。', tornado: '領土を横切り、通り道の建物を壊す。森は風よけになり、木をなぎ倒すたびに弱まる。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。航がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
 import { View } from './render.js';
+import { owing } from './spare.js';
 import { music } from './music.js';
 import { sfx } from './sfx.js';
 import { voice } from './voice.js';
@@ -1127,7 +1128,7 @@ const setHoverOff = () => { view.setHover(null); $('#tip').hidden = true; $('#hi
 const titleFilmNow = () => titleFilm((e, y) => { const t = $('#titleYear'), h = `<b>${ERAS[e].name}</b>${y}`; if (t.dataset.h !== h) { t.dataset.h = h; t.innerHTML = h; } });
 function playTitle() { if (!titleReady(0.01)) { airing = 1; document.body.classList.remove('air'); return; } airing = 0; cin.play(titleFilmNow(), { quiet: true, bars: 0, done: () => { if (!s) playTitle(); } }); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('air'))); }
 /** 最初の街ができるまで、1コマに少しずつ組み立てる。題字とボタンは、そのあいだも動く */
-let airing = 0;
+let airing = 3;   /* 3 = 人の形を読み込み中。幕の裏の盤面は、誰にも見えないので描かない */
 function airStep() {
   if (s) { airing = 0; return; } if (airing !== 1 || !titleReady(8)) return; airing = 2;
   cin.warm(titleFilmNow()).catch(() => {}).then(() => { if (airing === 2 && !s && !loading) playTitle(); });
@@ -1201,7 +1202,8 @@ async function launch(make) {
     if (st.intro != null) try { film0 = introFilm(view.renderer); await cin.warm(film0, (k) => on(0.15 + k * 0.7)); } catch (e) { console.warn('warm', e); film0 = null; }
     startGame(st); await on(0.95);
   } finally { loading = false; }
-  await painted(); await on(1); L.classList.add('off'); setTimeout(() => { if (!loading) L.hidden = true; }, 500);
+  await painted(); if (!cin.active) for (let i = 0; i < 40 && owing(); i++) await painted();   /* 人や情景がそろってから、幕を上げる */
+  await on(1); L.classList.add('off'); setTimeout(() => { if (!loading) L.hidden = true; }, 500);
 }
 function startGame(state) {
   cin.stop();

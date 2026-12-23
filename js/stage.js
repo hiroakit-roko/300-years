@@ -1,5 +1,6 @@
 // 街の情景：その場で演技する小さな場面（建設現場・踊り・祭り・露店など）を出し入れする（モデルは scenes.js）
 import * as THREE from 'three';
+import { room, spend } from './spare.js';
 import { SCENES as BASE, createScene as baseScene } from './scenes.js';
 import { DISTRICT_SCENES, createDistrictScene } from './scenes4.js';   /* Astra 6.3 作：街の種類ごとの情景 */
 import { createRibbonChild } from './ribbon.js';   /* Astra 6.3 作：娘と同じ赤いリボンの子 */
@@ -60,7 +61,7 @@ export class Stage {
   }
   #add(id, x, z, opt = {}) {
     if (!SCENES[id]) return null;
-    const a = { id, x, z, born: this.t, until: this.t + (opt.life ?? 40 + rnd() * 40), tile: opt.tile, key: opt.key, sc: opt.sc ?? SC, obj: createScene(id), ph: rnd() * 10 };
+    const a = { id, x, z, born: this.t, until: this.t + (opt.life ?? 40 + rnd() * 40), tile: opt.tile, key: opt.key, sc: opt.sc ?? SC, obj: spend(() => createScene(id)), ph: rnd() * 10 };
     a.obj.rotation.y = opt.rot ?? rnd() * 6.28;
     a.obj.scale.setScalar(0.01);
     this.g.add(a.obj);
@@ -222,6 +223,7 @@ export class Stage {
       if (!ok(id) || have(id) >= Math.ceil(max * this.k)) return;
       const c = pool.filter((i) => !used.has(i));
       if (!c.length) return;
+      if (!room()) { this.acc = 9; return; }   /* 残りは次のコマで */
       const i = pick(c);
       used.add(i);
       this.#add(id, (i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, { tile: i, ...opt });

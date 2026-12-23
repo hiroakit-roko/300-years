@@ -18,6 +18,7 @@ import { Ambient } from './ambient.js';
 import { Stage } from './stage.js';
 import { Haul } from './haul.js';
 import { WarView } from './warview.js';
+import { turn } from './spare.js';
 import { createWar as createWar1 } from './war.js';
 import { createWar3 } from './war3.js';
 import { createExtra } from './extra.js';
@@ -1192,7 +1193,7 @@ export class View {
     this.post.render(this.scene, this.camera, { bloom: this.lite ? 0 : 0.3 + 0.5 * n, bloomT: 1 - 0.1 * n, vignette: 0.2 + 0.14 * n + (c ? 0.12 : 0), grain: 0, saturation: 0.95 - 0.1 * n, contrast: 1.03, exposure: 1.22 - 0.2 * n, tint: [1.035 - 0.17 * n, 1 - 0.05 * n, 0.955 + 0.2 * n], aperture: c ? 0.4 : 0, focus: this.camera.position.distanceTo(this.controls.target) }, this.time);
   }
   update(dt, speed) {
-    this.time += dt; this.#pace(dt); this.#lod();
+    turn(); this.time += dt; this.#pace(dt); this.#lod();
     const t = this.time, s = this.s;
     if (this.cine && s) this.#cinema(dt);
     if (s) this.#flow(); this.#motes(dt);

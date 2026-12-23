@@ -1,5 +1,6 @@
 // 街のにぎわい：住民・動物・乗り物・船・鳥や飛行機を動かす（モデルは life.js）
 import { bounce } from './leap.js';
+import { room, spend } from './spare.js';
 import { mark, settle, heroStep } from './crossfade.js';
 import * as THREE from 'three';
 import { ACTORS, createActor } from './life.js';
@@ -350,7 +351,7 @@ export class Ambient {
       for (const a of this.list) if (!a.homing) have[a.slot] = (have[a.slot] || 0) + 1;   /* 帰る途中の人は数えない */
       for (const slot in want) {
         let n = Math.min(3, want[slot] - (have[slot] || 0));
-        while (n-- > 0) this.#spawn(s, slot);
+        while (n-- > 0) { if (!room()) { this.acc = 1; break; } spend(() => this.#spawn(s, slot)); }   /* 残りは次のコマで */
       }
       // 時代遅れ・過剰・居場所を失ったものを退場
       for (const a of this.list) {

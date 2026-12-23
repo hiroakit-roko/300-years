@@ -2,6 +2,7 @@
 // 模型は porter.js（Astra 6.3 作）
 import * as THREE from 'three';
 import { mark, settle } from './crossfade.js';
+import { room, spend } from './spare.js';
 import { BUILDINGS as B, TERRAIN as T } from './data.js';
 import { decked, isRoad } from './roads.js';
 import { createPorter } from './porter.js';
@@ -37,8 +38,8 @@ export class Haul {
     for (let i = 0; i < s.b.length && want.size < 16; i++) { const b = s.b[i]; if (!b || b.id === 'site') continue; const def = B[b.id]; if (!def.workers || def.tw || def.gar) continue;
       if (b.out || b.nowire || b.flood || (b.eff !== undefined && b.eff < 0.5)) want.add(i); }
     for (const [i, p] of this.idle) if (!want.has(i) || p.era !== (s.era || 0)) { p.gone = true; }
-    for (const i of want) { if (this.idle.has(i)) continue; const x = i % s.w, y = (i / s.w) | 0, h = (x * 37 + y * 91) % 97 / 97;
-      const obj = createIdler(IDLE_KINDS[(x * 3 + y * 5) % IDLE_KINDS.length], s.era || 0); if (!obj) continue;
+    for (const i of want) { if (this.idle.has(i)) continue; if (!room()) { this.pacc = 9; break; } const x = i % s.w, y = (i / s.w) | 0, h = (x * 37 + y * 91) % 97 / 97;
+      const obj = spend(() => createIdler(IDLE_KINDS[(x * 3 + y * 5) % IDLE_KINDS.length], s.era || 0)); if (!obj) continue;
       obj.scale.setScalar(HAUL.sc); obj.rotation.y = (h - 0.5) * 1.2; this.g.add(obj); this.idle.set(i, { obj, era: s.era || 0, x: x + 0.22 + h * 0.56, z: y + 0.93, ph: h * 9, k: 0 }); }
   }
   /** 積み荷：倉庫と集落のとなりの空き地（手前を優先）に置き、蓄えの割合で高さを変える */
@@ -47,7 +48,7 @@ export class Haul {
     for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (!b || b.site || !(B[b.id].store || b.id === 'center')) continue; const x = i % s.w, y = (i / s.w) | 0;
       for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * s.w + nx; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || s.b[j] || s.terrain[j] !== T.GRASS || want.has(j)) continue; want.set(j, { x: nx + 0.5 - dx * 0.26, z: ny + 0.5 - dy * 0.26, rot: dx ? Math.PI / 2 : 0 }); break; } }
     for (const [j, p] of this.piles) if (!want.has(j) || p.era !== (s.era || 0)) { free(this.g, p.obj); this.piles.delete(j); }
-    for (const [j, w] of want) { let p = this.piles.get(j); if (!p) { const obj = createStockpile(s.era || 0); if (!obj) continue; obj.rotation.y = w.rot; this.g.add(obj); obj.userData.setLevels?.(lv, true); p = { obj, era: s.era || 0, ...w }; this.piles.set(j, p); } else p.obj.userData.setLevels?.(lv); }
+    for (const [j, w] of want) { let p = this.piles.get(j); if (!p) { if (!room()) { this.pacc = 9; break; } const obj = spend(() => createStockpile(s.era || 0)); if (!obj) continue; obj.rotation.y = w.rot; this.g.add(obj); obj.userData.setLevels?.(lv, true); p = { obj, era: s.era || 0, ...w }; this.piles.set(j, p); } else p.obj.userData.setLevels?.(lv); }
   }
   #spawn(s) {
     const src = [], dst = [];
