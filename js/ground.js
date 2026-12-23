@@ -51,3 +51,12 @@ export function driftMat() {
     }` });
   m.userData.u = u; return m;
 }
+/** 夜の灯り。地面に寝かせた光だまりを、下の色に掛けて明るくする（草や石畳の模様がそのまま照らされる）。空中の光の玉だと、地面で水平に切れて見えた */
+export function lampPools(max) {
+  const g = new THREE.InstancedBufferGeometry(), at = (n) => new THREE.InstancedBufferAttribute(new Float32Array(max * 3), n);
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aP', at(3)); g.setAttribute('color', at(3)); g.instanceCount = 0;
+  const m = new THREE.ShaderMaterial({ uniforms: { uO: { value: 0 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: 'attribute vec3 aP, color; varying vec3 vC; varying vec2 vQ; void main(){ vC = color; vQ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 1.45 + aP, 1.0); }',
+    fragmentShader: 'uniform float uO; varying vec3 vC; varying vec2 vQ; void main(){ float d = dot(vQ, vQ), f = max(0.0, 1.0 - d); f = f * f / (1.0 + 7.0 * d); gl_FragColor = vec4(mix(vC, vec3(0.9, 0.55, 0.26), 0.45) * f * uO * 5.6, 0.0); }' });
+  const o = new THREE.Mesh(g, m); o.renderOrder = 3; o.onBeforeRender = () => { m.uniforms.uO.value = m.opacity; }; return o;
+}

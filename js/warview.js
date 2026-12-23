@@ -28,8 +28,10 @@ const SC = 2.3;   // 兵の見やすさ（建物の間でも目立つ大きさ�
 const CAMP_ID = ['den', 'warcamp', 'fort', 'outpost', 'hive'], CAMP_SC = 1.7;
 // 敵の拠点の目印：足もとの赤い輪と、遠くからでも見える光の柱
 // 兵と敵の足もとの印（味方は青、主人公は金、敵は赤）。引いた画面でも見分けられる
-const BASE_GEO = new THREE.CircleGeometry(0.2, 20).rotateX(-Math.PI / 2);
-const PUFF_GEO = new THREE.CircleGeometry(0.09, 10).rotateX(-Math.PI / 2);
+const BASE_GEO = new THREE.CircleGeometry(0.2, 48).rotateX(-Math.PI / 2);
+const PUFF_GEO = new THREE.PlaneGeometry(0.26, 0.26).rotateX(-Math.PI / 2);
+/** 土ぼこりの絵：小さな煙の塊を重ね、外へ薄れさせる */
+let puffTex; const puffMap = () => { if (puffTex) return puffTex; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 17 * Math.sqrt(i / 26), x = 32 + Math.cos(a) * r, y = 32 + Math.sin(a) * r, q = 7 + (i * 7 % 5) * 1.4, d = g.createRadialGradient(x, y, 0, x, y, q); d.addColorStop(0, 'rgba(255,255,255,.3)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); } puffTex = new THREE.CanvasTexture(c); return puffTex; };
 const BASE_MAT = { foe: new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.55, depthWrite: false }), unit: new THREE.MeshBasicMaterial({ color: '#4aa8ff', transparent: true, opacity: 0.55, depthWrite: false }), hero: new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.6, depthWrite: false }) };
 // 主人公が率いている範囲（この中の戦士と塔は強くなる）と、率いられている戦士の印
 const LEAD_R = 2.5;
@@ -39,6 +41,8 @@ const CAMP_RING = new THREE.RingGeometry(0.78, 0.9, 40).rotateX(-Math.PI / 2);
 const CAMP_BEAM = new THREE.CylinderGeometry(0.05, 0.16, 3.2, 10, 1, true).translate(0, 1.6, 0);
 const BIG = { cannon: 1.1, artillery: 1.15, missile: 1.15, tank: 1.15, mech: 1.1, ram: 1.15, armored: 1.15, warmech: 1.1, horseman: 1.3 };
 BASE_MAT.wild = new THREE.MeshBasicMaterial({ color: '#fff3d0', transparent: true, opacity: 0.3, depthWrite: false });
+/* 足もとの印は、べた塗りの円でなく、縁の光る輪と、内へ薄れる色にする（足もとの草が透けて見える） */
+for (const m of Object.values(BASE_MAT)) { m.onBeforeCompile = (sh) => { sh.vertexShader = 'varying vec2 vBq;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBq = position.xz / 0.2;'); sh.fragmentShader = 'varying vec2 vBq;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n { float r = length(vBq), w = fwidth(r); diffuseColor.a *= (1.0 - smoothstep(1.0 - 1.5 * w, 1.0, r)) * (0.2 + 0.45 * r * r * r + 1.0 * smoothstep(0.84 - w, 0.88, r)); }'); }; }
 /* 機械は倒れずに爆発する。四つ足は横に倒れる */
 const MACHINE = new Set(['tank', 'armored', 'missile', 'mech', 'warmech', 'drone', 'skydrone', 'cannon', 'artillery', 'ram']), BEAST = new Set(['wolf', 'horseman', ...Object.keys(WILD)]);
 const METAL = new Set(['tank', 'armored', 'missile', 'mech', 'warmech', 'drone', 'skydrone', 'knight', 'swordsman', 'spearman', 'raider_spear', 'ram', 'cannon']);
@@ -293,7 +297,7 @@ export class WarView {
   #puff(x, z, k = 1) {
     this.puffs ||= []; this.puffN = ((this.puffN || 0) + 1) % 48;
     let m = this.puffs[this.puffN];
-    if (!m) { m = new THREE.Mesh(PUFF_GEO, new THREE.MeshBasicMaterial({ color: '#efe2c2', transparent: true, opacity: 0, depthWrite: false })); m.renderOrder = 1; this.g.add(m); this.puffs[this.puffN] = m; }
+    if (!m) { m = new THREE.Mesh(PUFF_GEO, new THREE.MeshBasicMaterial({ color: '#efe2c2', map: puffMap(), transparent: true, opacity: 0, depthWrite: false })); m.renderOrder = 1; this.g.add(m); this.puffs[this.puffN] = m; }
     m.position.set(x + (Math.random() - 0.5) * 0.08, 0.035, z + (Math.random() - 0.5) * 0.08); m.userData.age = 0; m.userData.k = k; m.visible = true;
     m.material.color.set((this.view.snowU?.value || 0) > 0.4 ? '#ffffff' : '#efe2c2');
   }

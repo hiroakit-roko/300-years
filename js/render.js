@@ -40,7 +40,7 @@ import { createLandmark } from './landmark.js';   /* Astra 6.3 作：5 軒の街
 import { DisasterView } from './disasterview.js';
 import { createOutpost } from './outpost.js';
 import { shoreMap, waterize } from './water.js';
-import { groundify, driftMat } from './ground.js';
+import { groundify, driftMat, lampPools } from './ground.js';
 import { Meadow } from './meadow.js';
 import { createMemento } from './memento.js';
 const createWar = (id) => createWar3(id) || createWar1(id);
@@ -612,11 +612,7 @@ export class View {
     this.fogv = new Fog.FogView(this.scene);
     this.cachev = new CacheView(this.scene);
     // 夜の灯り
-    const gg = new THREE.BufferGeometry();
-    gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(600 * 3), 3));
-    gg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(600 * 3), 3));
-    gg.setDrawRange(0, 0);
-    this.glow = new THREE.Points(gg, new THREE.PointsMaterial({ size: 2.4, map: this.smokeTex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.glow = lampPools(600);
     this.glow.frustumCulled = false;
     this.scene.add(this.glow);
     // 花火
@@ -855,19 +851,19 @@ export class View {
   /** 夜の灯り：建物ごとに光の粒を置く（時代で色が変わる） */
   #glow(s) {
     this.glowBase ||= new Float32Array(1800); this.glowTh ||= new Float32Array(600); this.glowN = -1;
-    const n = Math.min(this.models.size, 600), pos = this.glow.geometry.attributes.position, col = this.glow.geometry.attributes.color, c = new THREE.Color();
+    const n = Math.min(this.models.size, 600), pos = this.glow.geometry.attributes.aP, col = this.glow.geometry.attributes.color, c = new THREE.Color();
     let k = 0;
     for (const [i, m] of this.models) {
       if (k >= 600) break;
       const def = B[m.id], x = i % s.w, y = (i / s.w) | 0;
       if (def.bridge || def.wall || (s.b[i] && s.b[i].nowire) || (def.power < 0 && !(s.st.powerS > 0))) continue;   /* 電気の届かない建物は灯らない */
-      pos.setXYZ(k, x + 0.5 + this.ox + (h2(x, y) - 0.5) * 0.3, 0.16 + Math.min(0.5, def.era * 0.07), y + 0.5 + this.oz + (h2(y, x) - 0.5) * 0.3);
+      pos.setXYZ(k, x + 0.5 + this.ox + (h2(x, y) - 0.5) * 0.3, 0.056, y + 0.5 + this.oz + (h2(y, x) - 0.5) * 0.3);
       c.set(def.era <= 3 ? '#ff9a3c' : def.era <= 5 ? '#ffd58a' : '#9fd8ff');
       /* 灯りは一斉にではなく、建物ごとにずれて灯る（家は早め、仕事場は遅め） */
       this.glowBase[k * 3] = c.r; this.glowBase[k * 3 + 1] = c.g; this.glowBase[k * 3 + 2] = c.b; this.glowTh[k] = 0.12 + h2(x * 3 + 1, y * 5 + 2) * 0.5 + (def.cat === 'house' ? 0 : 0.14);
       k++;
     }
-    this.glow.geometry.setDrawRange(0, k); this.glowK = k;
+    this.glow.geometry.instanceCount = k; col.needsUpdate = true; this.glowK = k;
     pos.needsUpdate = true;
   }
   /** 眺めるモード：カメラがゆっくり回りながら、主人公・祭り・街角を順に映す */
