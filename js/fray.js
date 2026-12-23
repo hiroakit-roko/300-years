@@ -114,7 +114,7 @@ export class Fray {
     }
     const m = this.nums.next(); m.material.map = q.t; m.material.needsUpdate = true; m.position.set(x + R(-0.08, 0.08), y, z); Object.assign(m.userData, { life: cls === 'gain' ? 1.7 : 0.85, r: q.r, s: 0.2 * big, vx: R(-0.18, 0.18), vy: cls === 'gain' ? 0.5 : 1.0 });
   }
-  /** クリティカルの吹き出し：とがったギザギザの星に、大きな数字 */
+  /** クリティカルの吹き出し：小さなギザギザの星に、数字と「!」だけ */
   crit(x, y, z, txt, big = 1) {
     const key = 'crit' + txt; let q = this.numTex.get(key);
     if (!q) {
@@ -126,10 +126,10 @@ export class Fray {
       g.lineWidth = 3; g.strokeStyle = '#ffffffd0'; burst(0.8); g.stroke();
       g.rotate(-0.07); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       const put = (t, px, yy, lw, fill, st, max) => { g.font = `900 ${px}px system-ui, "Hiragino Sans", sans-serif`; const w = g.measureText(t).width; if (w > max) g.font = `900 ${px * max / w}px system-ui, "Hiragino Sans", sans-serif`; g.lineWidth = lw; g.strokeStyle = st; g.strokeText(t, 0, yy); g.fillStyle = fill; g.fillText(t, 0, yy); };
-      put('クリティカル!', 30, -37, 7, '#8a1206', '#ffffff', 190); put(txt, 78, 20, 14, '#e02410', '#ffffff', 190);
+      put(txt + '!', 104, 4, 15, '#e02410', '#ffffff', 196);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; q = { t, r: W / H }; this.numTex.set(key, q);
     }
-    const m = this.crits.next(); m.material.map = q.t; m.material.needsUpdate = true; m.position.set(x, y, z); Object.assign(m.userData, { life: 1.05, r: q.r, s: 0.62 * big, a: R(-0.14, 0.14) });
+    const m = this.crits.next(); m.material.map = q.t; m.material.needsUpdate = true; m.position.set(x, y, z); Object.assign(m.userData, { life: 1.05, r: q.r, s: 0.38 * big, a: R(-0.14, 0.14) });
     for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2; this.sparks.add(x, y, z, cos(a) * 1.5, R(0.4, 1.8), sin(a) * 1.5, R(0.3, 0.5), 0.022, i % 2 ? '#fff2a0' : '#ffb02a', 4); }
   }
   update(dt, zf = 1) {

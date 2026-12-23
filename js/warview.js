@@ -233,7 +233,7 @@ export class WarView {
     this.fx.flash(px, h, pz, (melee ? 0.46 : 0.34) * zf, hard ? '#ffe9b0' : e.foe ? '#fff0d0' : '#ffc0a8', 0.12);
     this.fx.spark(px, h, pz, melee && !hard ? hx : -hx, melee && !hard ? hz : -hz, hard ? 9 : 5, hard ? '#ffd76a' : '#ffe9c8', hard ? 1 : 0.75);
     this.fx.puff(x, 0.07, z, 0.14 * zf, '#e2d5b8', 0.45, 0.15, 0.5);
-    if (crit && this.#crit(x, h + 0.52 * zf, z, dmg)) return;
+    if (crit && this.#crit(x, h + 0.36 * zf, z, dmg)) return;
     e.sum = (e.sum || 0) + (dmg || 0); if (e.sum >= 0.5 && !(e.numAt > this.t)) { this.fx.num(x, h + 0.2 * zf, z, numTxt(e.sum), e.foe ? 'hit' : 'hurt', Math.min(1.45, 0.85 + e.sum / Math.max(20, (e.max || 60) * 0.7)) * Math.min(1.35, zf)); e.sum = 0; e.numAt = this.t + 0.14; }
   }
   /** クリティカル：ギザギザの吹き出し。続けて出るときは間を空け、ふつうの数字に戻す */
