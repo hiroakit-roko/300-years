@@ -80,7 +80,7 @@ export const GRIPS = {
   fist: { f: [[1.35, 1.6, 0.95], [1.42, 1.62, 0.95], [1.46, 1.62, 0.95], [1.5, 1.58, 0.95]], sp: -0.05, th: [0.75, 0.55, 0.55, 0.8] },
   grip: { f: [[0.95, 1.25, 0.75], [1.02, 1.3, 0.8], [1.08, 1.32, 0.8], [1.14, 1.28, 0.8]], sp: 0.0, th: [0.95, 0.35, 0.3, 0.45] },
   pole: { f: [[1.15, 1.4, 0.85], [1.2, 1.45, 0.85], [1.24, 1.45, 0.85], [1.28, 1.4, 0.85]], sp: -0.03, th: [1.0, 0.45, 0.4, 0.6] },
-  wand: { f: [[1.1, 1.36, 0.72], [1.14, 1.4, 0.82], [1.2, 1.43, 0.85], [1.22, 1.36, 0.85]], sp: 0.0, th: [1.0, 0.36, 0.3, 0.4] },
+  wand: { f: [[1.0, 1.42, 0.85], [1.08, 1.45, 0.87], [0.9, 1.45, 0.87], [0.45, 1.4, 0.84]], sp: 0.0, th: [0.86, 0.46, 0.3, 0.3] },
   pinch: { f: [[0.85, 0.85, 0.35], [0.98, 0.95, 0.45], [1.08, 1.05, 0.5], [1.15, 1.1, 0.5]], sp: 0.02, th: [0.95, 0.25, 0.2, 0.25] },
 card: { f: [[0.02, 0.04, 0.02], [0.02, 0.04, 0.02], [0.03, 0.05, 0.03], [0.05, 0.06, 0.04]], sp: 0.03, th: [0.95, 0.12, 0.05, 0.1] },
   peace: { f: [[0.0, 0.05, 0.03], [0.0, 0.05, 0.03], [1.35, 1.5, 0.9], [1.4, 1.5, 0.9]], sp: 0.16, th: [1.05, 0.5, 0.6, 0.6] },
@@ -99,7 +99,7 @@ export function skeleton(S) {
       const full = w + (lo > 0 ? lo : 0); if (lo > 0.12) { I.setComponent(v, q, lv[t > 0.5 ? a + 1 : a]); continue; } I.setComponent(v, q, lv[a]); W.setComponent(v, q, full * (1 - t)); I.setComponent(v, e, lv[a + 1]); W.setComponent(v, e, full * t); } } };
   const thumb = {}; for (const [s, k] of [['L', 1], ['R', -1]]) { const d = (a, b) => S.J[b].p.clone().sub(S.J[a].p).normalize(), aim = V(-k * 0.8, -0.35, -0.5).normalize(), ax = d('f11' + s, 'f12' + s).cross(aim).normalize(), a2 = d('f12' + s, 'f13' + s).cross(aim).normalize(); thumb[s] = { k, ax, a2 }; }
   const q1 = new THREE.Quaternion(), X = V(1, 0, 0), Z = V(0, 0, 1);
-  const grip = (s, name = 'relax', k = 1, from = 'relax') => { const A = GRIPS[from], B = GRIPS[name], m = (a, b) => mix(a, b, k), t = thumb[s], sg = -t.k; for (let i = 0; i < 4; i++) { const sp = m(A.sp, B.sp) * (1.5 - i) * -0.26; for (let j = 0; j < 3; j++) { const b = rig[`f${i + 2}${j + 1}${s}`]; b.quaternion.setFromAxisAngle(Z, sg * m(A.f[i][j], B.f[i][j])); if (!j) b.quaternion.premultiply(q1.setFromAxisAngle(X, sp)); } }
+  const grip = (s, name = 'relax', k = 1, from = 'relax') => { const A = from.f ? from : GRIPS[from], B = name.f ? name : GRIPS[name], m = (a, b) => mix(a, b, k), t = thumb[s], sg = -t.k; for (let i = 0; i < 4; i++) { const sp = m(A.sp, B.sp) * (1.5 - i) * -0.26; for (let j = 0; j < 3; j++) { const b = rig[`f${i + 2}${j + 1}${s}`]; b.quaternion.setFromAxisAngle(Z, sg * m(A.f[i][j], B.f[i][j])); if (!j) b.quaternion.premultiply(q1.setFromAxisAngle(X, sp)); } }
     rig['f11' + s].quaternion.setFromAxisAngle(Y, -t.k * -m(A.th[0], B.th[0]) * -1).multiply(q1.setFromAxisAngle(t.ax, m(A.th[1], B.th[1]))); rig['f12' + s].quaternion.setFromAxisAngle(t.a2, m(A.th[2], B.th[2])); rig['f13' + s].quaternion.setFromAxisAngle(t.a2, m(A.th[3], B.th[3])); };
   grip('L'); grip('R');
   const inv = D.joints.map((k) => new THREE.Matrix4().makeTranslation(-S.J[k].p.x, -S.J[k].p.y, -S.J[k].p.z).multiply(S.J[k].M));
