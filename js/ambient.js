@@ -10,6 +10,8 @@ import { TERRAIN as T, BUILDINGS as B } from './data.js';
 import { inTerr } from './sim.js';
 
 import { createActor2, createHeroScene2, createHeroKeepsake2 } from './life2.js';   /* Astra 6.3 作：等身と丸みのある住民・動物・主人公 */
+import { fuse, fuseStep } from './rig.js';
+import { free } from './haul.js';
 import { createActor3 } from './life3.js';   /* Astra 6.3 作：乗り物・船・鳥・飛行機 */
 import { createParade2 } from './people4.js';   /* Astra 6.3 作：行列と職人 */
 const parade2 = (id) => createParade2(id) || createParade(id);
@@ -36,7 +38,7 @@ export class Ambient {
   }
 
   reset() {
-    for (const a of this.list) { this.g.remove(a.obj); freeGear(a); }
+    for (const a of this.list) { free(this.g, a.obj); freeGear(a); }
     this.list.length = 0;
     this.acc = 9;
   }
@@ -105,7 +107,7 @@ export class Ambient {
       this.#spawn(s, 'air');
       const a = this.list[len];
       if (!a) continue;
-      if (a.id !== 'bird') { this.g.remove(a.obj); a.id = 'bird'; a.obj = actor('bird'); a.obj.scale.setScalar(0.01); this.g.add(a.obj); }
+      if (a.id !== 'bird') { free(this.g, a.obj); a.id = 'bird'; a.obj = actor('bird'); a.obj.scale.setScalar(0.01); this.g.add(a.obj); fuse(a.obj, a.sc); }
       // V 字：先頭の後ろへ、左右交互に下がって並ぶ
       const row = Math.ceil(k / 2), side = k % 2 ? 1 : -1;
       a.dx = dx; a.dz = dz; a.rot = ang; a.speed = sp; a.alt = alt + row * 0.04; a.ph = k * 0.7;
@@ -133,9 +135,9 @@ export class Ambient {
       const a = this.list[n];
       if (!a) return;
       a.slot = 'land';
-      this.g.remove(a.obj);
+      free(this.g, a.obj);
       a.obj = parade2(id); a.obj.scale.setScalar(0.01); this.g.add(a.obj);
-      a.parade = id; a.speed = 0.2; a.sc = 1.25;
+      a.parade = id; a.speed = 0.2; a.sc = 1.25; fuse(a.obj, a.sc);
       a.road = true; a.rt = far; a.prev = null; a.off = 0; a.go = false; a.wait = k * 2.6; a.until = this.t + 40 + route.length * 6;   // 道の長さぶん歩ききれるだけ
       { const p = network(s).at.get(far); a.x = p.x; a.z = p.y; }
       if (!made) this.lastParade = a;
@@ -223,6 +225,7 @@ export class Ambient {
     a.obj.scale.setScalar(0.01);
     a.born = this.t;
     this.g.add(a.obj);
+    if (!hero) fuse(a.obj, a.sc);
     this.list.push(a);
   }
 
@@ -332,7 +335,7 @@ export class Ambient {
     return true;
   }
   update(dt, sp, s, ox, oz, night = 0, rain = 0) {
-    if (!s || !s.st) return;
+    if (!s || !s.st) return; fuseStep();
     /* 夜が明けた・雨が上がった：しばらくは家から人が出てくる */
     { const shut = night > 0.4 || rain > 0.6; if (this.shut && !shut) this.outUntil = this.t + 14; this.shut = shut; }
     this.night = night; this.rain = rain;
@@ -368,7 +371,7 @@ export class Ambient {
       const a = this.list[i], o = a.obj;
       if (a.dead) {
         const k = 1 - (this.t - a.dead) / 0.4;
-        if (k <= 0) { this.g.remove(o); freeGear(a); this.list.splice(i, 1); continue; }
+        if (k <= 0) { free(this.g, o); freeGear(a); this.list.splice(i, 1); continue; }
         o.scale.setScalar(k * a.sc);
       } else {
         const age = this.t - a.born;

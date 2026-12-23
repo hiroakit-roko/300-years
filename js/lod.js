@@ -41,7 +41,7 @@ function put(m, L) {
   let c = cache.get(full); if (!c) cache.set(full, c = []);
   if (c[L]) { if (m.geometry !== c[L]) m.geometry = c[L]; return; }
   if (c[-L]) return; c[-L] = 1;
-  if (m.isSkinnedMesh) { if (worker()) queue.push([full, L, STEP[L][1] * 0.5, m]); return; }   /* 骨で動く人は、いまの姿勢での実寸で量る（目を引くので細かさは倍） */
+  if (m.isSkinnedMesh) { if (worker()) queue.push([full, L, STEP[L][1] * (m.userData.tall ? 1 : 0.5), m]); return; }   /* 骨で動く人は、いまの姿勢での実寸で量る（目を引くので細かさは倍） */
   const s = Math.cbrt(Math.abs(m.matrixWorld.determinant())) || 1;
   let k = m.userData.instK || 1; if (!m.userData.instK && m.isInstancedMesh && m.count) { const M = new THREE.Matrix4(); m.getMatrixAt(0, M); k = Math.cbrt(Math.abs(M.determinant())) || 1; }
   queue.push([full, L, STEP[L][1] / (s * k)]);
@@ -59,7 +59,7 @@ function posed(m, A) {
   for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
     for (let k = 0; k < 4; k++) { const w = Y.getComponent(i, k); if (!w) continue; const M = B[X.getComponent(i, k)]; if (!M) continue; a += w * (M[0] * x + M[4] * y + M[8] * z + M[12]); b += w * (M[1] * x + M[5] * y + M[9] * z + M[13]); c += w * (M[2] * x + M[6] * y + M[10] * z + M[14]); if (N) { const u = N[i * 3], v = N[i * 3 + 1], t = N[i * 3 + 2]; d += w * (M[0] * u + M[4] * v + M[8] * t); e += w * (M[1] * u + M[5] * v + M[9] * t); f += w * (M[2] * u + M[6] * v + M[10] * t); } }
     p[i * 3] = a; p[i * 3 + 1] = b; p[i * 3 + 2] = c; if (N) { const L = Math.hypot(d, e, f) || 1; q[i * 3] = d / L; q[i * 3 + 1] = e / L; q[i * 3 + 2] = f / L; } }
-  let lo = Infinity, hi = -Infinity; for (let i = 1; i < p.length; i += 3) { if (p[i] < lo) lo = p[i]; if (p[i] > hi) hi = p[i]; } if (!(hi - lo > 0.08)) return false;   /* 現れる途中で縮んでいる */
+  let lo = Infinity, hi = -Infinity; for (let i = 1; i < p.length; i += 3) { if (p[i] < lo) lo = p[i]; if (p[i] > hi) hi = p[i]; } if (!(hi - lo > (m.userData.tall || 0.08))) return false;   /* 現れる途中で縮んでいる */
   A.position = { a: p, w: 3 }; if (N) A.normal = { a: q, w: 3 }; return true;
 }
 let wid = 0; const ready = [];
