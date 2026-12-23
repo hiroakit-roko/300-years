@@ -1224,7 +1224,7 @@ function setTool(t) {
   tool = tool === t ? null : t;
   sel = null;
   if (tool && selU.length) { selU = []; renderArmy(); }
-  view.setGhost(B[tool] ? tool : null);
+  view.setGhost(B[tool] ? tool : null, s.era);
   view.setHover(null);
   routeHint();
   if (hoverRange) { hoverRange = false; view.showRange(0, 0, null); } view.showCrewLine(null);

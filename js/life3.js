@@ -6,6 +6,7 @@ import { bevelBox, shade, rope } from './fine.js';
 import { figHead, figHair, figHand, figShoe } from './figure.js';
 import { kindAttr } from './refine.js';
 import { bentLeg } from './herowear.js';
+import { orb } from './season.js';
 import { createActor2 } from './life2.js';
 import { hide, cowSpots, wingBase, birdHead } from './kit.js';
 import { dress, tyre, cartWheel, strakes, dense, glide, foil } from './livery.js';
@@ -220,8 +221,8 @@ function harness(part,ox) {
   const strap=0x4a2f24, dark=0x33211c;
   if(ox) {
     // 首にのせる木のくびきと、首の下を回る曲げ木
-    rope(b,wood,[[-56,46,42],[-52,46,42],[-30,51,42],[0,47,42],[30,51,42],[52,46,42],[56,46,42]],7.5,14);
-    for(const s of sides) { rope(b,honey,Array.from({length:13},(_,i)=>{ const u=i/12*PI; return [s*(24+22*sin(u*.5)*cos(u*.5)*2-24*(1-cos(u))*.5),52-104*(1-cos(u))*.5,46+3*sin(u)]; }),2.6,8); rope(b,bone,[-3,-1,1,3].map(k=>[s*41+k*.6,55,42+k]),1.5,6); loop(b,bone,42,0,.1,.1,.1); }
+    rope(b,wood,[[-56.4,37,42],[-56,37,42],[-52,37,42],[-30,42.5,42],[0,39.5,42],[30,42.5,42],[52,37,42],[56,37,42],[56.4,37,42]],t=>t<.004||t>.996?.3:7.5,14);
+    for(const s of sides) { rope(b,honey,Array.from({length:13},(_,i)=>{ const u=i/12*PI; return [s*(24+22*sin(u*.5)*cos(u*.5)*2-24*(1-cos(u))*.5),45-104*(1-cos(u))*.5,46+3*sin(u)]; }),2.6,8); rope(b,bone,[-3,-1,1,3].map(k=>[s*41+k*.6,47,42+k]),1.5,6); loop(b,bone,42,0,.1,.1,.1); }
     loop(h,strap,58,13,21.6,25.4,1.8);
     for(const s of sides) { rope(h,strap,[[s*21.4,16,58],[s*26,22,42],[s*23,34,26]],1.8,7); rope(h,bronze,Array.from({length:13},(_,i)=>[s*22.8,13+4*cos(i/12*tau),58+4*sin(i/12*tau)]),1,6); }
   } else {
@@ -299,6 +300,40 @@ function step(leg,phase,stride,moving) {
   leg.position.y=94*cos(a)+(a>0?16:-4)*sin(a)+11*lift;
 }
 
+// 御者：腰が原点。牛車は麦わら帽、荷馬車は布の帽子、馬車は山高帽と長い上着
+function driver(part,id,v,p) {
+  const coach=id==='carriage', ox=id==='oxcart', Y=coach?93:117, Z=coach?74:67, coat=coach?0x2b2d3a:ox?0xb7a27a:[0x5f7d4e,0x7a4a3a,0x4e6580,0x8a6a3c][v], pants=coach?0x3a3634:0x4b4a55, skin=skins[(v+1)%4];
+  if(!coach) { p.box(honey,0,109,64,104,5,24); for(const s of sides) p.box(oak,s*40,103,64,7,8,20); p.box(oak,0,70,82,84,4,22); }
+  const b=part('driver',0,Y,Z,'wagon'), h=part('dhead',0,50,3,'driver'), k=.82;
+  b.profile([pants,coat,coat,coat],0,0,7,[[-8,16,13],[4,16,13],[18,16,12.6,1],[42,22.5,14,2],[51,10,9,2]]);
+  for(const s of sides) {
+    const q=new Part(), n0=b.positions.length/3, at=(...a)=>a.map(e=>e/k); bentLeg(q,pants,at(s*8,-1,3),at(s*14.5,1,25),at(s*17,coach?-24:-33,23),false,0);
+    b.positions.push(...q.positions.map(e=>e*k)); b.colors.push(...q.colors); (b.kinds||=[]).push(...q.kinds.map(([i,j,t])=>[i+n0,j+n0,t]));
+  }
+  const h0=b.hard; b.hard=h.hard=true;
+  const ring=(P,c,y,w,d,r,z=0,m=33)=>rope(P,c,Array.from({length:m+1},(_,i)=>{ const a=i/m*tau; return [w*sin(a),y,z+d*cos(a)]; }),r,8);
+  ring(b,leather,8,16.2,13,2,.4); rope(b,shade(coat,.7),[[0,10,14.2],[0,18,14],[0,30,15.4],[0,42,16.6]],.5,5); for(const y of [15,24,33,41]) orb(b,coach?gold:bone,0,y,14.4+(y-15)*.08,1.4,1.4,.8,10,5);
+  ring(b,coach?white:shade(coat,.8),50.5,9.4,9.2,2.2,2);
+  if(coach) for(const s of sides) rope(b,shade(coat,1.6),[[s*8,49,10],[s*7,38,15.6],[s*2,27,15.2]],t=>2.6-1.8*t,8);
+  for(const s of sides) {   // 肩からひじ、手綱を持つ手まで
+    const A=[s*17,42,2], E=[s*25,coach?22:19,9], G=[s*8,coach?35:17,33], mix=(a,c,t)=>a.map((e,i)=>e+(c[i]-e)*t), M=mix(A,E,.75), N=mix(E,G,.3);
+    const P=[...[0,.2,.45,.75].map(t=>mix(A,E,t)),...[.25,.5,.75].map(t=>mix(mix(M,E,t),mix(E,N,t),t)),N,mix(E,G,.55),mix(E,G,.8)];
+    orb(b,coat,...A,8.9,8.6,8.9,18,10); rope(b,coat,P,t=>8.8-2.8*t,16); rope(b,shade(coat,.75),[.79,.8,.86,.87].map(t=>mix(E,G,t)),6.5,16);
+    const H=new Part(); H.hard=true; figHand(H,skin,s); b.positions.push(...H.positions.map((e,i)=>e+G[i%3])); b.colors.push(...H.colors);
+    // 手綱：首輪（くびき）の環を通って、少したるむ
+    const T=[s*11,(ox?136:148)-Y,(ox?221:243)-Z]; rope(b,0x3a2620,Array.from({length:15},(_,i)=>{ const t=i/14; return G.map((e,j)=>e+(T[j]-e)*t-(j===1?(coach?3:10)*t*(1-t):0)); }),.9,6); rope(b,0x3a2620,[[G[0],12,33],[G[0]-s*2,4,33],[0,-1,31]],.9,6);
+  }
+  figHead(h,skin,oak); figHair(h,[leather,oak,0x2a211d,0x8a5a36][v],{hat:true,seed:v});
+  if(coach) {   // 山高帽
+    h.profile(k=>k===2||k===3?0x7a2a35:0x1d1e27,0,0,32,[[17,18,20],[18.6,18.2,20.2],[19,13.6,14.8],[21.6,13.4,14.6],[23,13.3,14.5],[36,14,15.2],[37.4,13,14.2],[37.6,.1,.1]],'end'); ring(h,0x2f3140,18,18.2,20.2,1);
+  } else if(ox) {
+    h.profile(k=>shade(honey,.92+.1*(k%2)),0,.5,32,[[16.6,25,26],[17.6,26,27],[18.8,25,26],[19.4,16.4,17.2],[25,15.2,16],[30,12.6,13.4],[32.4,7,7.6],[33,.1,.1]],'end'); for(const [y,w,d] of [[18.4,25.8,26.8],[19,21,22],[21,16.4,17.2],[23,16,16.8],[27.6,14.2,15]]) ring(h,y===21||y===23?0x7a5a34:shade(honey,.8),y,w,d,y===21||y===23?1.2:.5,.5);
+  } else {
+    h.profile(shade(coat,.72),0,-.5,30,[[16,13.8,15.2],[18.6,15.4,17],[22,15.4,17],[26,11.4,12.6],[27.6,5,5.6],[28,.1,.1]],'end'); ring(h,shade(coat,.55),17,14.6,16,1.2,-.5); const V=e=>Array.from({length:13},(_,i)=>{ const a=-1+i/6; return [14.4*sin(a),17-2.4*e,-.5+cos(a)*(15.6+9*e)]; }), a=V(0), c=V(1); for(let i=0;i<12;i++) { const q=[c[i],c[i+1],a[i+1],a[i]]; h.face(shade(coat,.6),...q); } rope(h,shade(coat,.5),c,.8,6);
+  }
+  b.hard=h0; h.hard=false;
+}
+
 function wagonAxle(part,name,z,r) {
   const p=part(name,0,r,z);
   p.beam(oak,[-72,0,0],[72,0,0],6,6,4,false);
@@ -349,6 +384,7 @@ function cart(part,id,v) {
       p.profile([wood,bronze,wood,bronze,wood],19,-23,7,[[63,23],[81,27],[87,28],[114,28],[120,27],[131,23]],'end');
     }
   }
+  if(HI) driver(part,id,v,p);
   wagonAxle(part,'wheels',coach?-119:-85,48);
   const speed=ox?500:coach?840:750;
   return (r,t,moving)=>{
@@ -364,6 +400,7 @@ function cart(part,id,v) {
     r.tail.rotation.y=.32*sin(5*t);
     }
     r.wagon.rotation.x=moving ? .018*sin(14*t):0;
+    if(r.driver) { r.driver.rotation.x=moving ? .02*sin(14*t+1.1):.012*sin(1.7*t); r.dhead.rotation.set(.03*sin(1.3*t),.42*sin(.61*t)*cos(.37*t),0); }
     if(moving) {
       const dt=Math.max(0,Math.min(.1,t-(r.rolled??t)));   // Accumulate: a stop must not spin the wheels on restart.
       r.wheels.rotation.x=(r.wheels.rotation.x+dt*(r.v??speed)/48)%tau;

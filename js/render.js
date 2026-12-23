@@ -56,7 +56,15 @@ const h2 = (x, y) => {
 const lerp = (a, b, t) => a + (b - a) * t;
 const C = (hex) => new THREE.Color(hex);
 
-const modelKey = (id, era) => (id === 'center' ? 'townhall_' + eraKind(era) : B[id].site ? 'site_' + eraKind(era) : B[id].hut ? 'gar_' + eraKind(B[id].era) + '_' + B[id].role : B[id].lodge ? 'lodge_' + eraKind(era) : B[id].shelter ? (era < 2 ? 'shelter_cave' : era < 4 ? 'shelter_cellar' : 'shelter_bunker') : B[id].levee ? (era < 2 ? 'levee_earth' : era < 5 ? 'levee_stone' : 'levee_concrete') : B[id].canal ? (era < 2 ? 'canal_earth' : era < 5 ? 'canal_stone' : 'canal_concrete') : B[id].claim ? (era < 2 ? 'outpost_stake' : era < 4 ? 'outpost_tower' : era < 6 ? 'outpost_station' : 'outpost_beacon') : B[id].well ? (era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant') : B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : id);
+export const modelKey = (id, era) => (id === 'center' ? 'townhall_' + eraKind(era) : B[id].site ? 'site_' + eraKind(era) : B[id].hut ? 'gar_' + eraKind(B[id].era) + '_' + B[id].role : B[id].lodge ? 'lodge_' + eraKind(era) : B[id].shelter ? (era < 2 ? 'shelter_cave' : era < 4 ? 'shelter_cellar' : 'shelter_bunker') : B[id].levee ? (era < 2 ? 'levee_earth' : era < 5 ? 'levee_stone' : 'levee_concrete') : B[id].canal ? (era < 2 ? 'canal_earth' : era < 5 ? 'canal_stone' : 'canal_concrete') : B[id].claim ? (era < 2 ? 'outpost_stake' : era < 4 ? 'outpost_tower' : era < 6 ? 'outpost_station' : 'outpost_beacon') : B[id].well ? (era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant') : B[id].bridge ? (era < 2 ? 'bridge_wood' : era < 4 ? 'bridge_stone' : 'bridge_steel') : id);
+
+/** 建物1つの模型。盤面の建物と、建てる場所を選ぶときの見本の両方が使う */
+export function buildModel(id, key, i = 0) {
+  const def0 = B[id];
+  let g = id === 'farm' ? createFarm2((i * 7) % 4) : def0.part ? new THREE.Group() : id === 'center' ? createTownhall(key) : def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.canal ? createCanal(key, false) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.store || def0.gate ? createExtra(id) : def0.tw || def0.wall ? createWar(id) : createBuildingModel(id);
+  if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
+  return g;
+}
 
 export class View {
   constructor(canvas) {
@@ -452,8 +460,7 @@ export class View {
       }
       if (b && (!m || key !== m.key)) {
         const def0 = B[b.id];
-        let g = b.id === 'farm' ? createFarm2((i * 7) % 4) : def0.part ? new THREE.Group() : b.id === 'center' ? createTownhall(key) : def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.canal ? createCanal(key, false) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.store || def0.gate ? createExtra(b.id) : def0.tw || def0.wall ? createWar(b.id) : createBuildingModel(b.id);
-        if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
+        let g = buildModel(b.id, key, i);
         /* 集落は 2×2 マス：右下のマスを基準に、左上へ半マスずらして置く（模型は js/townhall.js、時代ごと） */
         if (b.id === 'center') { const inner = g; inner.position.set(-0.5, 0, -0.5); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
         walls = walls || !!(def0.wall || def0.tw);
@@ -530,7 +537,7 @@ export class View {
     this.hover.visible = false;
     this.hover.renderOrder = 3;
     this.scene.add(this.hover);
-    this.ghostMat = new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.55, depthWrite: false });
+    this.ghostMat = new THREE.MeshLambertMaterial({ color: '#7dff9a', emissive: '#7dff9a', emissiveIntensity: 0.08, transparent: true, opacity: 0.8 });
     this.ghost = null;
     this.sites = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.42, depthWrite: false }), 1400);
     this.sites.count = 0;
@@ -679,13 +686,13 @@ export class View {
     this.pops.push(p);
   }
 
-  setGhost(id) {
-    if (this.ghostId === id) return;
-    this.ghostId = id;
+  setGhost(id, era = 0) {
+    const key = id && B[id] ? modelKey(id, era) : null; if (this.ghostId === id && this.ghostKey === key) return;
+    this.ghostId = id; this.ghostKey = key;
     if (this.ghost) { this.scene.remove(this.ghost); this.ghost = null; }
     if (id && B[id]) {
-      this.ghost = createBuildingModel(id);
-      this.ghost.traverse((o) => { if (o.isMesh) { o.material = this.ghostMat; o.castShadow = false; o.receiveShadow = false; } });
+      this.ghost = buildModel(id, key);
+      this.ghost.traverse((o) => { if (o.isSprite || o.isLight || o.isPoints || o.material?.isShaderMaterial) o.visible = false; if (o.isMesh) { o.material = this.ghostMat; o.castShadow = false; o.receiveShadow = false; } });
       this.ghost.visible = false;
       this.scene.add(this.ghost);
     }
@@ -699,7 +706,7 @@ export class View {
     this.hover.position.set(x + 0.5 + this.ox, 0.03, y + 0.5 + this.oz);
     if (this.ghost) {
       this.ghost.visible = true;
-      this.ghostMat.color.set(hex);
+      this.ghostMat.color.set(hex); this.ghostMat.emissive.set(hex);
       this.ghost.position.set(x + 0.5 + this.ox, 0, y + 0.5 + this.oz);
     }
   }
