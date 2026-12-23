@@ -1,6 +1,8 @@
 // 進んだ距離から足の置き場所を決める歩き。着いた足は地面に止まったままなので、滑らない。
 import * as THREE from 'three';
 const { sin, cos, PI, max, min, acos, atan2, hypot, sqrt, abs } = Math, W = new THREE.Vector3(), clamp = (x, a, b) => max(a, min(b, x)), sm = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+/** 脚が伸びきる手前で、伸びをゆるやかに止める。これがないと、ひざが 1 コマで急に折れて見える（L=伸ばした脚の長さ） */
+export const softLeg = (D, L) => { const a = 0.972 * L, b = 0.027 * L; return D <= a ? D : a + b * (1 - Math.exp(-(D - a) / b)); };
 /** 脚の長さなどを、最初の1度だけ測る */
 const legs = (H, r) => (H.userData.legs ||= (() => { const y = (o) => H.worldToLocal(o.getWorldPosition(W)).y; r.root.updateWorldMatrix(true, true); const T = r.kneeL.position.length(), S = r.footL.position.length(), hip = y(r.thighL) - r.root.position.y; return { T, S, hip, ankle: max(0.03, hip - (T + S)), toe: (T + S) * 0.17 }; })());
 /**
@@ -19,7 +21,7 @@ export function stride(H, r, d, total, n, { run = 0, ground = null, swing = 1 } 
   }
   const y = r.root.position.y = low - 0.012 * on * (1 - run) - 0.02 * on * run * (1 + cos((d / cyc) * 4 * PI));
   for (const s of ['L', 'R']) {
-    const f = foot[s], dy = L.hip + y - f.y, D = clamp(hypot(dy, f.z), abs(L.T - L.S) + 0.01, (L.T + L.S) * 0.9995), k = PI - acos(clamp((L.T * L.T + L.S * L.S - D * D) / (2 * L.T * L.S), -1, 1)), th = -atan2(f.z, dy) - acos(clamp((L.T * L.T + D * D - L.S * L.S) / (2 * L.T * D), -1, 1)), q = f.z / (B * len);
+    const f = foot[s], dy = L.hip + y - f.y, D = max(softLeg(hypot(dy, f.z), L.T + L.S), abs(L.T - L.S) + 0.01), k = PI - acos(clamp((L.T * L.T + L.S * L.S - D * D) / (2 * L.T * L.S), -1, 1)), th = -atan2(f.z, dy) - acos(clamp((L.T * L.T + D * D - L.S * L.S) / (2 * L.T * D), -1, 1)), q = f.z / (B * len);
     r['thigh' + s].rotation.x = th; r['knee' + s].rotation.x = k; r['foot' + s].rotation.x = f.tilt - th - k; for (const b of ['thigh', 'knee', 'foot']) r[b + s].userData.fast = true;
     r['arm' + s].rotation.x += on * swing * (run ? 0.6 : 0.34) * q; r['fore' + s].rotation.x -= on * swing * ((run ? 0.9 : 0.08) + 0.14 * max(0, -q));
   }
