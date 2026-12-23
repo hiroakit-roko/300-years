@@ -8,6 +8,7 @@ import { figHead, figHair, figHand, figShoe } from './figure.js';
 import { kindAttr } from './refine.js';
 import { bentLeg } from './herowear.js';
 import { orb } from './season.js';
+import { glassy, rider } from './pane.js';
 import { createActor2, warm2 } from './life2.js';
 import { pick } from './spare.js';
 import { hide, cowSpots, wingBase, birdHead } from './kit.js';
@@ -21,9 +22,9 @@ const glass=0x244660, sky=0x5488a3, cyan=0x61eee7;
 const paint=[0xd64435,0x277cca,0xf6ae32,0x188f81];
 const fur=[0xad6339,0x72432c,0xcf9358,0x584042], skins=[0xefac79,0x955335,0xc68154,0xf6c59b];
 // Thin sails, feathers, spokes and sheet metal share the joint they move with.
-const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:13});
+const cloth = HI ? glassy(detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:13})) : detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const sailcloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:23});
-const metal=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.49,metalness:.32});
+const metal=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.49,metalness:.32}); if(HI) glassy(metal);
 const cache = new Map(), tints = new Map();
 
 // Bake the cross sections into a single buffer for each independently moving piece.
@@ -462,7 +463,11 @@ function carCabin(b,c) {
     rope(b,0x0f1116,[g(s*30-10,.115),g(s*30+20,.145)].map(q=>[q[0],q[1]+.7,q[2]+.9]),.9,5); rope(b,0x2b303a,[[s*30-9,70,82],[s*30-9,73,81]],2.2,10);
   }
   for(const [y,z,w] of [[70.5,80.6,47],[107.5,32.4,40]]) rope(b,0x15181f,[[-w,y,z],[0,y,z+.4],[w,y,z]],1.1,6);
-  // 車内：ハンドルとシートの背
+  // 窓の奥の人影
+  for(const s of sides) {
+    rider(b,(u,t,o)=>[s*22+u,71+t*.61,79.2-t*.79+.7+o],{r:6.6,y:23});
+    for(const [z,h] of [[16,19],[-42,17]]) rider(b,(u,t,o)=>[s*(55.5-t*.21+o),71+t*.98,z-t*.2+u],{r:5.8,y:h,turn:1});
+  }
   b.hard=h0;
 }
 
@@ -508,6 +513,10 @@ function road(part,id,v) {
       b.box(iron,s*67,117,130,3,84,5);
       b.box(iron,s*67,117,182,3,84,5);
     }
+    if(HI) {
+      for(const s of sides) for(let i=-3;i<3;i++) if((i*7+(s>0?3:0)+v*5)%4!==0) rider(b,(u,t,o)=>[s*(67.45-t*.02+o),103.5+t,i*52+26+(i%2?5:-4)+u],{r:6.6,y:17+3*((i+9+v)%3),turn:1});
+      rider(b,(u,t,o)=>[-30+u,105.5+t,199.4-t*.1+o],{r:7,y:20});
+    }
     b.box(ink,0,148,196,89,17,6);
     b.patch(gold,0,148,200,53,6);
     shell(b,steel,[[173,43,-117,5],[183,38,-108,-5]],8,'end');
@@ -542,6 +551,7 @@ function road(part,id,v) {
     } else shell(b,c,[[191,72,-167,-39],[206,56,-158,-48]],7);
   } else {
     shell(b,[c,glass,c],[[70,66,57,166],[112,66,58,165],[155,63,61,154],[167,60,63,151]],9,'end');
+    if(HI) for(const s of sides) { if(s<0||v%2) rider(b,(u,t,o)=>[s*29+u,114+t*.97,165-t*.25+o],{r:7.4,y:20}); rider(b,(u,t,o)=>[s*(66.4-t*.07+o),114+t,121+u],{r:7,y:20,turn:1}); }
     for(const s of sides) {
       if(HI) { const h0=b.hard; b.hard=true; rope(b,c,[[s*61,111,162],[s*60,134,156.6],[s*58,157,150.6]],3.6,10); b.hard=h0; } else b.beam(c,[s*65,110,154],[s*63,157,143],6,5,4,false);
       b.box(iron,s*72,126,143,8,24,13);
@@ -835,10 +845,20 @@ function stroke(o,s,sweep,lift) {
   o.matrixWorldNeedsUpdate=true;
 }
 
+/** 船の前窓：帯のままのガラスに桟と縁を入れ、奥に船員を立たせる。w=平らな所の半分の幅、n=窓の数、who=立つ位置 */
+function bridgeWindows(b,frame,y0,y1,z,w,n,who,r) {
+  if(!HI) return; const h0=b.hard; b.hard=true;
+  for(const x of who) rider(b,(u,t,o)=>[x+u,y0+t,z+.35+o],{r,y:(y1-y0)*.44});
+  for(let i=0;i<=n;i++) b.box(frame,-w+2*w*i/n,(y0+y1)/2,z+.8,2.4,y1-y0,2.2);
+  for(const y of [y0,y1]) b.box(shade(frame,.86),0,y,z+1,2*w+2.4,2,3);
+  b.hard=h0;
+}
 function steamship(part,b,c) {
   shell(b,[white,glass,white,c],[[51,66,-199,149],[78,67,-198,149],[104,67,-198,149],
     [119,67,-198,149],[129,74,-206,160]],14);
+  bridgeWindows(b,white,79,103,149,52,4,[-26,13],6);
   shell(b,[white,glass,white],[[129,48,20,120],[150,47,22,120],[168,47,22,120],[177,51,17,126]],8,'end');
+  bridgeWindows(b,white,150.5,167.5,120,38,3,[2],4.6);
   for(const s of sides) {
     for(let i=-3;i<=3;i++) {
       const z=i*46-24;
@@ -878,6 +898,7 @@ function corrugated(b,c,x,y,z) {
 function cargo(b,c,v) {
   shell(b,[white,silver,glass,white],[[66,66,-293,-189],[146,66,-293,-189],
     [155,75,-293,-189],[179,75,-293,-189],[193,80,-296,-186]],7);
+  bridgeWindows(b,white,155.5,178.5,-189,66,6,[-22,33],5.6);
   b.profile(HI?[c,ink,iron,ink,ink]:[c,ink],0,-248,8,[[193,36,23],[224,36,23],[236,36,23],...(HI?[[236,31,18.6],[212,30,18],[211,.1]]:[])],'end');
   for(let i=0;i<4;i++) for(let j=-1;j<=1;j++) {
     const z=-131+i*105, x=j*53;
