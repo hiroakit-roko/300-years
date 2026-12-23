@@ -999,12 +999,6 @@ export function upgrade(s, x, y) {
   recalc(s);
   return true;
 }
-export function upgradeAll(s, id) {
-  let n = 0;
-  for (let i = 0; i < s.b.length; i++) if (s.b[i] && s.b[i].id === id && upgrade(s, i % s.w, (i / s.w) | 0)) n++;
-  return n;
-}
-
 // ---------- 強化 ----------
 export { BOOST };
 /** この建物に付けられる強化の種類 */
@@ -1035,12 +1029,6 @@ export function boost(s, i, k) {
   const b = s.b[i], u = (s.units || []).find((v) => v.home === i && !v.dead), hp = u && B[b.id].gar ? UNITS[u.type].hp * BOOST.kinds.hp.per : 0;
   pay(s, q.cost); (b.lv ||= {})[k] = q.lv + 1; if (k === 'hp' && hp) u.hp = Math.min(u.hp + hp, Math.round(UNITS[u.type].hp * (1 + boostBy(b, 'hp'))));   /* 体力の上限が伸びたぶん、いまの体力も増える */
   recalc(s); return true;
-}
-/** 同じ建物をまとめて：段の低いものから、資源のあるかぎり1段ずつ */
-export function boostAll(s, id, k) {
-  const at = []; for (let i = 0; i < s.b.length; i++) if (s.b[i]?.id === id) at.push(i);
-  let n = 0; for (const i of at.sort((a, b) => (s.b[a].lv?.[k] || 0) - (s.b[b].lv?.[k] || 0))) if (boost(s, i, k)) n++;
-  return n;
 }
 
 // ---------- 研究 ----------

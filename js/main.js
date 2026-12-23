@@ -1,6 +1,6 @@
 // UIとゲームループ
 import * as S from './sim.js';
-import { RES, RES_KEYS, ERAS, eraTitle, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS, WILD, VEIN, IRON } from './data.js';
+import { RES, RES_KEYS, ERAS, eraTitle, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS, WILD, VEIN, IRON, BOOST_NAME } from './data.js';
 import { network, roads, isRoad } from './roads.js';
 import * as Bt from './battle.js';
 import * as Fog from './fog.js';
@@ -869,29 +869,28 @@ function renderInfo() {
   if (d.defense) chips.push(`🛡️+${Math.round(d.defense * b.eff)}|いま上げている防御`);
   if (d.power > 0) chips.push(`⚡+${d.power}|生んでいる電力。丸い範囲の建物に届く`);
   chips.push(...fxK(d.fx));
-  const same = s.st.counts[b.id] || 0, pm = b.m / (1 + S.boostBy(b, 'out'));   /* 場所の効率は、強化のぶんを除いて見せる */
+  const pm = b.m / (1 + S.boostBy(b, 'out'));   /* 場所の効率は、強化のぶんを除いて見せる */
   /* 下の帯：左に絵、中に名前と数字、右に操作 */
   let h = `<div class="pt">${d.icon}</div><div class="bd"><div class="hd"><b>${d.name}</b><small>${ERAS[d.era].icon} ${CATS[d.cat]?.icon || ''}</small></div>`;
   if (d.workers || d.need != null || d.power < 0 || d.cons) h += `<div class="eff"><i style="width:${Math.round(b.eff * 100)}%" class="${b.eff < 0.5 ? 'low' : ''}"></i></div>`;
   h += `<div class="ks">${chipsHTML(chips)}${Math.abs(pm - 1) > 0.001 ? `<span class="k ${pm > 1 ? 'plus' : 'minus'}" data-tip="x:この場所での効率。地形・となりの建物・道などを掛け合わせた倍率">📍×${pm.toFixed(2)}</span>` : ''}${b.calm === 'calm' ? `<span class="k plus" data-tip="x:まわり 8 マスに市場や工場がなく静か。効き目が上がっている">🌿✨+${Math.round(S.CALM.bonus * 100)}%</span>` : b.calm === 'noisy' ? '<span class="k minus" data-tip="x:となりに市場や工場があってさわがしい。静けさの効き目がつかない">🔊✖🌿</span>' : ''}${b.supply ? `<span class="k plus" data-tip="x:となりの仕入れ先から直に届いている。1 軒ごとに産出が増える（2 軒まで）">➔${B[b.id].icon}+${Math.round(S.SUPPLY.per * b.supply * 100)}%</span>` : ''}${b.head ? `<span class="k plus" data-tip="x:橋のたもと。人の行き来が集まり、商いの産出が増えている">🌉💰+${Math.round(S.BRIDGEHEAD * 100)}%</span>` : ''}${b.view ? `<span class="k plus" data-tip="x:水辺か山まで見通せる眺めのよい家。住める人数が増えている。あいだに背の高い建物が建つと失う">👁️${b.view === 'water' ? '🌊' : '⛰️'}+${Math.round(S.VIEW.home * 100)}%</span>` : ''}${b.shade ? `<span class="k minus" data-tip="x:南側の背の高い建物の日陰に入っている。効率が下がっている">🏢🌥️−${Math.round(S.SHADE.cut * 100)}%</span>` : ''}${b.street ? `<span class="k plus" data-tip="x:道のとなり。人通りが多く、効き目が上がっている">🛣️👥+${Math.round(S.STREET[b.street.kind] * 100)}%</span>` : ''}${b.dist ? `<span class="k plus" data-tip="district">${S.DISTRICT[b.dist.k].icon} ${S.DISTRICT[b.dist.k].name} ×${b.dist.n} +${Math.round(b.dist.add * 100)}%</span>` : ''}${b.rd && b.rdd >= 0 ? `<span class="k" data-tip="road">🛣️+${Math.round(S.roadBonus(b.rdd) * 100)}%</span>` : ''}${d.housing && !d.fixed ? `<span class="k" data-tip="x:いま住める人数（置き場所の効率を掛けたあと）">🏠${Math.round(d.housing * b.m)}</span>` : ''}${(d.cat === 'house' || festive(d)) && onRoute(sel.x, sel.y) ? `<span class="k plus" data-tip="parade">🏮${festive(d) ? '+2' : ''}</span>` : ''}${d.cat === 'house' && nearSlab(sel.x, sel.y) ? '<span class="k plus" data-tip="slab">🖼️</span>' : ''}${Bt.fireRisk(s, d, sel.x, sel.y) ? `<span class="k minus" data-tip="fire">🔥${Bt.fireRisk(s, d, sel.x, sel.y)}</span>` : ''}${d.tw ? (() => { const tr = Bt.towerRange(s, d, sel.x, sel.y); return `<span class="k ${tr.r > d.tw.r ? 'plus' : tr.r < d.tw.r ? 'minus' : ''}" data-tip="range">🎯${tr.r.toFixed(1)}${tr.mt ? ' ⛰️' : ''}${tr.fo ? ' 🌲' : ''}${tr.wl ? ' 🧱' : ''}${tr.add ? ' ⬆' : ''}</span>`; })() : ''}${b.led ? '<span class="k plus" data-tip="led">🧑‍🔬+25%</span>' : ''}${b.hp != null ? `<span class="k minus" data-tip="x:残りの耐久。0 になると壊れる。敵がいなくなると少しずつ直る">❤️${fmt(Math.max(0, b.hp))}</span>` : ''}</div></div><div class="acts">`;
   if (up) {
     h += `<button data-act="up" class="${up.ok ? '' : 'na'}">⬆ ${B[up.to].icon}<em>${B[up.to].name}へ改築</em><span class="cost">${costHTML(up.cost)}${workHTML(up.work)}</span></button>`;
-    if (same > 1) h += `<button data-act="upall" class="${up.ok ? '' : 'na'}">⬆×${same}<em>まとめて</em></button>`;
   }
   if (d.gar && Bt.garrisonOf(s, sel.y * s.w + sel.x)?.unit) h += `<button data-act="gounit" data-tip="gounit">${UNITS[d.gar].icon}<em>兵を選ぶ</em></button>`;
   if (b.id === 'site' && b.wait) h += '<button data-act="rush" data-tip="rush">⏫<em>先に建てる</em></button>';
   if (!d.fixed) h += '<button data-act="demolish" class="danger">🧨<em>撤去</em></button>';
-  setHTML(el, h + '<button class="ibtn sm x" data-act="close">✕</button></div>' + boostHTML(b, sel.y * s.w + sel.x, same));
+  setHTML(el, h + '<button class="ibtn sm x" data-act="close">✕</button></div>' + boostHTML(b, sel.y * s.w + sel.x));
 }
-/* 建物の強化：3段の印と、いまの伸び・次の費用・足りない条件 */
+/* 建物の強化：題名（矢の先鋭化など）・効き目・ランク（いま／いちばん上）・次の費用か足りない条件 */
 const boostAmt = (k, n) => { const q = S.BOOST.kinds[k]; return q.unit ? `+${(q.per * n).toFixed(1)}${q.unit}` : `+${Math.round(q.per * n * 100)}%`; };
-const boostWhy = (q) => ({ era: `${ERAS[q.era]?.icon} ${eraTitle(q.era)}から`, iron: '🔩 鉄の産地が必要', print: '📖 印刷の技術が必要', cost: '資源が足りない' })[q.why];
-function boostHTML(b, i, same) {
-  const ks = S.boostKinds(b.id); if (!ks.length) return '';
-  return `<div class="bst"><span class="bh" data-tip="x:この建物だけを少し強くする（3段まで）。働き手も建物の枠も使わない。同じ費用なら、もう1つ建てるほうが効き目は大きい">⬆ 強化</span>${ks.map((k) => {
-    const q = S.boostInfo(s, i, k), d = S.BOOST.kinds[k], lack = q.why && q.why !== 'cost', pips = [0, 1, 2].map((n) => `<i class="${n < q.lv ? 'on' : ''}"></i>`).join('');
-    const tip = `${d.tip}。${q.lv ? `いま ${boostAmt(k, q.lv)}` : 'まだ強化していない'}${q.max ? '。これ以上は上がらない' : `。次の段で ${boostAmt(k, q.lv + 1)}`}${lack ? `。${boostWhy(q)}` : ''}`;
-    return `<div class="bo"><button data-boost="${k}" class="${q.max ? 'full' : q.ok ? '' : 'na'}" data-tip="x:${escA(tip)}"><b>${d.icon} ${d.name}<span class="pp">${pips}</span></b><small>${q.lv ? `<em>${boostAmt(k, q.lv)}</em>` : ''}${q.max ? '最大' : lack ? boostWhy(q) : `<span class="cost">${costHTML(q.cost)}</span>`}</small></button>${same > 1 && !q.max && !lack ? `<button class="ba" data-boostall="${k}" data-tip="x:同じ建物をまとめて、資源のあるかぎり1段ずつ強化する">×${same}</button>` : ''}</div>`;
+const boostWhy = (q) => ({ era: `${ERAS[q.era]?.icon} ${eraTitle(q.era)}から`, iron: '🔩 鉄の産地が要る', print: '📖 印刷の技術が要る', cost: '資源が足りない' })[q.why];
+function boostHTML(b, i) {
+  const ks = S.boostKinds(b.id), top = S.BOOST.max; if (!ks.length) return '';
+  return `<div class="bst">${ks.map((k) => {
+    const q = S.boostInfo(s, i, k), d = S.BOOST.kinds[k], [icon, name] = BOOST_NAME[b.id]?.[k] || [d.icon, d.name], lack = q.why && q.why !== 'cost';
+    const tip = `<b>${name}</b>（${d.eff}）<br>${d.tip}。この建物だけに効く。<br>${Array.from({ length: top }, (_, n) => `ランク${n + 1}：${boostAmt(k, n + 1)}${n + 1 === q.lv ? '（いま）' : ''}`).join('<br>')}${lack ? `<br>次のランクは、${boostWhy(q)}` : ''}`;
+    return `<button data-boost="${k}" class="${q.max ? 'full' : q.ok ? '' : 'na'}" data-tip="x:${escA(tip)}"><span class="bi">${icon}</span><span class="bt"><b>${name}</b><small>${d.eff} ${q.max ? `<em>${boostAmt(k, q.lv)}</em>` : `${q.lv ? `${boostAmt(k, q.lv)} → ` : ''}<em>${boostAmt(k, q.lv + 1)}</em>`}</small></span><span class="br"><span class="rk">ランク <b>${q.lv}</b> / ${top}</span><span class="pp">${Array.from({ length: top }, (_, n) => `<i class="${n < q.lv ? 'on' : ''}"></i>`).join('')}</span></span><span class="bc">${q.max ? '✔ 最大ランク' : lack ? boostWhy(q) : `<span class="cost">${costHTML(q.cost)}</span>`}</span></button>`;
   }).join('')}</div>`;
 }
 
@@ -1345,10 +1344,19 @@ function routeHint() {
   view.showFoeRoute(null);   /* 敵の通り道は見せない */
 }
 let hovEv = null, hovAt = null, hovCam = '';   /* hovEv: まだ処理していないマウスの位置／hovAt: 最後の位置（カメラが動いたら当て直す） */
+/* 兵を選んでいるとき、いまの場所を押すと「攻撃」「狩り」になるなら、カーソルと札で先に知らせる（移動のつもりで砦へ向かわせない） */
+function aimHint(h) {
+  const en = !tool && selU.length ? enemyAt({ clientX: h.x, clientY: h.y }, view.pickPoint(h.x, h.y)) : null, k = en ? (en.wild != null ? 'hunt' : 'atk') : '';
+  if (document.body.dataset.aim !== k) document.body.dataset.aim = k;
+  if (!en) return;
+  const tip = $('#tip'), f = en.foe != null ? s.foes.find((o) => o.uid === en.foe) : null, w = en.wild != null ? s.wild.find((o) => o.uid === en.wild) : null;
+  tip.textContent = w ? `🏹 ${WILD[w.type].name}を狩る` : f ? `⚔️ ${FOES[f.type].name}を攻撃` : en.camp.ruin ? '⚔️ 壊れた砦' : '⚔️ 敵の砦を攻撃'; tip.className = w ? 'ok' : 'bad'; tip.classList.remove('list'); tip.hidden = false;
+  tip.style.left = Math.min(h.x + 16, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = Math.max(8, Math.min(h.y + 14, innerHeight - tip.offsetHeight - 8)) + 'px';
+}
 function onHover(x, y, px, py) {
   lastHov = x == null ? null : [x, y];
   routeHint();
-  const tip = $('#tip');
+  const tip = $('#tip'); if (x == null && document.body.dataset.aim) document.body.dataset.aim = '';
   if (x == null || !B[tool]) { view.auraExtra = []; view.showAura([], null); }
   if (hoverRange && !(x != null && (B[tool]?.tw || B[tool]?.well || B[tool]?.shelter || tool === 'campfire' || B[tool]?.power > 0))) { hoverRange = false; view.showRange(0, 0, null); }
   view.showCrewLine(null); view.showNewRoad(null);
@@ -1568,18 +1576,17 @@ document.addEventListener('click', (e) => {
   if (d.gfx) { meta.gfx = d.gfx; writeJSON(META, meta); view.setGfx(d.gfx); sfx.click(); return showMenu(); }
   if (d.menu === 'resume') { $('#modal').hidden = true; return; }
   if (d.menu === 'quit') { s.over = s.over || 'lose'; return showEnd(); }
-  if ((d.boost || d.boostall) && sel) {
-    const i = sel.y * s.w + sel.x, k = d.boost || d.boostall, id = s.b[i].id, q = S.boostInfo(s, i, k), had = s.b.map((b) => (b?.id === id ? b.lv?.[k] || 0 : 0));
-    const ok = d.boost ? S.boost(s, i, k) : S.boostAll(s, id, k) > 0;
-    if (ok) { let n = 0; s.b.forEach((b, j) => { if (b?.id === id && (b.lv?.[k] || 0) > had[j] && n < 8) { n++; view.burst(j % s.w, (j / s.w) | 0, 12, '#ffd95a'); view.popIcon(j, S.BOOST.kinds[k].icon); } }); }
-    else if (q) flashTip(q.max ? '⬆ もう最大まで強化した' : `🚫 ${boostWhy(q)}`, sel.x, sel.y);
+  if (d.boost && sel) {
+    const i = sel.y * s.w + sel.x, k = d.boost, id = s.b[i].id, q = S.boostInfo(s, i, k);
+    const ok = S.boost(s, i, k);
+    if (ok) { view.burst(sel.x, sel.y, 14, '#ffd95a'); view.popIcon(i, BOOST_NAME[id]?.[k]?.[0] || S.BOOST.kinds[k].icon); }
+    else if (q) flashTip(q.max ? '⬆ もう最大ランク' : `🚫 ${boostWhy(q)}`, sel.x, sel.y);
     return after(ok, 'upgrade');
   }
   if (d.hut) { const i = +d.hut; if (!s.b[i]) return; selectUnits([]); sel = { x: i % s.w, y: (i / s.w) | 0 }; return renderInfo(); }
   if (d.act && sel) {
     if (d.act === 'close') sel = null;
     else if (d.act === 'up') { const ok = S.upgrade(s, sel.x, sel.y); if (ok) view.burst(sel.x, sel.y, 12); return after(ok, 'upgrade'); }
-    else if (d.act === 'upall') return after(S.upgradeAll(s, s.b[sel.y * s.w + sel.x].id) > 0, 'upgrade');
     else if (d.act === 'gounit') { const g = Bt.garrisonOf(s, sel.y * s.w + sel.x); if (g && g.unit) selectUnits([g.unit.uid]); }
     else if (d.act === 'rush') { if (S.rushSite(s, sel.x, sel.y)) { sfx.move(); view.sync(s); renderAll(); save(); } }
     else if (d.act === 'demolish') { if (S.demolish(s, sel.x, sel.y)) { sfx.boom(); view.burst(sel.x, sel.y, 20, '#8a8478'); sel = null; } else { sfx.bad(); flashTip(s.ship && s.b[sel.y * s.w + sel.x]?.id === 'spacecenter' ? '🚀 組み立てを始めた宇宙センターは取り壊せない' : '🚫 取り壊せない', sel.x, sel.y); } view.sync(s); renderAll(); save(); }
@@ -1779,7 +1786,7 @@ function frame(now) {
     /* ホバー：1フレームに1回。カメラが動いたら、止まっているカーソルの下も当て直す */
     { const c = view.camera.position, t = view.controls.target, key = `${c.x.toFixed(2)},${c.y.toFixed(2)},${c.z.toFixed(2)},${t.x.toFixed(2)},${t.z.toFixed(2)}`;
       if (key !== hovCam) { hovCam = key; if (hovAt && !hovEv) hovEv = hovAt; }
-      if (hovEv && !s.over && performance.now() >= tipHold) { const h = hovEv; hovEv = null; const p = view.pick(h.x, h.y); onHover(p?.x, p?.y, h.x, h.y); } }
+      if (hovEv && !s.over && performance.now() >= tipHold) { const h = hovEv; hovEv = null; const p = view.pick(h.x, h.y); onHover(p?.x, p?.y, h.x, h.y); aimHint(h); } }
     const paused = !$('#modal').hidden || !$('#tech').hidden || !$('#lore').hidden || ending;
     if (!s.over && !paused && speed > 0 && s.intro == null) {
       acc += dt * speed;

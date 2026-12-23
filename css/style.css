@@ -15,6 +15,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1018; col
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 body[data-tool]:not([data-tool=""]) #view { cursor: crosshair; }
+body[data-aim="atk"] #view { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cg fill='none' stroke='%23000' stroke-width='5'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Cpath d='M16 1v9M16 22v9M1 16h9M22 16h9'/%3E%3C/g%3E%3Cg fill='none' stroke='%23ff4a3a' stroke-width='2.4'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Cpath d='M16 1v9M16 22v9M1 16h9M22 16h9'/%3E%3C/g%3E%3C/svg%3E") 16 16, crosshair; } body[data-aim="hunt"] #view { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cg fill='none' stroke='%23000' stroke-width='5'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Cpath d='M16 1v9M16 22v9M1 16h9M22 16h9'/%3E%3C/g%3E%3Cg fill='none' stroke='%23ffd95a' stroke-width='2.4'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Cpath d='M16 1v9M16 22v9M1 16h9M22 16h9'/%3E%3C/g%3E%3C/svg%3E") 16 16, crosshair; }
 .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .grow { flex: 1; }
 
@@ -874,25 +875,20 @@ body:not(.ready) #title::after { content: '読み込み中'; color: #fff8; font-
 @keyframes bonusRow { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .bonus .bt, .bonus span { animation-duration: 0.01s; animation-delay: 0s !important; } }
 
-/* 建物の強化 */
-#info .bst { grid-column: 1 / -1; display: flex; gap: 6px; align-items: stretch; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid #ffffff1f; }
-#info .bst .bh { align-self: center; font-size: 12px; font-weight: 800; color: #ffd95a; white-space: nowrap; margin-right: 2px; cursor: help; }
-#info .bst .bo { display: flex; flex: 1 1 150px; max-width: 240px; min-width: 0; }
-#info .bst button { font: inherit; color: inherit; border: 1px solid #ffd95a55; background: linear-gradient(180deg, #ffd95a1c, #ffd95a08); border-radius: 9px; cursor: pointer; padding: 5px 9px; }
-#info .bst button[data-boost] { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: stretch; text-align: left; }
+/* 建物の強化：1枚に、絵・題名と効き目・ランク・費用 */
+#info .bst { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(212px, 1fr)); gap: 7px; padding-top: 9px; border-top: 1px solid #ffffff1f; }
+#info .bst button { display: grid; grid-template-columns: 34px 1fr auto; grid-template-areas: 'i t t' 'c c r'; column-gap: 9px; row-gap: 5px; align-items: center; min-width: 0; padding: 7px 10px; font: inherit; color: inherit; text-align: left; border: 1px solid #ffd95a55; border-radius: 10px; background: linear-gradient(180deg, #ffd95a1c, #ffd95a08); cursor: pointer; }
 #info .bst button:hover { background: #ffd95a30; border-color: #ffd95aaa; }
-#info .bst b { display: flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
-#info .bst .pp { display: inline-flex; gap: 3px; margin-left: auto; }
-#info .bst .pp i { width: 11px; height: 6px; border-radius: 2px; background: #ffffff24; transform: skewX(-14deg); }
+#info .bst .bi { grid-area: i; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: #00000038; font-size: 19px; }
+#info .bst .bt { grid-area: t; display: flex; flex-direction: column; min-width: 0; line-height: 1.35; } #info .bst .bt b { font-size: 14px; white-space: nowrap; }
+#info .bst small { font-size: 11px; color: #c9d0de; white-space: nowrap; } #info .bst small em { font-style: normal; font-weight: 700; color: #9bf08a; }
+#info .bst .br { grid-area: r; display: flex; align-items: center; gap: 7px; } #info .bst .rk { font-size: 11px; color: #e8dcb8; white-space: nowrap; } #info .bst .rk b { font-size: 16px; color: #ffd95a; }
+#info .bst .pp { display: inline-flex; gap: 3px; } #info .bst .pp i { width: 11px; height: 6px; border-radius: 2px; background: #ffffff24; transform: skewX(-14deg); }
 #info .bst .pp i.on { background: linear-gradient(180deg, #ffe98a, #f0a820); box-shadow: 0 0 5px #ffc83a88; }
-#info .bst small { display: flex; gap: 6px; font-size: 11px; line-height: 1.3; color: #c9d0de; white-space: nowrap; overflow: hidden; }
-#info .bst small em { font-style: normal; font-weight: 700; color: #9bf08a; }
-#info .bst .cost { margin: 0; font-size: 11px; }
-#info .bst .na { border-color: #ffffff22; background: #ffffff08; } #info .bst .na b { opacity: 0.75; }
-#info .bst .full { cursor: default; border-color: #ffd95a99; }
-#info .bst .ba { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; font-size: 12px; font-weight: 800; padding: 0 8px; }
-#info .bst .bo:has(.ba) button[data-boost] { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-@media (max-width: 720px) { #info .bst { gap: 5px; } #info .bst .bh { display: none; } #info .bst .bo { flex: 1 1 100%; max-width: none; } #info .bst button { padding: 7px 9px; } #info .bst button[data-boost] { flex-direction: row; align-items: center; gap: 10px; } #info .bst b { flex: 0 0 auto; min-width: 148px; } #info .bst small { flex: 1; justify-content: flex-end; } #info .bst .ba { min-width: 44px; } }
+#info .bst .bc { grid-area: c; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: #c9d0de; white-space: nowrap; } #info .bst .cost { margin: 0; font-size: 12px; justify-content: flex-start; }
+#info .bst .na { border-color: #ffffff22; background: #ffffff08; } #info .bst .na .bi, #info .bst .na .bt b { opacity: 0.75; }
+#info .bst .full { cursor: default; border-color: #ffd95a99; } #info .bst .full .bc { color: #ffd95a; }
+@media (max-width: 720px) { #info .bst { grid-template-columns: 1fr; gap: 5px; } #info .bst button { padding: 6px 9px; row-gap: 3px; } }
 
 /* はじめる〜始まるまでの、ロード中の画面 */
 #loading { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: radial-gradient(ellipse at 50% 46%, #1b150d 0%, #080605 62%, #000 100%); color: #f3e3bf; transition: opacity 0.45s ease; }

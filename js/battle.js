@@ -274,7 +274,7 @@ export function order(s, uids, x, y) {
     const ring = Math.ceil(Math.sqrt(k + 1)) - 1, a = k * 2.4;
     const tx = x + Math.cos(a) * ring * 0.32, ty = y + Math.sin(a) * ring * 0.32;
     u.path = findPath(s, u.x, u.y, passable(s, Math.floor(tx), Math.floor(ty)) ? tx : x, passable(s, Math.floor(tx), Math.floor(ty)) ? ty : y, true);
-    u.hold = false; u.post = null; u.pat = null; u.idle = 0; u.tgt = null; u.explore = false; u.drill = 0;
+    u.hold = false; u.post = null; u.pat = null; u.idle = 0; u.tgt = null; u.explore = false; u.drill = 0; u.back = false;
   });
   return list.filter((u) => u.path && u.path.length).length;   /* 1体も動けないなら 0（行けない場所） */
 }
@@ -302,7 +302,7 @@ export function attack(s, uids, target) {
   let list = s.units.filter((u) => uids.includes(u.uid) && !u.down);
   if (target.foe != null) { const f = s.foes.find((q) => q.uid === target.foe); if (f && FOES[f.type].fly) list = list.filter((u) => roleOf(u.type === 'hero' ? UNIT_OF_ERA[s.era] : u.type) === 'ranged'); }
   if (target.wild != null && !s.wild.some((o) => o.uid === target.wild && !o.dead)) return 0;
-  for (const u of list) { u.tgt = target.wild != null ? { w: target.wild } : target.foe != null ? { f: target.foe } : { cx: target.camp.x, cy: target.camp.y }; u.path = null; u.rp = 0; u.post = null; u.pat = null; u.idle = 0; u.explore = false; }   /* 命じたら探索はやめる（倒したあと、ひとりでに歩き出さない） */
+  for (const u of list) { u.tgt = target.wild != null ? { w: target.wild } : target.foe != null ? { f: target.foe } : { cx: target.camp.x, cy: target.camp.y }; u.path = null; u.rp = 0; u.post = null; u.pat = null; u.idle = 0; u.explore = false; u.back = false; u.from = target.wild != null ? [s.wild.find((o) => o.uid === target.wild).x, s.wild.find((o) => o.uid === target.wild).y] : null; }   /* 命じたら探索はやめる（倒したあと、ひとりでに歩き出さない） */
   return list.length;
 }
 
@@ -664,6 +664,8 @@ function loot(s, f) {
   events.push({ t: 'loot', x: s.cx, y: s.cy });
 }
 const nearCamp = (s, x, y, r) => { let best = null, bd = r; for (const c of s.camps) { if (c.dead) continue; const d = Math.hypot(c.x + 0.5 - x, c.y + 0.5 - y); if (d < bd) { bd = d; best = c; } } return best; };
+/** ひとりでに敵を追ってよい広さ：持ち場（最後に命じられて止まった場所）から、気づく距離＋これだけ。命じていないのに敵を次々に追って、敵陣まで行かないように */
+const LEASH = 1.5, HUNT_R = 7;   /* HUNT_R：狩りの命令で、押した所から獲物を追う限り */
 const nearest = (list, x, y, r, skip) => {
   let best = null, bd = r;
   for (const o of list) {
@@ -766,7 +768,7 @@ export function step(s, dt) {
   // 主人公と兵
   for (const u of s.units) {
     const def = u.type === 'hero' ? bandDef(s) : vet(s, u.type) * ironHit(s, u.type) === 1 ? UNITS[u.type] : { ...UNITS[u.type], dmg: unitDmg(s, u.type) }, max = unitMaxHp(s, u);
-    if (u.down) { u.down -= dt; if (u.down <= 0) { u.down = 0; u.tgt = null; u.path = null; u.explore = false; u.hp = max * 0.5; u.x = s.cx + 0.5; u.y = s.cy + 1.45; events.push({ t: 'up', x: u.x, y: u.y }); } continue; }
+    if (u.down) { u.down -= dt; if (u.down <= 0) { u.down = 0; u.tgt = null; u.path = null; u.explore = false; u.post = null; u.hp = max * 0.5; u.x = s.cx + 0.5; u.y = s.cy + 1.45; events.push({ t: 'up', x: u.x, y: u.y }); } continue; }
     if (u.sore > 0) u.sore -= dt; else if (calm && u.hp < max) u.hp = Math.min(max, u.hp + max * 0.03 * dt);
     /* 衛生兵：まわりの傷ついた味方を治す */
     if (def.heal) for (const o of s.units) { if (o === u || o.down || o.dead) continue; const om = unitMaxHp(s, o); if (o.hp < om && Math.hypot(o.x - u.x, o.y - u.y) <= 1.8) o.hp = Math.min(om, o.hp + def.heal * dt); }
@@ -776,7 +778,10 @@ export function step(s, dt) {
     let tf = null, tc = null, tw = null;
     if (u.tgt) {
       if (u.tgt.f != null) tf = s.foes.find((q) => q.uid === u.tgt.f && !q.dead) || null; else if (u.tgt.w != null) tw = s.wild.find((q) => q.uid === u.tgt.w && !q.dead) || null; else { tc = s.camps.find((c) => c.x === u.tgt.cx && c.y === u.tgt.cy) || null; if (!fortOpen(s, tc)) tc = null; }
-      if (!tf && !tc && !tw) { u.tgt = null; u.path = null; u.post = [u.x, u.y]; }
+      /* 逃げだした敵は深追いしない。獲物も、遠くへ逃げたらあきらめて戻る */
+      if (tf && tf.rout) tf = null;
+      if (tw && u.from && Math.hypot(tw.x - u.from[0], tw.y - u.from[1]) > HUNT_R) { tw = null; u.tgt = null; u.path = findPath(s, u.x, u.y, u.from[0], u.from[1], true); u.post = null; }
+      else if (!tf && !tc && !tw) { u.tgt = null; u.path = null; u.post = [u.x, u.y]; }
       else {
         const o = tf || tw, gx = o ? o.x : tc.x + 0.5, gy = o ? o.y : tc.y + 0.5;
         if (Math.hypot(gx - u.x, gy - u.y) <= def.r + (covered(s, u) || highGround(s, u) ? ROLE.ranged.reach : 0) + (tc ? 0.45 : tw ? WILD[tw.type].size * 0.2 : 0)) u.path = null;
@@ -785,6 +790,7 @@ export function step(s, dt) {
     }
     // 自動探索：道がなく、近くに敵もいなければ、次の未踏の場所へ
     if (u.explore && !u.tgt) {
+      u.post = null;
       if (u.hp < max * 0.5) { u.explore = false; u.path = findPath(s, u.x, u.y, s.cx + 0.5, s.cy + 1.5); events.push({ t: 'exploreEnd', why: 'hurt' }); }
       else if (!(u.path && u.path.length) && !nearest(s.foes, u.x, u.y, 3)) {
         const g = nearestUnseen(s, u.x, u.y);
@@ -802,10 +808,14 @@ export function step(s, dt) {
     const cov = covered(s, u) || highGround(s, u) ? ROLE.ranged.reach : 0;
     const air = roleOf(u.type === 'hero' ? UNIT_OF_ERA[s.era] : u.type) === 'ranged', flies = (o) => !!FOES[o.type].fly, R0 = Math.max(3, def.r + 0.8 + cov);
     if (tf && flies(tf) && !air) { tf = null; u.tgt = null; }   /* 飛ぶ敵には手が出ない */
-    let f = tf || tw || (tc ? null : (air && nearest(s.foes, u.x, u.y, R0, (o) => !flies(o))) || nearest(s.foes, u.x, u.y, R0, air ? null : flies));
+    /* 命令がないときは、持ち場のまわりの敵だけを相手にする（逃げる敵は、届くところにいるあいだだけ撃つ） */
+    if (!u.tgt) u.post ||= [u.x, u.y];
+    const far = (o) => Math.hypot(o.x - u.post[0], o.y - u.post[1]) > R0 + LEASH || (o.rout && Math.hypot(o.x - u.x, o.y - u.y) > def.r + cov);
+    let f = tf || tw || (tc ? null : (air && nearest(s.foes, u.x, u.y, R0, (o) => !flies(o) || far(o))) || nearest(s.foes, u.x, u.y, R0, (o) => (!air && flies(o)) || far(o)));
     let camp = tc;
     if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 };
     if (!f) {
+      if (u.back) { u.back = false; if (u.post && Math.hypot(u.post[0] - u.x, u.post[1] - u.y) > 0.6) { u.pat = null; u.path = findPath(s, u.x, u.y, u.post[0], u.post[1], true); continue; } }   /* 追い払ったら、持ち場へ戻る */
       // 平時の見回り：兵は持ち場（最後に止まった場所）のまわりを、ときどき歩いて回る
       if (!calm || u.type === 'hero') { u.pat = null; continue; }
       u.post ||= [u.x, u.y];
@@ -823,7 +833,7 @@ export function step(s, dt) {
     u.pat = null;
     const d = Math.hypot(f.x - u.x, f.y - u.y);
     u.a = Math.atan2(f.x - u.x, f.y - u.y);
-    if (d > def.r + cov + (camp ? 0.45 : tw ? WILD[tw.type].size * 0.2 : 0)) { u.act = 'walk'; walk(s, u, f.x, f.y, def.sp, dt); continue; }
+    if (d > def.r + cov + (camp ? 0.45 : tw ? WILD[tw.type].size * 0.2 : 0)) { u.act = 'walk'; if (!u.tgt) u.back = true; walk(s, u, f.x, f.y, def.sp, dt); continue; }
     u.act = 'attack'; u.hot = true; if (!hot) u.cd = Math.max(u.cd, Math.min(WIND, def.cd * 0.6));
     if (u.cd <= 0) {
       u.cd = def.cd; let done = 0, sp = null;

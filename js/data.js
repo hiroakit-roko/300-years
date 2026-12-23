@@ -23,20 +23,45 @@ export const VEIN = {
 export const IRON = { need: ['hut_sword', 'castle', 'hut_crossbow', 'hut_musket', 'hut_cannon', 'stonetower', 'cannontower'], dear: 1.5, free: 'steam', arms: ['swordsman', 'knight', 'crossbow', 'musketeer', 'cannon'], hit: 1.2 };
 
 /**
- * 建物の強化（1棟ごと・3段まで）。伸びは小さく、同じ費用なら同じ建物をもう1つ建てるほうが得。
+ * 建物の強化（1棟ごと・ランク3まで。ランク0から始まる）。伸びは小さく、同じ費用なら同じ建物をもう1つ建てるほうが得。
  * 働き手も数の枠も使わないので、枠や人手がいっぱいになってから効いてくる。
  * per：1段の伸び / cost：その建物の値段に掛ける割合 / 条件：2段目は鉄（学問の建物は印刷）と時代、3段目はさらに時代と金貨
  */
 export const BOOST = {
   max: 3, cost: [0.3, 0.5, 0.8], floor: 50, stone: 0.15, gold: 0.25, era2: 2, era3: 4,
   kinds: {
-    dmg: { icon: '💥', name: '威力', per: 0.1, tip: '塔の与える傷' },
-    rng: { icon: '🎯', name: '射程', per: 0.2, unit: 'マス', tip: '弾の届く距離' },
-    crit: { icon: '⭐', name: 'クリティカル', per: 0.06, tip: 'クリティカル（2倍の傷）の出る確率' },
-    hp: { icon: '❤️', name: '体力', per: 0.1, tip: 'この小屋の兵の体力' },
-    atk: { icon: '⚔️', name: '攻撃', per: 0.1, tip: 'この小屋の兵の攻撃力' },
-    out: { icon: '⚙️', name: '生産速度', per: 0.08, tip: 'この建物が資源を生む速さ' },
+    dmg: { icon: '💥', name: '威力', per: 0.1, eff: '攻撃力強化', tip: '塔の与える傷が増える' },
+    rng: { icon: '🎯', name: '射程', per: 0.2, unit: 'マス', eff: '射程強化', tip: '遠くの敵まで届く' },
+    crit: { icon: '⭐', name: 'クリティカル', per: 0.06, eff: 'クリティカル率強化', tip: 'クリティカル（2倍の傷）が出やすくなる' },
+    hp: { icon: '❤️', name: '体力', per: 0.1, eff: '体力強化', tip: 'この小屋の兵が倒れにくくなる' },
+    atk: { icon: '⚔️', name: '攻撃', per: 0.1, eff: '攻撃力強化', tip: 'この小屋の兵の与える傷が増える' },
+    out: { icon: '⚙️', name: '生産速度', per: 0.08, eff: '生産速度強化', tip: 'この建物が資源を生むのが速くなる' },
   },
+};
+/** 強化の題名：[絵, 名前]。建物ごとに、何を良くするのかを言う（効き目は kinds の eff） */
+export const BOOST_NAME = {
+  watchtower: { dmg: ['🏹', '矢の先鋭化'], rng: ['🪜', '見張り台のかさ上げ'], crit: ['🎯', '射手の鍛錬'] },
+  stonetower: { dmg: ['🏹', '太矢の先鋭化'], rng: ['🪢', '弦の張り増し'], crit: ['🎯', '弩手の鍛錬'] },
+  cannontower: { dmg: ['💣', '火薬の増量'], rng: ['📏', '砲身の延長'], crit: ['🎯', '照準の改良'] },
+  turret: { dmg: ['🔫', '徹甲弾の配備'], rng: ['📏', '銃身の延長'], crit: ['🎯', '照準器の改良'] },
+  lasertower: { dmg: ['🔆', '光線の増幅'], rng: ['🔭', 'レンズの研磨'], crit: ['🎯', '自動照準の改良'] },
+  hut_warrior: { atk: ['🪓', '石斧の研ぎ上げ'], hp: ['🧥', '毛皮の重ね着'] },
+  hut_archer: { atk: ['🏹', '矢の先鋭化'], hp: ['🦺', '革の胸当て'] },
+  barracks: { atk: ['🔱', '槍の穂先の強化'], hp: ['🛡️', '盾の補強'] },
+  hut_sword: { atk: ['🗡️', '剣の強化'], hp: ['🛡️', '鎖かたびらの補強'] },
+  hut_crossbow: { atk: ['🏹', '太矢の強化'], hp: ['🦺', '胸当ての補強'] },
+  hut_musket: { atk: ['🔫', '銃弾の改良'], hp: ['🦺', '胸甲の補強'] },
+  hut_cannon: { atk: ['💣', '火薬の増量'], hp: ['🛞', '砲車の補強'] },
+  hut_rifle: { atk: ['🔫', '徹甲弾の配備'], hp: ['🪖', '鉄かぶとの改良'] },
+  hut_tank: { atk: ['💥', '主砲の強化'], hp: ['🛡️', '装甲の追加'] },
+  hut_drone: { atk: ['💥', '搭載砲の強化'], hp: ['🛸', '機体の補強'] },
+  hut_missile: { atk: ['🚀', '弾頭の強化'], hp: ['🛡️', '発射台の補強'] },
+  hut_mech: { atk: ['🤖', '武装の強化'], hp: ['🛡️', '複合装甲の追加'] },
+  castle: { atk: ['🐎', '騎士の槍の強化'], hp: ['🛡️', '甲冑の強化'] },
+  gatherer: { out: ['🧺', 'かごの改良'] }, hunter: { out: ['🪤', '罠の改良'] }, fisher: { out: ['🎣', '網の改良'] }, farm: { out: ['🌾', '農具の改良'] }, port: { out: ['⚓', '荷揚げの改良'] },
+  woodcutter: { out: ['🪓', '斧の改良'] }, quarry: { out: ['⛏️', 'つるはしの改良'] },
+  temple: { out: ['📜', '教えの書き写し'] }, university: { out: ['📚', '蔵書の充実'] }, lab: { out: ['🔬', '実験器具の改良'] },
+  market: { out: ['⚖️', '秤の改良'] }, bank: { out: ['📒', '帳簿の改良'] }, factory: { out: ['⚙️', '機械の改良'] },
 };
 /** 傷のばらつき。味方は 5% でクリティカル（2倍）。平均は、ばらつきのないときとほぼ同じになる */
 export const LUCK = { lo: 0.82, hi: 1.08, crit: 0.05, mul: 2, foe: 0.13 };

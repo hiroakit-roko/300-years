@@ -29,6 +29,7 @@ const CAMP_ID = ['den', 'warcamp', 'fort', 'outpost', 'hive'], CAMP_SC = 1.7;
 // 敵の拠点の目印：足もとの赤い輪と、遠くからでも見える光の柱
 // 兵と敵の足もとの印（味方は青、主人公は金、敵は赤）。引いた画面でも見分けられる
 const BASE_GEO = new THREE.CircleGeometry(0.2, 48).rotateX(-Math.PI / 2);
+const NP = new THREE.Vector3();
 const PUFF_GEO = new THREE.PlaneGeometry(0.26, 0.26).rotateX(-Math.PI / 2);
 /** 土ぼこりの絵：小さな煙の塊を重ね、外へ薄れさせる */
 let puffTex; const puffMap = () => { if (puffTex) return puffTex; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 17 * Math.sqrt(i / 26), x = 32 + Math.cos(a) * r, y = 32 + Math.sin(a) * r, q = 7 + (i * 7 % 5) * 1.4, d = g.createRadialGradient(x, y, 0, x, y, q); d.addColorStop(0, 'rgba(255,255,255,.3)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); } puffTex = new THREE.CanvasTexture(c); return puffTex; };
@@ -317,10 +318,11 @@ export class WarView {
   /** 画面で押した位置との近さ（1 未満なら当たり）。模型の体の高さに沿って何点か取り、いちばん近い点で測る。
    *  地面の点だけで見ると、背の高い砦や敵の上半分を押したときに外れる */
   #near(view, cx, cy, x, y, hs, rw) {
-    const a = view.project(x - 0.5, y - 0.5, 0), b = view.project(x + 0.5, y - 0.5, 0), c = view.project(x - 0.5, y + 0.5, 0);
-    if (a.z >= 1) return 9;
-    const k = Math.max(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - a.x, c.y - a.y));   /* 1マスが画面で何ピクセルか */
-    let m = 1e9; for (const h of hs) { const q = view.project(x - 0.5, y - 0.5, h); m = Math.min(m, Math.hypot(q.x - cx, q.y - cy)); }
+    /* カメラの後ろや、すぐ手前（描かれない近さ）のものは当てない。投影した座標が裏返ったり膨らんだりして、画面のどこを押しても当たってしまう */
+    const cam = view.camera, P = NP.set(x + view.ox, 0, y + view.oz), deep = -P.applyMatrix4(cam.matrixWorldInverse).z;
+    if (deep < 0.5) return 9;
+    const k = view.canvas.getBoundingClientRect().height / (2 * Math.tan(cam.fov * Math.PI / 360) * deep);   /* 1マスが画面で何ピクセルか */
+    let m = 1e9; for (const h of hs) { const q = view.project(x - 0.5, y - 0.5, h); if (q.z <= -1 || q.z >= 1) continue; m = Math.min(m, Math.hypot(q.x - cx, q.y - cy)); }
     return m / Math.max(rw * k, 16);
   }
   /** 画面で押した位置にいる敵・砦（見た目の体で当てる）。敵が先 */
@@ -330,7 +332,7 @@ export class WarView {
     if (best) return best;
     for (const f of s.wild || []) { if (f.dead || !fogVis(s, f.x, f.y)) continue; const z = WILD[f.type].size, d = this.#near(view, cx, cy, f.x, f.y, [0.06 * z, 0.2 * z, 0.38 * z], 0.36 * Math.max(0.8, z)); if (d < bd) { bd = d; best = { wild: f.uid }; } }
     if (best) return best;
-    for (const c of s.camps || []) { if (c.dead || !(c.fort || fogSeen(s, c.x + 0.5, c.y + 0.5))) continue; const d = this.#near(view, cx, cy, c.x + 0.5, c.y + 0.5, [0, 0.3, 0.6, 0.9, 1.2], 0.9); if (d < bd) { bd = d; best = { camp: c }; } }
+    for (const c of s.camps || []) { if (c.dead || !(c.fort || fogSeen(s, c.x + 0.5, c.y + 0.5))) continue; const d = this.#near(view, cx, cy, c.x + 0.5, c.y + 0.5, [0, 0.25, 0.5, 0.75], 0.8); if (d < bd) { bd = d; best = { camp: c }; } }
     return best;
   }
   /** 画面で押した位置にいる味方（見た目の体で当てる） */
