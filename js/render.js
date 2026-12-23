@@ -200,7 +200,9 @@ export class View {
   }
 
   // ---------- 状態からシーンを構築 ----------
-  setState(s) {
+  setState(s) { for (const _ of this.setSteps(s)); }
+  /** setState を小分けに進める（起動のとき、題名を止めないように） */
+  *setSteps(s) {
     this.s = s;
     this.ox = -s.w / 2; this.oz = -s.h / 2;
     this.world.clear();
@@ -210,9 +212,10 @@ export class View {
     this.ambient.reset(); this.stage.reset(); this.haul.reset(); this.war.reset(); this.revive.clear(); this.dis.clear(); this.build.clear(); this.cachev.clear(); this.road.clear(); this.road.ver = null;
     this.terrU.value.set(s.cx + 0.5 + this.ox, s.cy + 0.5 + this.oz, terrR(s));
     this.claimR = [];
-    this.#buildTerrain(s);
-    this.#buildWater(s);
-    this.#buildDecor(s);
+    this.#buildTerrain(s); yield;
+    this.#buildWater(s); yield;
+    this.#mounts(s); yield;
+    this.#buildDecor(s); yield;
     this.mapVer = s.mapVer;
     this.controls.target.set(s.cx + 0.5 + this.ox, 0, s.cy + 0.5 + this.oz);
     this.camera.position.set(this.controls.target.x + 1, 9.5, this.controls.target.z + 10.5);
@@ -312,13 +315,16 @@ export class View {
     this.world.add(bed);
   }
 
+  #mounts(s) {
+    let mk0 = s.w; for (let i = 0; i < s.terrain.length; i++) if (s.terrain[i] === T.MOUNTAIN || (s.feat[i] && s.feat[i] !== FEAT.FERTILE && s.feat[i] !== FEAT.RUINS)) mk0 = (Math.imul(mk0, 31) + i * 8 + (s.terrain[i] === T.MOUNTAIN ? 1 : 0) + (s.feat[i] | 0) * 977) | 0;   /* 山と鉱脈が変わっていなければ、作った物を使い回す */
+    if (!this.mount || this.mountK !== mk0) { this.mount?.group.removeFromParent(); this.mount = buildMountains(s, this.ox, this.oz, (m) => this.#terrify(m, true)); this.mountK = mk0; } return this.mount;
+  }
   #buildDecor(s) {
     if (this.decor) { this.world.remove(this.decor); this.mount?.group.removeFromParent(); this.decor.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); }
     const d = (this.decor = new THREE.Group());
     this.world.add(d);
     const trees = [], wheat = [];
-    let mk0 = s.w; for (let i = 0; i < s.terrain.length; i++) if (s.terrain[i] === T.MOUNTAIN || (s.feat[i] && s.feat[i] !== FEAT.FERTILE && s.feat[i] !== FEAT.RUINS)) mk0 = (Math.imul(mk0, 31) + i * 8 + (s.terrain[i] === T.MOUNTAIN ? 1 : 0) + (s.feat[i] | 0) * 977) | 0;   /* 山と鉱脈が変わっていなければ、作った物を使い回す */
-    const mt = this.mount && this.mountK === mk0 ? this.mount : (this.mount = buildMountains(s, this.ox, this.oz, (m) => this.#terrify(m, true))); this.mountK = mk0; d.add(mt.group); this.veins.set(mt.spots, this.ox, this.oz);
+    const mt = this.#mounts(s); d.add(mt.group); this.veins.set(mt.spots, this.ox, this.oz);
     this.ruinObjs = [];
     for (let i = 0; i < s.w * s.h; i++) {
       const x = i % s.w, y = (i / s.w) | 0, wx = x + 0.5 + this.ox, wz = y + 0.5 + this.oz;

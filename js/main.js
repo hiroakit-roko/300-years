@@ -1,4 +1,5 @@
 // UIとゲームループ
+import { Group } from 'three';
 import * as S from './sim.js';
 import { RES, RES_KEYS, ERAS, eraTitle, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS, WILD, VEIN, IRON, BOOST_NAME } from './data.js';
 import { network, roads, isRoad } from './roads.js';
@@ -1192,14 +1193,20 @@ function renderCoach() {
 
 /** 映像から盤面へ移るとき：黒い幕の裏で、盤面を少しずつ描き、人や情景がそろうのを待つ（待ちすぎない） */
 let settling = false;
+/** 盤面を幕の裏で少しずつ描く。先に作った主人公の姿も一緒に映して、最初の1コマに転送が集まらないようにする */
+async function unveil(live) {
+  const q = view.war.kit, g = new Group(); if (q) g.add(q.walk, q.pose, ...Object.values(q.keep)); g.position.copy(view.controls.target); view.scene.add(g);
+  try { await reveal(view.renderer, view.scene, view.camera, view.post?.a, undefined, live); } finally { view.scene.remove(g); }
+}
 async function settle(st) {
   settling = true; const end = performance.now() + 1200;
-  try { await painted(); await reveal(view.renderer, view.scene, view.camera, view.post?.a, undefined, () => s === st && performance.now() < end); } catch (e) { console.warn('settle', e); } finally { settling = false; }
+  try { await painted(); for (const _ of view.war.heroSteps(st.era || 0)) await breathe(); await unveil(() => s === st && performance.now() < end); } catch (e) { console.warn('settle', e); } finally { settling = false; }
   await painted(); while (s === st && owing() && performance.now() < end) await painted();
 }
 /** 押してから始まるまで：すぐにロード中の画面を出し、準備を小分けに進めて、最初の絵が描けてから消す。
     回る輪は CSS の transform だけで動かすので、準備で処理が詰まっても止まらない */
 let loading = false, film0 = null;
+const breathe = () => new Promise((r) => setTimeout(r));   /* 画面に一息つかせる（描かれるのは待たない） */
 const painted = () => new Promise((r) => { let n = 0; const go = () => { if (!n++) r(); }; requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 200); });   /* 裏のタブでは描画が止まるので、時間でも進む */
 async function launch(make) {
   if (loading) return; loading = true;
@@ -1209,20 +1216,21 @@ async function launch(make) {
     await on(0.06); await humans; cin.stop(); await on(0.15);
     const st = make();
     if (st.intro != null) try { let n = 0; await prepareLab(view.renderer, () => { bar.style.transform = `scaleX(${0.15 + 0.2 * (1 - Math.exp(-++n / 20))})`; return new Promise((q) => setTimeout(q)); }); film0 = introFilm(view.renderer); await cin.warm(film0, (k) => on(0.35 + k * 0.5)); } catch (e) { console.warn('warm', e); film0 = null; }
-    startGame(st); await on(0.88);
-    if (st.intro == null) await reveal(view.renderer, view.scene, view.camera, view.post?.a, undefined, () => s === st).catch((e) => console.warn('reveal', e)); await on(0.95);   /* 盤面も、幕の裏で少しずつ描いておく */
+    S.migrate(st); S.recalc(st); Bt.init(st); for (const _ of view.setSteps(st)) await breathe(); if (st.intro == null) for (const _ of view.war.heroSteps(st.era || 0)) await breathe();   /* 盤面も小分けに作る */
+    startGame(st, true); await on(0.88);
+    if (st.intro == null) await unveil(() => s === st).catch((e) => console.warn('reveal', e)); await on(0.95);   /* 盤面も、幕の裏で少しずつ描いておく */
   } finally { loading = false; }
   await painted(); if (!cin.active) for (let i = 0; i < 40 && owing(); i++) await painted();   /* 人や情景がそろってから、幕を上げる */
   await on(1); L.classList.add('off'); setTimeout(() => { if (!loading) L.hidden = true; }, 500);
 }
-function startGame(state) {
+function startGame(state, built) {
   cin.stop();
   s = state; sandLeft = 0; burnArm = null; clearSmoke(); clearLights(); wasNight = null; view.auraExtra = [];
   S.migrate(s);
   S.recalc(s);
   Bt.init(s); Bt.events.length = 0; selU = []; selE = null;
   lost = []; renderLost(); lastSeq = s.seq; tool = null; sel = null; acc = 0; speed = 1; ending = false;
-  view.setState(s);
+  if (!built) view.setState(s);
   view.setGhost(null); view.showSites([]); view.setHover(null); view.setShip(S.shipFrac(s));
   $('#title').hidden = true; $('#hud').hidden = false;
   music.era(s.era); music.battle(!!s.raid?.live);
@@ -1928,8 +1936,9 @@ function frame(now) {
 }
 
 // タイトル背景用のデモ地形
-view.setState(S.newGame({ seed: 20261216 }));
-if (!location.search.includes('plain')) applyRealism(view);   /* 見た目の仕上げ（Astra 作 js/realism.js）。?plain を付けると掛けない（見比べ用） */
+/* 題名を先に見せ、そのあとで小分けに作る。途中で遊び始めても、ここが済むのを待ってから始まる（launch の humans） */
+const demo = (async () => { for (const _ of view.setSteps(S.newGame({ seed: 20261216 }))) await painted(); if (!location.search.includes('plain')) applyRealism(view); await painted(); })().catch((e) => console.warn('demo', e));
+   /* 見た目の仕上げ（Astra 作 js/realism.js）。?plain を付けると掛けない（見比べ用） */
 $('#btnSound').textContent = $('#btnSoundT').textContent = meta.sound ? '🔊' : '🔇';
 if (meta.gfx) view.setGfx(meta.gfx);
 music.setOn(meta.sound); sfx.setOn(meta.sound); voice.setOn(meta.sound); voice.init();
@@ -1939,7 +1948,7 @@ const openGate = () => { music.unlock(); if (!document.body.classList.contains('
 for (const k of ['pointerup', 'click', 'keydown']) addEventListener(k, openGate);
 renderTitle();
 /* 人体の形を読み終えてからタイトルの空撮を始める。遅い回線では先に始める */
-const humans = Promise.race([loadHumans().catch((e) => console.warn('people.bin', e)), new Promise((r) => setTimeout(r, 6000))]);
+const humans = Promise.all([demo, Promise.race([loadHumans().catch((e) => console.warn('people.bin', e)), new Promise((r) => setTimeout(r, 6000))])]);
 humans.then(() => { if (!s && !loading) playTitle(); });
 requestAnimationFrame(frame);
 setTimeout(() => { if (!s) view.renderer.compileAsync(view.scene, view.camera).catch(() => {}); }, 2500);   /* 盤面の絵の準備を、タイトルのあいだに済ませる */

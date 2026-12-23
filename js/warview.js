@@ -166,14 +166,19 @@ export class WarView {
     }
     this.blaze.commit();
   }
+  /** 主人公の姿（歩き・構え・家族を思う3つ）を、1つずつ先に作っておく。まとめて作ると画面が止まる */
+  *heroSteps(era) {
+    if (this.kit?.era === era) return; const q = { era };
+    q.walk = createHeroWalk3(era) || actor('scientist'); yield; q.pose = createHeroScene3(era) || createHeroScene2() || createScene('hero'); yield;
+    q.keep = {}; for (const [k, id] of [['photo', 'hero_photo'], ['sketch', 'hero_sketch'], ['wave', 'hero_wave']]) { q.keep[k] = heroKeep(id, era); yield; } this.kit = q;
+  }
   #make(o, foe) {
     let obj;
     if (o.type === 'hero') {
       obj = new THREE.Group();
-      const era = this.era || 0, walk = createHeroWalk3(era) || actor('scientist'), pose = (createHeroScene3(era) || createHeroScene2() || createScene('hero'));
+      const era = this.era || 0; for (const _ of this.heroSteps(era)); const { walk, pose, keep } = this.kit; this.kit = null;
       walk.scale.setScalar(1.15); pose.scale.setScalar(1.05);
       // 家族を思う姿：夜は写真、昼に長く立ち止まると石板の絵か、遠くを眺める
-      const keep = { photo: heroKeep('hero_photo', era), sketch: heroKeep('hero_sketch', era), wave: heroKeep('hero_wave', era) };
       for (const k of Object.values(keep)) { k.scale.setScalar(1.05); k.visible = false; }
       obj.add(walk, pose, ...Object.values(keep));
       /* 切り株は姿の外に置き、腰を下ろすのに合わせて地面からせり上げる */
