@@ -284,8 +284,8 @@ export function* humanSteps(who, o = {}) {
     /* 肘の曲がる面に上腕の向きを合わせ、ひねれを防ぐ */
     const ay = el.clone().normalize().negate(), fv = dir.clone().multiplyScalar(d).sub(el).normalize(); fd.copy(fv).applyQuaternion(rig.chest.getWorldQuaternion(new THREE.Quaternion())); const az = fv.clone().addScaledVector(ay, -fv.dot(ay)); if (az.lengthSq() > 1e-4) { az.normalize(); const ax = ay.clone().cross(az); up.quaternion.setFromRotationMatrix(M4.makeBasis(ax, ay, az)); } else up.quaternion.setFromUnitVectors(dn, el.normalize());
     fo.quaternion.setFromUnitVectors(dn, fv.applyQuaternion(q2.copy(up.quaternion).invert()).normalize()); if (H) ha.quaternion.copy(q2.copy(up.quaternion).multiply(fo.quaternion).invert()).multiply(cq).multiply(H); else if (ori) ha.rotation.set(...ori); };
-  /** 手首は約50度から渋くなり、70度で止まる。棒を握った手は棒のまわりに回して前腕へそろえ、置いた手は手のひらの位置を保って向きを戻す */
-  const W0 = 0.87, W1 = 1.22, soft = (b) => b <= W0 ? b : W0 + (W1 - W0) * (1 - Math.exp(-(b - W0) / (W1 - W0))), qw = new THREE.Quaternion(), reach = (side, target, pole, ori) => {
+  /** 手首は約35度から渋くなり、53度で止まる。棒を握った手は棒のまわりに回して前腕へそろえ、置いた手は手のひらの位置を保って向きを戻す */
+  const W0 = 0.62, W1 = 0.92, soft = (b) => b <= W0 ? b : W0 + (W1 - W0) * (1 - Math.exp(-(b - W0) / (W1 - W0))), qw = new THREE.Quaternion(), reach = (side, target, pole, ori) => {
     solve(side, target, pole, ori); if (!ori || Array.isArray(ori) || ori.raw) return;   /* raw：向きは呼ぶ側で整えてある */
     for (let i = 0; i < 4; i++) { const f = ori.f.clone(); if (ori.a) f.addScaledVector(ori.a, -f.dot(ori.a) / ori.a.lengthSq()); f.normalize(); const D = fd.clone(), D0 = fd.clone(); let ax, b, g;
       if (ori.a) { ax = ori.a.clone().normalize(); D.addScaledVector(ax, -D.dot(ax)); if (D.lengthSq() < 0.02) return; D.normalize(); b = f.angleTo(D); g = b <= 0.5 ? b : 0.5 + 0.3 * (1 - Math.exp(-(b - 0.5) / 0.3)); const s = Math.sign(ax.dot(f.clone().cross(D))) || 1; ax.multiplyScalar(s); }
