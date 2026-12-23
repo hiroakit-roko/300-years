@@ -24,7 +24,7 @@ import { createHuman, humanSteps, tribe, FOLK } from './wardrobe.js';
 import { leap, poseLeap } from './leap.js';
 const createWar = (id) => createWar3(id) || createWar1(id);
 
-const { sin, cos, PI, abs, min, max, hypot, floor, random } = Math, TAU = PI * 2;
+const { sin, cos, PI, abs, min, max, hypot, floor, random, pow } = Math, TAU = PI * 2;
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const sm = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = (c) => new THREE.Color(c);
@@ -38,6 +38,25 @@ const boxG = (w, h, d) => new THREE.BoxGeometry(w, h, d), cylG = (a, b, h, n = 2
 
 let dotTex; export function softDot() { if (dotTex) return dotTex; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return (dotTex = new THREE.CanvasTexture(c)); }
 export function halo(color, size, op = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.scale.setScalar(size); return s; }
+/** 煙にあたる光の強さ（夜は暗く、昼は明るく） */
+const lumOf = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, SMOKE = (o) => max(0.1, min(1, 0.9 * lumOf(o.hemi.color) * o.hemi.intensity + 0.2 * lumOf(o.sun.color) * o.sun.intensity));
+/** 煙突の煙：口では細く濃く、昇るほど広がって薄れる。1 粒ごとに回るむらのある形で、丸い点に見せない。戻り値は (経過秒, 明るさ) で進める関数 */
+function chimneySmoke(g, from, e) {
+  const dark = e === 4, per = max(12, min(20, floor(420 / from.length))), n = per * from.length, p = new Float32Array(n * 3), lf = new Float32Array(n), sd = new Float32Array(n), geo = new THREE.BufferGeometry();
+  for (let i = 0; i < n; i++) { const c = i % from.length; lf[i] = (floor(i / from.length) + 0.35 * hash(i, e) + hash(c, e + 9)) / per % 1; sd[i] = hash(i, e + 3); }
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('lf', new THREE.BufferAttribute(lf, 1)); geo.setAttribute('sd', new THREE.BufferAttribute(sd, 1));
+  const base = C(dark ? '#6d655e' : '#d8d2c8'), mat = new THREE.PointsMaterial({ map: softDot(), color: base.clone(), size: dark ? 1.35 : 0.85, transparent: true, opacity: dark ? 1 : 0.62, depthWrite: false });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'attribute float lf, sd; varying float vNr, vL, vS;\n' + sh.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = size * projectionMatrix[1][1] * (0.24 + 0.76 * pow(lf, 0.7)); /* 望遠でも粒の間があかないよう、画角に合わせる */ vL = lf; vS = sd;').replace('#include <fog_vertex>', '#include <fog_vertex>\n vNr = -mvPosition.z;');
+    sh.fragmentShader = `varying float vNr, vL, vS;
+      float hS(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+      float nS(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(hS(i), hS(i + vec2(1, 0)), f.x), mix(hS(i + vec2(0, 1)), hS(i + vec2(1, 1)), f.x), f.y); }\n` + sh.fragmentShader.replace('#include <map_particle_fragment>', `
+      { float a = vS * 6.28 + vL * (vS - 0.5) * 2.4; vec2 c = (gl_PointCoord - 0.5) * 2.0; float up = -c.y; c = mat2(cos(a), -sin(a), sin(a), cos(a)) * c; vec2 q = c * 1.7 + vS * 37.0; float f = 0.6 * nS(q) + 0.28 * nS(q * 2.1 + 4.0) + 0.12 * nS(q * 4.3); float r = length(c) + (f - 0.5) * 0.95;
+        float body = (1.0 - smoothstep(0.15, 0.92, r)) * (1.0 - smoothstep(0.75, 1.0, length(c)));   /* 目の前の煙が画面を覆うにじみにならないように、近くは消す */
+        diffuseColor.a *= body * smoothstep(0.0, 0.05, vL) * pow(1.0 - vL, 1.1) * smoothstep(5.0, 10.0, vNr); diffuseColor.rgb *= 0.8 + 0.3 * up + 0.25 * f; }`); };
+  mat.customProgramCacheKey = () => 'chimney'; const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; g.add(pts);
+  return (dt, lum = 1) => { mat.color.copy(base).multiplyScalar(lum); for (let i = 0; i < n; i++) { let q = lf[i] + dt * 0.12; if (q > 1) q -= 1; lf[i] = q; const s = from[i % from.length], c = i % from.length; p[i * 3] = s.x + 1.3 * q * (0.35 + 0.65 * q) + sin(c * 2.1 + q * 5) * 0.1 * q + (sd[i] - 0.5) * 0.22 * q; p[i * 3 + 1] = s.y + 2.3 * pow(q, 0.8); p[i * 3 + 2] = s.z + cos(c * 3 + q * 4) * 0.12 * q; } geo.attributes.position.needsUpdate = geo.attributes.lf.needsUpdate = true; };
+}
 /** 見送りの灯り：時代ごとの手持ちの灯り。原点は握る所、軸は +y（人の寸法） */
 export function vigilLight(era) {
   const g = new THREE.Group(), fire = (y, w, h, gain = 0.8) => { const f = createFlame(w, h, HI ? 3 : 2, gain); f.position.y = y; g.add(f); }, m = (geo, mat, y) => mesh(geo, mat, 0, y, 0, g);
@@ -327,7 +346,7 @@ export function riverSet() {
     bake(objs, win, g); const L = []; for (let i = 0; i < T0.tree * 8 && L.length < T0.tree * 2; i++) { k++; const x = x0 + hash(k, 1) * SPAN, z = (hash(k, 2) - 0.5) * 36; if (!dry(x, z, 0.1) || !free(x, z, 0.25)) continue; if (onHill(x, z, 1.7)) continue; L.push([x, z, 0.7 + hash(k, 3) * 0.6]); } if (L.length) { const t = treeSet(L, hAt, 0.22), dim = [1, 1, 1, 0.72, 0.5, 0.42, 0.42, 0.42][e]; g.add(t); /* 夕方からの時代は、葉だけが明るく浮かないよう沈める */ if (dim < 1) for (const f of t.userData.leaf) f.material.color.setRGB(dim, dim * 0.94, dim); }
     const mv = []; T0.a.forEach((id, i) => { for (let n = 0; n < 3; n++) { const a = createActor2(id) || createActor3(id) || createActor(id), s = (i + n) % 2 ? 1 : -1; a.scale.setScalar(1.15); g.add(a); const wild = ['mammoth', 'deer', 'sheep', 'cow'].includes(id); mv.push({ a, s, x: hash(i * 7 + n, e) * SPAN, v: /car|truck|bus/.test(id) ? 1.5 : /cart|horse|carriage/.test(id) ? 0.7 : 0.28, off: wild ? 2.2 + hash(i, n) * 5 : (n % 2 ? 0.13 : -0.13), dir: n % 2 ? 1 : -1 }); } }); T0.w.forEach((id, i) => { const a = createActor(id); a.scale.setScalar(1.3); g.add(a); mv.push({ a, water: true, x: (i + 0.5) / T0.w.length * SPAN, v: 0.45, dir: i % 2 ? 1 : -1 }); }); if (T0.air) for (let i = 0; i < 2; i++) { const a = createActor(T0.air); a.scale.setScalar(1.6); g.add(a); mv.push({ a, air: 5.2 + i * 1.6, x: i * 11, v: ['airliner', 'shuttle'].includes(T0.air) ? 2.2 : 0.4, dir: 1, z: -4 + i * 6 }); }
     /* 煙 */
-    let puffs = null; if (smoke.length) { const n = min(150, smoke.length * 9), p = new Float32Array(n * 3), life = Array.from({ length: n }, (_, i) => hash(i, e)), pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(p, 3)); const pm = new THREE.Points(pg, new THREE.PointsMaterial({ map: softDot(), color: e === 4 ? '#6d655e' : '#d8d2c8', size: e === 4 ? 1.05 : 0.55, transparent: true, opacity: e === 4 ? 0.34 : 0.22, depthWrite: false })); pm.material.onBeforeCompile = (sh) => { sh.vertexShader = 'varying float vNr;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n vNr = -mvPosition.z;'); sh.fragmentShader = 'varying float vNr;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a *= smoothstep(5.0, 10.0, vNr);\n#include <opaque_fragment>'); };   /* 目の前の煙が画面を覆うにじみにならないように */ pm.frustumCulled = false; g.add(pm); puffs = (dt) => { for (let i = 0; i < n; i++) { life[i] += dt * 0.16; if (life[i] > 1) life[i] -= 1; const s = smoke[i % smoke.length], q = life[i]; p[i * 3] = s.x + q * 1.1 + sin(i + q * 5) * 0.14; p[i * 3 + 1] = s.y + q * 2.2; p[i * 3 + 2] = s.z + cos(i * 3 + q * 4) * 0.16; } pg.attributes.position.needsUpdate = true; }; }
+    let puffs = null; if (smoke.length) { puffs = chimneySmoke(g, smoke, e); }
     return (o.eras[e] = { g, mv, puffs, x0 }); };
   const HK = 0.0925; o.HK = HK; const hills = (o.hills = []);
   /** 見晴らしの岩：航が街を眺める場所 */
@@ -335,7 +354,7 @@ export function riverSet() {
   /* 夜の時代、街の灯りの照り返しで航の顔が見えるようにする */
   o.keyL = new THREE.PointLight('#ffc48c', 0, 1.6, 1.6); scene.add(o.keyL);
   o.moodAt = (x, fx, fz) => { const e = max(0, min(7, x / SPAN - 0.5)), a = floor(e), b = min(7, a + 1); if (fx !== undefined) o.sun.target.position.set(fx, 0, fz ?? 0); setMood(o, ERA_MOOD[a], ERA_MOOD[b], sm(0.2, 0.8, e - a), 34); wm.color.set('#3f8fb2').lerp(_a.set('#1c2a5a'), sm(4.6, 6, e)); };
-  o.update = (t, dt, camX = 0) => { wu.time.value = t; o.sky.userData.u.time.value = t; o.sky.position.x = camX; for (const E of o.eras) { if (!E) continue; const near = abs(E.x0 + SPAN / 2 - camX) < SPAN * 2.6; E.g.visible = near; if (!near || abs(E.x0 + SPAN / 2 - camX) > SPAN * 1.7) continue; E.puffs?.(dt); for (const m of E.mv) { m.x = (m.x + m.v * m.dir * dt + SPAN) % SPAN; const x = E.x0 + m.x, z = m.air ? m.z : m.water ? riverZ(x) + m.dir * 0.35 : pathZ(x, m.s) + (abs(m.off) > 1 ? m.s * m.off : m.off), x2 = x + m.dir * 0.05, z2 = m.air ? z : m.water ? riverZ(x2) + m.dir * 0.35 : pathZ(x2, m.s) + (abs(m.off) > 1 ? m.s * m.off : m.off); m.a.position.set(x, m.air || (m.water ? -0.22 : 0), z); m.a.rotation.y = Math.atan2(x2 - x, z2 - z); m.a.userData.animate?.(t + m.x, true); } } };
+  o.update = (t, dt, camX = 0) => { wu.time.value = t; o.sky.userData.u.time.value = t; o.sky.position.x = camX; const lum = SMOKE(o); for (const E of o.eras) { if (!E) continue; const near = abs(E.x0 + SPAN / 2 - camX) < SPAN * 2.6; E.g.visible = near; if (!near || abs(E.x0 + SPAN / 2 - camX) > SPAN * 1.7) continue; E.puffs?.(dt, lum); for (const m of E.mv) { m.x = (m.x + m.v * m.dir * dt + SPAN) % SPAN; const x = E.x0 + m.x, z = m.air ? m.z : m.water ? riverZ(x) + m.dir * 0.35 : pathZ(x, m.s) + (abs(m.off) > 1 ? m.s * m.off : m.off), x2 = x + m.dir * 0.05, z2 = m.air ? z : m.water ? riverZ(x2) + m.dir * 0.35 : pathZ(x2, m.s) + (abs(m.off) > 1 ? m.s * m.off : m.off); m.a.position.set(x, m.air || (m.water ? -0.22 : 0), z); m.a.rotation.y = Math.atan2(x2 - x, z2 - z); m.a.userData.animate?.(t + m.x, true); } } };
   return o;
 }
 

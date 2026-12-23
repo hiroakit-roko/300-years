@@ -13,7 +13,7 @@ export class Ease {
     const hz = Math.min(3, dt * 60);
     for (const s of this.list) { const { b } = s; s.k = () => { const u = Math.min(1, s.age / s.len); return 1 - u * u * (3 - 2 * u); }; s.age += dt; s.fast = b.userData.fast ? 4 : 1;   /* 跳ぶ・振り上げるなど、力の理屈で作った速い動きは「飛び」とみなさない */
       if (!s.off) continue; const q = b.quaternion; if ((s.late || s.age - dt < s.len) && same(q, s.out)) q.copy(s.raw); const jump = q.angleTo(s.raw); s.raw.copy(q);
-      /* 速すぎる動きのほか、止まっていた関節が 1 コマで急に動いたときも「飛び」とみなす */ s.snap = jump > FAST * s.fast * dt + 0.02 || (jump > 0.05 * s.fast * hz && jump - s.was > 0.042 * s.fast * hz); { const first = s.was < 0.003; s.still = jump > 0.012 && (first || s.two); s.two = s.still && first; } /* 切り替えが 2 コマ続くことがあるので、次の 1 コマまで見る */ s.was = jump; }
+      /* 速すぎる動きのほか、止まっていた関節が 1 コマで急に動いたときも「飛び」とみなす */ s.snap = jump > FAST * s.fast * dt + 0.02 || ((s.fast === 1 || s.fast !== s.pf) && jump > 0.05 * hz && jump - s.was > 0.042 * hz); { const first = s.was < 0.003; s.still = jump > 0.012 && (first || s.two); s.two = s.still && first; } /* 切り替えが 2 コマ続くことがあるので、次の 1 コマまで見る */ s.was = jump; s.pf = s.fast; }
     for (const s of this.list) s.b.userData.fast = false;   /* 腰は 3 軸ぶん並ぶので、全部読んでから消す */
     /* 同じ脚の腿・ひざ・足首は、そろえてならす（ひとつだけ遅れると足先が飛ぶ） */ for (const g of this.legs) if (g.some((s) => s.snap || (s.still && s.fast === 1))) for (const s of g) s.snap = true;
     for (const s of this.list) { const { b, k, fast } = s;

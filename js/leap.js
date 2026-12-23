@@ -1,4 +1,5 @@
 // 喜んで跳ねる動き。沈む → 蹴る → 重力だけの放物線 → つま先から着地して膝で吸収、をつないだ一続きの運動。
+import { softLeg } from './stride.js';
 // 腕は沈むときに後ろへ引き、蹴りに合わせて振り上げる。長さはメートル、時間は秒。重力は 9.8 のまま変えない。
 const { sin, cos, PI, sqrt, max, min, acos, asin, atan2, hypot, floor } = Math, G = 9.8;
 const sm = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k;
@@ -26,12 +27,13 @@ export function leap(t, { h = 0.15, d = 0.17, e = 0.06, seed = 0, start = 0, unt
   return idle;
 }
 /** 骨組みに当てる。L=leap の結果、z=体の大きさ（大人 1）、w=腕に使う強さ、arms=動かす腕 */
+const LOW = 1 - softLeg(1, 1);   /* 立っているときも、ひざをわずかにゆるめる割合 */
 export function poseLeap(R, L, z = 1, { arms = ['L', 'R'], w = 1 } = {}) {
   const a = -R.kneeL.position.y, b = -R.footL.position.y, full = a + b, y = L.y * z, heel = max(0, min(L.y, 0.06)) / 0.06, crouch = max(0, -y);
-  R.root.position.y += y; if (L.busy) R.root.userData.fast = true;
+  R.root.position.y += y - LOW * full; if (L.busy) R.root.userData.fast = true;
   const back = 0.32 * crouch, tuck = L.air * 0.055 * z; if (R.root.position.z !== undefined) R.root.position.z = -back * 0.6;
   for (const n of ['L', 'R']) {
-    const D = min(full * 0.9995, full - crouch - tuck * (n === 'L' ? 1 : 0.65)), Z = back * 0.6 - L.air * 0.07 * z * (n === 'L' ? 1 : 0.6), r = min(full * 0.9995, hypot(D, Z)), al = acos(max(-1, min(1, (a * a + r * r - b * b) / (2 * a * r)))), be = acos(max(-1, min(1, (b * b + r * r - a * a) / (2 * b * r)))), ph = atan2(Z, D);
+    const D = softLeg(full + min(y, 0.12), full) - tuck * (n === 'L' ? 1 : 0.65)   /* 踏み切りで脚が伸びきるとき、ひざを急に止めない */, Z = back * 0.6 - L.air * 0.07 * z * (n === 'L' ? 1 : 0.6), r = min(full * 0.9995, hypot(D, Z)), al = acos(max(-1, min(1, (a * a + r * r - b * b) / (2 * a * r)))), be = acos(max(-1, min(1, (b * b + r * r - a * a) / (2 * b * r)))), ph = atan2(Z, D);
     R['thigh' + n].rotation.x = -(al + ph); R['knee' + n].rotation.x = al + be; R['foot' + n].rotation.x = ph - be + asin(min(0.9, heel * 0.46));
     for (const j of ['thigh', 'knee', 'foot']) if (L.busy) R[j + n].userData.fast = true;
   }
