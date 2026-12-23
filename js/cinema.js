@@ -46,7 +46,7 @@ export class Cinema {
   #end() { const d = this.done; this.stop(); d?.(); }
   stop(next = false) { if (!this.shots) return; if (this.o && !this.o.shared) disposeSet(this.o); this.o = null; this.shots = null; this.S = null; this.done = null; this.onHold = null; this.hurry = false; this.ui.hidden = true; document.body.classList.remove('filmhold'); this.pr = this.view.prMax; this.view.prMax = this.boardPR; this.view.snowU.value = this.snow || 0; document.body.classList.remove('filming'); if (!next) { document.body.classList.remove('cin'); this.bars = 0; } sfx.filmStop?.(); this.view.camera.aspect = 0; this.view.resize(); }
   /** 黒から盤面へ、ゆっくり明ける */
-  lift(sec = 1.1) { const d = el('fveil'); d.style.animationDuration = sec + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), sec * 1000); }
+  lift(sec = 1.1, until = null) { const d = el('fveil'), go = () => { d.style.animationPlayState = 'running'; setTimeout(() => d.remove(), sec * 1000); }; d.style.animationDuration = sec + 's'; if (until) d.style.animationPlayState = 'paused'; document.body.appendChild(d); if (until) until.then(go, go); else go(); }   /* until：この約束が済むまで、黒のまま待つ */
   /** 題字。big：大きな文字、small：添える文字 */
   title(big, small = '', cls = '') { if (document.body.classList.contains('filmhold')) return;   /* 結果の札が出たあとは重ねない */ this.card.innerHTML = `${small ? `<small>${small}</small>` : ''}<b>${big}</b>`; this.card.className = 'fcard'; void this.card.offsetWidth; this.card.className = 'fcard on ' + cls; }
   untitle() { this.card.classList.remove('on'); }

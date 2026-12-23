@@ -1034,7 +1034,7 @@ function showIntro() {
   if (cin.active && !cin.quiet) return;
   const st = s; hushWorld();
   const film = film0 || introFilm(view.renderer); film0 = null;
-  cin.play(film, { firm: true, done: () => { if (s !== st) return; delete s.intro; cin.lift(1.6); music.era(s.era); setTimeout(() => { if (s === st && s.era === 0) voice.tell('story_era_0'); }, 1600); renderAll(); save(); showPending(); } });
+  cin.play(film, { firm: true, done: () => { if (s !== st) return; delete s.intro; cin.lift(1.6, settle(st)); music.era(s.era); setTimeout(() => { if (s === st && s.era === 0) voice.tell('story_era_0'); }, 1600); renderAll(); save(); showPending(); } });
 }
 function showPending() {
   if (s.intro != null) return showIntro();
@@ -1190,6 +1190,13 @@ function renderCoach() {
   Object.assign(ring.style, { left: r.left - 5 + 'px', top: r.top - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' });
 }
 
+/** 映像から盤面へ移るとき：黒い幕の裏で、盤面を少しずつ描き、人や情景がそろうのを待つ（待ちすぎない） */
+let settling = false;
+async function settle(st) {
+  settling = true; const end = performance.now() + 1200;
+  try { await painted(); await reveal(view.renderer, view.scene, view.camera, view.post?.a, undefined, () => s === st && performance.now() < end); } catch (e) { console.warn('settle', e); } finally { settling = false; }
+  await painted(); while (s === st && owing() && performance.now() < end) await painted();
+}
 /** 押してから始まるまで：すぐにロード中の画面を出し、準備を小分けに進めて、最初の絵が描けてから消す。
     回る輪は CSS の transform だけで動かすので、準備で処理が詰まっても止まらない */
 let loading = false, film0 = null;
@@ -1789,7 +1796,7 @@ function frame(now) {
   /* 120Hz などの画面でも、描くのは毎秒およそ60回まで。窓を開いて止まっているあいだは、後ろの盤面を30回に落とす */
   if (now - last < (!cin.active && (!$('#modal').hidden || !$('#tech').hidden) ? 30 : 12.5)) return;
   const dt = Math.min(0.1, (now - last) / 1000);
-  last = now; if (loading) return;   /* 始まる前の準備中は、何も描かない */
+  last = now; if (loading || settling) return;   /* 始まる前の準備中は、何も描かない */
   if (airing) return airStep();
   if (s && !s.over) { const id = s.labDone?.at(-1) || s.lab?.id; if (id) prep.want(id); prep.step(!$('#tech').hidden || !$('#modal').hidden, !!s.labDone?.length); } else prep.drop();
   if (cin.active) return cin.update(dt);   /* 映画のあいだは、盤面を描かず、時間も進めない */
