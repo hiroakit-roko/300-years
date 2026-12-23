@@ -80,7 +80,7 @@ export class Cinema {
     const L = { ...LOOK, bloom: 0.5, vignette: 0.45, grain: 0.035, focus: 0, ...(typeof S.look === 'function' ? S.look(t, k, p, l, o) : S.look) }; if (!L.focus) L.focus = p.distanceTo(l);
     const [fi = 0, fo = 0] = S.fade || []; let fd = 0; if (fi && t < fi) fd = 1 - t / fi; if (fo && !S.hold && t > S.dur - fo) fd = Math.max(fd, (t - S.dur + fo) / fo); L.fade = Math.max(L.fade || 0, io(fd)); L.fadeColor = t < fi ? S.fadeIn || L.fadeColor : S.fadeOut || L.fadeColor;
     this.bars += ((asp < 1.3 ? 0.06 : this.barsTo) - this.bars) * Math.min(1, dt * 3); L.bars = this.bars;
-    this.post.render(o.scene, C, L, this.time);
+    o.frame?.(C); this.post.render(o.scene, C, L, this.time);
   }
 }
 /* 別の画面へ移ったら声も止め、戻ったら続きから */

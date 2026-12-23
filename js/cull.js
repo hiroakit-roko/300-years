@@ -17,7 +17,7 @@ export class Cull {
   constructor() { this.list = []; this.key = null; this.was = new Float32Array(20); }
   /** groups: 動かない物の束。key が変わったら（木を切った・町が広がった）控えを作り直す */
   update(groups, camera, sun) {
-    if (!this.key || groups.length !== this.key.length || groups.some((g, i) => g !== this.key[i])) { this.key = [...groups]; this.list = []; for (const g of groups) g.traverse((m) => { if (m.isInstancedMesh && m.count && !m.userData.noCull) this.list.push(this.kept(m)); }); this.was[0] = NaN; }
+    if (!this.key || groups.length !== this.key.length || groups.some((g, i) => g !== this.key[i])) { this.key = [...groups]; this.list = []; for (const g of groups) g.traverse((m) => { if (m.isInstancedMesh && (m.count || m.userData.cull) && !m.userData.noCull) this.list.push(this.kept(m)); }); this.was[0] = NaN; }
     camera.updateMatrixWorld(); PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     D.copy(sun.target.position).sub(sun.position); const fall = 1 / Math.max(0.05, -D.y), sx = D.x * fall, sz = D.z * fall, w = this.was, e = PV.elements;
     let same = Math.abs(w[16] - sx) + Math.abs(w[17] - sz) < 0.02; for (let i = 0; same && i < 16; i++) if (w[i] !== Math.fround(e[i])) same = false; if (same) return; w.set(e); w[16] = sx; w[17] = sz;
