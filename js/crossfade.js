@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 // 盤面の人や動物が「歩く⇔止まる⇔戦う」を切り替えるとき、1コマで姿勢が入れ替わらないように、直前の姿勢から短い時間でつなぐ。
 // 使い方：動かす前に mark(obj, いまの動きの名前)、動かしたあとに settle(obj, dt)。切り替わりの瞬間以外は何も計算しない。
 export function mark(obj, key) {
@@ -16,4 +17,29 @@ export function settle(obj, dt, len = 0.26) {
     q.set(lerp(x * g, q.x, k), lerp(y * g, q.y, k), lerp(z * g, q.z, k), lerp(w * g, q.w, k)).normalize();
     p.set(lerp(n[i + 5], p.x, k), lerp(n[i + 6], p.y, k), lerp(n[i + 7], p.z, k));
   }
+}
+
+const down = new THREE.Vector3(0, -1, 0), D = new THREE.Vector3(), UP = new THREE.Quaternion(), names = (o) => { const m = {}; o.traverse((x) => { if (x.name) m[x.name] = x; }); return m; };
+/** 別の模型に入れ替わるとき（主人公の歩き姿と立ち姿など）、消える側の体・頭・腕の形を、現れる側へ引き継ぐ。このあと animate → settle と続ける。
+ *  腕は、1本の模型（歩き姿）と、肘で分かれた模型（立ち姿：arm + wrist + 手）の間でも、手先の向きが合うように作り直す */
+export function handOver(from, to) {
+  const A = names(from), B = names(to), n = [], put = (o, q, p) => { n.push(o, q.x, q.y, q.z, q.w, p.x, p.y, p.z); };
+  for (const k of ['body', 'head']) if (A[k] && B[k]) put(B[k], A[k].quaternion, k === 'body' && Math.abs(A[k].position.y - B[k].position.y) > 12 ? B[k].position : A[k].position);   /* 座る・しゃがむ姿では、腰だけ浮かないように高さは合わせない */
+  for (const [s, hand] of [['L', 'off'], ['R', 'grip']]) {
+    const a = A['arm' + s], w = A['wrist' + s], b = B['arm' + s], v = B['wrist' + s], h = B[hand]; if (!a || !b) continue;
+    if (w && !v) { D.copy(down).multiplyScalar(30).applyQuaternion(w.quaternion).add(w.position).sub(a.position).normalize(); put(b, new THREE.Quaternion().setFromUnitVectors(down, D), b.position); }
+    else if (w && v) { put(b, a.quaternion, a.position); put(v, w.quaternion, w.position); if (h && A[hand]) put(h, A[hand].quaternion, A[hand].position); }
+    else if (v) { put(b, a.quaternion, b.position); D.copy(down).multiplyScalar(31).applyQuaternion(a.quaternion).add(b.position); put(v, a.quaternion, D); if (h) { D.addScaledVector(new THREE.Vector3(0, -1, 0).applyQuaternion(a.quaternion), 30); put(h, h.quaternion, D); } }
+    else put(b, a.quaternion, b.position);
+  }
+  if (!A.left && B.left) for (const k of ['left', 'right', 'leftKnee', 'rightKnee']) if (B[k]) put(B[k], UP, k.endsWith('Knee') ? B[k].position : new THREE.Vector3(B[k].position.x, 78, B[k].position.z));   /* そろえた足から歩き出す */
+  to.userData.fade = { key: 'in', age: 0, n };
+}
+/** 主人公の歩き姿と立ち姿の切り替え。h = { walk, now, halt }。止まるときは、歩き姿のまま足をそろえてから立ち姿へ渡す。見せる模型を返す */
+export function heroStep(h, moving, show, t, dt) {
+  h.halt = moving ? 0 : (h.halt ?? 9) + dt;
+  const stopping = !moving && h.halt < 0.2 && h.now === h.walk, next = moving || stopping ? h.walk : show;
+  if (h.now && h.now !== next) handOver(h.now, next);
+  h.now = next; if (next === h.walk && !(next.userData.fade?.key === 'in' && next.userData.fade.n)) mark(next, !stopping);
+  next.userData.animate(t, !stopping); settle(next, dt, stopping ? 0.18 : 0.3); return next;
 }

@@ -1,6 +1,6 @@
 // 侵攻と防衛の表示：主人公・兵・敵・弾・体力バー・選択の輪（モデルは war.js）
 import { bounce } from './leap.js';
-import { mark, settle } from './crossfade.js';
+import { mark, settle, heroStep } from './crossfade.js';
 import * as THREE from 'three';
 import { createWar as createWar1 } from './war.js';
 import { WAR2, createWar2 } from './war2.js';
@@ -175,6 +175,7 @@ export class WarView {
         if (!c.boom && c.t > (c.fly ? 0.4 : 0.02)) { c.boom = true; this.fx.boom(o.position.x, o.position.z, c.big ? 1.25 : 0.9); this.#quake(o.position.x, o.position.z, 0.16); this.#swap(o, CHAR); }
         c.smoke = (c.smoke || 0) - dt; if (c.boom && c.smoke < 0 && sink <= 0) { c.smoke = 0.09; this.fx.puff(o.position.x, 0.25, o.position.z, 0.22, '#3b3633', 1.1, 0.7, 0.5); if (Math.random() < 0.5) this.fx.flash(o.position.x + (Math.random() - 0.5) * 0.2, 0.2, o.position.z + (Math.random() - 0.5) * 0.2, 0.22, '#ff8a2a', 0.2, true); }
       } else {
+        if (c.t < 0.5) { o.userData.animate?.(this.t, c.idle); settle(o, dt, 0.4); }   /* 振り上げた形のまま固まらず、力が抜けていく */
         if (c.kind === 'beast') { o.rotation.z = c.side * (Math.PI / 2) * (fall - bounce); o.rotation.x = 0; }
         else { o.rotation.x = c.dir * (Math.PI / 2) * (fall - bounce); o.rotation.z = c.side * 0.35 * fall; }
         o.position.y = (c.kind === 'beast' ? 0.05 * c.sc * fall : 0.04 * fall) + hop - sink * 0.3;
@@ -193,7 +194,7 @@ export class WarView {
     if (o.drill > 0 || cd == null) { const T = this.t * 0.9 + e.uid * 0.37 + off, c = T % 1.15; return { p: c < 0.5 ? c / 0.5 - 1 : Math.min(1, (c - 0.5) / 0.55), v: Math.floor(T / 1.15) + e.uid, kneel: false }; }
     const W = e.first ? Math.min(WIND, C * 0.6) : Math.min(0.42, C * 0.5), rec = Math.min(0.5, C * 0.5), since = C - cd;
     const p = cd <= W ? -cd / Math.max(0.01, W) : e.first ? -1 : since < rec ? since / rec : 1;
-    return { p, v: e.uid * 5 + off + e.n - (p >= 0 ? 1 : 0), kneel: e.uid % 3 === 0 };
+    return { p, v: e.uid * 5 + off + e.n + (e.lag || 0) - (p >= 0 ? 1 : 0), kneel: e.uid % 3 === 0 };
   }
   /** 当たった瞬間：白く光り、のけぞり、火花と数字が出て、ゲージが減る */
   #impact(e, dmg, hx, hz, kind, crit) {
@@ -241,6 +242,8 @@ export class WarView {
       const age = (this.t - e.born) / 0.45, pop = age >= 1 || !(this.t > 1) ? 1 : 1 + 2.7 * Math.pow(age - 1, 3) + 1.7 * Math.pow(age - 1, 2);
       obj.scale.setScalar(e.sc * zf * Math.max(0.05, pop));
       if (act0(o) !== 'attack') { e.first = true; }
+      /* 打った瞬間は、命中の知らせ（event）より先に間合いの時計が戻ることがある。知らせを待つ間も同じ型で振り抜く */
+      { const C = (foe === 'wild' ? WILD : foe ? FOES : UNITS)[o.type]?.cd || 1, cd = o.cd || 0, came = e.n - (e.n0 ?? e.n); if (cd > (e.cd0 ?? cd) + 0.1 && cd > C * 0.62 && act0(o) === 'attack') { e.first = false; e.lag = (e.lag || 0) + 1; } if (came) e.lag = Math.max(0, (e.lag || 0) - came); e.n0 = e.n; e.cd0 = cd; }
       if (!foe && o.type !== 'hero') { const h = this.hero; e.base.material = h && Math.hypot(h.x - o.x, h.y - o.y) <= LEAD_R ? BASE_MAT.led : BASE_MAT.unit; }
       e.base.position.set(x, FOES[o.type]?.fly ? 0.03 : 0.028, z); e.base.scale.setScalar((BIG[o.type] ? 1.5 : 1) * (0.8 + zf * 0.5)); e.base.visible = !o.down;
       const act = o.down ? 'idle' : o.act || 'idle';
@@ -264,11 +267,9 @@ export class WarView {
         }
         /* 赤いリボンの子が手を振っているあいだ：立ち止まっていれば、顔を上げて手を振り返す */
         if (!moving && !o.down && this.t < (this.waveBack || 0)) show = u.keep.wave;
-        u.walk.visible = moving;
-        for (const q of [u.pose, ...Object.values(u.keep)]) q.visible = !moving && q === show;
         this.heroPose = moving ? 'walk' : show === u.pose ? 'note' : Object.keys(u.keep).find((k) => u.keep[k] === show);
         this.heroObj = obj;
-        (moving ? u.walk : show).userData.animate(this.t, true);
+        { const now = heroStep(u, moving, show, this.t, dt); for (const q of [u.walk, u.pose, ...Object.values(u.keep)]) q.visible = q === now; }
         e.lay = (e.lay || 0) + ((o.down ? 1 : 0) - (e.lay || 0)) * Math.min(1, dt * (o.down ? 6 : 3));
         obj.rotation.x = -(Math.PI / 2) * e.lay * e.lay;
         obj.position.y = 0.04 * e.lay;
@@ -468,11 +469,11 @@ export class WarView {
     this.#syncList(s.foes, true, s, ox, oz, dt, null, seen);
     this.#syncList(s.wild || [], 'wild', s, ox, oz, dt, null, seen);
     for (const [uid, e] of this.ents) if (!seen.has(uid)) {
-      if (e.land > this.t) { e.obj.userData.animate?.(this.t, e.foe === 'wild' ? false : 'idle'); if (e.glow > 0) { e.glow -= dt; if (e.glow <= 0) this.#unglow(e); } e.bar.set(e.bar.x, e.bar.y, e.bar.z, e.pend / Math.max(1, e.max || 1), e.bar.on, e.bar.w); e.bar.step(dt); continue; }   /* とどめの弾がまだ飛んでいる：着いてから倒れる */
+      if (e.land > this.t) { mark(e.obj, 'idle'); e.obj.userData.animate?.(this.t, e.foe === 'wild' ? false : 'idle'); settle(e.obj, dt, 0.22); if (e.glow > 0) { e.glow -= dt; if (e.glow <= 0) this.#unglow(e); } e.bar.set(e.bar.x, e.bar.y, e.bar.z, e.pend / Math.max(1, e.max || 1), e.bar.on, e.bar.w); e.bar.step(dt); continue; }   /* とどめの弾がまだ飛んでいる：着いてから倒れる */
       this.g.remove(e.base); if (e.pin) this.g.remove(e.pin); this.ents.delete(uid); this.#unglow(e);
       if (e.obj.visible && this.t > 1) {
         const o = e.obj, fw = Math.sin(e.rot) * e.hx + Math.cos(e.rot) * e.hz, mach = MACHINE.has(e.type), push = mach ? 0.05 : BEAST.has(e.type) ? 0.16 : 0.34; if (e.bar.on) e.bar.set(e.bar.x, e.bar.y, e.bar.z, 0, true, e.bar.w); o.rotation.set(0, e.rot, 0);
-        (this.corpses ||= []).push({ obj: o, bar: e.bar, t: 0, x: o.position.x, z: o.position.z, hx: e.hx * push, hz: e.hz * push, dir: fw > 0.3 ? 1 : -1, sc: o.scale.x, side: uid % 2 ? 1 : -1, fly: e.fly, zf: this.zf ?? 1, big: !!BIG[e.type], kind: mach ? 'machine' : BEAST.has(e.type) ? 'beast' : 'man' });
+        mark(o, 'dead'); (this.corpses ||= []).push({ obj: o, idle: e.foe === 'wild' ? false : 'idle', bar: e.bar, t: 0, x: o.position.x, z: o.position.z, hx: e.hx * push, hz: e.hz * push, dir: fw > 0.3 ? 1 : -1, sc: o.scale.x, side: uid % 2 ? 1 : -1, fly: e.fly, zf: this.zf ?? 1, big: !!BIG[e.type], kind: mach ? 'machine' : BEAST.has(e.type) ? 'beast' : 'man' });
         if (e.boss) { this.fx.ring(o.position.x, o.position.z, 1.7, '#ffd166', 0.7); this.fx.flash(o.position.x, 0.4, o.position.z, 1.8, '#ffe6a0', 0.3); this.fx.spark(o.position.x, 0.4, o.position.z, 1, 0, 14, '#ffd166', 1.5); this.fx.spark(o.position.x, 0.4, o.position.z, -1, 0, 14, '#ffd166', 1.5); this.#quake(o.position.x, o.position.z, 0.3); }
         if (this.corpses.length > 40) { const c = this.corpses.shift(); this.g.remove(c.obj); c.bar?.dispose(this.g); }
       } else { this.g.remove(e.obj); e.bar.dispose(this.g); }

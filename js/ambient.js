@@ -1,6 +1,6 @@
 // 街のにぎわい：住民・動物・乗り物・船・鳥や飛行機を動かす（モデルは life.js）
 import { bounce } from './leap.js';
-import { mark, settle } from './crossfade.js';
+import { mark, settle, heroStep } from './crossfade.js';
 import * as THREE from 'three';
 import { ACTORS, createActor } from './life.js';
 import { createScene } from './scenes.js';
@@ -430,8 +430,7 @@ export class Ambient {
       if (a.mark) {
         a.mark.position.y = 0.36 + Math.sin(this.t * 3) * 0.02; a.mark.rotation.y = this.t * 2;
         const moving = a.go && mv > 0;
-        a.walk.visible = moving; a.pose.visible = !moving;
-        (moving ? a.walk : a.pose).userData.animate(this.t, true);
+        { const now = heroStep(a, moving, a.pose, this.t, dt); a.walk.visible = now === a.walk; a.pose.visible = now === a.pose; }
       }
       const f = o.userData.animate;
       if (f) { const on = a.go && mv > 0 && !(a.chat > this.t);
