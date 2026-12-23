@@ -1,9 +1,12 @@
 // 山：マスの格子に縛られない細かい起伏で、5 種の山並みを描き分ける。鉱脈は種類ごとに岩の姿と色が違う
 // 山並みの種類は場所だけで決まる（保存しない）。遊びの仕組みには関わらない
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TERRAIN as T, FEAT } from './data.js';
+import { HI, noiseTable } from './detail.js';
+import { rockGeo } from './nature.js';
 
-const { min, max, abs, floor, hypot, sin, cos, sqrt } = Math, N = 12 /* 1 マスを何分割するか */;
+const { min, max, abs, floor, hypot, sin, cos, sqrt } = Math, N = HI ? 20 : 12 /* 1 マスを何分割するか */;
 const cl = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), ss = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 const hs = (x, y, k = 0) => { let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(k, 974711)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 const vn = (x, y, k = 0) => { const X = floor(x), Y = floor(y), u = x - X, v = y - Y, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return mix(mix(hs(X, Y, k), hs(X + 1, Y, k), a), mix(hs(X, Y + 1, k), hs(X + 1, Y + 1, k), a), b); };
@@ -46,7 +49,9 @@ const SEAMC = Object.fromEntries(Object.entries(SEAM).map(([k, v]) => [k, v.map(
 
 /** 岩のかけら。kind ごとの形 */
 function chunk(kind) {
-  let g;
+  let g; if (HI && kind === 1) return rockGeo(9, 1, 0.72).scale(0.17, 0.13, 0.125);
+  if (HI && (kind === FEAT.IRON || kind === FEAT.GOLD || kind === FEAT.COAL)) { /* 割れ口の平らな、ごつごつした鉱石 */ g = new THREE.IcosahedronGeometry(0.12, 4); const p = g.attributes.position, cut = Array.from({ length: 13 }, (_, k) => { const y = 1 - 2 * (k + 0.5) / 13, r = sqrt(1 - y * y), a = k * 2.4 + kind; return [r * cos(a), y, r * sin(a), 0.066 + 0.036 * hs(k, kind, 7)]; }); for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = 1; for (const [a, b, c, d] of cut) { const e = x * a + y * b + z * c; if (e > d) q = min(q, d / e); } q *= 1 + 0.1 * (vn(x * 45 + y * 21, z * 45 - y * 33, 15) - 0.5); p.setXYZ(i, x * q * 1.2, y * q, z * q); } g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g, 1e-5); g.computeVertexNormals(); return g; }
+  if (HI && kind === FEAT.ORE) { /* 切り出したような、角の欠けた石のかたまり */ g = new THREE.BoxGeometry(0.2, 0.15, 0.25, 6, 4, 7); const p = g.attributes.position, cut = [[0.62, 0.62, 0.48, 0.135], [-0.7, 0.55, 0.45, 0.14], [0.5, 0.3, -0.81, 0.137], [-0.45, 0.75, -0.48, 0.13], [0.8, -0.45, -0.4, 0.145], [-0.2, 0.86, 0.47, 0.125]]; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); for (const [a, b, c, d] of cut) { const q = x * a + y * b + z * c - d; if (q > 0) { x -= a * q; y -= b * q; z -= c * q; } } const n = 1 + 0.13 * (vn(x * 22 + y * 9, z * 22 - y * 13, 13) - 0.5) + 0.05 * (vn(x * 60 + y * 31, z * 60 - y * 43, 14) - 0.5); p.setXYZ(i, x * n + 0.012 * sin(y * 17), y * n, z * n); } g.computeVertexNormals(); return g; }
   if (kind === FEAT.CRYSTAL) {
     const parts = [[0, 0, 0.05, 0.34, 0, 0], [0.07, 0.02, 0.035, 0.22, 0.45, 0.2], [-0.06, 0.04, 0.038, 0.25, -0.4, 0.25], [0.01, -0.07, 0.032, 0.18, 0.1, -0.5], [-0.03, 0.09, 0.024, 0.14, -0.15, 0.6]].map(([x, z, r, h, rz, rx]) => { const b = new THREE.CylinderGeometry(r * 0.92, r, h * 0.74, 6).translate(0, h * 0.37, 0).toNonIndexed(), t = new THREE.ConeGeometry(r * 0.92, h * 0.26, 6).translate(0, h * 0.87, 0).toNonIndexed(), m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, r * 40, -rz)).setPosition(x, -0.02, z); return [b.applyMatrix4(m), t.applyMatrix4(m)]; }).flat();
     g = join(parts);
@@ -62,13 +67,17 @@ function join(list) { const n = list.reduce((a, g) => a + g.attributes.position.
 /** 岩肌：細かい割れと粒を画素ごとに足す（遠くでは消してちらつきを防ぐ） */
 function rockMat(o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0, ...o });
-  m.onBeforeCompile = (sh) => {
+  m.onBeforeCompile = (sh) => { sh.uniforms.uNz = { value: noiseTable() };
     sh.vertexShader = 'varying vec3 vRk;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRk = transformed;');
     sh.fragmentShader = `varying vec3 vRk;
-      float rkH(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-      float rkN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rkH(i), rkH(i + vec3(1,0,0)), f.x), mix(rkH(i + vec3(0,1,0)), rkH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rkH(i + vec3(0,0,1)), rkH(i + vec3(1,0,1)), f.x), mix(rkH(i + vec3(0,1,1)), rkH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      uniform sampler3D uNz; float rkN(vec3 x){ vec3 i = floor(x), f = x - i; return textureLod(uNz, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0, 0.0).r; }
       float rkF(vec3 p){ float a = rkN(p * vec3(7.0, 11.0, 7.0)), b = rkN(p * vec3(19.0, 27.0, 19.0) + 4.0); return a * 0.62 + b * 0.38 - 0.1 * smoothstep(0.2, 0.0, abs(a - 0.5)); }
-    ` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat rkw = 1.0 - smoothstep(0.03, 0.09, length(fwidth(vRk))); float rkv = rkF(vRk); diffuseColor.rgb *= 1.0 + (rkv - 0.47) * 0.62 * rkw;')
+    ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\nfloat rkw = 1.0 - smoothstep(0.03, 0.09, length(fwidth(vRk))); float rkv = rkF(vRk); diffuseColor.rgb *= 1.0 + (rkv - 0.47) * 0.62 * rkw;
+      ${HI ? `{ vec3 gn = normalize(cross(dFdx(vRk), dFdy(vRk)) + 1e-9); float st = 1.0 - smoothstep(0.55, 0.88, abs(gn.y)), px = length(fwidth(vRk)), f1 = 1.0 - smoothstep(0.012, 0.05, px), f2 = 1.0 - smoothstep(0.004, 0.018, px); vec3 w = vRk + 0.05 * (rkN(vRk * 5.0) - 0.5);
+        float la = rkN(vec3(w.x * 1.6, w.y * 24.0, w.z * 1.6)), lb = rkN(vec3(w.x * 4.0, w.y * 71.0, w.z * 4.0)), cr = 1.0 - smoothstep(0.0, 0.09, abs(rkN(vec3(w.x * 9.0, w.y * 1.7, w.z * 9.0)) - 0.5)), g1 = rkN(vRk * 58.0), g2 = f2 > 0.0 ? rkN(vRk * 150.0) : 0.5, li = smoothstep(0.62, 0.74, rkN(vRk * 12.0 + 9.0) * 0.7 + g1 * 0.3);
+        float ly = (la - 0.5) * 0.55 + (lb - 0.5) * 0.4 * f1; diffuseColor.rgb *= 1.0 + st * ly * f1; diffuseColor.rgb *= 1.0 - 0.42 * cr * st * f1; diffuseColor.rgb *= 1.0 + (g1 - 0.5) * 0.42 * f1 + (g2 - 0.5) * 0.4 * f2;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.80, 0.86, 0.72) + vec3(0.014, 0.018, 0.006), li * 0.5 * f1);
+        rkv += st * f1 * ((la - 0.5) * 0.9 + (lb - 0.5) * 0.35 - cr * 0.7) + (g1 - 0.5) * 0.34 * f1 + (g2 - 0.5) * 0.16 * f2; }` : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float hx = dFdx(rkv) * 0.028 * rkw, hy = dFdy(rkv) * 0.028 * rkw; vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec3 gr = sign(dt) * (hx * r1 + hy * r2); normal = normalize(abs(dt) * normal - clamp(gr, -0.9 * abs(dt), 0.9 * abs(dt))); }`);
   };
@@ -78,7 +87,7 @@ let mats = null;
 /** 山と鉱脈を作る。terrify は領土の外を暗くする共通の処理 */
 export function buildMountains(s, ox, oz, terrify) {
   const { w, h } = s, isM = (x, y) => x >= 0 && y >= 0 && x < w && y < h && s.terrain[y * w + x] === T.MOUNTAIN, group = new THREE.Group();
-  mats ||= { rock: terrify(rockMat()), bould: terrify(rockMat({ vertexColors: false, roughness: 0.92 })), [FEAT.ORE]: terrify(rockMat({ vertexColors: false, roughness: 0.8 })), [FEAT.IRON]: terrify(new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.55, flatShading: true })), [FEAT.GOLD]: terrify(new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.7, emissive: '#7a4a00', emissiveIntensity: 0.55, flatShading: true })), [FEAT.CRYSTAL]: terrify(new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.05, emissive: '#3a2a9a', emissiveIntensity: 0.5, flatShading: true })), [FEAT.COAL]: terrify(new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.25, flatShading: true })) };
+  mats ||= { rock: terrify(rockMat()), bould: terrify(rockMat({ vertexColors: false, roughness: 0.92 })), [FEAT.ORE]: terrify(rockMat({ vertexColors: false, roughness: 0.8 })), [FEAT.IRON]: terrify(HI ? rockMat({ vertexColors: false, roughness: 0.42, metalness: 0.55 }) : new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.55, flatShading: true })), [FEAT.GOLD]: terrify(HI ? rockMat({ vertexColors: false, roughness: 0.3, metalness: 0.7, emissive: '#7a4a00', emissiveIntensity: 0.55 }) : new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.7, emissive: '#7a4a00', emissiveIntensity: 0.55, flatShading: true })), [FEAT.CRYSTAL]: terrify(new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.05, emissive: '#3a2a9a', emissiveIntensity: 0.5, flatShading: true })), [FEAT.COAL]: terrify(HI ? rockMat({ vertexColors: false, roughness: 0.28, metalness: 0.25 }) : new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.25, flatShading: true })) };
   /** ふもとからの距離。角を丸め、縁をゆらす（外へははみ出さない） */
   const foot = (x, y) => {
     const X = floor(x), Y = floor(y); let sum = 0, m = 3;
@@ -99,6 +108,9 @@ export function buildMountains(s, ox, oz, terrify) {
   }
   if (idx.length) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    if (HI) { /* 切り立った面を、地層の段と縦の割れ目に沿って出し入れする */
+      const nr = geo.attributes.normal.array, P0 = geo.attributes.position.array; for (let v = 0; v < pos.length; v += 3) { const st = 1 - nr[v + 1], H = pos[v + 1]; if (st < 0.12 || H < 0.1) continue; const x = pos[v], z = pos[v + 2], u = x * 5 + z * 5, a = 0.075 * ss(0.12, 0.6, st) * ss(0.1, 0.35, H), d = a * (vn(u * 0.35, H * 13, 95) - 0.5) + a * 1.1 * (vn(x * 6.5 + z * 2, z * 6.5 - x * 2, 96) - 0.55) + a * 0.6 * (vn(u * 1.7, H * 21, 97) - 0.5); P0[v] += nr[v] * d; P0[v + 1] += nr[v + 1] * d * 0.5; P0[v + 2] += nr[v + 2] * d; }
+      geo.computeVertexNormals(); }
     const col = new Float32Array(pos.length), nr = geo.attributes.normal.array, A = C(0), B = C(0);
     for (let v = 0; v < pos.length; v += 3) {
       const x = pos[v] - ox, y = pos[v + 2] - oz, H = pos[v + 1], up = nr[v + 1], n = fbm(x * 2.7, y * 2.7, 81), [a, b, k] = ranges(x, y); PAINT[a](A, x, y, H, up, n); if (k > 0.001 && a !== b) A.lerp((PAINT[b](B, x, y, H, up, n), B), k);

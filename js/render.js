@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASONS, SEASON_TICKS } from './data.js';
-import { glassify, HI } from './detail.js';
+import { glassify, HI, noiseTable } from './detail.js';
 /** 季節ごとの葉の色：広葉樹、桜（春だけ花、夏は葉桜） */
 const LEAF_TINT = [[1.1, 1.15, 0.8], [1, 1, 1], [2.3, 0.85, 0.4], [1.35, 1.15, 1.2]], BLOOM_TINT = [[1, 0.8, 0.87], [0.3, 0.46, 0.2], [0.85, 0.3, 0.12], [0.55, 0.46, 0.42]];
 import { buildMountains } from './mountains.js';
 import { ReviveView, VeinView } from './badges.js';
-import { WIND, leafMat, treeGeo, barkMat } from './nature.js';
+import { WIND, leafMat, treeGeo, barkMat, wheatGeo } from './nature.js';
 import { createBuildingModel, createRuins, createRocket, WINDOW_MAT } from './models.js';
 const MUD = new THREE.Color(0.36, 0.27, 0.13);   /* 濁った水の色 */
 const DARK_WINDOW = glassify(WINDOW_MAT.clone()); DARK_WINDOW.emissiveIntensity = 0; DARK_WINDOW.color.set('#1b2634');   /* 停電した建物の窓 */
@@ -30,6 +30,7 @@ import { CacheView } from './cacheview.js';
 import { createShelter } from './shelter.js';
 import { createLodge } from './lodge.js';
 import { Lod } from './lod.js';
+import { Cull } from './cull.js';
 import { createTownhall } from './townhall.js';
 import { createGarrison } from './garrison.js';
 import { createLevee } from './levee.js';
@@ -39,10 +40,12 @@ import { createLandmark } from './landmark.js';   /* Astra 6.3 作：5 軒の街
 import { DisasterView } from './disasterview.js';
 import { createOutpost } from './outpost.js';
 import { shoreMap, waterize } from './water.js';
+import { groundify, driftMat } from './ground.js';
+import { Meadow } from './meadow.js';
 import { createMemento } from './memento.js';
 const createWar = (id) => createWar3(id) || createWar1(id);
 
-const SEG = 4;
+const SEG = HI ? 8 : 4;
 const WIND_SPEED = 1.15;   /* 煙が風下へ流れる速さ */
 const WATER_Y = -0.1;
 const h2 = (x, y) => {
@@ -119,8 +122,8 @@ export class View {
   /** 領土外を暗くし、境界線を描くシェーダ拡張 */
   /** 積雪：光を当てる前の地の色へ混ぜるので、影も起伏も残る。むらのある吹きだまりにして、地面の色をところどころ見せる */
   static SNOW = `
-  float snH(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 17.0); }
-  float snN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(snH(i), snH(i + vec2(1.0, 0.0)), f.x), mix(snH(i + vec2(0.0, 1.0)), snH(i + vec2(1.0, 1.0)), f.x), f.y); }
+  uniform sampler3D uSnN;
+  float snN(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(uSnN, vec3((i + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0, 0.4), 0.0).r; }
   void snowOn(inout vec3 c, vec3 wp, float up, float thin) {
     if (uSnow < 0.002) return;
     float n = snN(wp.xz * 0.55 + 7.3) * 0.55 + snN(wp.xz * 1.9 + 3.1) * 0.3 + snN(wp.xz * 7.0) * 0.15;
@@ -139,10 +142,10 @@ export class View {
         mat.onBeforeCompile = (sh, r) => {
           prev?.call(mat, sh, r);
           sh.uniforms.uSnow = this.snowU;
-          sh.vertexShader = 'varying float vSnowUp;\nvarying vec3 vSnowP;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>',
-            '#include <beginnormal_vertex>\nvec3 snN = objectNormal;\n#ifdef USE_INSTANCING\nsnN = mat3(instanceMatrix) * snN;\n#endif\nvSnowUp = normalize(mat3(modelMatrix) * snN).y;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 snP = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nsnP = instanceMatrix * snP;\n#endif\nvSnowP = (modelMatrix * snP).xyz;');
-          sh.fragmentShader = 'uniform float uSnow;\nvarying float vSnowUp;\nvarying vec3 vSnowP;\n' + View.SNOW + sh.fragmentShader.replace('#include <lights_physical_fragment>',
-            'snowOn(diffuseColor.rgb, vSnowP, smoothstep(0.45, 0.8, vSnowUp), 0.40);\n#include <lights_physical_fragment>');
+          sh.uniforms.uSnN = { value: noiseTable() };
+          /* 位置と上向きの度合いは、雪のあるときだけ画素の側で求める（雪のない季節は1つの判定で終わる） */
+          sh.fragmentShader = 'uniform float uSnow;\n' + View.SNOW + sh.fragmentShader.replace('#include <lights_physical_fragment>',
+            'if (uSnow >= 0.002) { vec3 snP = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition; snowOn(diffuseColor.rgb, snP, smoothstep(0.45, 0.8, dot(nonPerturbedNormal, viewMatrix[1].xyz)), 0.40); }\n#include <lights_physical_fragment>');
         };
         mat.customProgramCacheKey = () => 'snow' + pkey;
         mat.needsUpdate = true;
@@ -156,13 +159,13 @@ export class View {
       prev?.call(mat, sh, r);
       sh.uniforms.uTerr = this.terrU;
       sh.uniforms.uClaim = this.claimU;
-      sh.uniforms.uSnow = this.snowU;
+      sh.uniforms.uSnow = this.snowU; sh.uniforms.uSnN = { value: noiseTable() };
       sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\nvec4 wp4 = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwp4 = instanceMatrix * wp4;\n#endif\nvWPos = (modelMatrix * wp4).xyz;');
       sh.fragmentShader = 'uniform vec3 uTerr;\nuniform vec3 uClaim[10];\nuniform float uSnow;\nvarying vec3 vWPos;\n' + View.SNOW + sh.fragmentShader.replace('#include <lights_physical_fragment>', 'snowOn(diffuseColor.rgb, vWPos, smoothstep(-0.03, 0.01, vWPos.y) * smoothstep(0.1, 0.7, dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.38);\n#include <lights_physical_fragment>').replace('#include <dithering_fragment>',
         `#include <dithering_fragment>
         float dT = distance(vWPos.xz, uTerr.xy) - uTerr.z;
-        for (int ci = 0; ci < 10; ci++) dT = min(dT, distance(vWPos.xz, uClaim[ci].xy) - uClaim[ci].z);
+        for (int ci = 0; ci < 10; ci++) if (uClaim[ci].z > -1.0) dT = min(dT, distance(vWPos.xz, uClaim[ci].xy) - uClaim[ci].z);
         float kT = smoothstep(0.35, 1.4, dT);
         vec3 gT = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.5, 0.2)));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, gT * vec3(0.62, 0.68, 0.78), kT * 0.3);
@@ -244,11 +247,12 @@ export class View {
         if (t === T.WATER) water = true; else land = true;
       }
       hh /= n;
+      if (HI) { /* 岸：まわりの陸の割合でなだらかに掘り下げる。角も丸くなる */ const l = Math.max(0, L(i / SEG, j / SEG) + (h2(i + 31, j + 17) - 0.5) * 0.05), k = Math.max(0, Math.min(1, (0.44 - l) / 0.44)); let dp = 0; for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) dp = Math.min(dp, TH(tx + r, ty + q)); hh = l < 0.44 ? dp * (1 - (1 - k) ** 2) : 0; }
       for (const yy of ys) for (const xx of xs) { tileCol(xx, yy, hh, tmp); acc.r += tmp.r / n; acc.g += tmp.g / n; acc.b += tmp.b / n; }
-      if (water && land) acc.lerp(cSand, 0.75);
+      if (water && land) acc.lerp(cSand, HI ? 0.12 : 0.75);   /* PC は水ぎわの砂利を ground.js が画素ごとに描く */
       const g = 0.93 + h2(i * 7 + 3, j * 5 + 1) * 0.14;
       const k = (j * nx + i) * 3;
-      const [sx, sz] = shore(i / SEG, j / SEG);
+      const [sx, sz] = HI ? [0, 0] : shore(i / SEG, j / SEG);
       pos[k] = i / SEG + this.ox + sx; pos[k + 1] = hh; pos[k + 2] = j / SEG + this.oz + sz;
       col[k] = acc.r * g; col[k + 1] = acc.g * g; col[k + 2] = acc.b * g;
       uv[(j * nx + i) * 2] = i / SEG; uv[(j * nx + i) * 2 + 1] = j / SEG;
@@ -265,13 +269,13 @@ export class View {
     geo.setIndex(idx);
     geo.computeVertexNormals();
     if (!this.terrMat) {
-      this.terrMat = this.#terrify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map: grainTexture() }));
+      const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map: HI ? null : grainTexture() }); this.terrMat = this.#terrify(HI ? groundify(tm) : tm);
     }
     if (this.terrain) { this.terrain.geometry.dispose(); }
     this.gpos = pos; this.gnx = nx; this.gnz = nz;
     this.terrain = new THREE.Mesh(geo, this.terrMat);
     this.terrain.receiveShadow = true;
-    this.terrain.castShadow = true;
+    this.terrain.castShadow = !HI;
     this.world.add(this.terrain);
   }
 
@@ -297,11 +301,12 @@ export class View {
   }
 
   #buildDecor(s) {
-    if (this.decor) { this.world.remove(this.decor); this.decor.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); }
+    if (this.decor) { this.world.remove(this.decor); this.mount?.group.removeFromParent(); this.decor.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); }
     const d = (this.decor = new THREE.Group());
     this.world.add(d);
     const trees = [], wheat = [];
-    const mt = (this.mount = buildMountains(s, this.ox, this.oz, (m) => this.#terrify(m))); d.add(mt.group); this.veins.set(mt.spots, this.ox, this.oz);
+    let mk0 = s.w; for (let i = 0; i < s.terrain.length; i++) if (s.terrain[i] === T.MOUNTAIN || (s.feat[i] && s.feat[i] !== FEAT.FERTILE && s.feat[i] !== FEAT.RUINS)) mk0 = (Math.imul(mk0, 31) + i * 8 + (s.terrain[i] === T.MOUNTAIN ? 1 : 0) + (s.feat[i] | 0) * 977) | 0;   /* 山と鉱脈が変わっていなければ、作った物を使い回す */
+    const mt = this.mount && this.mountK === mk0 ? this.mount : (this.mount = buildMountains(s, this.ox, this.oz, (m) => this.#terrify(m))); this.mountK = mk0; d.add(mt.group); this.veins.set(mt.spots, this.ox, this.oz);
     this.ruinObjs = [];
     for (let i = 0; i < s.w * s.h; i++) {
       const x = i % s.w, y = (i / s.w) | 0, wx = x + 0.5 + this.ox, wz = y + 0.5 + this.oz;
@@ -366,7 +371,8 @@ export class View {
     mk(coniG, this.treeMats.leaf, coni, (t, k, im) => place(t, k, im, [0.36, 0.42, 0.26]));
     mk(leafG, this.treeMats.leaf2, leaf, (t, k, im) => place(t, k, im, [0.27, 0.5, 0.33]));
     }
-    mk(new THREE.ConeGeometry(0.025, 0.2, 4).translate(0, 0.1, 0), this.treeMats.wheat, wheat, (t, k, im) => { m4.makeTranslation(t[0], 0, t[1]); im.setMatrixAt(k, m4); });
+    if (HI) { /* 野生の麦：穂と葉のある株。1マスに多めに生やす */ const g = wheatGeo(1, 5), L = wheat.flatMap(([x, z], k) => [0, 1].map((j) => [x + (h2(k, j) - 0.5) * 0.3, z + (h2(j, k + 5) - 0.5) * 0.3, 0.15 + 0.07 * h2(k + j, 9), h2(k * 3 + j, 2)])); g.computeBoundingBox(); const top = 1 / Math.max(1e-3, g.boundingBox.max.y); mk(g, this.treeMats.ear ||= this.#terrify(new THREE.MeshStandardMaterial({ vertexColors: !!g.attributes.color, color: '#dcb24a', roughness: 0.85, side: THREE.DoubleSide })), L, (t, k, im) => { q.setFromAxisAngle(yAxis, t[3] * 6.28); const e = t[2] * top; m4.compose(v.set(t[0], 0, t[1]), q, sc.set(e, e, e)); im.setMatrixAt(k, m4); }); const w = d.children.at(-1); if (w?.material === this.treeMats.ear) w.castShadow = false; }
+    else mk(new THREE.ConeGeometry(0.025, 0.2, 4).translate(0, 0.1, 0), this.treeMats.wheat, wheat, (t, k, im) => { m4.makeTranslation(t[0], 0, t[1]); im.setMatrixAt(k, m4); });
   }
 
   #icon(emoji) {
@@ -422,6 +428,7 @@ export class View {
       this.#buildDecor(s);
     }
     if (this.road.sync(s, this.ox, this.oz, instant)) this.#buildDecor(s);
+    if (HI) (this.meadow ||= new Meadow(this.world, (m) => this.#terrify(m))).sync(s, this.ox, this.oz);
     let walls = false;
     const r = terrR(s);
     if (this.terrTarget !== r) { this.terrTarget = r; if (instant) this.terrU.value.z = r; }
@@ -1168,6 +1175,7 @@ export class View {
   }
   /** 盤面を描く。post があれば、灯りのにじみ・色の調子・周辺の落ちを付ける（眺めるモードでは、映しているもの以外をぼかす） */
   #draw() {
+    if (this.decor && HI) (this.cull ||= new Cull()).update([this.decor], this.camera, this.sun);   /* 画面に映らない木や岩は描かない */
     if (!this.post) return this.renderer.render(this.scene, this.camera);
     const n = this.night || 0, c = !!this.cine;
     this.post.render(this.scene, this.camera, { bloom: this.lite ? 0 : 0.3 + 0.5 * n, bloomT: 1 - 0.1 * n, vignette: 0.2 + 0.14 * n + (c ? 0.12 : 0), grain: 0, saturation: 0.95 - 0.1 * n, contrast: 1.03, exposure: 1.22 - 0.2 * n, tint: [1.035 - 0.17 * n, 1 - 0.05 * n, 0.955 + 0.2 * n], aperture: c ? 0.4 : 0, focus: this.camera.position.distanceTo(this.controls.target) }, this.time);
@@ -1259,7 +1267,7 @@ export class View {
 
     // 水面
     if (this.water) {
-      const u = this.waterMat.userData.water; u.uWT.value = t % 3600; u.uSky.value.copy(this.scene.fog.color);   /* 波も色も GPU の側で描く（js/water.js） */
+      const u = this.waterMat.userData.water; u.uWT.value = t % 3600; this.meadow?.update(t, this.camera); u.uSky.value.copy(this.scene.fog.color);   /* 波も色も GPU の側で描く（js/water.js） */
     }
     for (const c of this.clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 50) c.position.x = -50; }
 
@@ -1403,7 +1411,7 @@ export class View {
         const n = 320, dp = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) { dp[i * 3] = (Math.random() - 0.5) * 18; dp[i * 3 + 1] = Math.random() * 3.5; dp[i * 3 + 2] = (Math.random() - 0.5) * 18; }
         const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
-        this.drift = new THREE.Points(dg, new THREE.PointsMaterial({ color: '#ffc0d8', size: 0.13, map: this.smokeTex, transparent: true, opacity: 0, depthWrite: false }));
+        this.drift = new THREE.Points(dg, driftMat());
         this.drift.frustumCulled = false; this.driftK = 0; this.driftMode = null;
         this.scene.add(this.drift);
       }
@@ -1412,7 +1420,7 @@ export class View {
       if (want !== this.driftMode && this.driftK < 0.02) {
         this.driftMode = want;
         const m = this.drift.material;
-        if (want) { m.color.set(want === 'petal' ? '#ffc4dc' : want === 'leaf' ? '#d9541a' : '#d8ff6a'); m.size = want === 'fly' ? 0.3 : want === 'leaf' ? 0.32 : 0.26; m.blending = want === 'fly' ? THREE.AdditiveBlending : THREE.NormalBlending; m.needsUpdate = true; }
+        if (want) { const u = m.userData.u; u.uC.value.set(want === 'petal' ? '#ffc4dc' : want === 'leaf' ? '#d9541a' : '#d8ff6a'); u.uK.value = want === 'petal' ? 0 : want === 'leaf' ? 1 : 2; u.uS.value = want === 'fly' ? 0.22 : want === 'leaf' ? 0.075 : 0.05; m.blending = want === 'fly' ? THREE.AdditiveBlending : THREE.NormalBlending; m.needsUpdate = true; }
       }
       this.driftK += ((want && want === this.driftMode ? 1 : 0) - this.driftK) * Math.min(1, dt * 1.2);
       this.drift.visible = this.driftK > 0.01;
@@ -1424,7 +1432,7 @@ export class View {
         }
         a.needsUpdate = true;
         this.drift.position.set(tg.x, 0, tg.z);
-        this.drift.material.opacity = this.driftK * (fly ? 0.7 + Math.sin(t * 3) * 0.3 : 1);
+        { const u = this.drift.material.userData.u; u.uA.value = this.driftK * (fly ? 0.7 + Math.sin(t * 3) * 0.3 : 1); u.uT.value = t % 3000; u.uH.value = this.renderer.domElement.height; }
       }
     }
     this.war.night = this.night || 0;

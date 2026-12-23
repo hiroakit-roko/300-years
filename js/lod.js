@@ -1,9 +1,9 @@
 // 遠くの物の軽量化：画面で1画素に満たない凹凸をまとめた「軽い形」を、元の形から自動で作って差し替える。寄れば元の形に戻る。
-// 位置をます目にそろえ、つぶれた面を捨てる。同じ場所の頂点は必ず同じ所へ動くので、すき間は開かない。
+// まず平らな所の余分な面を畳み（js/lodwork.js、別スレッド）、残った1画素未満の凹凸をます目にそろえて捨てる。同じ場所の頂点は必ず同じ所へ動くので、すき間は開かない。
 import * as THREE from 'three';
 
 /** 段ごとの、使い始める距離と、ます目の大きさ（1マス=1） */
-const STEP = [[0, 0], [9, 0.0042], [14.5, 0.0075], [24, 0.0135]];
+const STEP = [[0, 0], [3.6, 0.0021], [7, 0.0042], [11, 0.0066], [16, 0.0098], [24, 0.0148]]   /* どの距離でも、Retina の画素でおよそ1.5画素ぶん */;
 const MIN_TRI = 160, KEEP = 0.8;   /* これより面の少ない形・あまり減らない形は、そのまま使う */
 const cache = new WeakMap(), queue = [], v = new THREE.Vector3();
 
@@ -32,7 +32,7 @@ export function lighten(g, cell) {
   o.setIndex(idx); if (g.groups.length > 1) for (const [s, c, m] of out) o.addGroup(s, c, m);
   if (!g.boundingSphere) g.computeBoundingSphere(); o.boundingSphere = g.boundingSphere.clone(); o.userData.lodOf = g; return o;
 }
-const usable = (m) => m.isMesh && !m.isSkinnedMesh && m.geometry && (!m.geometry.morphAttributes.position || m.geometry.userData.soft) && m.geometry.attributes.position && m.geometry.attributes.position.usage === THREE.StaticDrawUsage && m.geometry.drawRange.count === Infinity && !m.userData.noLod;
+const usable = (m) => m.isMesh && m.geometry && (!m.geometry.morphAttributes.position || m.geometry.userData.soft) && m.geometry.attributes.position && m.geometry.attributes.position.usage === THREE.StaticDrawUsage && m.geometry.drawRange.count === Infinity && !m.userData.noLod;
 
 /** メッシュ1つを段 L の形にする。まだ作っていなければ順番待ちに入れ、できるまで今の形のまま */
 function put(m, L) {
@@ -41,8 +41,39 @@ function put(m, L) {
   let c = cache.get(full); if (!c) cache.set(full, c = []);
   if (c[L]) { if (m.geometry !== c[L]) m.geometry = c[L]; return; }
   if (c[-L]) return; c[-L] = 1;
-  const s = Math.cbrt(Math.abs(m.matrixWorld.determinant())) || 1; let k = 1; if (m.isInstancedMesh && m.count) { const M = new THREE.Matrix4(); m.getMatrixAt(0, M); k = Math.cbrt(Math.abs(M.determinant())) || 1; }
+  if (m.isSkinnedMesh) { if (worker()) queue.push([full, L, STEP[L][1] * 0.5, m]); return; }   /* 骨で動く人は、いまの姿勢での実寸で量る（目を引くので細かさは倍） */
+  const s = Math.cbrt(Math.abs(m.matrixWorld.determinant())) || 1;
+  let k = m.userData.instK || 1; if (!m.userData.instK && m.isInstancedMesh && m.count) { const M = new THREE.Matrix4(); m.getMatrixAt(0, M); k = Math.cbrt(Math.abs(M.determinant())) || 1; }
   queue.push([full, L, STEP[L][1] / (s * k)]);
+}
+
+/** 別スレッドで余分な面を畳む。使えない環境では、ます目の方だけで作る */
+let W = null, busy = 0; const wait = new Map(), CREW = Math.max(1, Math.min(3, (globalThis.navigator?.hardwareConcurrency || 4) - 2 >> 1));
+function worker() {
+  if (W !== null) return W; const fail = () => { W = false; busy = 0; for (const f of wait.values()) f(null); wait.clear(); };
+  try { W = Array.from({ length: CREW }, () => { const w = new Worker(new URL('./lodwork.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => { busy--; const f = wait.get(data.id); wait.delete(data.id); f?.(data.r); }; w.onerror = fail; return w; }); } catch { W = false; } return W;
+}
+/** 骨で動く形の頂点を、いまの姿勢の位置と向きに置く。骨ごとの座標のままだと、離れた部位どうしが同じ場所に見えてしまう */
+function posed(m, A) {
+  const g = m.geometry.userData.lodOf || m.geometry, S = m.skeleton, X = g.attributes.skinIndex, Y = g.attributes.skinWeight, P = A.position.a, N = A.normal?.a, n = P.length / 3, B = S.bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, S.boneInverses[i]).multiply(m.bindMatrix).elements), p = new Float32Array(n * 3), q = N && new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
+    for (let k = 0; k < 4; k++) { const w = Y.getComponent(i, k); if (!w) continue; const M = B[X.getComponent(i, k)]; if (!M) continue; a += w * (M[0] * x + M[4] * y + M[8] * z + M[12]); b += w * (M[1] * x + M[5] * y + M[9] * z + M[13]); c += w * (M[2] * x + M[6] * y + M[10] * z + M[14]); if (N) { const u = N[i * 3], v = N[i * 3 + 1], t = N[i * 3 + 2]; d += w * (M[0] * u + M[4] * v + M[8] * t); e += w * (M[1] * u + M[5] * v + M[9] * t); f += w * (M[2] * u + M[6] * v + M[10] * t); } }
+    p[i * 3] = a; p[i * 3 + 1] = b; p[i * 3 + 2] = c; if (N) { const L = Math.hypot(d, e, f) || 1; q[i * 3] = d / L; q[i * 3 + 1] = e / L; q[i * 3 + 2] = f / L; } }
+  let lo = Infinity, hi = -Infinity; for (let i = 1; i < p.length; i += 3) { if (p[i] < lo) lo = p[i]; if (p[i] > hi) hi = p[i]; } if (!(hi - lo > 0.08)) return false;   /* 現れる途中で縮んでいる */
+  A.position = { a: p, w: 3 }; if (N) A.normal = { a: q, w: 3 }; return true;
+}
+let wid = 0; const ready = [];
+function ask(g, l, cell, skin) {
+  const c = cache.get(g), n = g.index ? g.index.count : g.attributes.position.count, A = {}, done = (r) => ready.push([g, l, cell, r, skin]);
+  for (const k in g.attributes) { const s = g.attributes[k]; if (s.isInstancedBufferAttribute || s.isInterleavedBufferAttribute) { c[l] = g; return; } let a = s.array; if (s.normalized) { a = new Float32Array(s.count * s.itemSize); for (let i = 0; i < s.count; i++) for (let j = 0; j < s.itemSize; j++) a[i * s.itemSize + j] = s.getComponent(i, j); } A[k] = { a, w: s.itemSize }; }
+  if (skin && !posed(skin, A)) { c[-l] = 0; return; }   /* あとで、もう一度作る */
+  const I = new Uint32Array(n); for (let i = 0; i < n; i++) I[i] = g.index ? g.index.array[i] : i; const G = g.groups.length > 1 ? g.groups.map((q) => [q.start, q.count, q.materialIndex]) : [[0, n, 0]];
+  busy++; wait.set(++wid, done); W[wid % CREW].postMessage({ id: wid, A, I, G, eps: cell * 0.33 }, [I.buffer]);
+}
+/** 畳んだ結果から形を組む */
+function build(g, r) {
+  const o = new THREE.BufferGeometry(), { src, idx, groups } = r; for (const k in g.attributes) { const s = g.attributes[k], w = s.itemSize, a = new s.array.constructor(src.length * w); for (let i = 0; i < src.length; i++) for (let j = 0; j < w; j++) a[i * w + j] = s.array[src[i] * w + j]; o.setAttribute(k, new THREE.BufferAttribute(a, w, s.normalized)); }
+  o.setIndex(new THREE.BufferAttribute(src.length < 65536 ? Uint16Array.from(idx) : idx, 1)); if (g.groups.length > 1) for (const [s, c, m] of groups) o.addGroup(s, c, m); if (!g.boundingSphere) g.computeBoundingSphere(); o.boundingSphere = g.boundingSphere.clone(); o.userData.lodOf = g; return o;
 }
 
 export class Lod {
@@ -54,6 +85,10 @@ export class Lod {
     const cp = this.camera.position, n = roots.length;
     for (let k = Math.min(n, Math.max(12, n / 12 | 0)); k > 0; k--) { const r = roots[this.at++ % n]; if (!r || !r.visible) continue; v.setFromMatrixPosition(r.matrixWorld); if (r.scale.y < 0.99 && !r.userData.lodAny) continue;   /* 建築の途中で伸びている建物は触らない */ const L = this.on ? this.level(cp.distanceTo(v), r.userData.lodL) : 0; r.userData.lodL = L; r.traverse((m) => { if (usable(m)) put(m, L); }); }
     const L = this.on ? this.level(cp.distanceTo(target) * 0.9, this.iL) : 0; this.iL = L; for (const m of inst) if (usable(m)) put(m, L);
-    for (const t0 = performance.now(); queue.length && performance.now() - t0 < 2.5;) { const [g, l, cell] = queue.shift(), c = cache.get(g); c[l] = lighten(g, cell); }
+    const w = worker(); if (w) for (const t0 = performance.now(); queue.length && busy < CREW * 4 && performance.now() - t0 < 1.5;) { const [g, l, cell, skin] = queue.shift(); ask(g, l, cell, skin); }
+    for (const t0 = performance.now(), from = w ? ready : queue; from.length && performance.now() - t0 < 2.5;) {
+      const [g, l, cell, r, skin] = from.shift(), c = cache.get(g), n = g.index ? g.index.count : g.attributes.position.count; if (!r) { c[l] = skin ? g : lighten(g, cell); continue; }
+      const a = r.idx.length < n * 0.92 ? build(g, r) : g, b = skin ? a : lighten(a, cell); b.userData.lodOf = b === g ? undefined : g; c[l] = b;
+    }
   }
 }

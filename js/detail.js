@@ -8,13 +8,16 @@ export const HI = typeof matchMedia === 'undefined' || !matchMedia('(pointer: co
 
 export const T = { auto: 0, wood: 1, stone: 2, brick: 3, thatch: 4, tile: 5, mud: 6, hide: 7, leaf: 8, metal: 9, dirt: 10, concrete: 11, bark: 12, cloth: 13, rock: 14, skin: 15, hair: 16, plain: 17, ends: 18, marble: 19, lock: 20, knit: 21, leather: 22, cotton: 23, turf: 24, fur: 25, water: 26 };
 
+/** 乱数の表（64×64×64、つなぎ目なし）。画素ごとに乱数を何度も計算する代わりに、1回読むだけで済ませる */
+let NZ; export function noiseTable() {
+  if (NZ) return NZ; const n = 64, d = new Uint16Array(n * n * n); let q = 20251; for (let i = 0; i < d.length; i++) { q = (q + 0x6d2b79f5) | 0; let t = Math.imul(q ^ (q >>> 15), 1 | q); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; d[i] = THREE.DataUtils.toHalfFloat(((t ^ (t >>> 14)) >>> 0) / 4294967296); }
+  NZ = new THREE.Data3DTexture(d, n, n, n); NZ.format = THREE.RedFormat; NZ.type = THREE.HalfFloatType; NZ.minFilter = NZ.magFilter = THREE.LinearFilter; NZ.wrapS = NZ.wrapT = NZ.wrapR = THREE.RepeatWrapping; NZ.needsUpdate = true; return NZ;
+}
+
 const GLSL = `
-varying vec4 vDl; varying vec3 vDo, vDn; uniform float uDs, uDa, uDm;
+varying vec4 vDl; varying vec3 vDo, vDn; uniform float uDs, uDa, uDm; uniform sampler3D uNz;
 float dH(vec3 p){ p = fract(p * vec3(0.1031, 0.11369, 0.13787)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }
-float dN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  /* 8つの角の dH を、共通の部分を使い回してまとめて求める（値は dH を8回呼ぶのと同じ） */
-  vec3 a = fract(i * vec3(0.1031, 0.11369, 0.13787)), b = fract((i + 1.0) * vec3(0.1031, 0.11369, 0.13787)); vec4 X = vec4(a.x, b.x, a.x, b.x), Y = vec4(a.y, a.y, b.y, b.y), k = X * Y + 19.19 * (X + Y), s = X + Y;
-  vec4 d0 = k + s * a.z + 19.19 * a.z, d1 = k + s * b.z + 19.19 * b.z, h = mix(fract((s + 2.0 * d0) * (a.z + d0)), fract((s + 2.0 * d1) * (b.z + d1)), f.z); vec2 q = mix(h.xz, h.yw, f.x); return mix(q.x, q.y, f.y); }
+float dN(vec3 x){ vec3 i = floor(x), f = x - i; return textureLod(uNz, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0, 0.0).r; }   /* 角の乱数は表から読む。なめらかなつなぎは GPU の補間に任せる */
 float dF(vec3 p){ return dN(p) * 0.55 + dN(p * 2.13 + 7.1) * 0.29 + dN(p * 4.7 + 3.3) * 0.16; }
 /* 積み石・煉瓦：x=目地からの距離, y=石ごとの乱数 */
 vec2 dB(vec2 u, vec2 s, float wob){ u.y += wob; float r = floor(u.y / s.y); u.x += s.x * (0.5 * mod(r, 2.0) + 0.23 * dH(vec3(r, 3.0, 1.0))); vec2 c = floor(u / s), f = u - c * s; vec2 d = min(f, s - f); return vec2(min(d.x, d.y), dH(vec3(c, 7.0))); }
@@ -63,7 +66,7 @@ void dDetail(vec3 base){
 /** 標準の材質に質感を足す。scale=形の座標を「1マス=1」に直す倍率、type=質感を固定するとき */
 export function detail(mat, { scale = 1, type = 0, bump = 1, stone = 0 } = {}) {
   if (mat.userData.detail) return mat; mat.userData.detail = { scale, type, bump, stone };
-  const prev = mat.onBeforeCompile, U = { uDs: { value: scale }, uDa: { value: type }, uDm: { value: stone } }; mat.userData.detailU = U;
+  const prev = mat.onBeforeCompile, U = { uDs: { value: scale }, uDa: { value: type }, uDm: { value: stone }, uNz: { value: noiseTable() } }; mat.userData.detailU = U;
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r); Object.assign(sh.uniforms, U);
     sh.vertexShader = 'attribute vec4 dl; varying vec4 vDl; varying float vThin; varying vec3 vDo, vDn; uniform float uDs;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDl = dl; vDo = position * uDs;\n#ifdef USE_INSTANCING\n vDo += instanceMatrix[3].xyz * 0.37;\n#endif').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n if (dot(objectNormal, objectNormal) < 1e-4) objectNormal = vec3(0.0, 1.0, 0.0);\n vThin = 1.0 - smoothstep(0.3, 0.9, dot(objectNormal, objectNormal)); objectNormal = normalize(objectNormal); vDn = objectNormal;');
