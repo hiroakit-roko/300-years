@@ -8,7 +8,8 @@ import { figHead, figHair, figHand, figShoe } from './figure.js';
 import { kindAttr } from './refine.js';
 import { bentLeg } from './herowear.js';
 import { orb } from './season.js';
-import { createActor2 } from './life2.js';
+import { createActor2, warm2 } from './life2.js';
+import { pick } from './spare.js';
 import { hide, cowSpots, wingBase, birdHead } from './kit.js';
 import { dress, tyre, cartWheel, strakes, dense, glide, foil } from './livery.js';
 
@@ -23,7 +24,7 @@ const fur=[0xad6339,0x72432c,0xcf9358,0x584042], skins=[0xefac79,0x955335,0xc681
 const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const sailcloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:23});
 const metal=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.49,metalness:.32});
-const cache = new Map();
+const cache = new Map(), tints = new Map();
 
 // Bake the cross sections into a single buffer for each independently moving piece.
 // Caps can be omitted where a cuff, joint or another section covers the opening.
@@ -33,12 +34,13 @@ class Part {
   color = new THREE.Color();
 
   face(c,a,b,d,e) {
-    const rgb = this.color.setHex(c).toArray();
-    this.positions.push(...a,...b,...d);
-    this.colors.push(...rgb,...rgb,...rgb);
+    let rgb = tints.get(c); if (!rgb) tints.set(c,rgb=this.color.setHex(c).toArray());
+    const [r,g,l]=rgb;
+    this.positions.push(a[0],a[1],a[2],b[0],b[1],b[2],d[0],d[1],d[2]);
+    this.colors.push(r,g,l,r,g,l,r,g,l);
     if (e) {
-      this.positions.push(...a,...d,...e);
-      this.colors.push(...rgb,...rgb,...rgb);
+      this.positions.push(a[0],a[1],a[2],d[0],d[1],d[2],e[0],e[1],e[2]);
+      this.colors.push(r,g,l,r,g,l,r,g,l);
     }
   }
 
@@ -172,7 +174,7 @@ const makers={
   helicopter:helicopter, drone:drone, shuttle:plane
 };
 
-function build(make,id,v) {
+function* steps(make,id,v) {
   const joints=[];
   function part(name,x=0,y=0,z=0,parent='root',material=cloth) {
     const shape=new Part();
@@ -180,13 +182,24 @@ function build(make,id,v) {
     return shape;
   }
   const animate=make(part,id,v);
+  yield;
   if(HI) dress(id,name=>joints.find(j=>j.name===name).shape,id==='bird' ? [white,0x71a9cd,0xd88354,0x8293ac][v] : id==='eagle' ? fur[v] : paint[v]);
-  return {animate,joints:joints.map(({shape,...joint})=>({...joint,geo:shape.finish()}))};
+  const done=[];
+  for(const {shape,...joint} of joints) { yield; done.push({...joint,geo:shape.finish()}); }
+  return {animate,joints:done};
+}
+const build=(...a)=>{ const g=steps(...a); for(;;) { const r=g.next(); if(r.done) return r.value; } };
+
+/** 先に作っておく（life2.js の warm2 と同じ） */
+export function* warm3(id,v) {
+  const key=id+v; if(!Object.hasOwn(makers,id)) return;
+  if(HI && makers[id]===cart) yield* warm2(id==='oxcart'?'cow':'horse',v);
+  if(!cache.has(key)) { const r=yield* steps(makers[id],id,v); if(!cache.has(key)) cache.set(key,r); }
 }
 
 export function createActor3(id) {
   if(typeof id!=='string'||!Object.hasOwn(makers,id)) return null;
-  const v=Math.floor(Math.random()*4), key=id+v;
+  const v=pick(cache,id,4), key=id+v;
   if(!cache.has(key)) cache.set(key,build(makers[id],id,v));
   const {joints,animate}=cache.get(key);
   const group=new THREE.Group(), root=new THREE.Group(), rig={root};

@@ -9,6 +9,7 @@ import { garb, hat as fineHat, gear } from './garb.js';
 import { orb } from './season.js';
 import { rope } from './fine.js';
 import { figLoose, digits, skirt, swayHem, flex } from './soft.js';
+import { pick } from './spare.js';
 import { pacer, tread, runPhase, soleDepth } from './pace.js';
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
@@ -21,7 +22,7 @@ const pelt = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:
 const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const metal = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.48,metalness:.38});
 const light = new THREE.MeshBasicMaterial({vertexColors:true});
-const cache = new Map();
+const cache = new Map(), tints = new Map();
 
 // Bake the cross sections into a single buffer for each independently moving piece.
 // Caps can be omitted where a cuff, joint or another section covers the opening.
@@ -31,12 +32,13 @@ class Part {
   color = new THREE.Color();
 
   face(c,a,b,d,e) {
-    const rgb = this.color.setHex(c).toArray();
-    this.positions.push(...a,...b,...d);
-    this.colors.push(...rgb,...rgb,...rgb);
+    let rgb = tints.get(c); if (!rgb) tints.set(c,rgb=this.color.setHex(c).toArray());
+    const [r,g,l]=rgb;
+    this.positions.push(a[0],a[1],a[2],b[0],b[1],b[2],d[0],d[1],d[2]);
+    this.colors.push(r,g,l,r,g,l,r,g,l);
     if (e) {
-      this.positions.push(...a,...d,...e);
-      this.colors.push(...rgb,...rgb,...rgb);
+      this.positions.push(a[0],a[1],a[2],d[0],d[1],d[2],e[0],e[1],e[2]);
+      this.colors.push(r,g,l,r,g,l,r,g,l);
     }
     // Eyes, hooves and beaks sit inside the pelt material but carry no fur.
     if (this.kind) (this.bare||=[]).push([this.positions.length/3-(e?6:3),this.positions.length/3,this.kind]);
@@ -148,7 +150,7 @@ const cadence = {
   astronaut:8.06, robot:11.96,
 };
 
-function build(make,id,v) {
+function* steps(make,id,v) {
   const joints=[];
   function part(name,x=0,y=0,z=0,parent='root',material=cloth) {
     const shape=new Part();
@@ -157,15 +159,26 @@ function build(make,id,v) {
   }
   part.get=name=>joints.find(j=>j.name===name)?.shape;
   const bind=make(part,id,v);
-  return {bind,joints:joints.map(({shape,...joint})=>{
+  if(part.later) { yield; part.later(); }   // 毛並みや鎧など、重い飾りは次の区切りで
+  const done=[];
+  for(const {shape,...joint} of joints) {
+    yield;
     const geo=shape.finish();
     if(geo) { digits(geo,shape); if(HI && shape.hem) skirt(geo,shape.hem); }
-    return {...joint,geo};
-  })};
+    done.push({...joint,geo});
+  }
+  return {bind,joints:done};
+}
+const build=(...a)=>{ const g=steps(...a); for(;;) { const r=g.next(); if(r.done) return r.value; } };
+
+/** id の形を、色ちがいを1つずつ、部品ごとに区切って先に作っておく（盤面で初めて現れるときに止まらないように） */
+export function* warm2(id,v) {
+  const make=Object.hasOwn(cadence,id) ? person : Object.hasOwn(anatomy,id) ? animal : null, key=id+v;
+  if(make && !cache.has(key)) { const r=yield* steps(make,id,v); if(!cache.has(key)) cache.set(key,r); }
 }
 
 function miniature(make,id,variants,scale=.001) {
-  const v=variants===1 ? 0 : Math.floor(Math.random()*variants), key=id+v;
+  const v=pick(cache,id,variants), key=id+v;
   if(!cache.has(key)) cache.set(key,build(make,id,v));
   const {joints,bind}=cache.get(key);
   const group=new THREE.Group(), root=new THREE.Group(), rig={root};
@@ -496,8 +509,8 @@ function person(part,id,v) {
     if(!wild && !armor && !monk && !suit) figCuff(lower,sleeve,-24,5.6);
     if(bend) equipment(lower,id,left,c,bend);
   }
-  if(HI && bot) robot(name=>part.get(name),c);
-  if(HI && knight) plate(name=>part.get(name),c);
+  if(HI && bot) part.later=()=>robot(name=>part.get(name),c);
+  if(HI && knight) part.later=()=>plate(name=>part.get(name),c);
   return (r,data)=>{
     if(child) {
       r.head.scale.setScalar(1.26);
@@ -1047,7 +1060,7 @@ function animal(part,id,v) {
   else if(rabbit||chicken) smallAnimal(b,head,tail,coat,chicken);
   else livestock(b,head,tail,coat,id,v);
   const contacts=animalLegs(part,id,coat,h,spread,base,r);
-  if(HI) groom(id,name=>part.get(name),coat,contacts.map(k=>k.knee),r,v);
+  if(HI) part.later=()=>groom(id,name=>part.get(name),coat,contacts.map(k=>k.knee),r,v);
 
   return (rig,data)=>{
     const legs=[rig.leg0,rig.leg1,rig.leg2,rig.leg3], feet=[rig.foot0,rig.foot1,rig.foot2,rig.foot3];

@@ -10,3 +10,5 @@ export function room(ms = MS) { if (used < ms) return true; denied = true; retur
 export function spend(fn) { const t = performance.now(); try { return fn(); } finally { used += performance.now() - t; } }
 /** 前のコマで、作り残しが出たか */
 export const owing = () => denied || late;
+/** 色ちがいの番号を選ぶ。もう作ってあるものがあれば、その中から（なければ、どれか） */
+export function pick(cache, id, n) { const have = []; for (let v = 0; v < n; v++) if (cache.has(id + v)) have.push(v); return have.length ? have[Math.floor(Math.random() * have.length)] : Math.floor(Math.random() * n); }

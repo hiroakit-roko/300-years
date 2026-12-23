@@ -9,10 +9,10 @@ import { PARADES, createParade } from './parade.js';
 import { TERRAIN as T, BUILDINGS as B } from './data.js';
 import { inTerr } from './sim.js';
 
-import { createActor2, createHeroScene2, createHeroKeepsake2 } from './life2.js';   /* Astra 6.3 作：等身と丸みのある住民・動物・主人公 */
+import { createActor2, warm2, createHeroScene2, createHeroKeepsake2 } from './life2.js';   /* Astra 6.3 作：等身と丸みのある住民・動物・主人公 */
 import { fuse, fuseStep } from './rig.js';
 import { free } from './haul.js';
-import { createActor3 } from './life3.js';   /* Astra 6.3 作：乗り物・船・鳥・飛行機 */
+import { createActor3, warm3 } from './life3.js';   /* Astra 6.3 作：乗り物・船・鳥・飛行機 */
 import { createParade2 } from './people4.js';   /* Astra 6.3 作：行列と職人 */
 const parade2 = (id) => createParade2(id) || createParade(id);
 import { createHeroWalk3, createHeroScene3 } from './hero3.js';
@@ -20,6 +20,16 @@ import { createRainGear } from './raingear.js';
 const freeGear = (a) => a.gear?.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });   /* 雨具の雨粒の束を放す */
 import { roads as network } from './roads.js';
 import { route } from './haul.js';   /* 建物・水・山を避ける道筋 */   /* Astra 6.3 作：葉・笠・傘 */
+/** 住民や乗り物の形を、合間に部品ごとに作っておく。hot=いま街に出したい種類（1つできれば出せる）、cool=残りの色ちがい */
+const hot = [], cool = [], made = new Map();
+function ready(id) {
+  if (made.get(id)) return true; if (made.has(id)) return false; made.set(id, false); const v = Math.floor(Math.random() * 4), it = (k) => (function* () { yield* warm2(id, k); yield* warm3(id, k); })();
+  hot.push([id, it(v)]); for (let i = 1; i < 4; i++) cool.push([id, it((v + i) % 4)]); return false;
+}
+function warm() {
+  while (hot.length && room()) spend(() => { if (hot[0][1].next().done) made.set(hot.shift()[0], true); });
+  if (!hot.length && cool.length) for (const t = performance.now(); cool.length && performance.now() - t < 2;) if (cool[0][1].next().done) cool.shift();
+}
 const actor = (id) => createActor2(id) || createActor3(id) || createActor(id);
 
 const rnd = Math.random;
@@ -203,7 +213,7 @@ export class Ambient {
       a.go = true; a.rot = ang; a.ph = rnd() * 6;
     }
     if (hero) { id = 'scientist'; a.hero = true; }
-    if (!id) return;
+    if (!id || (!hero && !ready(id))) return;   /* 形ができるまでは、まだ出さない */
     a.id = id;
     a.speed = (ACTORS[id].speed || 0.4) * (0.85 + rnd() * 0.3) * (slot === 'person' ? 0.86 : id === 'dog' ? 0.75 : 1);
     a.obj = actor(id);
@@ -335,7 +345,7 @@ export class Ambient {
     return true;
   }
   update(dt, sp, s, ox, oz, night = 0, rain = 0) {
-    if (!s || !s.st) return; fuseStep();
+    if (!s || !s.st) return; fuseStep(); warm();
     /* 夜が明けた・雨が上がった：しばらくは家から人が出てくる */
     { const shut = night > 0.4 || rain > 0.6; if (this.shut && !shut) this.outUntil = this.t + 14; this.shut = shut; }
     this.night = night; this.rain = rain;
