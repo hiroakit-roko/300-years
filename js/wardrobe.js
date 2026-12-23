@@ -265,7 +265,7 @@ export function* humanSteps(who, o = {}) {
   let cur = 'stand', arg; const f0 = h.face; out.userData = { rig, face: f0, who, human: c, grip: K.grip, pose: (n, a) => { cur = n; arg = a; }, reach, P, height: S.h,
     /** 胸の表面の点（世界座標）。x=左右, dy=胸の関節からの高さ */
     touch: (() => { const m = {}; return (x, dy, off = 0.03) => { const k = x.toFixed(3) + dy.toFixed(3), a = c.J.chest.p, z = (m[k] ??= frontZ(c, a.y + dy * c.s, x * c.s)); return rig.chest.localToWorld(V(x * c.s, a.y + dy * c.s, z + off * c.s).sub(a)); }; })(),
-    update(t, dt, after) { K.grip('L'); K.grip('R'); P[cur](t, arg); after?.(rig, t); ease(t, dt); out.userData.hold?.();   /* 持ち物を握る手は、体が落ち着いた位置から合わせ直す */ h.update(t, dt); } };
+    update(t, dt, after) { K.grip('L'); K.grip('R'); for (const n of ['L', 'R']) rig['arm' + n].position.copy(rig['arm' + n].userData.p0); P[cur](t, arg); after?.(rig, t); ease(t, dt); out.userData.hold?.();   /* 持ち物を握る手は、体が落ち着いた位置から合わせ直す */ h.update(t, dt); } };
   /* 前の姿勢を忘れる：次の更新では、溶かさずにすぐ新しい姿勢になる（場面の頭で、立ち姿から寝姿へ「降ってくる」のを防ぐ） */
   out.userData.snap = () => { eT = null; }; out.userData.pocket = c.pocket;
   out.userData.update(0, 0); eT = null; return out;
