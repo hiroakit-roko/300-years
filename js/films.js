@@ -159,7 +159,7 @@ export function inventFilm(id, made = null) {
 
 // ---------- 結末 ----------
 /** 抱きつく子の腕：首のうしろへ回す */
-const hug = (h, s, p, g) => { for (const [n, q] of [['L', 1], ['R', -1]]) hand(h, n, V(p.x + q * lerp(0.24, 0.13, g), lerp(0.72, 1.186, g), p.z + lerp(0.12, 0.4, g)), V(q, lerp(-0.6, 0.1, g), 0), V(q * lerp(0.1, -0.45, g), lerp(-0.7, -0.2, g), lerp(0.7, 0.95, g)), V(-q * lerp(1, 0.35, g), -g, -0.2 * g), 'palm', g); };
+const hug = (h, s, p, g) => { for (const [n, q] of [['L', 1], ['R', -1]]) hand(h, n, V(p.x + q * lerp(0.24, 0.17, g), lerp(0.72, 1.15, g), p.z + lerp(0.12, 0.37, g)), V(q, lerp(-0.6, 0.1, g), 0), V(q * lerp(0.1, -0.2, g), lerp(-0.7, 0.0, g), lerp(0.7, 0.95, g)), V(-q * lerp(1, 0.1, g), -g, -0.2 * g), 'palm', g); };
 /** 抱きとめる腕：広げた両手を、背中へ回して閉じる */
 const hold = (H, g) => { hand(H, 'L', V(lerp(-0.34, 0.06, g), lerp(0.92, 0.74, g), lerp(3.98, 3.945, g)), V(-1, -0.5, 0.3), V(lerp(-0.2, 1, g), 0.12, lerp(-1, -0.05, g)), V(lerp(1, 0, g), 0.15 * (1 - g), g), 'palm'); hand(H, 'R', V(lerp(0.5, 0.13, g), lerp(0.96, 0.92, g), lerp(3.98, 3.94, g)), V(1, -0.4, 0.3), V(lerp(0.2, -1, g), 0.2, lerp(-1, -0.05, g)), V(lerp(-1, 0, g), 0.15 * (1 - g), g), 'palm'); };
 export function winFilm(renderer, wi, era, text, year) {
