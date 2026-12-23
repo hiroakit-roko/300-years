@@ -29,11 +29,14 @@ export class Cinema {
   }
   /** 最初の場面を、映す前に用意する（舞台を作る → シェーダーを裏で組み立てる → 黒いまま1回描く）。on(進み 0〜1) */
   async warm(film, on = () => {}) {
-    const S = film[0], o = S.set(), r = this.r, C = this.cam, T = this.post.a; await on(0.5);
+    const S = film[0], o = S.set(), r = this.r, C = this.cam, T = this.post.a, t = r.getRenderTarget(), rest = () => new Promise((q) => setTimeout(q)); await on(0.5);
     C.position.set(0, 2, 6); C.lookAt(0, 1.4, 0); C.updateMatrixWorld();
-    const t = r.getRenderTarget(); let wait; if (T) r.setRenderTarget(T); try { wait = r.compileAsync(o.scene, C); } finally { r.setRenderTarget(t); }
-    await Promise.race([wait, new Promise((q) => setTimeout(q, 12000))]); await on(0.85);
-    this.post.render(o.scene, C, { ...LOOK, fade: 1, focus: 6 }, 0); await on(1);
+    const into = (f) => { if (T) r.setRenderTarget(T); try { return f(); } finally { r.setRenderTarget(t); } };
+    await Promise.race([into(() => r.compileAsync(o.scene, C)), new Promise((q) => setTimeout(q, 12000))]); await on(0.7);
+    /* 1回で全部を描くと、材質の準備・頂点の転送・境界球の計算が重なって画面が止まる。少しずつ現して、何コマかに分けて送る */
+    const L = [], seen = new Set(); o.scene.traverse((m) => { if (m.isMesh || m.isPoints || m.isLine || m.isSprite) { L.push([m, m.layers.mask]); m.layers.mask = 0; } });
+    try { for (let n = 0; n < L.length;) { const t0 = performance.now(); let big = 0, fresh = 0; while (n < L.length && performance.now() - t0 < 8 && big < 250000 && fresh < 4) { const [m, k] = L[n++], g = m.geometry; m.layers.mask = k; if (g && !g.boundingSphere) g.computeBoundingSphere(); big += g?.attributes.position?.count || 0; for (const q of [m.material].flat()) if (!seen.has(q)) { seen.add(q); fresh++; } } into(() => r.render(o.scene, C)); await rest(); } } finally { for (const [m, k] of L) m.layers.mask = k; }
+    await on(0.9); this.post.render(o.scene, C, { ...LOOK, fade: 1, focus: 6 }, 0); await on(1);
   }
   #cut(i) {
     const S = this.shots[i]; if (!S) return this.#end(); this.i = i; this.S = S; this.t = 0; this.cue = 0; this.subK = -1; this.sayK = 0; this.talk = null; this.cues = (S.cues || []).slice().sort((a, b) => a[0] - b[0]);

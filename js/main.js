@@ -8,6 +8,7 @@ import { Cinema } from './cinema.js';
 import { loadHumans } from './human.js';
 import { Prep } from './prep.js';
 import { introFilm, eraFilm, inventFilm, winFilm, timeFilm, loseFilm, titleFilm, titleReady } from './films.js';
+import { prepareLab } from './sets.js';
 import * as Dz from './disaster.js';
 /* 置くときの印：🌊 洪水で浸かる／🏜️ 干ばつで枯れる／🤒 井戸がなく病がうつる／🛣️ 道の効き目／📉 恐慌で止まる（道で遠い）／♨️ 火のそばで吹雪でも凍らない */
 /* 街ができた・育った瞬間：敷石の色の粉と印、煉瓦と小銭の音 */
@@ -1199,7 +1200,7 @@ async function launch(make) {
   try {
     await on(0.06); await humans; cin.stop(); await on(0.15);
     const st = make();
-    if (st.intro != null) try { film0 = introFilm(view.renderer); await cin.warm(film0, (k) => on(0.15 + k * 0.7)); } catch (e) { console.warn('warm', e); film0 = null; }
+    if (st.intro != null) try { let n = 0; await prepareLab(view.renderer, () => { bar.style.transform = `scaleX(${0.15 + 0.2 * (1 - Math.exp(-++n / 20))})`; return new Promise((q) => setTimeout(q)); }); film0 = introFilm(view.renderer); await cin.warm(film0, (k) => on(0.35 + k * 0.5)); } catch (e) { console.warn('warm', e); film0 = null; }
     startGame(st); await on(0.95);
   } finally { loading = false; }
   await painted(); if (!cin.active) for (let i = 0; i < 40 && owing(); i++) await painted();   /* 人や情景がそろってから、幕を上げる */
