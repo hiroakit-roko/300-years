@@ -1014,12 +1014,13 @@ function bounder(L) {
     set(v,dt) {
       u=u===null||Math.abs(u-v)>3?v:u+(v-u)*Math.min(1,dt*6);
       this.R=Math.min(21,11+27*u);
-      const reach=u*tau/this.R/(2*L), full=.7;           // 1回の跳ねで進む距離（脚の長さ比）
+      const reach=.87*u*tau/this.R/(2*L), full=.7;           // 1回の跳ねで進む距離（脚の長さ比）
       this.D=Math.min(.42,Math.max(.2,full/Math.max(.01,reach)));
       this.S=Math.asin(Math.min(full,Math.max(.12,reach*this.D)));
     },
     step(t) { if(last===null) this.ph=t*this.R; else this.ph+=Math.max(0,Math.min(.1,t-last))*this.R; last=t; return this.ph; },
     // 前後それぞれの脚：[振り（前が正）, 持ち上げ]
+    fresh() { u=null; },
     leg(ph,front) {
       const w=ph/tau-(front?0:.44), k=w-Math.floor(w);
       if(k<this.D) return [Math.asin(sin(this.S)*(1-2*k/this.D)),0];

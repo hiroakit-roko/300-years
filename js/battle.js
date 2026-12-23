@@ -170,9 +170,13 @@ function wilds(s, dt) {
       if (o.run <= 0) { o.tired = 4 + rnd() * 2; o.wait = 1.5 + rnd(); }
       continue;
     }
-    if (o.go) { o.act = 'walk'; if (walk(s, o, o.go[0], o.go[1], d.sp, dt)) { o.go = null; o.wait = 2 + rnd() * 6; } continue; }
+    if (o.go) {
+      o.act = 'walk'; let q = Math.atan2(o.go[0] - o.x, o.go[1] - o.y) - o.a; q = Math.atan2(Math.sin(q), Math.cos(q));
+      if (Math.abs(q) > 0.3 && !o.aim) { o.a += Math.sign(q) * Math.min(Math.abs(q), 4.5 * dt); continue; }   /* 体を行き先へ向けてから歩き出す（横向きに滑らない） */
+      o.aim = true; if (walk(s, o, o.go[0], o.go[1], d.sp, dt)) { o.go = null; o.aim = false; o.wait = 2 + rnd() * 6; } continue;
+    }
     o.wait -= dt;
-    if (o.wait <= 0) { o.wait = 1 + rnd() * 3; const a = rnd() * 6.28, r = 0.8 + rnd() * 2.4, X = o.x + Math.cos(a) * r, Y = o.y + Math.sin(a) * r; if (openAt(s, X, Y) && openAt(s, (X + o.x) / 2, (Y + o.y) / 2) && Math.hypot(X - s.cx, Y - s.cy) > 3) o.go = [X, Y]; }
+    if (o.wait <= 0) { o.wait = 1 + rnd() * 3; const a = rnd() * 6.28, r = 0.8 + rnd() * 2.4, X = o.x + Math.cos(a) * r, Y = o.y + Math.sin(a) * r; if (openAt(s, X, Y) && openAt(s, (X + o.x) / 2, (Y + o.y) / 2) && Math.hypot(X - s.cx, Y - s.cy) > 3) { o.go = [X, Y]; o.aim = false; } }
     if (s.b[Math.floor(o.y) * s.w + Math.floor(o.x)]) scare(o, null);   /* 足もとに建物が建ったら退く */
   }
   if (s.wild.some((o) => o.dead || s.era > WILD[o.type].era[1])) s.wild = s.wild.filter((o) => !o.dead && s.era <= WILD[o.type].era[1]);

@@ -28,6 +28,8 @@ export function pacer(S0, R0, { S = 0.62, R = 14, L = 0.078, D = 0.5 } = {}) {
   const w0 = S0 * R0; let last = null, u = null;
   return {
     S: S0, R: R0, ph: 0, d: 0.5,
+    /** 止まっていた体が動き出すとき：前の速さを引きずらず、はじめから今の速さで足を出す */
+    fresh() { u = null; },
     /** v: 模型の寸法で見た、進む速さ（画面での速さ ÷ 大きさ）。呼ばれなければ、ふだんの歩き */
     set(v, dt) { u = u === null || abs(u - v) > 3 ? v : u + (v - u) * min(1, dt * 6); const q = max(0.5, PI * u / (2 * L) / w0); this.S = q <= 1 ? S0 : min(S, S0 * sqrt(q)); this.R = q <= 1 ? R0 * q : min(max(R, R0), w0 * q / this.S); this.d = max(D, min(0.5, 0.5 * this.S * this.R / (w0 * q))); },
     step(t) { if (last === null) this.ph = t * R0; else this.ph += max(0, min(0.1, t - last)) * this.R; last = t; return this.ph; },

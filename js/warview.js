@@ -250,7 +250,7 @@ export class WarView {
       e.base.position.set(x, FOES[o.type]?.fly ? 0.03 : 0.028, z); e.base.scale.setScalar((BIG[o.type] ? 1.5 : 1) * (0.8 + zf * 0.5)); e.base.visible = !o.down;
       const act = o.down ? 'idle' : o.act || 'idle';
       /* 画面の上で実際に進んだ速さ。歩幅と歩調をこれに合わせ、足が地面を滑らないようにする */
-      if (dt > 0) { const v = Math.hypot(x - (e.px ?? x), z - (e.pz ?? z)) / dt / obj.scale.x, u = obj.userData; e.px = x; e.pz = z; if (act === 'walk' && v < 6) { u.pace?.set(v, dt); u.walk?.userData.pace?.set(v / 1.15, dt); u.esc?.forEach((q) => q.userData.pace?.set(v / q.scale.x, dt)); } }
+      if (dt > 0) { const v = Math.hypot(x - (e.px ?? x), z - (e.pz ?? z)) / dt / obj.scale.x, u = obj.userData; e.px = x; e.pz = z; if (act === 'walk' && v < 6) { if (e.was !== 'walk' && v > 0) { u.pace?.fresh?.(); u.walk?.userData.pace?.fresh?.(); u.esc?.forEach((q) => q.userData.pace?.fresh?.()); } if (v > 0) e.was = act; u.pace?.set(v, dt); u.walk?.userData.pace?.set(v / 1.15, dt); u.esc?.forEach((q) => q.userData.pace?.set(v / q.scale.x, dt)); } else e.was = act; }
       if (o.type === 'hero') {
         const u = obj.userData, moving = act === 'walk';
         // 率いている部族：その時代の戦士が3人、主人公の左右と後ろについて一緒に動く（時代が進むと装備が替わる）
