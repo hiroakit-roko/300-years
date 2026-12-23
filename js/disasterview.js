@@ -52,7 +52,7 @@ export class DisasterView {
       } else if (d.k === 'meteor') {
         if (!d.hit) {
           if (!o.m) {
-            o.m = add('meteor');
+            o.m = add('meteor'); o.m.traverse((q) => { q.renderOrder = 41; });   /* 未探索の霧（40）より手前に描く */
             o.aim = new THREE.Mesh(AIM_GEO, new THREE.MeshBasicMaterial({ color: '#ff5a3c', transparent: true, opacity: 0.85, depthWrite: false })); o.aim.renderOrder = 3;
             o.aim.position.set(d.x + 0.5 + ox, 0.04, d.y + 0.5 + oz); this.g.add(o.aim); o.all.push(o.aim);
             o.dir = new THREE.Vector3(Math.cos(d.a) * 0.55, 1, Math.sin(d.a) * 0.55).normalize();   // 落ちてくる向きの逆（尾の向き）
