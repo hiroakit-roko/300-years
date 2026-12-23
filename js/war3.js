@@ -750,7 +750,7 @@ function infantry(part,id) {
   return (r,data)=>{
     const left=armSolver(r.armL,r.wristL,r.off,-1), right=armSolver(r.armR,r.wristR,r.grip,1);
     const hand=r.grip, off=r.off;
-    if(!hero) data.pace=r.pace=pacer(.46,12);
+    if(!hero) data.pace=r.pace=pacer(.46,12,{R:id==='knight'?18:14});   // 騎士は歩兵でいちばん足が速い
     if(hero) heroPoses(r,data);
     const gear=hero ? {...keepsakes,pen:hand.geometry,notes:r.book.geometry} : null;
     const fight=blade?'blade':spear?'spear':wild?'club':null;
