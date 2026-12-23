@@ -40,7 +40,7 @@ import { createLandmark } from './landmark.js';   /* Astra 6.3 作：5 軒の街
 import { DisasterView } from './disasterview.js';
 import { createOutpost } from './outpost.js';
 import { shoreMap, waterize } from './water.js';
-import { groundify, driftMat, lampPools } from './ground.js';
+import { groundify, driftMat, lampPools, bowMat } from './ground.js';
 import { Meadow } from './meadow.js';
 import { createMemento } from './memento.js';
 const createWar = (id) => createWar3(id) || createWar1(id);
@@ -1390,10 +1390,7 @@ export class View {
     {
       if (!this.bow) {
         this.bow = new THREE.Group(); this.bowK = 0; this.bowLeft = 0; this.wasRain = false;
-        ['#ff5a5a', '#ffa64d', '#ffe866', '#7ddc6f', '#5bb6ff', '#8a7dff'].forEach((c, i) => {
-          const m = new THREE.Mesh(new THREE.TorusGeometry(4.4 - i * 0.13, 0.065, 6, 48, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, fog: false }));
-          this.bow.add(m);
-        });
+        this.bow.add(new THREE.Mesh(new THREE.RingGeometry(3.3, 5.6, 96, 1, 0, Math.PI), bowMat()));
         this.bow.visible = false; this.scene.add(this.bow);
       }
       if (this.wxKind !== 'snow' && this.weather && this.wetK > 0.8) this.wasRain = true;
@@ -1408,7 +1405,7 @@ export class View {
         this.bow.scale.setScalar(bk);
         this.bow.position.set(tg.x + (dx / d) * 3.5 * bk, -0.4 * bk, tg.z + (dz / d) * 3.5 * bk);
         this.bow.rotation.y = Math.atan2(dx, dz);
-        for (const m of this.bow.children) m.material.opacity = this.bowK * 0.5;
+        for (const m of this.bow.children) m.material.uniforms.uK.value = this.bowK;
       }
     }
     // 季節の舞いもの：春の昼は花びら、秋の昼は落ち葉、夏の夜は蛍

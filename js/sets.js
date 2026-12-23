@@ -38,6 +38,12 @@ const boxG = (w, h, d) => new THREE.BoxGeometry(w, h, d), cylG = (a, b, h, n = 2
 
 let dotTex; export function softDot() { if (dotTex) return dotTex; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return (dotTex = new THREE.CanvasTexture(c)); }
 export function halo(color, size, op = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.scale.setScalar(size); return s; }
+/** 焚き火のにじみ：正面を向いた板が地面で水平に切れて見えないよう、地面へ近づくほど消す。par の高さを地面とみなす */
+function groundHalo(color, size, op) {
+  const s = halo(color, size, op), u = { value: new THREE.Vector2(0, 1) }, e = new THREE.Vector3();
+  s.material.onBeforeCompile = (sh) => { sh.uniforms.uGr = u; sh.vertexShader = 'varying float vGy;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n vGy = cameraPosition.y + dot(viewMatrix[1].xyz, mvPosition.xyz);'); sh.fragmentShader = 'varying float vGy; uniform vec2 uGr;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a *= smoothstep(0.0, 1.0, (vGy - uGr.x) / uGr.y);\n#include <opaque_fragment>'); };
+  s.material.customProgramCacheKey = () => 'ground-halo'; s.onBeforeRender = () => { s.parent.getWorldPosition(e); u.value.set(e.y, Math.max(0.05, s.matrixWorld.getMaxScaleOnAxis() * 0.22)); }; return s;
+}
 
 /** 空：地平から天頂への色・太陽・雲・星・天の川 */
 export function makeSky(R = 900) {
@@ -146,7 +152,7 @@ const TUFT = {};
 export function grass(n, at, hAt, o = {}) { n = Math.round(n * quality.grass); const m = new THREE.InstancedMesh(TUFT[HI ? o.blades || 5 : 2] ||= tuftGeo(HI ? o.blades || 5 : 2), grassMat(), n), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = C(0), s = V(), y = V(0, 1, 0), A = C(o.a || '#5d8f34'), D = C(o.b || '#b8b658'); for (let i = 0; i < n; i++) { const [x, z] = at(i), k = (o.h || 0.34) * (0.55 + hash(i, 3) * 0.9) * (o.keep ? o.keep(x, z) : 1); q.setFromAxisAngle(y, hash(i, 4) * TAU); M4.compose(V(x, hAt(x, z) - 0.01, z), q, k < 0.01 ? s.setScalar(0.001) : s.set(o.w || 1, k, o.w || 1)); m.setMatrixAt(i, M4); m.setColorAt(i, c.copy(A).lerp(D, noise(x * 0.4, z * 0.4) * 0.7 + hash(i, 5) * 0.35)); } m.frustumCulled = false; m.receiveShadow = true; m.userData.grass = true; return m; }
 const treeSet = forest;
 /** 焚き火（炎・火の粉・灯り） */
-export const campfire = (k = 1) => hearth(k, { halo, motes });
+export const campfire = (k = 1) => hearth(k, { halo: groundHalo, motes });
 
 /** 虫眼鏡：光の束と焦点の輝き、煙。aim(レンズ, 焦点, 強さ, 煙, 時刻) */
 function loupe() {
@@ -354,10 +360,26 @@ function awe(a, t, dt, i) {
     else if (m === 2) { const L = leap(t, { h: 0.16, seed: i + 1, start: 1.3 + i * 0.25, rest: 1.6 }); poseLeap(R, L, h); for (const n of ['L', 'R']) u.grip(n, 'open', max(0, min(1, -L.arm / 1.6))); }
     else { u.reach('R', at(0.0, 1.2, 0.17), V(-1, -0.7, 0.1), { f: wd(1, 0.25, 0.1), p: wd(0.1, 0, -1) }); u.grip('R', 'flat'); } });
 }
+/** 地面に落ちた航の眼鏡。つるを開いたまま、リムの下とつるの先で立っている。片方のレンズはひび割れている（単位 m、横幅およそ 14cm） */
+function fallenSpecs(scene) {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#1c1b22', roughness: 0.3, metalness: 0.3 }), gl = new THREE.MeshPhysicalMaterial({ color: '#ffd9b8', transparent: true, opacity: 0.07, roughness: 0.06, depthWrite: false, side: THREE.DoubleSide }), tube = (p, r, cl) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p, cl), p.length * 6, r, 12, cl), m, 0, 0, 0, g);
+  const pw = (v, e) => Math.sign(v) * abs(v) ** e, rim = (s) => Array.from({ length: 40 }, (_, i) => { const a = i / 40 * TAU; return V(s * 0.0345 + pw(cos(a), 0.7) * 0.0265, pw(sin(a), 0.7) * 0.0205, -0.0022 * (abs(s * 0.0345 + cos(a) * 0.0265) / 0.05) ** 2); });
+  for (const s of [-1, 1]) {
+    const R = rim(s); tube(R, 0.0019, true); const q = mesh(new THREE.ShapeGeometry(new THREE.Shape(R.map((p) => new THREE.Vector2(p.x, p.y)))), gl, 0, 0, -0.001, g, false); q.receiveShadow = false;
+    mesh(boxG(0.0045, 0.0075, 0.005), m, s * 0.0632, 0.009, -0.0045, g);   /* 丁番 */
+    tube([V(s * 0.0645, 0.009, -0.006), V(s * 0.0665, 0.009, -0.03), V(s * 0.067, 0.008, -0.07), V(s * 0.066, 0.004, -0.1), V(s * 0.064, -0.009, -0.122), V(s * 0.063, -0.02, -0.132)], 0.0019, false);
+    tube([V(s * 0.0125, -0.002, -0.001), V(s * 0.0105, -0.005, -0.005), V(s * 0.0095, -0.009, -0.007)], 0.0011, false);   /* 鼻あて */
+  }
+  tube([V(-0.0085, 0.004, 0), V(0, 0.0078, 0.0015), V(0.0085, 0.004, 0)], 0.0018, false);
+  const L = [], c = [0.043, 0.005], z = 0.0004, on = (x, y) => abs((x - 0.0345) / 0.025) ** 2.8 + abs(y / 0.019) ** 2.8 < 1;   /* 右のレンズのひび */
+  for (let i = 0; i < 9; i++) { let a = i / 9 * TAU + hash(i, 71) * 0.5, x = c[0], y = c[1]; for (let k = 0; k < 9; k++) { const u = x + cos(a) * 0.0045, v = y + sin(a) * 0.0045; if (!on(u, v)) break; L.push(x, y, z, u, v, z); if (k === 1 + (i % 2)) { const b = (i + 1) / 9 * TAU + hash(i + 1, 71) * 0.5; L.push(u, v, z, c[0] + cos(b) * 0.009, c[1] + sin(b) * 0.009, z); } x = u; y = v; a += (hash(i, k + 80) - 0.5) * 0.7; } }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(L, 3)); g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#ffe2c4', transparent: true, opacity: 0.38, depthWrite: false })));
+  g.scale.setScalar(1.35); g.rotation.set(-0.06, -0.5, 0.03, 'YXZ'); g.position.set(0.205, 0.03, 0.045); scene.add(g); return g;
+}
 export function ashSet(renderer, era) {
   const o = base({ span: 16 }), { scene } = o; scene.fog = new THREE.Fog('#5a2f24', 10, 95); o.sky = makeSky(300); scene.add(o.sky); setMood(o, 'dusk', 'smog', 0.25, 40); const u = o.sky.userData.u; u.top.value.set('#160c12'); u.mid.value.set('#4e2320'); u.low.value.set('#c25a2c'); u.cloud.value = 0.9; u.cloudC.value.set('#2a1a1c'); u.stars.value = 0; o.sun.intensity = 1.1; o.sun.color.set('#ff8a50'); o.hemi.color.set('#8a5a56'); o.hemi.intensity = 0.55; scene.fog.color.set('#6a3426');
   mesh(new THREE.PlaneGeometry(300, 300).rotateX(-PI / 2), std('#3a3029', { roughness: 1 }), 0, 0, 0, scene); scene.add(grass(9000, (i) => { const r = 26 * Math.sqrt(hash(i, 1)), a = hash(i, 2) * TAU; return [cos(a) * r, sin(a) * r]; }, () => 0, { h: 0.2, a: '#3c3428', b: '#6a4a30' }));
   const ids = Object.keys(TOWN[era].b).slice(0, 5); o.fires = []; for (let i = 0; i < 11; i++) { const g = makeModel(ids[i % ids.length], era), a = i / 11 * PI + PI, r = 13 + hash(i) * 13; g.scale.setScalar(g.scale.x * 10.5); g.position.set(cos(a) * r, -0.6 - hash(i, 1) * 1.2, sin(a) * r - 4); g.rotation.set((hash(i, 2) - 0.5) * 0.3, hash(i, 3) * 6, (hash(i, 4) - 0.5) * 0.35); g.traverse((m) => { if (m.isMesh && m.material.color && !Array.isArray(m.material)) { m.material = m.material.clone(); m.material.color.multiplyScalar(0.3); if (m.material.emissive) m.material.emissiveIntensity = 0; } }); scene.add(g); if (i % 2 === 0) { const f = campfire(2.2); f.userData.light.castShadow = false; f.scale.setScalar(4.2); f.position.set(g.position.x * 0.9, 0.4, g.position.z * 0.9 + 1.5); f.children.forEach((c) => { if (c.isMesh) c.visible = false; }); scene.add(f); o.fires.push(f); } }
-  const ph = photoCard(renderer, 0.16); ph.position.set(0, 0.035, 0); ph.rotation.set(-PI / 2 + 0.12, 0, 0.35); ph.userData.lit(0.35); scene.add(ph); o.photo = ph; { const l = new THREE.PointLight('#ffb27a', 1.6, 4, 1.6); l.position.set(0.7, 0.8, 0.7); scene.add(l); } { const S = new Shape(); S.tube([V(0.16, 0.012, 0.1), V(0.22, 0.02, 0.13), V(0.31, 0.014, 0.1)], 0.006, 0.006, '#1c1b22', 6); for (const x of [0.18, 0.29]) S.loft(Array.from({ length: 21 }, (_, i) => { const a = i / 20 * TAU; return Array.from({ length: 5 }, (_, j) => V(x + cos(a) * (0.042 + 0.005 * cos(j / 5 * TAU)), 0.014 + 0.005 * sin(j / 5 * TAU), 0.16 + sin(a) * (0.036 + 0.005 * cos(j / 5 * TAU)))); }), '#1c1b22', true, false, false); mesh(S.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }), 0, 0, 0, scene); }
+  const ph = photoCard(renderer, 0.16); ph.position.set(0, 0.035, 0); ph.rotation.set(-PI / 2 + 0.12, 0, 0.35); ph.userData.lit(0.35); scene.add(ph); o.photo = ph; { const l = new THREE.PointLight('#ffb27a', 1.6, 4, 1.6); l.position.set(0.7, 0.8, 0.7); scene.add(l); } fallenSpecs(scene);
   const em = motes(260, [30, 12, 30], '#ff8a3c', 0.07, 2.4), as = motes(120, [14, 6, 14], '#8a7a72', 0.05, 0.5); scene.add(em, as); o.update = (t, dt) => { u.time.value = t * 3; o.fires.forEach((f, i) => f.userData.step(t + i * 3, dt)); em.userData.step(t, dt, 0.9, 0.7); as.userData.step(t, dt, -0.25, 0.4); }; return o;
 }

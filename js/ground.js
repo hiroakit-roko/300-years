@@ -60,3 +60,13 @@ export function lampPools(max) {
     fragmentShader: 'uniform float uO; varying vec3 vC; varying vec2 vQ; void main(){ float d = dot(vQ, vQ), f = max(0.0, 1.0 - d); f = f * f / (1.0 + 7.0 * d); gl_FragColor = vec4(mix(vC, vec3(0.9, 0.55, 0.26), 0.45) * f * uO * 5.6, 0.0); }' });
   const o = new THREE.Mesh(g, m); o.renderOrder = 3; o.onBeforeRender = () => { m.uniforms.uO.value = m.opacity; }; return o;
 }
+/** 虹。7色の帯でなく、切れ目なく移る光。内側はほのかに明るく、外側に色の並びが逆の淡い副虹、足もとは霞に溶ける */
+export function bowMat() {
+  return new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uK; varying vec2 vP;
+      vec3 spec(float x){ vec3 a = vec3(0.86, 0.50, 0.16), w = vec3(0.30, 0.27, 0.24), c = exp(-pow((vec3(x) - a) / w, vec3(2.0)) * 1.6); c.r += 0.28 * exp(-pow((x - 0.02) / 0.13, 2.0)); return c; }
+      void main(){ float r = length(vP), x = (r - 3.74) / 0.72, y = (5.42 - r) / 0.74, e = smoothstep(-0.12, 0.14, x) * smoothstep(1.16, 0.88, x), f = smoothstep(-0.1, 0.2, y) * smoothstep(1.12, 0.8, y), a = vP.y / r;
+        vec3 c = spec(x) * e * 0.42 + spec(y) * f * 0.07 + vec3(0.9, 0.95, 1.0) * 0.045 * smoothstep(3.3, 3.8, r) * smoothstep(3.95, 3.75, r);
+        gl_FragColor = vec4(c, uK * smoothstep(0.02, 0.4, a) * (0.8 + 0.2 * sin(atan(vP.y, vP.x) * 5.0 + 1.0))); }` });
+}

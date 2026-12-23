@@ -30,7 +30,7 @@ const mist = new THREE.MeshBasicMaterial({
 const glow = mist.clone();
 glow.blending = THREE.AdditiveBlending;
 // 細かい形に使う材質。土・水は光を受け、煙・炎はふちが溶ける。
-const soft = softMaterial(), softFire = softMaterial(true,1);
+const soft = softMaterial(false,1.5,.14), softFire = softMaterial(true,1);
 const dry = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide,transparent:true});
 const wet = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.22,metalness:.05,side:THREE.DoubleSide,transparent:true});
 const plain = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,side:THREE.DoubleSide});
@@ -623,7 +623,7 @@ function blizzard(part) {
     const snow = Array.from({length:bands},(_,i) => r['snow'+i]);
     for (const band of snow) fade(band);
     return (t,power=1) => {
-      sky.opacity = ice.opacity = power;
+      ice.opacity = power; sky.opacity = power*(HI ? .1 : .4);   // the town stays readable beneath the cloud
       r.cloud.rotation.y = -.12*t;
       r.cloud.position.y = .047*sin(t*1.6);
       r.drift.rotation.y = 1.74*t;
