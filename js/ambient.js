@@ -401,8 +401,9 @@ export class Ambient {
         a.rot += df * Math.min(1, dt * 7); y += Math.max(0, Math.sin(this.t * 5 + i * 2)) * 0.012;
       } else {
         const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), step = a.speed * dt * mv * (a.flee > this.t ? 2.8 : a.slot === 'person' && !a.hero && this.rain > 0.6 ? 1.6 : 1);   /* 雨の中は小走り */
-        if (d <= step || d < 1e-4) {
-          a.x = a.tx; a.z = a.tz;
+        const wet = a.slot === 'water';
+        if (d <= (wet ? step : Math.max(step, 0.035)) || d < 1e-4) {
+          if (wet) { a.x = a.tx; a.z = a.tz; }   /* 陸の者は、角でぴたりと合わせず、そのまま次へ曲がっていく */
           if (a.homing && !a.dead && a.path?.length) { [a.tx, a.tz] = a.path.shift(); }
           else if (a.homing) { if (!a.dead) { a.dead = this.t; this.onHome?.(a.x, a.z); } }   /* 家に着いた：戸口で消える（消えかけの人を数え直さない） */
           else if (a.road) {
@@ -412,13 +413,15 @@ export class Ambient {
             if (!this.#nextCorner(s, a)) { a.go = false; a.pref = null; a.wait = a.slot === 'land' ? 1 + rnd() * 3 : 1 + rnd() * 5 + (a.hero ? 5 : 0); }
           } else { a.go = false; a.wait = (a.slot === 'water' ? 2 : 1) + rnd() * 5; }
         } else {
-          a.x += (dx / d) * step; a.z += (dz / d) * step;
           const want = Math.atan2(dx, dz);
           let df = want - a.rot;
           while (df > Math.PI) df -= 2 * Math.PI;
           while (df < -Math.PI) df += 2 * Math.PI;
           const tr = dt * (a.flee > this.t ? 12 : 6.5) * Math.max(mv, 0.5);   /* 向きを変える速さの上限（ラジアン/秒）：真後ろへも半秒かけて回る */
           a.rot += Math.max(-tr, Math.min(tr, df * Math.min(1, dt * (a.slot === 'water' ? 2 : 9) * Math.max(mv, 0.5))));
+          if (wet) { a.x += (dx / d) * step; a.z += (dz / d) * step; }
+          else { /* 体の向いているほうへ進む。まだ横を向いているうちは、ほとんど進まずに回る（横滑りしない） */
+            const left = want - a.rot, k = a.turn = Math.max(0.06, Math.cos(left)) ** 1.5; a.x += Math.sin(a.rot) * step * k; a.z += Math.cos(a.rot) * step * k; }
         }
       }
       if (a.slot === 'water') y = WATER_Y + Math.sin(this.t * 1.4 + a.x * 2) * 0.012;
@@ -435,7 +438,7 @@ export class Ambient {
       const f = o.userData.animate;
       if (f) { const on = a.go && mv > 0 && !(a.chat > this.t);
         a.gp = (a.gp ?? rnd() * 9) + dt * (a.go ? Math.max(mv, 0.4) * (a.flee > this.t ? 1.7 : 1) : 1);   /* 歩調は積み上げる。「時刻×速さ」だと、速さが変わった瞬間に脚が飛ぶ */
-        if (on) o.userData.pace?.set(a.speed * (a.flee > this.t ? 1.65 : 1) / a.sc, dt);
+        if (on) o.userData.pace?.set(a.speed * Math.max(0.4, a.turn ?? 1) * (a.flee > this.t ? 1.65 : 1) / a.sc, dt);
         mark(o, on); f(a.gp, on); settle(o, dt); }
       /* 雨具：降りだすと、歩いている人が葉・笠・傘を出す */
       if (a.slot === 'person' && !a.hero && !a.mark) {
