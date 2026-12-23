@@ -263,7 +263,9 @@ function figure(id,v,palm=false) {
     const wrist=part('wrist'+side,25*s,15,0,'body');
     wrist.profile([hand,hand,wild?oak:sleeve,sleeve],0,0,4,
       [[-37,4,5],[-30,6,7.4],[-24,5.2],[-15,7.2],[3,5.9]]);
-    shifted(wrist,0,-36,0,q=>palm?figPalm(q,hand,s,1.05):figHand(q,hand,s,.95));
+    shifted(wrist,0,-36,0,q=>{ if(!palm) return figHand(q,hand,s,.95);
+      const c0=cos(.62), s0=-s*sin(.62), f=q.face;   /* 指を前腕の先へ、手のひらを上と内側へ向けて、石を下から抱える */
+      figPalm({hard:true,face:(c,...v)=>f.call(q,c,...v.map(([a,b,d])=>[a*c0+b*s0,-d+4,b*c0-a*s0]))},hand,s,1.05); });
   }
 
   const positions=[], normals=[], colors=[], indices=[], weights=[]; let bodice;
