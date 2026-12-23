@@ -230,7 +230,7 @@ export class View {
     const acc = new THREE.Color();
     /* 岸の角を丸める：まわり1マス四方の陸の割合 L を見て、出っぱった角は陸へ、へこんだ角は水へ寄せる */
     const dry = (x, y) => (x < 0 || y < 0 || x >= w || y >= h || s.terrain[y * w + x] !== T.WATER ? 1 : 0);
-    const L = (x, y) => { const u = x - 0.5, v = y - 0.5, a = Math.floor(u), b = Math.floor(v), p = u - a, q = v - b; return (dry(a, b) * (1 - p) + dry(a + 1, b) * p) * (1 - q) + (dry(a, b + 1) * (1 - p) + dry(a + 1, b + 1) * p) * q; };
+    const L = (x, y) => { const u = x - 0.5, v = y - 0.5, a = Math.floor(u), b = Math.floor(v), p0 = u - a, q0 = v - b, p = HI ? p0 * p0 * (3 - 2 * p0) : p0, q = HI ? q0 * q0 * (3 - 2 * q0) : q0;   /* なめらかにつなぐと、1マスの池もひし形でなく丸くなる */ return (dry(a, b) * (1 - p) + dry(a + 1, b) * p) * (1 - q) + (dry(a, b + 1) * (1 - p) + dry(a + 1, b + 1) * p) * q; };
     const shore = (x, y) => {
       if (x <= 0 || y <= 0 || x >= w || y >= h) return [0, 0]; const l = L(x, y); if (l <= 0.001 || l >= 0.999) return [0, 0];
       let gx = L(x + 0.3, y) - L(x - 0.3, y), gy = L(x, y + 0.3) - L(x, y - 0.3); const m = Math.hypot(gx, gy); if (m < 1e-3) return [0, 0];
@@ -247,7 +247,7 @@ export class View {
         if (t === T.WATER) water = true; else land = true;
       }
       hh /= n;
-      if (HI) { /* 岸：まわりの陸の割合でなだらかに掘り下げる。角も丸くなる */ const l = Math.max(0, L(i / SEG, j / SEG) + (h2(i + 31, j + 17) - 0.5) * 0.05), k = Math.max(0, Math.min(1, (0.44 - l) / 0.44)); let dp = 0; for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) dp = Math.min(dp, TH(tx + r, ty + q)); hh = l < 0.44 ? dp * (1 - (1 - k) ** 2) : 0; }
+      if (HI) { /* 岸：まわりの陸の割合でなだらかに掘り下げる。角も丸くなる */ const X = i / SEG, Y = j / SEG, wx = 0.07 * Math.sin(Y * 4.3 + X * 1.7) + 0.05 * Math.sin(Y * 7.9 - X * 3.1), wy = 0.07 * Math.sin(X * 4.7 - Y * 1.3) + 0.05 * Math.sin(X * 8.3 + Y * 2.9), l = Math.max(0, L(X + wx, Y + wy) + (h2(i + 31, j + 17) - 0.5) * 0.03), k = Math.max(0, Math.min(1, (0.44 - l) / 0.44)); let dp = 0; for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) dp = Math.min(dp, TH(tx + r, ty + q)); hh = l < 0.44 ? dp * (1 - (1 - k) ** 2) : 0; }
       for (const yy of ys) for (const xx of xs) { tileCol(xx, yy, hh, tmp); acc.r += tmp.r / n; acc.g += tmp.g / n; acc.b += tmp.b / n; }
       if (water && land) acc.lerp(cSand, HI ? 0.12 : 0.75);   /* PC は水ぎわの砂利を ground.js が画素ごとに描く */
       const g = 0.93 + h2(i * 7 + 3, j * 5 + 1) * 0.14;
@@ -409,14 +409,22 @@ export class View {
     for (const [key, m] of marks) if (!want.has(key) || want.get(key).x !== m.x || want.get(key).y !== m.y) { this.scene.remove(m.g); marks.delete(key); }
     for (const [key, w] of want) if (!marks.has(key)) { const g = createLandmark('landmark_' + w.k); g.position.set(w.x + this.ox, 0, w.y + this.oz); g.scale.setScalar(1.5); this.scene.add(g); marks.set(key, { g, x: w.x, y: w.y, age: instant ? 9 : 0 }); if (!instant) this.onLandmark?.(w); }
   }
+  /** 日陰のマスを、縁のやわらかい1枚の影にまとめる */
+  #shade(s, set) {
+    const m = this.shd, key = [...set].join(); if (m.userData.key === key) return; m.userData.key = key; m.visible = set.size > 0; if (!set.size) return;
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (const k of set) { const x = k % s.w, y = (k / s.w) | 0; x0 = Math.min(x0, x - 1); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y - 1); y1 = Math.max(y1, y + 1); }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, d = new Uint8Array(w * h * 4); for (const k of set) d[((y1 - ((k / s.w) | 0)) * w + (k % s.w) - x0) * 4 + 1] = 255;
+    m.material.alphaMap?.dispose(); const t = new THREE.DataTexture(d, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; const first = !m.material.alphaMap; m.material.alphaMap = t; if (first) m.material.needsUpdate = true;
+    m.scale.set(w, 1, h); m.position.set(x0 + w / 2 + this.ox, 0.05, y0 + h / 2 + this.oz);
+  }
   sync(s, instant) {
     this.wind = windOf(s);
     this.#landmarks(s, instant);
     this.wireTiles = gridTiles(s).slice(0, 600);
     { const m4 = new THREE.Matrix4(), seen = new Set(); let n = 0;
       for (let i = 0; i < s.b.length && n < 200; i++) { const b = s.b[i], h = b && !b.site ? SHADE.tall[b.id] || 0 : 0; if (!h) continue; const x = i % s.w, y = (i / s.w) | 0;
-        for (let d = 1; d <= h && n < 200; d++) { const ny = y - d, k = ny * s.w + x; if (ny < 0 || seen.has(k) || s.terrain[k] === T.WATER || s.terrain[k] === T.MOUNTAIN) continue; seen.add(k); m4.makeTranslation(x + 0.5 + this.ox, 0.05, ny + 0.5 + this.oz); this.shd.setMatrixAt(n++, m4); } }
-      this.shd.count = n; this.shd.instanceMatrix.needsUpdate = true; }
+        for (let d = 1; d <= h && n < 200; d++) { const ny = y - d, k = ny * s.w + x; if (ny < 0 || seen.has(k) || s.terrain[k] === T.WATER || s.terrain[k] === T.MOUNTAIN) continue; seen.add(k); n++; } }
+      this.#shade(s, seen); }
     { const m4 = new THREE.Matrix4(), col = new THREE.Color(); let n = 0;
       for (let i = 0; i < s.b.length && n < 400; i++) { const b = s.b[i]; if (!b || !b.dist) continue; m4.makeTranslation((i % s.w) + 0.5 + this.ox, 0, ((i / s.w) | 0) + 0.5 + this.oz); this.pave.setMatrixAt(n, m4); this.pave.setColorAt(n, col.set(DISTRICT[b.dist.k].color)); n++; }
       this.pave.count = n; this.pave.instanceMatrix.needsUpdate = true; if (this.pave.instanceColor) this.pave.instanceColor.needsUpdate = true; }
@@ -533,11 +541,12 @@ export class View {
     this.wire.count = 0; this.wire.renderOrder = 3; this.wire.frustumCulled = false; this.wire.position.y = 0.09; this.scene.add(this.wire); this.wireTiles = [];
     /* 街区の石畳：街になった建物の足もとに色のついた敷石 */
     /* 日陰のマス：背の高い建物の北側を少し暗くする */
-    this.shd = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0d1830', transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), 200);
+    this.shd = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0d1830', transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+    this.shd.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', 'diffuseColor.a *= smoothstep(0.18, 0.82, texture2D(alphaMap, vAlphaMapUv).g);'); };   /* 縁はぼかし、角は丸める */
     /* 水路の流れ：水面を下流へすべる細い光の筋 */
     this.flow = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.03).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e8fbff', transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }), 300);
     this.flow.count = 0; this.flow.frustumCulled = false; this.flow.renderOrder = 3; this.scene.add(this.flow);
-    this.shd.count = 0; this.shd.renderOrder = 2; this.shd.frustumCulled = false; this.scene.add(this.shd);
+    this.shd.visible = false; this.shd.renderOrder = 2; this.scene.add(this.shd);
     this.pave = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.34, 1.34).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }), 400);
     this.pave.count = 0; this.pave.renderOrder = 1; this.pave.frustumCulled = false; this.pave.position.y = 0.03; this.scene.add(this.pave);
     // 住環境の影響表示（範囲の枠と、影響を受ける住居のマーカー）
