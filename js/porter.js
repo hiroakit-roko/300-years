@@ -643,10 +643,10 @@ function bind(r,data,model,era) {
   const {pose,wheelZ}=model;
   const left=armSolver(r.armL,r.wristL,-1,pose.left);
   const right=armSolver(r.armR,r.wristR,1,pose.right);
-  const robe=HI && outfits[era]==='villager_ancient', stride=outfits[era]==='villager_ancient' ? (robe?.28:.34) : .44;   /* 長衣は小またで、膝も深く折らない */
+  const robe=HI && outfits[era]==='villager_ancient', stride=outfits[era]==='villager_ancient' ? (robe?.33:.34) : .44;   /* 長衣は小またで、膝も深く折らない */
   let loaded=true, time=0, walking=false, phase=0;
-  let rate=null; const full=()=>stride*(loaded ? .67 : 1);
-  data.pace={set(v) { rate=Math.min(18,Math.max(3,PI*v/(2*.078*full()))); }};   // 進む速さに合わせた歩調
+  let rate=null; const full=()=>stride*(loaded ? (robe ? .57 : .67) : 1);
+  data.pace={set(v) { rate=Math.min(20,Math.max(3,PI*v/(2*.078*full()))); }};   // 進む速さに合わせた歩調
   data.animate=(t,moving)=>{
     // Accumulate, so that dropping the load changes the pace but not the pose.
     const dt=Math.max(0,Math.min(.1,t-time));
