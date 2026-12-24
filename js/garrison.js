@@ -405,6 +405,29 @@ function medieval(p) {
   p.box(timber,0,346,-213,462,7,203);
   for (let i=0; i<6; i++) p.face(bark,rect(i*70-175,351,-213,6,202));
   badge(p,0,282,-4);
+  if (!HI) return;
+  // 裏と横の矢狭間：切り石の縁取りと、奥の暗がり。
+  const loop=(at) => {
+    at(shade,0,178,2,13,104,3); at(shade,0,190,2,58,15,3);
+    kindly(p,14,() => {
+      for (const q of signs) {
+        at(chalk,q*19,146,7,24,54,14); at(chalk,q*19,219,7,24,43,14);
+        at(chalk,q*42,190,7,22,34,14);
+      }
+      at(chalk,0,246,8,66,16,17); at(chalk,0,115,9,70,14,20);
+    });
+  };
+  for (const s of signs) {
+    loop((c,u,y,out,w,h,t) => p.box(c,s*151+u,y,-383-out,w,h,t));
+    loop((c,u,y,out,w,h,t) => p.box(c,s*(308+out),y,-217+u,t,h,w));
+    // 横の壁に掛けた盾：木の胴、鉄の縁と中央の鉢。
+    for (const z of [-309,-125]) {
+      const side=(y,a,b) => ring(0,0,0,a,24).map(([u,,v]) => [s*b,y+v*1.0,z+u*s]);
+      kindly(p,9,() => p.loft([iron,z<-217 ? blue : cream],[side(182,39,309),side(182,39,317),side(182,34,321)],z<-217 ? blue : cream));
+      p.loft(steel,[side(182,13,320),side(182,11,327),side(182,5,331)],steel);
+      for (const q of signs) p.box(steel,s*321,182+q*23,z,4,20,6);
+    }
+  }
 }
 
 // 横の壁の上げ下げ窓：石のまぐさと窓台、塗った枠、二段の桟。
@@ -488,9 +511,28 @@ function modern(p) {
     for (let i=0;i<5;i++) { const X=-296+i*27, c=i%2 ? white:blue; p.loft([c,c,c,steel,iron,iron],[[8,11],[78,11],[86,10],[92,6],[93,3.5],[103,3.5],[104,1]].map(([y,r]) => ring(X,y,-417,r,16)),iron); }
     for (const y of [32,68]) p.box(silver,-242,y,-428.5,142,5,4); for (const X of [-315,-169]) p.box(iron,X,46,-418,7,84,24);
   }
+  if (HI) sidelights(p);
   p.block(iron,-161,295,-288,53,84,53);
   p.rod(steel,[-161,379,-288],[-161,546,-288],7,4,silver);
   for (const y of [477,525]) p.box(silver,-161,y,-288,128,10,12);
+}
+
+// 格納庫の横：小ひさしと鉄格子の付いた窓、配電箱。
+function sidelights(p) {
+  for (const s of signs) {
+    for (const z of [-354,-170]) {
+      const at=(c,out,y,dz,t,h,d) => p.box(c,s*(343+out),y,z+dz,t,h,d);
+      at(glass,1,128,0,5,56,48);
+      kindly(p,9,() => {
+        for (const q of signs) { at(silver,5,128,q*26,14,68,8); at(silver,5,128+q*31,0,14,8,60); }
+        at(silver,4,128,0,9,56,5); for (const q of signs) at(iron,11,128+q*11,0,4,4,52);
+        p.face(steel,s>0 ? [[s*344,176,z+34],[s*374,163,z+34],[s*374,163,z-34],[s*344,176,z-34]] : [[s*344,176,z-34],[s*374,163,z-34],[s*374,163,z+34],[s*344,176,z+34]]);
+        at(steel,15,167,0,30,5,68);
+      });
+    }
+    kindly(p,9,() => { p.box(0x9fb0bc,s*352,122,-266,20,58,38); p.box(iron,s*363,122,-251,4,12,5); p.box(gold,s*363,138,-269,3,12,14); });
+    p.rod(iron,[s*352,93,-266],[s*352,10,-266],4,8,iron);
+  }
 }
 
 function future(p) {
