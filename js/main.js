@@ -734,7 +734,7 @@ function renderSide() {
   else {
     btn.classList.add('ship');
     const ship = a.stage == null ? '' : `${shipWhy()}<div class="pips">${SHIP.stages.map((ic, i) => `<i class="${i < a.stage || (i === a.stage && a.prog >= 1) ? 'done' : i === a.stage && a.building ? 'now' : ''}">${ic}</i>`).join('')}</div>${a.building ? `<div class="eff"><i style="width:${Math.round(a.prog * 100)}%"></i></div>` : ''}`;
-    setHTML(btn, `<span>${SHIP.icon}</span>${ship}<div class="checks"${a.building || a.stage >= SHIP.stages.length ? ' hidden' : ''}>${a.checks.map((c) => `<em class="${c.ok ? 'ok' : ''}">${c.icon} ${c.need === 1 && c.have <= 1 ? (c.ok ? '✔' : '✖') : `${fmt(c.have)}/${fmt(c.need)}`}</em>`).join('')}</div>`);
+    setHTML(btn, `<div class="st"><span>${SHIP.icon}</span><b>${SHIP.name}</b><small>${a.building ? `あと${Math.ceil(a.secs * (1 - S.shipFrac(s)))}秒` : a.ok ? '組み立て開始' : a.stage >= SHIP.stages.length ? '完成' : `${a.checks.filter((c) => c.ok).length}/${a.checks.length}`}</small></div>${ship}<div class="checks"${a.building || a.stage >= SHIP.stages.length ? ' hidden' : ''}>${a.checks.map((c) => `<em class="${c.ok ? 'ok' : ''}"><i>${c.icon}</i><span>${c.name || ''}</span><u>${c.need === 1 && c.have <= 1 ? (c.ok ? '✔' : c.icon === B.spacecenter.icon ? '未稼働' : '未研究') : `${fmt(c.have)}/${fmt(c.need)}`}</u></em>`).join('')}</div>`);
   }
   const q = S.questInfo(s), qe = $('#quest');
   qe.hidden = !q;

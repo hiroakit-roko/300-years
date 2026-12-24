@@ -1154,9 +1154,9 @@ export function launchInfo(s) {
   if (s.era < ERAS.length - 1) return null;
   const sh = s.ship, stage = sh ? sh.stage + (sh.building ? 0 : 1) : 0;
   const sc = s.b.find((b) => b && b.id === 'spacecenter');
-  const checks = [{ icon: B.spacecenter.icon, have: sc && sc.eff >= 0.5 ? 1 : 0, need: 1 }];
-  for (const t of SHIP.techs) checks.push({ icon: TECHS[t].icon, have: s.techs[t] ? 1 : 0, need: 1 });
-  for (const k in SHIP.stage) checks.push({ icon: RES[k].icon, have: Math.floor(s.res[k]), need: SHIP.stage[k] * SHIP.stages.length });   /* 3 工程ぶんをまとめて払う */
+  const checks = [{ icon: B.spacecenter.icon, name: B.spacecenter.name, have: sc && sc.eff >= 0.5 ? 1 : 0, need: 1 }];
+  for (const t of SHIP.techs) checks.push({ icon: TECHS[t].icon, name: TECHS[t].name, have: s.techs[t] ? 1 : 0, need: 1 });
+  for (const k in SHIP.stage) checks.push({ icon: RES[k].icon, name: RES[k].name, have: Math.floor(s.res[k]), need: SHIP.stage[k] * SHIP.stages.length });   /* 3 工程ぶんをまとめて払う */
   for (const c of checks) c.ok = c.have >= c.need;
   return { checks, stage: sh ? sh.stage : 0, building: !!(sh && sh.building), prog: sh ? sh.prog : 0, secs: SHIP.time * SHIP.stages.length, ok: !sh && checks.every((c) => c.ok) };
 }
