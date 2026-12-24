@@ -12,13 +12,15 @@ export function weld(P, n) {
   return [id, V];
 }
 /** g: index なしの形（1マス=1000）。deg までの折れ角を曲面とみなす。tol: 許す角ばり（単位は g と同じ） */
-export function curve(g, deg = 48, tol = 0.75, passes = 3) {
+export function curve(...a) { const g = curveSteps(...a); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+/** curve と同じ計算を、途中で何度か手を離しながら進める（画面を止めないため） */
+export function* curveSteps(g, deg = 48, tol = 0.75, passes = 3) {
   const src = g.attributes; if (g.index || g.groups.length || Object.keys(g.morphAttributes).length || src.position.count < 24) return g;
   const names = Object.keys(src), size = names.map((k) => src[k].itemSize), ip = names.indexOf('position'), lim = cos(deg * PI / 180);
   const how = names.map((k) => (k === 'dl' || k.startsWith('skin') ? 0 : k === 'normal' ? 1 : k === 'position' ? 3 : 2));   /* 割った点の値：0=片方の写し 1=向きの平均 2=平均 3=平均＋膨らみ */
   let A = names.map((k) => src[k].array), n = src.position.count, W = null, changed = false;
   for (let pass = 0; pass < passes; pass++) {
-    const P = A[ip], [id, V] = weld(P, n); if (!W) W = weigh(P, n, id, V, lim);
+    const P = A[ip], [id, V] = weld(P, n); yield; if (!W) { W = weigh(P, n, id, V, lim); yield; }
     /* 膨らませる辺：D に [ずれ3つ, 大きさ]。両端の番号の組で引く */
     let D = new Float64Array(1024), ne = 0, cap = 256, slot = new Int32Array(cap).fill(-1), lo = new Int32Array(256), hi = new Int32Array(256);
     const find = (a, b) => { let h = Math.imul(a, 73856093) ^ Math.imul(b, 19349663); h = (h ^ h >>> 15) & cap - 1; for (;;) { const v = slot[h]; if (v < 0) return -1 - h; if (lo[v] === a && hi[v] === b) return v; h = h + 1 & cap - 1; } };
@@ -34,7 +36,7 @@ export function curve(g, deg = 48, tol = 0.75, passes = 3) {
       } else if (!(D[k * 4 + 3] < d)) continue;
       D[k * 4] = x; D[k * 4 + 1] = y; D[k * 4 + 2] = z; D[k * 4 + 3] = d;
     }
-    if (!ne) break; changed = true;
+    if (!ne) break; changed = true; yield;
     let m = 0; const cut = new Uint8Array(n / 3), of = new Int32Array(n);
     for (let t = 0; t < n; t += 3) { let c = 0; for (let e = 0; e < 3; e++) { const a = id[t + e], b = id[e === 2 ? t : t + e + 1], k = a === b ? -1 : a < b ? find(a, b) : find(b, a); of[t + e] = k; if (k >= 0) c |= 1 << e; } cut[t / 3] = c; m += 1 + (c & 1) + (c >> 1 & 1) + (c >> 2); }
     /* 先に、できあがりの各点の元（もとの点か、割った辺）を並べ、属性ごとにまとめて書く */
@@ -45,11 +47,11 @@ export function curve(g, deg = 48, tol = 0.75, passes = 3) {
       else if (c === 1 || c === 2 || c === 4) { const e = c >> 1; v(t, e); h(t, e); v(t, e + 2); h(t, e); v(t, e + 1); v(t, e + 2); }
       else { const e = c === 3 ? 0 : c === 6 ? 1 : 2; /* 辺 e と e+1 を割る */ h(t, e); v(t, e + 1); h(t, e + 1); v(t, e); h(t, e); h(t, e + 1); v(t, e); h(t, e + 1); v(t, e + 2); }
     }
-    A = A.map((a, k) => {
+    yield; const B = []; for (const [k, a] of A.entries()) { B.push(((a, k) => {
       const s = size[k], b = new a.constructor(o * s), w = how[k]; if (w === 1) { turnMid(a, b, from, to, o); return b; }
       for (let q = 0, z = 0; q < o; q++) { const i = from[q] * s, j = to[q]; if (j < 0 || !w) for (let c = 0; c < s; c++) b[z++] = a[i + c]; else { const J = j * s, d = w === 3 ? of[from[q]] * 4 : 0; for (let c = 0; c < s; c++) b[z++] = (a[i + c] + a[J + c]) / 2 + (w === 3 ? D[d + c] : 0); } }
       return b;
-    });
+    })(a, k)); yield; } A = B;
     const Q = new Float32Array(o * 3); turnMid(W, Q, from, to, o); W = Q; n = o;
   }
   if (changed) names.forEach((k, q) => g.setAttribute(k, new src[k].constructor(A[q], size[q], src[k].normalized))); return g;

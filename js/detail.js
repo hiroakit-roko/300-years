@@ -1,6 +1,6 @@
 // 質感：木目・石積み・煉瓦・茅・瓦・土壁・毛皮・樹皮・布・肌などの細かな凹凸と色むらを、面の上に描き足す。
 // 画像は使わず、形の座標から計算する。遠くて潰れる細かさは自動で消えるので、盤面でもちらつかない。
-import { curve, weld } from './curve.js';
+import { curveSteps, weld } from './curve.js';
 import * as THREE from 'three';
 
 /** 細かく作るか（スマホでは元の軽い形のまま、質感だけ足す） */
@@ -178,17 +178,18 @@ export function sole(o, idx = null, from = 0) {   /* idx：骨の番号の列。
   return o;
 }
 /** なだらかな角だけ陰影をつなげる（index なしの面） */
-export function crease(g, deg = 38, round = true) {
+export function crease(...a) { const g = creaseSteps(...a); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+export function* creaseSteps(g, deg = 38, round = true) {   /* 途中で何度か手を離す */
   const P = g.attributes.position.array, n = g.attributes.position.count, F = new Float32Array(n); let N = g.attributes.normal; if (!N) { N = new THREE.BufferAttribute(new Float32Array(n * 3), 3); g.setAttribute('normal', N); } const O = N.array, lim = Math.cos(deg * Math.PI / 180);
   for (let t = 0; t < n; t += 3) { const a = t * 3, ux = P[a + 6] - P[a + 3], uy = P[a + 7] - P[a + 4], uz = P[a + 8] - P[a + 5], vx = P[a] - P[a + 3], vy = P[a + 1] - P[a + 4], vz = P[a + 2] - P[a + 5], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1; F[t] = x / l; F[t + 1] = y / l; F[t + 2] = z / l; }
-  /* 同じ場所の頂点を、もとの順のまま一続きに並べる */
-  const [id, V] = weld(P, n), at = new Int32Array(V + 1), L = new Int32Array(n), fill = new Int32Array(V); for (let i = 0; i < n; i++) at[id[i] + 1]++; for (let v = 0; v < V; v++) at[v + 1] += at[v]; for (let i = 0; i < n; i++) { const v = id[i]; L[at[v] + fill[v]++] = i - i % 3; }
+  yield; /* 同じ場所の頂点を、もとの順のまま一続きに並べる */
+  const [id, V] = weld(P, n), at = new Int32Array(V + 1), L = new Int32Array(n), fill = new Int32Array(V); for (let i = 0; i < n; i++) at[id[i] + 1]++; for (let v = 0; v < V; v++) at[v + 1] += at[v]; for (let i = 0; i < n; i++) { const v = id[i]; L[at[v] + fill[v]++] = i - i % 3; } yield;
   for (let i = 0; i < n; i++) {
     const t = i - i % 3, a = F[t], b = F[t + 1], c = F[t + 2], s = at[id[i]], e = at[id[i] + 1]; let x = 0, y = 0, z = 0, thin = 1;
     for (let k = s; k < e; k++) { const j = L[k], u = F[j], v = F[j + 1], w = F[j + 2], d = a * u + b * v + c * w; if (d < -0.985) thin = 0.5;   /* 裏どうしが重なる一枚の面（花びら・紙・布）。長さ0.5の法線を「薄い」の印にする */ if (d > lim) { x += u; y += v; z += w; } }
-    let l = Math.sqrt(x * x + y * y + z * z); if (l < 1e-6) { /* つぶれた三角形：隣の面の向きを借りる。長さ0のままだと、描画の計算が壊れて画面が白く飛ぶ */ x = y = z = 0; for (let k = s; k < e; k++) { const j = L[k]; x += F[j]; y += F[j + 1]; z += F[j + 2]; } l = Math.sqrt(x * x + y * y + z * z); if (l < 1e-6) { x = z = 0; y = l = 1; } } l /= thin; O[i * 3] = x / l; O[i * 3 + 1] = y / l; O[i * 3 + 2] = z / l;
+    let l = Math.sqrt(x * x + y * y + z * z); if (l < 1e-6) { /* つぶれた三角形：隣の面の向きを借りる。長さ0のままだと、描画の計算が壊れて画面が白く飛ぶ */ x = y = z = 0; for (let k = s; k < e; k++) { const j = L[k]; x += F[j]; y += F[j + 1]; z += F[j + 2]; } l = Math.sqrt(x * x + y * y + z * z); if (l < 1e-6) { x = z = 0; y = l = 1; } } l /= thin; O[i * 3] = x / l; O[i * 3 + 1] = y / l; O[i * 3 + 2] = z / l; if (i % 9000 === 8999) yield;
   }
-  N.needsUpdate = true; return HI && round && g.attributes.color ? curve(g, deg) : g;
+  N.needsUpdate = true; return HI && round && g.attributes.color ? yield* curveSteps(g, deg) : g;
 }
 
 /** 角ばった輪の列を、なめらかな曲面に割り直す。c は輪ごとの色（値・配列・関数）。戻り値 [色, 輪] */

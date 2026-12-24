@@ -1,8 +1,8 @@
 // Ambient miniatures. +Z forward, 1000 units per tile. The caller owns the outer transform.
 import * as THREE from 'three';
 import { roll } from './pace.js';
-import { curve } from './curve.js';
-import { HI, organic, crease, sole, detail, roundRings, roundSec } from './detail.js';
+import { curveSteps } from './curve.js';
+import { HI, organic, creaseSteps, sole, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, shade, rope } from './fine.js';
 import { figHead, figHair, figHand, figShoe } from './figure.js';
 import { kindAttr } from './refine.js';
@@ -113,12 +113,13 @@ class Part {
     this.face(c,[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]);
   }
 
-  finish() {
+  /** 部品の仕上げ。重いので、途中で何度か手を離す */
+  *finish() {
     if(!this.positions.length) return null;
-    sole(this);
+    sole(this); yield;
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
-    crease(g,50);
+    yield* creaseSteps(g,50); yield;
     kindAttr(this,g);
     g.computeBoundingBox();
     g.computeBoundingSphere();
@@ -129,7 +130,7 @@ class Part {
       for(let j=0;j<3;j++) this.colors[3*i+j]*=shade;
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    return HI ? curve(g,46,.7) : g;
+    yield; return HI ? yield* curveSteps(g,46,.7) : g;
   }
 }
 
@@ -186,7 +187,7 @@ function* steps(make,id,v) {
   yield;
   if(HI) dress(id,name=>joints.find(j=>j.name===name).shape,id==='bird' ? [white,0x71a9cd,0xd88354,0x8293ac][v] : id==='eagle' ? fur[v] : paint[v]);
   const done=[];
-  for(const {shape,...joint} of joints) { yield; done.push({...joint,geo:shape.finish()}); }
+  for(const {shape,...joint} of joints) { yield; done.push({...joint,geo:yield* shape.finish()}); }
   return {animate,joints:done};
 }
 const build=(...a)=>{ const g=steps(...a); for(;;) { const r=g.next(); if(r.done) return r.value; } };
