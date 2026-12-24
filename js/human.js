@@ -116,8 +116,14 @@ export function cut(tp, pos, nor, keep, color, { morph = null, w = T.skin, any =
   const n = ids.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), I = new Uint16Array(n * 4), W = new Float32Array(n * 4), DL = new Float32Array(n * 4), c = new THREE.Color();
   ids.forEach((o, i) => { for (let a = 0; a < 3; a++) { P[i * 3 + a] = pos[o * 3 + a]; N[i * 3 + a] = nor[o * 3 + a]; } for (let a = 0; a < 4; a++) { I[i * 4 + a] = tp.si[o * 4 + a]; W[i * 4 + a] = tp.sw[o * 4 + a]; } color(o, c); C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b; DL[i * 4 + 3] = w; });
   const g = new THREE.BufferGeometry(), A = (k, a, s) => g.setAttribute(k, new THREE.BufferAttribute(a, s)); A('position', P, 3); A('normal', N, 3); A('color', C, 3); A('skinIndex', I, 4); A('skinWeight', W, 4); A('dl', DL, 4); g.setIndex(ix); g.userData.ids = ids;
-  if (morph) { g.morphTargetsRelative = true; g.morphAttributes.position = morph.map((m) => new THREE.BufferAttribute(Float32Array.from(ids.flatMap((o) => [m.d[o * 3], m.d[o * 3 + 1], m.d[o * 3 + 2]])), 3)); g.morphAttributes.normal = morph.map((m) => new THREE.BufferAttribute(Float32Array.from(ids.flatMap((o) => [m.n[o * 3] - nor[o * 3], m.n[o * 3 + 1] - nor[o * 3 + 1], m.n[o * 3 + 2] - nor[o * 3 + 2]])), 3)); }
+  for (const m of morph || []) addMorph(g, m, nor);
   return g;
+}
+/** 表情の動きを1つ、面に足す */
+export function addMorph(g, m, nor) {
+  const ids = g.userData.ids, n = ids.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3); g.morphTargetsRelative = true;
+  for (let i = 0; i < n; i++) for (let a = 0, o = ids[i] * 3; a < 3; a++) { P[i * 3 + a] = m.d[o + a]; N[i * 3 + a] = m.n[o + a] - nor[o + a]; }
+  (g.morphAttributes.position ||= []).push(new THREE.BufferAttribute(P, 3)); (g.morphAttributes.normal ||= []).push(new THREE.BufferAttribute(N, 3));
 }
 const irisCache = new Map();
 /** 目：白目の血管、虹彩の筋と縁取り、瞳孔 */

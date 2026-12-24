@@ -1794,7 +1794,7 @@ let touchTap = false, armedTech = null;
 addEventListener('pointerdown', (e) => { touchTap = e.pointerType === 'touch'; if (!e.target.closest?.('[data-tech]')) { armedTech = null; if (touchTap) $('#hint').hidden = true; } if (!touchTap) $('#hint').hidden = true; }, true);
 // ---------- ループ ----------
 let last = performance.now();
-let edge = null;
+let edge = null, eraLook = 0;
 addEventListener('pointermove', (e) => { edge = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY, map: e.target === $('#view') && !(e.buttons & 1), held: e.buttons !== 0 } : null; });
 /* カーソルが窓の外へ出ても、出た向きへ動かし続ける（戻ってくるか、6秒たつまで） */
 document.documentElement.addEventListener('pointerleave', (e) => { edge = e.pointerType === 'mouse' ? { x: Math.max(0, Math.min(innerWidth, e.clientX)), y: Math.max(0, Math.min(innerHeight, e.clientY)), map: true, out: performance.now() } : null; });
@@ -1806,7 +1806,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now; if (loading || settling) return;   /* 始まる前の準備中は、何も描かない */
   if (airing) return airStep();
-  if (s && !s.over) { const id = s.labDone?.at(-1) || s.lab?.id; if (id) prep.want(id); prep.step(!$('#tech').hidden || !$('#modal').hidden, !!s.labDone?.length); } else prep.drop();
+  if (s && !s.over) { const id = s.labDone?.at(-1) || s.lab?.id; if (id) prep.want(id); prep.step(!$('#tech').hidden || !$('#modal').hidden, !!s.labDone?.length); if (!$('#tech').hidden || !$('#modal').hidden) { if (!(eraLook++ % 30)) { const c = S.advanceInfo(s)?.checks[0]; if (c && c.have >= c.need * 0.5) prep.era(s.era + 1); } prep.eraStep(); } } else prep.drop();   /* 次の時代が近づいたら、渡る映画の舞台も用意する。盤面を引っかけないよう、窓が開いて止まっている間だけ */
   if (cin.active) return cin.update(dt);   /* 映画のあいだは、盤面を描かず、時間も進めない */
   if (s) {
     /* 選択待ちが残っているのに窓が出ていなければ、出す */

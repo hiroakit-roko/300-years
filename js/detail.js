@@ -93,7 +93,9 @@ export function detail(mat, { scale = 1, type = 0, bump = 1, stone = 0 } = {}) {
   mat.customProgramCacheKey = () => 'detail' + bump + (only ? '/' + type : ''); return mat;
 }
 /** 同じ見た目で、座標が実寸に焼き込まれた面のための材質 */
-export function worldVariant(mat) { const d = mat.userData.detail; if (!d || d.scale === 1) return mat; if (!mat.userData.world) { const q = mat.clone(); q.userData = {}; mat.userData.world = detail(q, { ...d, scale: 1 }); } return mat.userData.world; }
+/** 材質の写し。userData（模様の絵を含む）を文字に直す手間を省き、同じ物を指す */
+export const twin = (m) => { const u = m.userData; m.userData = {}; try { const q = m.clone(); q.userData = u; return q; } finally { m.userData = u; } };
+export function worldVariant(mat) { const d = mat.userData.detail; if (!d || d.scale === 1) return mat; if (!mat.userData.world) { const q = twin(mat); q.userData = {}; mat.userData.world = detail(q, { ...d, scale: 1 }); } return mat.userData.world; }
 
 // ---------- 炎 ----------
 const FT = { value: 0 };

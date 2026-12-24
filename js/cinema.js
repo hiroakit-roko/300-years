@@ -2,6 +2,7 @@
 // 画面いっぱいの 3D をその場で描くので、画質は画面に合い、時代で変わる主人公の姿もそのまま出る。
 import { Ease } from './ease.js';
 import { reveal } from './reveal.js';
+import { Ahead } from './ahead.js';
 import * as THREE from 'three';
 import { Post, LOOK } from './post.js';
 import { disposeSet, quality, lerp } from './sets.js';
@@ -26,7 +27,7 @@ export class Cinema {
   /** film: [{ set, dur, cam, act, look, cues, sub, fade }]。quiet なら字幕と操作を出さない（タイトルや窓の背景） */
   play(film, { done = null, onHold = null, quiet = false, bars = 0.105, firm = false } = {}) {
     this.stop(true); this.firm = firm; this.shots = film; this.done = done; this.quiet = quiet; this.barsTo = bars; this.bars = quiet ? bars : this.bars || 0; this.i = -1; this.onHold = onHold; this.jolt = 0; this.time = 0; this.boardPR = this.view.prMax; if (this.pr) { this.view.prMax = this.pr; this.view.resize(); }
-    this.ui.hidden = quiet; document.body.classList.toggle('filming', !quiet); document.body.classList.add('cin'); this.snow = this.view.snowU.value; this.view.snowU.value = 0; this.#cut(0);
+    this.ui.hidden = quiet; document.body.classList.toggle('filming', !quiet); document.body.classList.add('cin'); this.snow = this.view.snowU.value; this.view.snowU.value = 0; this.#cut(0); this.ahead = new Ahead(this.r, this.post.a, film);
   }
   /** 最初の場面を、映す前に用意する（舞台を作る → シェーダーを裏で組み立てる → 黒いまま1回描く）。on(進み 0〜1) */
   async warm(film, on = () => {}) {
@@ -45,7 +46,7 @@ export class Cinema {
   next() { if (!this.shots) return; const S = this.S; if (S.hold || this.time < 1.2 || this.t < 0.6) return;   /* 読み込みの黒い画面で押したぶんや、続けざまの押しすぎでは進めない（this.time は絵が出ているあいだだけ進む） */ let j = this.i + 1; while (this.shots[j] && !this.shots[j].ch) j++; if (!this.shots[j] && this.firm) return;   /* 導入は、押しただけでは終わらせない。終えるのは「スキップ」だけ */ voice.hush(); if (!this.shots[j]) return this.skip(); this.#cut(j); }
   skip() { if (!this.shots || this.time < 0.5) return; voice.hush(); const h = this.shots.findIndex((q, j) => q.hold && j >= this.i); if (h >= 0) { if (h !== this.i) { this.#cut(h); this.hurry = true; } return; } this.#end(); }
   #end() { const d = this.done; this.stop(); d?.(); }
-  stop(next = false) { if (!this.shots) return; if (this.o && !this.o.shared) disposeSet(this.o); this.o = null; this.shots = null; this.S = null; this.done = null; this.onHold = null; this.hurry = false; this.ui.hidden = true; document.body.classList.remove('filmhold'); this.pr = this.view.prMax; this.view.prMax = this.boardPR; this.view.snowU.value = this.snow || 0; document.body.classList.remove('filming'); if (!next) { document.body.classList.remove('cin'); this.bars = 0; } sfx.filmStop?.(); this.view.camera.aspect = 0; this.view.resize(); }
+  stop(next = false) { if (!this.shots) return; for (const q of this.ahead?.made || []) if (q !== this.o && !q.shared) disposeSet(q); /* 用意したまま映さなかった舞台 */ this.ahead = null; if (this.o && !this.o.shared) disposeSet(this.o); this.o = null; this.shots = null; this.S = null; this.done = null; this.onHold = null; this.hurry = false; this.ui.hidden = true; document.body.classList.remove('filmhold'); this.pr = this.view.prMax; this.view.prMax = this.boardPR; this.view.snowU.value = this.snow || 0; document.body.classList.remove('filming'); if (!next) { document.body.classList.remove('cin'); this.bars = 0; } sfx.filmStop?.(); this.view.camera.aspect = 0; this.view.resize(); }
   /** 黒から盤面へ、ゆっくり明ける */
   lift(sec = 1.1, until = null) { const d = el('fveil'), go = () => { d.style.animationPlayState = 'running'; setTimeout(() => d.remove(), sec * 1000); }; d.style.animationDuration = sec + 's'; if (until) d.style.animationPlayState = 'paused'; document.body.appendChild(d); if (until) until.then(go, go); else go(); }   /* until：この約束が済むまで、黒のまま待つ */
   /** 題字。big：大きな文字、small：添える文字 */
@@ -67,7 +68,7 @@ export class Cinema {
   #caption(txt) { this.sub.classList.remove('on'); this.sub.innerHTML = txt; void this.sub.offsetWidth; this.sub.classList.add('on'); }
   #pace(dt) { if (document.hidden || dt >= 0.1 || this.t < 1) { this.pT = this.pN = 0; return; } this.pT = (this.pT || 0) + dt; this.pN = (this.pN || 0) + 1; if (this.pT < 1.5) return; const ms = this.pT / this.pN * 1000; this.pT = this.pN = 0; const pr = this.r.getPixelRatio(); const lo = Math.min(this.view.prFloor, this.view.prCap); if (ms > 27 && pr > lo + 0.01) { this.view.prMax = Math.max(lo, pr - 0.25); this.view.resize(); } else if (ms > 30 && quality.grass > 0.2) { quality.grass *= 0.6; this.o?.scene?.traverse((m) => { if (m.userData.grass) m.count = Math.round(m.count * 0.6); if (m.isPointLight) m.castShadow = false; }); } }
   update(dt) {
-    if (!this.shots) return; this.#pace(dt); dt = Math.min(dt, 0.05); this.time += dt; this.t += dt; let S = this.S;
+    if (!this.shots) return; const t0 = performance.now(); this.#pace(dt); dt = Math.min(dt, 0.05); this.time += dt; this.t += dt; let S = this.S;
     if (!S.hold && this.t >= S.dur && !this.#talking(S)) { this.#cut(this.i + 1); if (!this.shots) return; S = this.S; }
     const t = this.t, k = Math.min(1, t / S.dur), o = this.o;
     if (S.hold && this.onHold && t > (this.hurry ? 1.2 : S.dur * 0.85)) { const f = this.onHold; this.onHold = null; this.untitle(); this.sub.classList.remove('on'); document.body.classList.remove('filming'); document.body.classList.add('filmhold'); f(); }
@@ -82,6 +83,7 @@ export class Cinema {
     const [fi = 0, fo = 0] = S.fade || []; let fd = 0; if (fi && t < fi) fd = 1 - t / fi; if (fo && !S.hold && t > S.dur - fo) fd = Math.max(fd, (t - S.dur + fo) / fo); L.fade = Math.max(L.fade || 0, io(fd)); L.fadeColor = t < fi ? S.fadeIn || L.fadeColor : S.fadeOut || L.fadeColor;
     this.bars += ((asp < 1.3 ? 0.06 : this.barsTo) - this.bars) * Math.min(1, dt * 3); L.bars = this.bars;
     o.preDraw?.(C); const all = []; if (this.fresh) { this.fresh = false; o.scene.traverseVisible((m) => { if (m.frustumCulled && m.geometry) { m.frustumCulled = false; all.push(m); } }); }   /* 切り替わりの 1 コマだけは、画面の外の物も描いて支度を終える */ this.post.render(o.scene, C, L, this.time); for (const m of all) m.frustumCulled = true;
+    if (this.t > 0.3) this.ahead?.step(o, dt > 0.025 ? 9 : Math.min(5, 10 - (performance.now() - t0)));   /* 残りの時間で、先の舞台を少しずつ用意する */
   }
 }
 /* 別の画面へ移ったら声も止め、戻ったら続きから */

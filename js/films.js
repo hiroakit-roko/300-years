@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import * as Sets from './sets.js';
 import { SPAN, riverZ, sm, lerp, setMood } from './sets.js';
-import { createPerson } from './cast.js';
+import { createPerson, wataruArgs } from './cast.js';
 import { createMemento } from './memento.js';
 import { createActor2 } from './life2.js';
 import { ready } from './human.js';
-import { createHuman, FOLK } from './wardrobe.js';
+import { createHuman, humanSteps, FOLK } from './wardrobe.js';
 import { leap, poseLeap } from './leap.js';
 import { flameify } from './detail.js';
+import { staged } from './ahead.js';
 import { stride, softLeg } from './stride.js';
 import { sfx } from './sfx.js';
 import { voice } from './voice.js';
@@ -30,7 +31,9 @@ const hand = (H, side, at, pole, f, p, g = 'relax', k = 1) => { H.userData.reach
 const { blend } = Sets;
 
 export function introFilm(renderer) {
-  const lab = once(() => Object.assign(Sets.labSet(renderer), { sc: 'lab' })), warp = once(() => Object.assign(Sets.warpSet(renderer), { sc: 'warp' })), wild = once(() => Object.assign(Sets.wildSet(renderer), { sc: 'wild' })), home = once(() => Object.assign(Sets.homeSet(renderer), { sc: 'home' }));
+  /** 火のそばに座る航 */ const fireside = (o, t, dt) => { const H = o.hero, u = sm(0.6, 2.0, t); H.position.set(0, 0.02, 0); H.rotation.y = PI; H.userData.pose('ground'); face(H, { auto: true, blink: 0, sad: 0.05, brow: 0.2, smile: 0, open: 0, lookX: 0.1, lookY: -0.4 }); H.userData.update(t, dt, (r) => { overKnee(H, r, t); blend(H, 'L', u, () => hand(H, 'L', V(-0.17 + 0.006 * sin(t * 1.3), 0.71, -0.43), V(-0.6, -1, 0.1), V(0.3, 0.9, -0.3), V(0.1 + 0.25 * sin(t * 0.8) * u, 0.15, -1), 'palm', 0.7 * u)); r.head.rotation.x = lerp(0.1, 0.24, u); r.head.rotation.y = 0.08 * u; }); fireCoat(o, true); o.sky.userData.u.spin.value = t * 0.02; o.update(t, dt); };
+  /* fit：座った膝に掛かる布は、座らせてみてから形が決まる。これも先に作っておく */
+  const ahead = (steps, sc, fit) => staged(function* () { const o = Object.assign(yield* steps(renderer), { sc }); yield; fit?.(o); yield; return o; }), lab = once(() => Object.assign(Sets.labSet(renderer), { sc: 'lab' })), warp = ahead(Sets.warpSteps, 'warp'), wild = ahead(Sets.wildSteps, 'wild', (o) => { fireside(o, 0, 0); fireCoat(o, false); }), home = ahead(Sets.homeSteps, 'home', (o) => familyRead(o, 0, 0, 0));
   /* say：[場面の何秒目から, 台詞]。字幕は声の再生位置に合わせて出し、言い終わって余韻が済むまで場面を替えない（cinema.js） */
 
   const tribe = (o, on) => o.tribe.forEach((a) => (a.visible = on));
@@ -72,7 +75,7 @@ export function introFilm(renderer) {
         const L = leap(t, { h: kid ? 0.17 : 0.15, d: kid ? 0.13 : 0.17, seed: i, start: 0.05 + 0.16 * (i % 4), rest: kid ? 0.35 : 0.5, until: kid ? 1e9 : 2.3 + i * 0.14 }); poseLeap(R, L, kid ? 0.8 : 1); for (const n of ['L', 'R']) u.grip?.(n, 'open', max(0, min(1, -L.arm / 1.6))); }; o.update(t + 20, dt); } },
     /* ---- ひと月後の夜。自分のおこした火を皆で囲み、残された年月に気づく → 胸の写真へ手がのびる ---- */
     { sc: 'wild', set: wild, dur: 6.8, ch: 1, fade: [0.9, 0], cam: { p: [[2.5, 1.25, 2.0], [1.75, 1.05, 1.45]], l: [[-0.3, 0.85, -1.2], [-0.15, 0.8, -0.8]], fov: [44, 38] }, look: { bloom: 0.55 }, say: [[1.4, 'nail']], enter: (o) => { night(o); music.cue('title'); }, cues: [[0.5, (o, c) => c.title('ひと月後', '', 'high')], [3.4, (o, c) => c.untitle()]],
-      act: (o, t, dt) => { const H = o.hero, u = sm(0.6, 2.0, t); H.position.set(0, 0.02, 0); H.rotation.y = PI; H.userData.pose('ground'); face(H, { auto: true, blink: 0, sad: 0.05, brow: 0.2, smile: 0, open: 0, lookX: 0.1, lookY: -0.4 }); H.userData.update(t, dt, (r) => { overKnee(H, r, t); blend(H, 'L', u, () => hand(H, 'L', V(-0.17 + 0.006 * sin(t * 1.3), 0.71, -0.43), V(-0.6, -1, 0.1), V(0.3, 0.9, -0.3), V(0.1 + 0.25 * sin(t * 0.8) * u, 0.15, -1), 'palm', 0.7 * u)); r.head.rotation.x = lerp(0.1, 0.24, u); r.head.rotation.y = 0.08 * u; }); fireCoat(o, true); o.sky.userData.u.spin.value = t * 0.02; o.update(t, dt); } },
+      act: fireside },
     { sc: 'wild', set: wild, dur: 9.2, cam: { p: [[-0.95, 0.8, -1.9], [-0.7, 0.8, -1.6]], l: [[0, 0.72, -0.1], [0, 0.69, -0.1]], fov: [30, 29] }, look: { bloom: 0.5, aperture: 0.7, exposure: 1.1 }, say: [[0.4, 'calc']], enter: (o) => { o.tribe[0].visible = false; /* 寄りのカメラの前をふさぐ人だけ隠す */ }, cues: [[4.7, (o, c) => { c.title('300年', '', 'left'); sfx.filmNote(110, 0.12); }], [7.2, (o, c) => c.untitle()]],
       act: (o, t, dt) => { const H = o.hero, up = sm(4.2, 5.4, t) * (1 - sm(6.7, 7.7, t)), g = sm(7.0, 8.3, t); H.position.set(0, 0.02, 0); H.rotation.y = PI; H.userData.pose('ground'); face(H, { auto: true, blink: 0, smile: 0.12 * g, open: 0, sad: 0.12 * up, brow: 0.25 * up, lookX: 0, lookY: lerp(-0.3, 0.4, up) - 0.15 * g }); H.userData.update(t + 5, dt, (r) => { r.head.rotation.x = lerp(0.1, -0.36, up) + 0.16 * g; r.neck.rotation.x = -0.08 * up; overKnee(H, r, t); if (g > 0) { const ch = H.userData.touch ? H.userData.touch(0.06, 0.12, 0.062) : r.chest.localToWorld(V(0.05, 0.1, 0.17)); blend(H, 'L', g, () => hand(H, 'L', ch, V(-1, -0.75, -0.1), V(1, 0.3, 0.2), V(0.1, 0, 1), 'flat', g)); } }); fireCoat(o, true); o.sky.userData.u.spin.value = 0.1 + t * 0.02; o.update(t + 5, dt); } },
     { sc: 'wild', set: wild, dur: 3.8, fade: [0, 0.7], fadeOut: WARM, near: 0.02, cam: (o) => { const p = o.photo.position; return { p: [[p.x + 0.04, p.y + 0.24, p.z + 0.36], [p.x + 0.01, p.y + 0.16, p.z + 0.25]], l: [[p.x, p.y, p.z], [p.x, p.y, p.z]], fov: [38, 34] }; }, look: { bloom: 0.4, aperture: 1.4, exposure: 1.25 }, enter: (o) => { fireCoat(o, false); o.fire.userData.dim = 0.35; o.hero.userData.rig.H.visible = false; tribe(o, false); bigHands(o, true); },
@@ -167,6 +170,11 @@ function familyRead(o, t, dt, look = 0) {
 }
 
 // ---------- 時代の変わり目 ----------
+/** 時代の映画の舞台を、少しずつ用意する（prep.js）。戻り値は舞台 */
+export function* eraSteps(e) {
+  const o = theRiver(); yield; for (const q of [e - 1, e, e + 1]) if (q >= 0 && q < 8) while (!o.step(q, 1)) yield; o.perch(e); yield; o.heroes ||= [];
+  if (!o.heroes[e] && ready()) { const h = yield* humanSteps(...wataruArgs({ era: e, worn: 0.25 + 0.08 * e })); if (!o.heroes[e]) { h.scale.setScalar(o.HK); h.visible = false; o.scene.add(h); o.heroes[e] = h; } } return o;
+}
 export function eraFilm(e, year) {
   const x0 = (e - 1) * SPAN + 8, set = () => { const o = theRiver(); for (const q of [e - 1, e, e + 1]) if (q >= 0 && q < 8) o.build(q); o.perch(e); if (!o.heroes) o.heroes = []; o.heroes.forEach((h) => h && (h.visible = false)); if (!o.heroes[e]) { const h = createPerson('wataru', { era: e, worn: 0.25 + 0.08 * e }); h.scale.setScalar(o.HK); o.scene.add(h); o.heroes[e] = h; } o.heroes[e].visible = true; o.keyL.intensity = 0; return o; }, P = (o) => o.hills[e];
   const act = (o, t, dt) => { const h = o.heroes[e], p = P(o); h.position.set(p.x, p.y - 0.002, p.z); h.rotation.y = PI + 0.08; h.userData.pose('stand'); return h; }, quote = STORY.era[e] || '';
@@ -202,7 +210,7 @@ const hug = (h, s, p, g) => { const up = g * g * (1.6 - 0.6 * g), fw = Math.pow(
 /** 抱きとめる腕：広げた両手を、背中へ回して閉じる */
 const hold = (H, g) => { hand(H, 'L', V(lerp(-0.34, 0.06, g), lerp(0.92, 0.74, g), lerp(3.98, 3.945, g)), V(-1, -0.5, 0.3), V(lerp(-0.2, 1, g), 0.12, lerp(-1, -0.05, g)), V(lerp(1, 0, g), 0.15 * (1 - g), g), 'palm'); hand(H, 'R', V(lerp(0.5, 0.13, g), lerp(0.96, 0.92, g), lerp(3.98, 3.94, g)), V(1, -0.4, 0.3), V(lerp(0.2, -1, g), 0.2, lerp(-1, -0.05, g)), V(lerp(-1, 0, g), 0.15 * (1 - g), g), 'palm'); };
 export function winFilm(renderer, wi, era, text, year) {
-  const warp = once(() => { const o = Sets.warpSet(renderer); o.sc = 'warp'; o.scene.remove(o.hero); o.hero = createPerson('wataru', { era, worn: 0.5 }); o.scene.add(o.hero); return o; }), inside = wi === 0 || wi === 3, door = once(() => Object.assign(Sets.doorSet(renderer, era), { sc: 'door' })), home = once(() => { const o = Object.assign(Sets.homeSet(renderer), { sc: 'home' }); o.addHero(era); o.book.visible = false; if (wi === 0) o.morning(); return o; });
+  const warp = staged(function* () { const o = yield* Sets.warpSteps(renderer, { era, worn: 0.5 }); o.sc = 'warp'; return o; }), inside = wi === 0 || wi === 3, door = staged(function* () { return Object.assign(yield* Sets.doorSteps(renderer, era), { sc: 'door' }); }), home = staged(function* () { const o = Object.assign(yield* Sets.homeSteps(renderer), { sc: 'home' }); yield* o.addHeroSteps(era); o.book.visible = false; if (wi === 0) o.morning(); return o; });
   const parts = text.split(/(?<=。)/).filter(Boolean), first = parts.shift(), at = [[2.25, 4.85], [2.1, 4.6], [2.1, 3.6], [2.1, 4.6]][wi] || [2.2, 4.6];
   const Wp = { sc: 'warp', set: warp, dur: 5.4, ch: 1, fade: [0.8, 0.8], fadeIn: WARM, fadeOut: WHITE, cam: { p: [[0, 0, 4], [-0.4, 0.4, 1.2]], l: [[0, 0, -10], [0, 0.2, -10]], fov: [70, 58], roll: [0.3, -0.2], shake: 0.8 }, look: { bloom: 0.6, radial: 0.07, tint: [1.12, 1, 0.86] }, enter: () => { music.cue(null); sfx.filmDrone(0.35); sfx.filmRiser(5, 0.3); sfx.play('gust', { vol: 0.9, rate: 0.6 }); }, cues: [[4.7, () => { sfx.filmBoom(0.7); sfx.filmDrone(null); }]], act: (o, t, dt, k, c) => { const H = o.hero; H.userData.pose('stand'); face(H, { smile: 0.2, sad: 0.4 }); H.position.set(0.25 * sin(t), -1.3, -2.1); H.rotation.set(0.12, PI + 0.25 * sin(t * 0.6), 0.1 * sin(t)); H.userData.update(t, dt, (r) => { for (const [n, s] of [['L', 1], ['R', -1]]) r['arm' + n].rotation.set(0.2, 0, s * 0.45); }); o.photo.visible = false; o.update(t, dt, -1); c.year(yearText(lerp(-7969 + year, 2031, sm(0.3, 4.9, t)))); } };
   const voc = [[0.4, () => voice.tell('story_win_' + wi)]], end = { enter: (o, c) => c.title('300 years', parts.slice(2).join('') || '', 'logo hi') };
