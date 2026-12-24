@@ -1,5 +1,6 @@
 // 声：選んだときの一言（主人公・兵）と、技術の朗読。
 // 音声は voice/ の m4a（Google の音声合成で作ったもの）。voice/manifest.json にあるものだけ鳴らす。
+import { sound } from './player.js';
 const BASE = 'voice/';
 const QUIET = 0.25;   // 朗読のあいだの、一言と独白の音量（朗読はそのまま）
 /** 一言の台本。ファイル名は「組_番号」（例：hero_select_0） */
@@ -41,7 +42,7 @@ class Voice {
     const name = `${group}_${i}`;
     if (!this.files.has(name)) return false;
     if (this.line) this.line.pause();
-    const a = new Audio(BASE + name + '.m4a'); a.volume = this.narr ? QUIET : 0.95; this.line = a;
+    const a = sound(BASE + name + '.m4a'); a.volume = this.narr ? QUIET : 0.95; this.line = a;
     const back = () => { if (this.line === a) this.line = null; };
     a.addEventListener('ended', back); a.addEventListener('error', back);
     a.play().catch(back);
@@ -53,7 +54,7 @@ class Voice {
     if (!this.on || !list || now - ((this.cryAt ||= {})[group] || -1e9) < 700) return false;
     const i = Math.floor(Math.random() * list.length), name = `${group}_${i}`;
     if (!this.files.has(name)) return false;
-    const a = new Audio(BASE + name + '.m4a'); a.volume = this.narr ? vol * 0.5 : vol; a.preservesPitch = false; a.playbackRate = 0.9 + Math.random() * 0.22;
+    const a = sound(BASE + name + '.m4a'); a.volume = this.narr ? vol * 0.5 : vol; a.preservesPitch = false; a.playbackRate = 0.9 + Math.random() * 0.22;
     a.play().catch(() => {});
     this.cryAt[group] = now; return true;
   }
@@ -61,7 +62,7 @@ class Voice {
   tell(name) {
     if (!this.on || !this.files.has(name)) return false;
     if (this.line) this.line.pause();
-    const a = new Audio(BASE + name + '.m4a'); a.volume = this.narr ? QUIET : 1; this.line = a;
+    const a = sound(BASE + name + '.m4a'); a.volume = this.narr ? QUIET : 1; this.line = a;
     const back = () => { if (this.line === a) this.line = null; };
     a.addEventListener('ended', back); a.addEventListener('error', back);
     a.play().catch(back);
@@ -76,7 +77,7 @@ class Voice {
     this.#start(id); return true;
   }
   #start(id) {
-    const a = new Audio(BASE + 'tech_' + id + '.m4a'); a.volume = 1; if (this.line) this.line.volume = QUIET;
+    const a = sound(BASE + 'tech_' + id + '.m4a'); a.volume = 1; if (this.line) this.line.volume = QUIET;
     this.narr = a; this.nowId = id;
     const done = () => { if (this.narr !== a) return; this.narr = null; this.#next(); };
     a.addEventListener('ended', done); a.addEventListener('error', done);

@@ -1,4 +1,5 @@
 // BGM：時代ごとの曲をクロスフェードで切り替える（audio/civ-*.mp3、無ければ無音）
+import { sound } from './player.js';
 const TRACKS = ['title', 'dawn', 'ancient', 'medieval', 'industry', 'modern', 'space'];
 const ERA_TRACK = ['dawn', 'ancient', 'medieval', 'medieval', 'industry', 'modern', 'space', 'space'];
 const VOL = 0.38;
@@ -7,7 +8,7 @@ let cur = null, on = true, blocked = false, want = 'title';
 
 function el(id) {
   if (els[id]) return els[id];
-  const a = new Audio(`audio/civ-${id}.mp3`);
+  const a = sound(`audio/civ-${id}.mp3`);
   a.loop = true; a.preload = 'none'; a.volume = 0;
   a.addEventListener('error', () => { a.dataset.bad = '1'; });
   return (els[id] = a);
