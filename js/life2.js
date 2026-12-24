@@ -216,6 +216,8 @@ export function createHeroKeepsake2(id) {
 
 const dye=[teal,0xb4483b,0x45669f,0xd78a35];
 const fur=[0xad6339,0x72432c,0xcf9358,0x584042];
+/** 種ごとの本来の毛色（共通の4色だと、どれも粘土のような赤茶になる） */
+const PELT={ mammoth:[0x86603f,0x6e4d35,0x987048,0x5f4a3e], deer:[0xb18455,0x9a7049,0xbf9565,0x8a684b], boar:[0x857059,0x6d5c4c,0x967d60,0x615550], dog:[0xa87c4e,0x64493a,0xc9a06a,0x50463f] };
 const skins=[skin,0x955335,0xc68154,0xf6c59b], hairs=[oak,ink,leather,0xae6b32];
 
 // Hip at 78, knee at 42, ankle at 10. A slight stagger also reads at rest.
@@ -980,17 +982,18 @@ function livestock(b,head,tail,c,id,v) {
     animalEyes(head,15,10,45,3.5);
     tail.beam(c,[0,0,0],[0,-16,-18],10,6,5);
   } else {
+    const dark=new THREE.Color(c).multiplyScalar(.42).getHex();   /* 背のたてがみと鼻面：毛色の濃いところ */
     b.barrel(c,0,0,8,[[-53,12,17],[-33,30,31],[-5,31,30,1],[25,33,36,3],[48,23,26,2]]);
-    b.barrel(oak,0,26,5,[[-37,0,0,-3],[11,9,15],[38,13,13],[54,0,0,-3]]);
-    head.barrel(HI?[c,c,oak,oak,0x7d4c42,0x96604f,0x8a5548]:[c,c,oak,0xcf8875],0,0,8,HI?[[-6,20,22],[16,26,28],[39,21,20.5,-4],[54,14.5,13,-10.5],[62,12,10.6,-12.5],[67,13,11.4,-12.2],[69.6,11.6,10,-12],[70.4,9,7.6,-12]]:[[-6,20,22],[16,26,28],[39,22,21,-4],[61,13,11,-13],[70,12,10,-12]]);
+    b.barrel(dark,0,26,5,[[-37,0,0,-3],[11,9,15],[38,13,13],[54,0,0,-3]]);
+    head.barrel(HI?[c,c,dark,dark,0x7d4c42,0x96604f,0x8a5548]:[c,c,dark,0xcf8875],0,0,8,HI?[[-6,20,22],[16,26,28],[39,21,20.5,-4],[54,14.5,13,-10.5],[62,12,10.6,-12.5],[67,13,11.4,-12.2],[69.6,11.6,10,-12],[70.4,9,7.6,-12]]:[[-6,20,22],[16,26,28],[39,22,21,-4],[61,13,11,-13],[70,12,10,-12]]);
     if(!HI) for(const s of sides) {
-      head.beam(oak,[s*14,16,22],[s*24,38,20],10,0,5);
+      head.beam(dark,[s*14,16,22],[s*24,38,20],10,0,5);
       head.beam(white,[s*12,-19,43],[s*23,0,59],6,0,5);
       head.diamond(leather,5*s,-11,70.2,4,6);
     }
     animalEyes(head,20,6,38,3);
-    tail.beam(oak,[0,0,0],[0,9,-16],4,3);
-    tail.beam(oak,[0,9,-16],[0,16,-10],3,2);
+    tail.beam(dark,[0,0,0],[0,9,-16],4,3);
+    tail.beam(dark,[0,9,-16],[0,16,-10],3,2);
   }
 }
 
@@ -1051,7 +1054,7 @@ function animal(part,id,v) {
   const [h,spread,base,r,rate,dip]=anatomy[id];
   const rabbit=id==='rabbit', chicken=id==='chicken', dog=id==='dog', big=id==='mammoth';
   const coat=rabbit||chicken||id==='sheep'?[white,0xe6d6bd,0xfff0cc,0xb0a69d][v]
-    :id==='wolf'?[0x5f5a55,0x948a82,0xbfbbb2,0x6e6257][v]:id==='cow'?[white,0xd39258,0xb27347,0xe0bc82][v]:fur[v];
+    :id==='wolf'?[0x5f5a55,0x948a82,0xbfbbb2,0x6e6257][v]:id==='cow'?[white,0xd39258,0xb27347,0xe0bc82][v]:(PELT[id]||fur)[v];
   const b=part('back',0,h), head=part('head',0,0,chicken?16:base,'back');
   const tail=part('tail',0,h*.15,chicken?-19:-base*1.41,'back');
   if(big) mammoth(b,head,tail,coat);
