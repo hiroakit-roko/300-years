@@ -106,7 +106,7 @@ export const AGES = [
   { hair: '#2e2420', gray: 0, beard: 0, age: 0, recede: 0 }, { hair: '#382b26', gray: 0.05, beard: 0.25, age: 0.1, recede: 0 },
   { hair: '#4b4043', gray: 0.2, beard: 0.5, age: 0.25, recede: 0.02 }, { hair: '#7e7b80', gray: 0.5, beard: 0.7, age: 0.45, recede: 0.05 },
   { hair: '#b0aeac', gray: 0.7, beard: 0.6, age: 0.6, recede: 0.08 }, { hair: '#d4d2ce', gray: 0.85, beard: 0.35, age: 0.75, recede: 0.11 },
-  { hair: '#ece9e2', gray: 1, beard: 1, age: 0.9, recede: 0.14 }, { hair: '#f4f1ea', gray: 1, beard: 1, age: 1, recede: 0.15 },
+  { hair: '#d8d5cf', gray: 1, beard: 1, age: 0.9, recede: 0.14 }, { hair: '#dad7d1', gray: 1, beard: 1, age: 1, recede: 0.15 },
 ];
 function wataruHair(S, L, era, q) {
   const A = AGES[era], h = L === LOOKS.wataru || L.hair === LOOKS.wataru.hair ? A.hair : L.hair, rc = A.recede, n = q > 0.6 ? 7 : 5, few = q < 0.6;
