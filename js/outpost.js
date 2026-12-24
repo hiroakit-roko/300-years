@@ -5,6 +5,7 @@ import { trim } from './models.js';
 import { split, ripple } from './soft.js';
 import { HI } from './detail.js';
 import { fineLoft, kindAttr, dress } from './refine.js';
+import { kindly } from './rear.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 
 export const OUTPOSTS = {
@@ -340,13 +341,13 @@ function tower(p,light) {
 function hut(p) {
   const x = 162, z = -144, brick = 0xb96c43;
   p.box(stone[0],x,38,z,397,67,365);
-  p.box(brick,x,190,z,374,252,336);
+  kindly(p,3,() => p.box(brick,x,190,z,374,252,336));
   for (let i=0; i<5; i++) {
     const y = 89+i*49;
     for (const s of signs) {
       const w = (i%2 ? 45 : 80);
-      p.box(i%2 ? 0xde9962 : 0xd8854f,x+s*(190-w/2),y,11,w,42,31);
-      p.box(0xd8854f,x+s*187,y,-160+i%3*61,7,41,72);
+      if (!HI) p.box(i%2 ? 0xde9962 : 0xd8854f,x+s*(190-w/2),y,11,w,42,31);
+      if (!HI) p.box(0xd8854f,x+s*187,y,-160+i%3*61,7,41,72);
     }
   }
   p.box(cream,81,173,32,115,218,21);
@@ -360,15 +361,38 @@ function hut(p) {
   p.box(glass,359,190,-131,4,91,137);
   // Gable ends and raised seams on the metal roof.
   const gable = u => [[u,308,24],[u,308,-312],[u,425,z]];
-  p.loft(brick,[-25,349].map(gable),brick,brick);
+  kindly(p,3,() => p.loft(brick,[-25,349].map(gable),brick,brick));
   for (const s of signs) {
     const roof = (u,w,h) => [rect(u,303+h,z+s*191,w,44),rect(u,434+h,z,w,44)];
     p.loft(teal,roof(x,433,0),teal,slate);
     for (let i=-2; i<=2; i++) p.loft(0x48969a,roof(x+i*94,11,7),jade);
   }
   p.box(jade,x,438,z,450,23,43);
-  p.box(brick,288,398,-215,63,136,56);
+  kindly(p,3,() => p.box(brick,288,398,-215,63,136,56));
   p.box(stone[1],288,466,-215,85,24,77);
+  if (!HI) return;
+  // 横の窓：桟、石のまぐさと窓台。
+  for (const v of [-162,-100]) p.box(slate,363,190,v,5,92,6);
+  p.box(slate,363,190,-131,5,5,138);
+  p.box(stone[1],357,259,-131,17,19,186); p.box(stone[1],360,124,-131,24,14,190);
+  // 裏の壁：開いた鎧戸の窓、雨水の樽、軒下に積んだ薪。
+  const w=212, b=-312;
+  p.box(slate,w,196,b-3,98,108,10); p.box(glass,w,196,b-8,82,92,4);
+  p.box(slate,w,196,b-11,6,92,5); p.box(slate,w,196,b-11,82,6,5);
+  p.box(stone[1],w,258,b-6,122,18,18); p.box(stone[1],w,136,b-9,126,14,26);
+  for (const s of signs) {
+    kindly(p,1,() => { p.box(teal,w+s*76,196,b-8,46,108,9); for (let i=0; i<6; i++) p.box(0x48969a,w+s*76,155+i*16.5,b-14,34,5,5); });
+  }
+  const br=[[4,31],[22,36],[45,39],[70,36],[90,31]];
+  kindly(p,1,() => p.loft(timber,br.map(([y,r]) => ring(30,y,b-46,r,16)),bark));
+  for (const y of [22,70]) p.loft(iron,[ring(30,y-4,b-46,38,16),ring(30,y+4,b-46,38,16)]);
+  p.loft(0x3f7fa0,[ring(30,91,b-46,27,16),ring(30,92,b-46,26,16)],0x3f7fa0);
+  kindly(p,1,() => { for (let r=0; r<4; r++) for (let i=0; i<6-r%2; i++) {
+    const X=136+i*26+(r%2)*13, Y=16+r*22, R=11.5+((i*5+r*3)%4)*.5, cut=z => ring(0,0,0,R,9).map(([u,,v]) => [X+u,Y+v,z]);
+    const A=cut(b-10), B=cut(b-62-((i*7+r)%3)*4), c=(i+r)%3 ? bark : oak;
+    for (let k=0; k<9; k++) { const n=(k+1)%9; p.face(c,[A[n],B[n],B[k],A[k]]); }
+    p.face(pine,B);
+  } });
 }
 
 function station(p,light) {

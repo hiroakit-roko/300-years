@@ -16,6 +16,24 @@ const builders = {
 };
 export const EXTRA = Object.fromEntries(Object.keys(builders).map(id => [id, true]));
 
+/* 石の倉の横：格子窓と、綱をつなぐ鉄の輪 */
+function storeSides(p) {
+  for (const s of signs) {
+    const at=(c,out,y,z,t,h,d) => p.box(c,s*(376+out),y,z,t,h,d);
+    for (const z of [-272,-46]) {
+      at(dark,1,196,z,4,74,86);
+      for (const q of signs) { at(oak,5,196,z+q*46,18,92,11); at(oak,5,196+q*41,z,18,11,102); }
+      for (let i=0; i<4; i++) at(iron,4,196,z-30+i*20,6,76,6);
+      at(iron,5,196,z,6,6,86); at(0xc9bda9,9,145,z,28,14,120);
+    }
+    at(iron,2,112,-158,8,30,30);
+    const n=18, hoop=r => Array.from({length:n+1},(_,i) => { const a=i*2*PI/n; return [r*sin(a),r*cos(a)]; });
+    const A=hoop(19), B=hoop(14);
+    for (let i=0; i<n; i++) { const q=[A[i],A[i+1],B[i+1],B[i]].map(([z,y]) => [s*390,94+y,-158+z]); p.face(steel,s>0 ? q : q.slice().reverse()); p.face(steel,s>0 ? q.map(([,y,z]) => [s*385,y,z]).reverse() : q.map(([,y,z]) => [s*385,y,z])); }
+    at(iron,8,112,-158,12,7,7);
+  }
+}
+
 const metal = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.55, metalness:.25}),1,9);
 const straw = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.9}),1,4);
 const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.8}),1);
@@ -112,6 +130,7 @@ export function createExtra(id) {
     if (key === '?') body.box(wood,0,40,0,80,80,80);
     else parts = builders[key](body) || [];
     if (HI && key === 'depot') depotRear(body);
+    if (HI && key === 'warehouse') storeSides(body);
     if (key === 'depot' || key === 'vault') for (const q of [body,...parts.map(v => v.part)]) tint(q,[[9,orange,gold,blue,navy,iron,steel,silver,0xe9582c,0xa33826,0x2379c9,0x195497,0x24ab99,0x147975,0x407593]]);
     cache.set(key,[{part:body},...parts].map(({part,material=skin,pose}) =>
       ({geometry:part.geometry(),material,pose})));

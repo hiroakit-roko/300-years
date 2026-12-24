@@ -319,6 +319,15 @@ function cellar(p,door,lantern,flag,bell) {
     p.loft(0xb2a693,sections,stone[1],stone[0]);
     p.loft(0xd7ccb3,[rect(s*186,15,385,69,31),rect(s*186,266,106,69,31)],stone[3]);
   }
+  if (HI) {   // 裏の石壁：鉄格子の通気口2つと、石樋の水切り
+    const b=-392;
+    for (const s of signs) {
+      p.box(shade,s*170,150,b-1,92,58,4);
+      for (const q of signs) { p.box(0xcac2af,s*170+q*54,150,b-6,20,80,16); p.box(0xcac2af,s*170,150+q*36,b-6,126,16,16); }
+      for (let i=0; i<5; i++) p.box(iron,s*170-34+i*17,150,b-5,6,58,6);
+    }
+    p.box(0xb5aa95,0,214,b-24,46,18,56); p.box(shade,0,224,b-26,28,3,50); p.box(0x8f8678,0,8,b-34,92,16,58); p.box(shade,0,17,b-34,66,2,36);
+  }
   p.box(0xa49881,0,9,404,437,18,60);
   p.face(shade,[[-156,1,391],[156,1,391],[156,1,118],[-156,1,118]]);
   p.face(shade,[[-156,0,130],[156,0,130],[156,256,130],[-156,256,130]]);
