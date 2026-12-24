@@ -159,7 +159,7 @@ function* steps(make,id,v) {
   }
   part.get=name=>joints.find(j=>j.name===name)?.shape;
   const bind=make(part,id,v);
-  if(part.later) { yield; part.later(); }   // 毛並みや鎧など、重い飾りは次の区切りで
+  if(part.later) { yield; const rest=part.later(); if(rest?.next) yield* rest; }   // 毛並みや鎧など、重い飾りは次の区切りで
   const done=[];
   for(const {shape,...joint} of joints) {
     yield;
