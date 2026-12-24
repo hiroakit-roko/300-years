@@ -14,8 +14,8 @@ import { createActor } from './life.js';
 import { Cull } from './cull.js';
 import { rig, BAND, slimOf, stack, banded } from './rig.js';
 import { detail, worldVariant, createFlame, glassify, HI, T } from './detail.js';
-import { createActor2 } from './life2.js';
-import { createActor3 } from './life3.js';
+import { createActor2, warm2 } from './life2.js';
+import { createActor3, warm3 } from './life3.js';
 import { eraKind } from './buildview.js';
 import { BUILDINGS as B } from './data.js';
 import { forest, flowers, hearth, hearthSteps, tree, tuftGeo, grassMat, rockGeo, rockMat } from './nature.js';
@@ -217,7 +217,7 @@ export function* warpSteps(renderer, who = {}) {
   const end = halo('#dff6ff', 26, 1); end.position.set(-1.5, 0.6, -54); scene.add(end);
   yield; const hero = yield* person('wataru', wataruArgs(who), who); scene.add(hero); o.hero = hero; const photo = photoCard(renderer, 0.3); scene.add(photo); o.photo = photo;
   /* 流れ去る時代の残像 */
-  const rel = []; for (const [i, id] of ['spacecenter', 'tower', 'factory', 'cathedral', 'castle', 'pyramid', 'stonehenge'].entries()) { const g = createBuildingModel(id); g.scale.setScalar(1.9); g.traverse((m) => { if (m.isMesh) m.castShadow = false; }); scene.add(g); g.userData.i = i; rel.push(g); yield; }
+  const rel = []; for (const [i, id] of ['spacecenter', 'tower', 'factory', 'cathedral', 'castle', 'pyramid', 'stonehenge'].entries()) { yield* buildSteps(id); yield; const g = createBuildingModel(id); g.scale.setScalar(1.9); g.traverse((m) => { if (m.isMesh) m.castShadow = false; }); scene.add(g); g.userData.i = i; rel.push(g); yield; }
   o.update = (t, dt, back = 1) => { u.t.value = t * back; rel.forEach((g, i) => { const z = ((t * 13 + i * 11) % 77); const w = [1, 1.25, 1, 1.75, 1, 1, 1.7][i]; /* 航の体をかすめる建物は、外側を通す */ g.position.set(cos(i * 2.4) * 2.7 * w, sin(i * 2.4) * 2.1 * w - 0.5, 8 - 77 + z + (back < 0 ? 0 : 0)); if (back > 0) g.position.z = 8 - z; g.rotation.set(t * 0.5 + i, t * 0.8 + i, 0); g.visible = g.position.z < 3; }); }; return o;
 }
 
@@ -283,8 +283,8 @@ export function* wildSteps(renderer) {
   /* 花 */
   scene.add(flowers(520, (i) => near(i + 9000), hAt));
   yield; /* 獣の群れ */
-  o.herd = []; const S = 11; const put = (id, x, z, ry, v = 0.6, k = 1) => { const a = createActor2(id) || createActor3(id) || createActor(id); a.scale.setScalar(S * k); a.position.set(x, hAt(x, z), z); a.rotation.y = ry; scene.add(a); o.herd.push({ a, v }); return a; }; for (let i = 0; i < 6; i++) { put('mammoth', -16 + i * 5.2 + hash(i) * 2, -44 - hash(i, 1) * 9, PI / 2 + (hash(i, 2) - 0.5) * 0.3, 0.7, i % 3 === 2 ? 0.7 : 1.25); yield; } for (let i = 0; i < 6; i++) put('deer', 14 + i * 2.6, -26 - hash(i, 3) * 5, PI / 2 + 0.3, 1.6); 
-  o.birds = []; for (let i = 0; i < 11; i++) { yield; const a = createActor3('bird') || createActor('bird'); a.scale.setScalar(6); scene.add(a); o.birds.push({ a, i }); }
+  o.herd = []; for (const id of ['mammoth', 'deer']) { yield* warm2(id, floor(Math.random() * 4)); yield; } const S = 11; const put = (id, x, z, ry, v = 0.6, k = 1) => { const a = createActor2(id) || createActor3(id) || createActor(id); a.scale.setScalar(S * k); a.position.set(x, hAt(x, z), z); a.rotation.y = ry; scene.add(a); o.herd.push({ a, v }); return a; }; for (let i = 0; i < 6; i++) { put('mammoth', -16 + i * 5.2 + hash(i) * 2, -44 - hash(i, 1) * 9, PI / 2 + (hash(i, 2) - 0.5) * 0.3, 0.7, i % 3 === 2 ? 0.7 : 1.25); yield; } for (let i = 0; i < 6; i++) put('deer', 14 + i * 2.6, -26 - hash(i, 3) * 5, PI / 2 + 0.3, 1.6); 
+  o.birds = []; yield* warm3('bird', floor(Math.random() * 4)); for (let i = 0; i < 11; i++) { yield; const a = createActor3('bird') || createActor('bird'); a.scale.setScalar(6); scene.add(a); o.birds.push({ a, i }); }
   yield; const hero = yield* person('wataru', wataruArgs()); scene.add(hero); o.hero = hero; const photo = photoCard(renderer); photo.visible = false; scene.add(photo); o.photo = photo;
   { const h = ready() ? new THREE.Group() : photoHands(); /* 細かな人体があるときは、本人の手が写真を持つので要らない */ h.visible = false; photo.add(h); o.hands = h; const l = new THREE.PointLight('#ffd2a6', 0, 1.6, 1.4); scene.add(l); o.near = l; }   /* 写真を持つ手（大写し用）と、手元の灯り */
   o.loupe = loupe(); o.loupe.visible = false; scene.add(o.loupe);
