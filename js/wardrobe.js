@@ -170,7 +170,7 @@ function hipPockets(c, m, col, open, nx = HI ? 110 : 56, ny = HI ? 26 : 12) {
   const base = Float32Array.from(out.p); let was = 0;
   const bulge = (k) => { if (k === was) return; was = k; const P2 = G.attributes.position; for (let v = 0; v < out.b.length; v++) if (out.b[v]) { const q = out.b[v] * k; P2.setXYZ(v, base[v * 3] + out.n[v * 3] * q, base[v * 3 + 1] + out.n[v * 3 + 1] * q, base[v * 3 + 2] + out.n[v * 3 + 2] * q); } P2.needsUpdate = true; };
   /* 口の中央 p、下向き d、外向き n（世界座標） */
-  const at = (side) => { bulge(0); M.updateWorldMatrix(true, false); for (const b of M.skeleton.bones) b.updateWorldMatrix(true, false); M.skeleton.update(); const [p, b, l, r] = mouth[side].map((v) => M.localToWorld(M.getVertexPosition(v, V()))), d = b.sub(p).normalize(), x = r.sub(l).normalize(); return { p, d, x, n: d.clone().cross(x).normalize() }; };
+  const at = (side) => { bulge(0); M.updateWorldMatrix(true, false); M.bindMatrixInverse.copy(M.matrixWorld).invert();   /* 描く前に呼ばれても、体を置いた場所を二重に足さない */ for (const b of M.skeleton.bones) b.updateWorldMatrix(true, false); M.skeleton.update(); const [p, b, l, r] = mouth[side].map((v) => M.localToWorld(M.getVertexPosition(v, V()))), d = b.sub(p).normalize(), x = r.sub(l).normalize(); return { p, d, x, n: d.clone().cross(x).normalize() }; };
   at.bulge = (k) => bulge(k * s); return at;
 }
 /** 重ね着の内側の布：奥行きの判定だけ少し奥（2cm）へ寄せる。脚を深く曲げても、白衣の裾を突き抜けて見えない。形と位置は変わらない */
