@@ -83,7 +83,7 @@ export class Cinema {
     const [fi = 0, fo = 0] = S.fade || []; let fd = 0; if (fi && t < fi) fd = 1 - t / fi; if (fo && !S.hold && t > S.dur - fo) fd = Math.max(fd, (t - S.dur + fo) / fo); L.fade = Math.max(L.fade || 0, io(fd)); L.fadeColor = t < fi ? S.fadeIn || L.fadeColor : S.fadeOut || L.fadeColor;
     this.bars += ((asp < 1.3 ? 0.06 : this.barsTo) - this.bars) * Math.min(1, dt * 3); L.bars = this.bars;
     o.preDraw?.(C); const all = []; if (this.fresh) { this.fresh = false; o.scene.traverseVisible((m) => { if (m.frustumCulled && m.geometry) { m.frustumCulled = false; all.push(m); } }); }   /* 切り替わりの 1 コマだけは、画面の外の物も描いて支度を終える */ this.post.render(o.scene, C, L, this.time); for (const m of all) m.frustumCulled = true;
-    if (this.t > 0.3) this.ahead?.step(o, dt > 0.025 ? 9 : Math.min(5, 10 - (performance.now() - t0)));   /* 残りの時間で、先の舞台を少しずつ用意する */
+    if (this.t > 0.3) this.ahead?.step(o, dt > 0.034 ? 8 : Math.min(3.5, 9 - (performance.now() - t0)));   /* 残りの時間で、先の舞台を少しずつ用意する */
   }
 }
 /* 別の画面へ移ったら声も止め、戻ったら続きから */

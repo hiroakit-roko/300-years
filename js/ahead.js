@@ -18,7 +18,7 @@ export function* rehearse(r, scene, target, cam, rest = 'rest') {
   const seen = new Set(), kinds = []; for (const m of list) { const k = [].concat(m.material).map((q) => q.uuid).join() + !!m.isSkinnedMesh + !!m.isInstancedMesh + !!m.instanceColor + !!m.receiveShadow + !!m.geometry?.morphAttributes?.position; if (!seen.has(k)) { seen.add(k); kinds.push(m); } }
   let ok = 0, want = 0; for (const all of looks) for (const m of kinds) { want++; const kids = m.children; m.children = []; try { on(all, [], () => r.compileAsync(m, cam, scene)).then(() => ok++, () => ok++); } finally { m.children = kids; } yield; }
   for (let i = 0; i < 600 && ok < want; i++) yield rest;
-  for (const all of looks) for (let i = 0; i < list.length;) { const part = []; let v = 0; while (i < list.length && part.length < 3 && v < 120000) { const g = list[i].geometry; if (g && !g.boundingSphere) g.computeBoundingSphere(); v += g?.attributes?.position?.count || 0; part.push(list[i++]); } on(all, part, () => r.render(scene, cam)); yield; }
+  for (const all of looks) for (let i = 0; i < list.length;) { const part = []; let v = 0; while (i < list.length && part.length < 3) { const g = list[i].geometry, w = (g?.attributes?.position?.count || 0) * (1 + 2 * (g?.morphAttributes?.position?.length || 0)); if (part.length && v + w > 40000) break; if (g && !g.boundingSphere) g.computeBoundingSphere(); v += w; part.push(list[i++]); }   /* 表情の動きを持つ面は、そのぶん重く数える */ on(all, part, () => r.render(scene, cam)); yield; }
 }
 
 /** 映画 film の、これから出てくる舞台を順に用意する */
