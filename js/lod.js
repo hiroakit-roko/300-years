@@ -32,11 +32,11 @@ export function lighten(g, cell) {
   o.setIndex(idx); if (g.groups.length > 1) for (const [s, c, m] of out) o.addGroup(s, c, m);
   if (!g.boundingSphere) g.computeBoundingSphere(); o.boundingSphere = g.boundingSphere.clone(); o.userData.lodOf = g; return o;
 }
-const usable = (m) => m.isMesh && m.geometry && (!m.geometry.morphAttributes.position || m.geometry.userData.soft) && m.geometry.attributes.position && m.geometry.attributes.position.usage === THREE.StaticDrawUsage && m.geometry.drawRange.count === Infinity && !m.userData.noLod;
+const usable = (m) => m.isMesh && m.geometry && ((m.geometry.userData.lodOf || m.geometry).userData.far || !m.geometry.morphAttributes.position || m.geometry.userData.soft) && m.geometry.attributes.position && m.geometry.attributes.position.usage === THREE.StaticDrawUsage && m.geometry.drawRange.count === Infinity && !m.userData.noLod;
 
 /** メッシュ1つを段 L の形にする。まだ作っていなければ順番待ちに入れ、できるまで今の形のまま */
 function put(m, L) {
-  const full = m.geometry.userData.lodOf || m.geometry; if (!L) { if (m.geometry !== full) m.geometry = full; return; }
+  const full = m.geometry.userData.lodOf || m.geometry, far = full.userData.far; if (far) { const g = L > 1 ? far : full; if (m.geometry !== g) m.geometry = g; return; }   /* 変形する面は、あらかじめ用意した形へ */ if (!L) { if (m.geometry !== full) m.geometry = full; return; }
   if ((full.index ? full.index.count : full.attributes.position.count) < MIN_TRI * 3) return;
   let c = cache.get(full); if (!c) cache.set(full, c = []);
   if (c[L]) { if (m.geometry !== c[L]) m.geometry = c[L]; return; }

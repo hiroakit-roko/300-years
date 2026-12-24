@@ -1417,8 +1417,17 @@ const BUILDERS = {
     b.beam(C.woodLight, 0.01, [-0.08, 0.04, -0.03], [0.08, 0.04, -0.03]);
     b.beam(C.woodLight, 0.01, [-0.08, 0.04, 0.03], [0.08, 0.04, 0.03]);
     log(b, 0.03, 0.32, 0, 0.105, 0);
-    b.box(C.steel, 0.006, 0.07, 0.12, 0.03, 0.1, 0.03, { k: 'metal', rx: 0.3 });
-    b.box(C.wood, 0.012, 0.03, 0.03, 0.03, 0.15, 0.1, { rx: 0.3 });
+    if (HI) {   // 二人びきの大のこ：腹の丸い長い刃、三角の歯、両端の立てた握り、切り口と、挽きかけの溝
+      b.push(0.03, 0.116, 0); const L = 0.165, N = 30, tilt = (z) => 0.05 * z / L * 0.6, bot = (z) => -0.013 + 0.012 * (z / L) ** 2 + tilt(z), top = (z) => 0.019 - 0.005 * (z / L) ** 2 + tilt(z);
+      const S = new THREE.Shape(); S.moveTo(-L, top(-L)); for (let i = 1; i <= 24; i++) { const z = -L + 2 * L * i / 24; S.lineTo(z, top(z)); }
+      for (let i = N; i >= 0; i--) { const z = -L + 2 * L * i / N; S.lineTo(z, bot(z)); if (i) S.lineTo(z - L / N, bot(z - L / N) - 0.0085); }
+      b.addM(new THREE.ExtrudeGeometry(S, { depth: 0.0026, bevelEnabled: false }), C.steel, new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(0.0013, 0, 0), { k: 'metal', raw: true });
+      for (const s of [-1, 1]) { const z = s * (L + 0.004), y = bot(z); b.beam(C.wood, 0.0075, [0, y - 0.006, z], [0, y + 0.074, z + s * 0.006], { round: true }); b.cyl(C.steelDark, 0.0054, 0.0054, 0.017, 0, y + 0.004, z, 14, { k: 'metal' }); }
+      b.pop();
+    } else {
+      b.box(C.steel, 0.006, 0.07, 0.12, 0.03, 0.1, 0.03, { k: 'metal', rx: 0.3 });
+      b.box(C.wood, 0.012, 0.03, 0.03, 0.03, 0.15, 0.1, { rx: 0.3 });
+    }
     b.pop();
     // stumps
     const stump = (x, z, r) => {

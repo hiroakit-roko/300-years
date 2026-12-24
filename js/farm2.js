@@ -146,11 +146,11 @@ function scarecrow(p,x,z) {
 
 // Morph the actual surfaces into soft white caps. Opaque throughout, so
 // adjacent roofs and furrows never fight for depth during the thaw.
-function surfaces(rows,x,z,winter) {
+function surfaces(rows,x,z,winter,far=false) {
   const p = new Part(); p.plain = true;   // 雪の姿と、面の数をそろえるため
   const top = c => winter ? snow : c, edge = c => winter ? ice : c;
   const pitch = 492/rows;
-  if (HI) mounds(p,rows,winter,top); else for (let i=0; i<rows; i++) {
+  if (HI) mounds(p,rows,winter,top,far); else for (let i=0; i<rows; i++) {
     const v = -124+pitch*(i+.5);
     const shoulder = rect(-32,winter ? 39 : 36,v,737,pitch*.65);
     p.loft(i%2 ? 0x603a23 : 0x694129,rect(-32,20,v,747,pitch*.88),shoulder);
@@ -195,9 +195,9 @@ function surfaces(rows,x,z,winter) {
 
 // Identical topology in all three poses. Each tuft has a folded ear
 // and three leaves which spread apart as the first shoots come up.
-function field(rows,season) {
+function field(rows,season,far=false) {
   const p = new Part(), spring = season===0, ripe = season===2;
-  if (HI) { cropField(p,rows,season); return p; }
+  if (HI) { cropField(p,rows,season,far); return p; }
   const pitch = 492/rows;
   for (let i=0; i<rows; i++) {
     const cut = ripe && i>=Math.ceil(rows/2);
@@ -224,8 +224,8 @@ function field(rows,season) {
   return p;
 }
 
-function crops(rows) {
-  const summer = field(rows,1);
+function crops(rows,far=false) {
+  const summer = field(rows,1,far);
   // A travelling wave = two fixed bend profiles in quadrature. Root
   // vertices stay put and only two scalar weights change with the wind.
   function wave(phase) {
@@ -238,7 +238,7 @@ function crops(rows) {
     }
     return {positions};
   }
-  return summer.geometry(field(rows,0),field(rows,2),wave(0),wave(PI/2));
+  return summer.geometry(field(rows,0,far),field(rows,2,far),wave(0),wave(PI/2));
 }
 
 function harvest() {
@@ -316,15 +316,19 @@ const layouts = [
   {rows:7, x:262, z:61},  {rows:6, x:156, z:163},
 ];
 
+// 季節で形が変わる面は自動では軽くできないので、離れて見るときの形を添える（js/lod.js が差し替える）
+function distant(near,far) { near.userData.far = far; far.userData.lodOf = near; return near; }
+
 function model(variant) {
   const {rows,x,z} = layouts[variant];
-  if (!fields.has(rows)) fields.set(rows,crops(rows));
+  if (!fields.has(rows)) fields.set(rows,HI ? distant(crops(rows),crops(rows,true)) : crops(rows));
   const body = new Part();
   yard(body);
   scarecrow(body,x,z);
   if (HI) soil(body,rows);
   return {
-    body:body.geometry(), surface:surfaces(rows,x,z,false).geometry(surfaces(rows,x,z,true)),
+    body:body.geometry(), surface:HI ? distant(...[false,true].map(far => surfaces(rows,x,z,false,far).geometry(surfaces(rows,x,z,true,far))))
+      : surfaces(rows,x,z,false).geometry(surfaces(rows,x,z,true)),
     field:fields.get(rows),
   };
 }
