@@ -6,7 +6,7 @@ import { bevelBox, skull, rope, shade } from './fine.js';
 import { dress, kindAttr } from './refine.js';
 import { sheet, hem, log } from './flag.js';
 import { flagMorph, waveFlag } from './soft.js';
-import { flagWave, hiveBody, hiveCrown, hiveRing, outpostMast, outpostShed, outpostLamp } from './fine.js';
+import { flagWave, hiveBody, hiveCrown, hiveRing, outpostMast, outpostShed, outpostLamp, outpostTruck, beaconCage } from './fine.js';
 import { createWar3 } from './war3.js';
 import { boulder } from './relics.js';
 import { smokeBall, softMaterial } from './storm.js';
@@ -634,8 +634,10 @@ function truck(p,g) {
   const x = 226;
   p.box(ink,x,84,178,164,61,314);
   p.profile(k => k ? iron : coal,x,175,4,[[80,163,240],[147,144,232],[176,128,198]]);
-  p.box(coal,x,188,157,177,72,127);
-  p.box(ink,x,216,164,183,51,137);
+  if (HI) outpostTruck(p,x); else {
+    p.box(coal,x,188,157,177,72,127);
+    p.box(ink,x,216,164,183,51,137);
+  }
   p.box(iron,x,246,158,193,23,163);
   p.box(red,x,259,158,51,6,159);
   p.box(wine,x,180,283,51,10,93);
@@ -646,8 +648,10 @@ function truck(p,g) {
       p.beam(black,[x+77*s,70,z],[x+122*s,70,z],53,53,8);
       p.beam(iron,[x+122*s,70,z],[x+127*s,70,z],29,29,6);
     }
-    p.box(ink,x+98*s,149,169,33,22,297);
-    p.box(red,x+93*s,196,156,8,21,72);
+    if (!HI) {
+      p.box(ink,x+98*s,149,169,33,22,297);
+      p.box(red,x+93*s,196,156,8,21,72);
+    }
     g.patch(ember,x+63*s,137,351,47,23);
   }
   for (let i=-1; i<=1; i++) p.patch(iron,x+21*i,124,351,11,41);
@@ -694,7 +698,7 @@ function outpost(part,p,g) {
 
   if (HI) outpostShed(p);
   const crown = part('crown',-292,24,-135);
-  if (HI) outpostMast(crown); else {
+  if (HI) { outpostMast(crown); beaconCage(crown); } else {
   for (const s of sides) {
     crown.beam(steel,[s*68,0,0],[s*16,613,0],15,9);
     crown.beam(iron,[s*63,0,-84],[s*16,613,0],14,9);
@@ -708,7 +712,7 @@ function outpost(part,p,g) {
   crown.box(red,0,692,0,105,19,19);
   }
   crown.profile(ink,0,0,6,[[708,42],[732,42]]);
-  part('beacon',0,731,0,'crown',true).profile(ember,0,0,HI?32:6,HI?[[0,36],[6,37],[34,36],[46,32],[54,25],[59,15],[61,4]]:[[0,36],[45,36],[59,22]]);
+  part('beacon',0,731,0,'crown',true).profile(HI ? k => k%2 ? 0xff5a42 : 0xc91a16 : ember,0,0,HI?32:6,HI?[...Array.from({length:9},(_,k) => [k*4,k%2?36.6:35.4]),[40,34],[46,32],[54,25],[59,15],[61,4]]:[[0,36],[45,36],[59,22]]);
 
   p.profile(ink,-58,-75,8,[[295,68],[323,64],[342,33],[392,32]]);
   const lamp = part('lamp',-58,401,-75);
