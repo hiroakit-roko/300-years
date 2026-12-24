@@ -908,3 +908,16 @@ body:not(.ready) #title::after { content: '読み込み中'; color: #fff8; font-
 @keyframes veilout { to { opacity: 0; } }
 /* 縦長の画面の発明：長い年代は折り返し、題名は割らない */
 @media (max-width: 720px) { #lore { grid-template-columns: minmax(0, 1fr); } #loreBox { min-width: 0; } #loreBox .lcap { flex-wrap: wrap; } #loreBox .lttl { flex: 1 0 auto; max-width: calc(100% - 74px); } #loreBox h2 { white-space: nowrap; } #loreBox .lwhen { flex: 0 1 auto; max-width: 100%; white-space: normal; border-radius: 14px; } }
+/* スマホを横にした画面の発明：説明は右半分。▶ はいつも見える所に留める */
+@media (max-height: 500px) and (orientation: landscape) {
+  #lore { padding: 0; place-items: stretch end; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); background: linear-gradient(90deg, #0000 36%, #05070dcc 56%, #05070df2 100%); }
+  #loreBox { width: 52%; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 10px max(14px, env(safe-area-inset-right)) 10px 0; }
+  #loreBox .lcap { flex: none; flex-wrap: wrap; padding: 0 14px 4px; gap: 4px 10px; }
+  #loreBox .lring { width: 46px; height: 46px; } #loreBox .lring span { font-size: 24px; }
+  #loreBox .lttl { flex: 1 0 auto; } #loreBox h2 { font-size: 24px; white-space: nowrap; }
+  #loreBox .lwhen { flex: 0 1 auto; margin: 0; max-width: 100%; white-space: normal; border-radius: 14px; font-size: 11.5px; }
+  #loreBox .lbody { flex: 0 1 auto; min-height: 0; max-height: none; padding: 4px 14px 0; }
+  #loreBox .ltext { font-size: 13px; line-height: 1.65; }
+  #loreBox .lgot { margin-bottom: 8px; }
+  #loreBox .lrow { position: sticky; bottom: 0; padding: 4px 0; pointer-events: none; } #loreBox .lrow .cta { pointer-events: auto; padding-top: 7px; padding-bottom: 7px; }
+}
