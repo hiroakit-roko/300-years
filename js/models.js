@@ -3134,19 +3134,19 @@ function buildRuins(b) {
 }
 
 function buildRocket(b) {
-  const W = { k: 'smooth' }, Mt = { k: 'metal' };
+  const W = { k: 'smooth' }, Mt = { k: 'metal' }, RS = HI ? 48 : 16;
   // launch stool legs + engines
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * TAU + Math.PI / 4;
     b.cone(C.iron, 0.03, 0.06, Math.cos(a) * 0.035, 0, Math.sin(a) * 0.035, 8, { k: 'metal' });
   }
   b.cone(C.steelDark, 0.034, 0.07, 0, 0, 0, 10, Mt);
-  b.cyl(C.steelDark, 0.08, 0.07, 0.03, 0, 0.055, 0, 14, Mt);
+  b.cyl(C.steelDark, 0.08, 0.07, 0.03, 0, 0.055, 0, HI ? 48 : 14, Mt);
   // first stage
-  b.cyl(C.white, 0.08, 0.08, 0.62, 0, 0.085, 0, 16, W);
-  b.cyl(C.black, 0.0815, 0.0815, 0.03, 0, 0.1, 0, 16, W);
-  b.cyl(C.red, 0.0815, 0.0815, 0.04, 0, 0.42, 0, 16, W);
-  b.cyl(C.black, 0.0815, 0.0815, 0.012, 0, 0.6, 0, 16, W);
+  b.cyl(C.white, 0.08, 0.08, 0.62, 0, 0.085, 0, RS, W);
+  b.cyl(C.black, 0.0815, 0.0815, 0.03, 0, 0.1, 0, RS, W);
+  b.cyl(C.red, 0.0815, 0.0815, 0.04, 0, 0.42, 0, RS, W);
+  b.cyl(C.black, 0.0815, 0.0815, 0.012, 0, 0.6, 0, RS, W);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * TAU;
     b.box(C.black, 0.014, 0.18, 0.003, Math.sin(a) * 0.081, 0.2, Math.cos(a) * 0.081, { ry: a, k: 'smooth' });
@@ -3154,24 +3154,25 @@ function buildRocket(b) {
   // interstage
   b.cyl(C.steelDark, 0.066, 0.08, 0.05, 0, 0.705, 0, 16, Mt);
   // second stage
-  b.cyl(C.white, 0.066, 0.066, 0.36, 0, 0.755, 0, 16, W);
-  b.cyl(C.blue, 0.0672, 0.0672, 0.03, 0, 0.98, 0, 16, W);
-  b.cyl(C.black, 0.0672, 0.0672, 0.01, 0, 1.08, 0, 16, W);
+  b.cyl(C.white, 0.066, 0.066, 0.36, 0, 0.755, 0, RS, W);
+  b.cyl(C.blue, 0.0672, 0.0672, 0.03, 0, 0.98, 0, RS, W);
+  b.cyl(C.black, 0.0672, 0.0672, 0.01, 0, 1.08, 0, RS, W);
   // crew section + fairing
-  b.cyl(C.offwhite, 0.074, 0.066, 0.04, 0, 1.115, 0, 16, W);
-  b.cyl(C.white, 0.074, 0.074, 0.14, 0, 1.155, 0, 16, W);
+  b.cyl(C.offwhite, 0.074, 0.066, 0.04, 0, 1.115, 0, RS, W);
+  b.cyl(C.white, 0.074, 0.074, 0.14, 0, 1.155, 0, RS, W);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU;
     b.cyl(C.glassDark, 0.011, 0.011, 0.006, Math.sin(a) * 0.074, 1.235, Math.cos(a) * 0.074, 8, { rx: HP, ry: a, c: true, k: 'window' });
   }
-  b.lathe(C.white, [[0.074, 0], [0.07, 0.07], [0.056, 0.14], [0.035, 0.2], [0.014, 0.245], [0, 0.255]], 0, 1.295, 0, 16, W);
-  b.cyl(C.red, 0.0585, 0.0715, 0.02, 0, 1.36, 0, 16, W);
+  b.lathe(C.white, [[0.074, 0], [0.07, 0.07], [0.056, 0.14], [0.035, 0.2], [0.014, 0.245], [0, 0.255]], 0, 1.295, 0, RS, W);
+  b.cyl(C.red, 0.0585, 0.0715, 0.02, 0, 1.36, 0, RS, W);
   b.beam(C.steel, 0.008, [0, 1.54, 0], [0, 1.6, 0], Mt);
   // fins
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * TAU + Math.PI / 4;
     b.push(0, 0, 0, a);
     b.wedge(C.red, 0.012, 0.2, 0.075, 0, 0.07, 0.08 + 0.0375, { k: 'smooth' });
+    if (HI) { b.beam(C.steel, 0.0135, [0, 0.0715, 0.1545], [0, 0.2695, 0.0805], { k: 'metal' }); b.box(C.steelDark, 0.0135, 0.007, 0.075, 0, 0.0675, 0.1175, { raw: true, k: 'metal' }); for (const sx of [-1, 1]) { for (let q = 0; q < 3; q++) { const z = 0.097 + q * 0.018, h = 0.2 * (1 - (z - 0.08) / 0.075); b.box(0x9c2a22, 0.0012, h - 0.008, 0.0016, sx * 0.0062, 0.076, z, { raw: true, k: 'smooth' }); } b.box(C.white, 0.0012, 0.012, 0.05, sx * 0.0062, 0.1, 0.108, { raw: true, k: 'smooth' }); for (let q = 0; q < 6; q++) b.sph(0x8e98a4, 0.0012, sx * 0.0063, 0.08, 0.088 + q * 0.011, { ws: 5, hs: 3, k: 'metal' }); } }
     b.pop();
   }
   if (HI) {   /* 外板の継ぎ目と鋲、配管、格子の翼、姿勢制御の噴口、扉、旗、釣り鐘形の噴射口 */
@@ -3190,12 +3191,26 @@ function buildRocket(b) {
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * TAU;
     const x = Math.sin(a) * 0.112, z = Math.cos(a) * 0.112;
+    if (HI) {   /* 固体ブースター：つなぎ目ごとの帯と鋲、流線形の先端、切り離し用の小さな噴口、配管、三角に組んだ支柱 */
+      const R = 0.032, n = 32, gz = 0xb8c2cc; b.lathe(C.offwhite, [[R, 0], [R, 0.42]], x, 0.05, z, n, W); b.lathe(C.steelDark, [[0.0235, 0], [0.0345, 0.012], [0.0345, 0.026], [R, 0.04]], x, 0.034, z, n, Mt);
+      b.lathe(C.red, [[R + 0.0003, 0], [0.0315, 0.018], [0.0285, 0.046], [0.0228, 0.074], [0.0152, 0.098], [0.0075, 0.113], [0.003, 0.118]], x, 0.47, z, n, W); b.lathe(C.steel, [[0.0042, 0], [0.003, 0.004], [0.0014, 0.012], [0, 0.022]], x, 0.585, z, 14, Mt);
+      for (const y of [0.468, 0.512]) b.torus(C.steelDark, y > 0.5 ? 0.0297 : R + 0.0004, 0.0011, x, y, z, { rx: HP, ts: 5, rs: 36, ...Mt });
+      b.cyl(C.black, R + 0.0008, R + 0.0008, 0.016, x, 0.14, z, n, W); b.cyl(C.red, R + 0.0006, R + 0.0006, 0.006, x, 0.442, z, n, W); b.cyl(C.black, R + 0.0006, R + 0.0006, 0.003, x, 0.452, z, n, W);
+      for (const y of [0.105, 0.19, 0.275, 0.36, 0.43]) { b.cyl(gz, R + 0.0009, R + 0.0009, 0.0055, x, y, z, n, W); for (let q = 0; q < 24; q++) { const t = q / 24 * TAU; b.sph(0x8e98a4, 0.00085, x + Math.sin(t) * (R + 0.0011), y + 0.0028, z + Math.cos(t) * (R + 0.0011), { ws: 5, hs: 3, k: 'metal' }); } }
+      const o = (t, r, y) => [x + Math.sin(a + t) * r, y, z + Math.cos(a + t) * r];
+      /* 外側の配線の覆いと、上下の切り離し噴口 */ b.beam(C.offwhite, 0.0058, o(0.55, R + 0.0008, 0.09), o(0.55, R + 0.0008, 0.462), W); for (let q = 0; q < 8; q++) b.beam(C.steelDark, 0.0068, o(0.55, R + 0.0006, 0.112 + q * 0.045), o(0.55, R + 0.0006, 0.1145 + q * 0.045), Mt);
+      for (const [y, d] of [[0.085, -1], [0.488, 1]]) for (const t of [-0.32, -0.11, 0.11, 0.32]) { const p = o(t, y > 0.3 ? 0.0312 : R + 0.002, y), v = o(t, y > 0.3 ? 0.0365 : R + 0.007, y + d * 0.008); b.beam(C.iron, 0.0046, p, v, { round: true, k: 'metal' }); }
+      /* 本体へつなぐ支柱と、球の継ぎ手 */ const c0 = (t, y) => [Math.sin(a + t) * 0.08, y, Math.cos(a + t) * 0.08]; for (const y of [0.118, 0.405]) { for (const g of [-1, 1]) { const p = o(Math.PI + g * 0.9, R, y), v = c0(g * 0.32, y + 0.012); b.beam(C.steel, 0.0048, p, v, { round: true, k: 'metal' }); b.beam(C.steel, 0.0036, o(Math.PI + g * 0.9, R, y + 0.022), c0(-g * 0.12, y - 0.006), { round: true, k: 'metal' }); b.sph(C.steelDark, 0.0042, ...v, { ws: 10, hs: 8, k: 'metal' }); b.sph(C.steelDark, 0.0042, ...p, { ws: 10, hs: 8, k: 'metal' }); } }
+      /* 番号札と注意の帯 */ b.push(...o(0, R + 0.0006, 0.31), a); b.box(C.white, 0.017, 0.026, 0.0012, 0, 0, 0, { raw: true, ...W }); for (let q = 0; q <= i; q++) b.box(C.blue, 0.0018, 0.013, 0.0016, (q - i / 2) * 0.0036, 0.0065, 0.0003, { raw: true, ...W }); b.pop();
+      for (let q = 0; q < 12; q++) { const t = q / 12 * TAU; b.push(...o(t, R + 0.0003, 0.066), a + t); b.box(q % 2 ? C.black : 0xf0b429, 0.0168, 0.0085, 0.0014, 0, 0, 0, { raw: true, ...W }); b.pop(); }
+    } else {
     b.cone(C.steelDark, 0.026, 0.05, x, 0.01, z, 8, Mt);
     b.cyl(C.offwhite, 0.032, 0.032, 0.42, x, 0.05, z, 10, W);
     b.cone(C.red, 0.032, 0.09, x, 0.47, z, 10, W);
     b.cyl(C.black, 0.0328, 0.0328, 0.016, x, 0.14, z, 10, W);
     b.box(C.steelDark, 0.016, 0.014, 0.03, Math.sin(a) * 0.09, 0.4, Math.cos(a) * 0.09, { ry: a, k: 'metal' });
     b.box(C.steelDark, 0.016, 0.014, 0.03, Math.sin(a) * 0.09, 0.12, Math.cos(a) * 0.09, { ry: a, k: 'metal' });
+    }
   }
 }
 
