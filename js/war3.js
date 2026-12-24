@@ -1450,7 +1450,7 @@ function walker(part,id) {
     chest.beam(iron,[s*61,21,-80],[s*61,147,-70],29,32,6);
     if(HI) powerCell(chest,s,paint,signal);
     chest.profile([paint,trim,paint],s*136,0,7,[[65,41,51],[111,55,71],[134,51,69],[155,33,45]]);
-    if(enemy) chest.beam(iron,[s*139,137,0],[s*183,216,-28],29,0,6);
+    if(enemy) { if(HI) Fine.shoulderHorn(chest,s); else chest.beam(iron,[s*139,137,0],[s*183,216,-28],29,0,6); }
     if(HI) lamp(s*43,92,83,20,8.5); else lights.barrel(signal,s*43,92,5,[[72,21,9],[86,18,6]]);
     const arm=s<0?'port':'starboard';
     part(arm,s*141,86,0,'chest',metal).beam(iron,[0,0,0],[0,-85,-9],37,30,6);
@@ -1622,7 +1622,8 @@ function tower(part,id) {
       [[0,342],[46,342],[84,287],[h,laser ? 138 : 247],[h+46,245],[h+86,245],[deck,193]]);
     for (let i=0; i<6; i++) {
       const a = i*PI/3;
-      base.beam(blue,[sin(a)*284,49,cos(a)*284],[sin(a)*171,h+29,cos(a)*171],50,31);
+      const k=HI&&i===0 ? .27 : 0;   // 正面は扉なので、支柱は扉の上から
+      if(laser||!k) base.beam(blue,[sin(a)*(284-113*k),49+(h-20)*k,cos(a)*(284-113*k)],[sin(a)*171,h+29,cos(a)*171],50-19*k,31);
       base.box(laser ? cyan : gold,233*sin(a),h+66,233*cos(a),51,20,28,0,a);
     }
     seat.profile(navy,0,0,8,[[0,184],[41,183],[77,147]]);
@@ -1649,8 +1650,10 @@ function tower(part,id) {
       gun.beam(navy,[0,0,26],[0,0,201],106,87,10);
       gun.beam(white,[0,0,155],[0,0,203],113,114,10);
       const lens = part('lens',0,0,203,'weapon',light);
-      lens.beam(cyan,[0,0,0],[0,0,34],88,55,10);
-      lens.beam(white,[0,0,34],[0,0,42],45,23,8);
+      if(HI) Fine.lens(lens); else {
+        lens.beam(cyan,[0,0,0],[0,0,34],88,55,10);
+        lens.beam(white,[0,0,34],[0,0,42],45,23,8);
+      }
     } else {
       for (const s of sides) {
         const x = s*84;
