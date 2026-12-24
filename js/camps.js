@@ -6,7 +6,7 @@ import { bevelBox, skull, rope, shade } from './fine.js';
 import { dress, kindAttr } from './refine.js';
 import { sheet, hem, log } from './flag.js';
 import { flagMorph, waveFlag } from './soft.js';
-import { flagWave, hiveBody, hiveCrown, hiveRing } from './fine.js';
+import { flagWave, hiveBody, hiveCrown, hiveRing, outpostMast, outpostShed, outpostLamp } from './fine.js';
 import { createWar3 } from './war3.js';
 import { boulder } from './relics.js';
 import { smokeBall, softMaterial } from './storm.js';
@@ -692,7 +692,9 @@ function outpost(part,p,g) {
   p.box(red,158,317,-188,29,6,71);
   p.box(red,158,277,10,103,61,9);
 
+  if (HI) outpostShed(p);
   const crown = part('crown',-292,24,-135);
+  if (HI) outpostMast(crown); else {
   for (const s of sides) {
     crown.beam(steel,[s*68,0,0],[s*16,613,0],15,9);
     crown.beam(iron,[s*63,0,-84],[s*16,613,0],14,9);
@@ -704,6 +706,7 @@ function outpost(part,p,g) {
   }
   crown.box(ink,0,639,0,26,159,26);
   crown.box(red,0,692,0,105,19,19);
+  }
   crown.profile(ink,0,0,6,[[708,42],[732,42]]);
   part('beacon',0,731,0,'crown',true).profile(ember,0,0,HI?32:6,HI?[[0,36],[6,37],[34,36],[46,32],[54,25],[59,15],[61,4]]:[[0,36],[45,36],[59,22]]);
 
@@ -711,6 +714,7 @@ function outpost(part,p,g) {
   const lamp = part('lamp',-58,401,-75);
   lamp.beam(coal,[0,0,-74],[0,0,42],57,76,8);
   lamp.beam(red,[0,0,21],[0,0,47],79,79,8);
+  if (HI) outpostLamp(lamp);
   const lens = part('lens',0,0,0,'lamp',true);
   lens.beam(0xfff3ad,[0,0,47],[0,0,52],66,65,8);
   const beam = part('shaft',0,0,0,'lamp',true);
