@@ -421,7 +421,7 @@ class Builder {
     const A = new THREE.Vector3(a[0], a[1], a[2]), B = new THREE.Vector3(b[0], b[1], b[2]);
     const d = B.clone().sub(A);
     const L = d.length();
-    const kd = kindOf(c), g = o.round || (HI && kd === T.bark) ? (HI && (kd === T.bark || kd === T.wood) && t > 0.006 ? barkGeo(t * 0.53, t * 0.47, L, this.rand, 10) : new THREE.CylinderGeometry(t / 2, t / 2, L, HI ? 12 : o.seg || 6)) : HI && t > 0.006 ? bevelBox(t, L, t, t * 0.16) : new THREE.BoxGeometry(t, L, t);
+    const kd = kindOf(c), g = o.round || (HI && kd === T.bark) ? (HI && (kd === T.bark || kd === T.wood) && t > 0.006 ? barkGeo(t * 0.53, t * 0.47, L, this.rand, 10) : new THREE.CylinderGeometry(t / 2, t / 2, L, HI ? Math.max(12, o.seg || 0) : o.seg || 6)) : HI && t > 0.006 ? bevelBox(t, L, t, t * 0.16) : new THREE.BoxGeometry(t, L, t);
     const q = new THREE.Quaternion().setFromUnitVectors(UP, d.normalize());
     const m = new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
     return this.addM(g, c, m, o);
@@ -705,7 +705,10 @@ function column(b, x, y, z, h, r, c = C.marble, k) {
 
 function flag(b, x, y, z, h, c, w = 0.1, t = 0.008) {
   b.beam(C.steelDark, t, [x, y, z], [x, y + h, z]);
-  b.box(c, w, w * 0.6, 0.005, x + w / 2 + t / 2, y + h - w * 0.62, z);
+  if (HI) {   /* 風にふくらむ布：旗竿から離れるほど大きく波打ち、先は少し垂れる */
+    const H = w * 0.6, g = new THREE.BoxGeometry(w, H, 0.0022, 18, 5, 1), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const u = P.getX(i) / w + 0.5, v = P.getY(i) / H; P.setZ(i, P.getZ(i) + w * 0.11 * Math.min(1, u * 2.2) * Math.sin(u * 8.2 + v * 0.9 + x * 9)); P.setY(i, P.getY(i) - w * 0.07 * u * u + w * 0.012 * Math.sin(u * 8.2 + 1)); } g.computeVertexNormals();
+    b.add(g, c, x + w / 2 + t / 2, y + h - w * 0.32, z, { raw: true }); for (const q of [0.08, 0.92]) b.torus(C.gold, t * 0.62, 0.0011, x, y + h - w * 0.02 - H * q, z, { rx: HP, ts: 5, rs: 14, k: 'metal' });
+  } else b.box(c, w, w * 0.6, 0.005, x + w / 2 + t / 2, y + h - w * 0.62, z);
   b.sph(C.gold, t * 1.1, x, y + h, z, { ws: 6, hs: 4, k: 'metal' });
 }
 
@@ -1642,7 +1645,7 @@ const BUILDERS = {
     b.rock(C.stone, 0.045, -0.34, 0, 0.32, [1, 0.8, 1]);
     b.rock(C.stoneDark, 0.03, -0.38, 0, 0.24, [1, 0.8, 1]);
     amphora(b, -0.22, -0.32, 0.9, C.mud);
-    b.beam(C.woodLight, 0.008, [-0.3, 0, -0.3], [-0.28, 0.22, -0.36]);
+    b.beam(C.woodLight, 0.008, [-0.4, 0, -0.06], [-0.24, 0.128, -0.04]);   /* 丸太に立てかけた火かき棒 */
     bush(b, 0.38, 0.36, 0.9, 0, C.leaf);
     bush(b, -0.4, -0.4, 0.8);
   },
@@ -2972,7 +2975,7 @@ const BUILDERS = {
     b.win(0.05, 0.06, 0.081, 0.05, 0, HP);
     b.cyl(C.white, 0.06, 0.06, 0.03, 0, 0.166, -0.02, 12, { k: 'smooth' });
     b.dome(C.steel, 0.06, 0, 0.196, -0.02, { ws: 12, hs: 5, k: 'metal' });
-    b.box(C.black, 0.02, 0.05, 0.05, 0, 0.2, 0.02, { rx: 0.5 });
+    if (HI) b.torus(C.black, 0.0525, 0.0088, 0, 0.196, -0.02, { ry: -HP, arc: Math.PI * 0.58, ts: 6, rs: 40, s: [1, 1, 1.2] }); else b.box(C.black, 0.02, 0.05, 0.05, 0, 0.2, 0.02, { rx: 0.5 });
     b.pop();
     // instruments on terrace
     b.cyl(C.stoneLight, 0.03, 0.035, 0.05, 0.3, y, -0.24, 8);
@@ -3026,8 +3029,14 @@ const BUILDERS = {
     for (const s of [-1, 1]) for (const yy of [WH + VR * 0.2, TH]) b.box(IR, 0.012, 0.012, TD + 0.012, s * (TW / 2 + 0.002), y + yy - 0.006, tzc, { k: 'smooth' });
     b.box(IR, 0.016, 0.012, TD + 0.012, 0, y + TH + TR - 0.004, tzc, { k: 'smooth' });
     // transept front: fan window + entrance
-    const fz = tzc + TD / 2;
-    b.cyl(C.glassDark, TR - 0.02, TR - 0.02, 0.01, 0, y + TH, fz + 0.004, 14, { rx: HP, c: true, k: 'window', s: [1, 1, 1] });
+    const fz = tzc + TD / 2, PI8 = Math.PI / 8;
+    if (HI) {   /* 扇形の大窓：半円のガラスを、同心の桟と放射の桟で割り、中心に金の飾り */
+      const oy = y + TH; for (let i = 0; i < 8; i++) for (const [r0, r1, q] of [[0.03, 0.078, 1], [0.081, TR - 0.008, 0]]) b.add(new THREE.RingGeometry(r0, r1, 6, 1, i * PI8 + 0.015, PI8 - 0.03), (i + q) % 3 ? C.glassBlue : C.glassDark, 0, oy, fz + 0.006, { k: 'glossy' });
+      for (const [r, t] of [[0.03, 0.0032], [0.0795, 0.0032], [TR - 0.007, 0.005]]) b.torus(IR, r, t, 0, oy, fz + 0.009, { arc: Math.PI, ts: 6, rs: 48, k: 'smooth' });
+      for (let i = 1; i < 8; i += 2) { const a = i * PI8, e = (r) => [Math.cos(a) * r, oy + Math.sin(a) * r, fz + 0.01]; b.beam(IR, 0.0042, e(0.03), e(TR - 0.007), { k: 'smooth' }); }
+      for (let i = 0; i < 8; i++) { const a = (i + 0.5) * PI8; b.torus(IR, 0.0085, 0.0016, Math.cos(a) * (TR - 0.022), oy + Math.sin(a) * (TR - 0.022), fz + 0.009, { ts: 5, rs: 18, k: 'smooth' }); }
+      b.add(new THREE.CircleGeometry(0.028, 24, 0, Math.PI), C.gold, 0, oy, fz + 0.012, { k: 'metal' }); for (let i = 1; i < 6; i++) { const a = i * Math.PI / 6; b.beam(C.bronze, 0.0022, [0, oy, fz + 0.013], [Math.cos(a) * 0.026, oy + Math.sin(a) * 0.026, fz + 0.013], { k: 'metal' }); }
+    } else b.cyl(C.glassDark, TR - 0.02, TR - 0.02, 0.01, 0, y + TH, fz + 0.004, 14, { rx: HP, c: true, k: 'window', s: [1, 1, 1] });
     b.box(IR, TW, 0.016, 0.02, 0, y + TH - 0.016, fz + 0.004, { k: 'smooth' });
     for (let i = 0; i < 5; i++) {
       const a = (i / 4) * Math.PI;
