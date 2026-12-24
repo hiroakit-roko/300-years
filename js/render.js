@@ -30,7 +30,7 @@ import { BuildView, eraKind } from './buildview.js';
 import { CacheView } from './cacheview.js';
 import { createShelter } from './shelter.js';
 import { createLodge } from './lodge.js';
-import { Lod } from './lod.js';
+import { Lod, lightShadows } from './lod.js';
 import { Cull } from './cull.js';
 import { createTownhall } from './townhall.js';
 import { createGarrison } from './garrison.js';
@@ -1189,7 +1189,7 @@ export class View {
   }
   /** 遠くの物は、軽い形に差し替える（js/lod.js） */
   #lod() {
-    const L = (this.lod ||= new Lod(this.camera)), R = (this.lodR ||= []), I = (this.lodI ||= []);
+    if (!this.lod) { this.lod = new Lod(this.camera); this.lod.scene = this.scene; lightShadows(this.renderer, this.lod); } const L = this.lod, R = (this.lodR ||= []), I = (this.lodI ||= []);
     if ((this.lodN = (this.lodN || 0) + 1) % 20 === 1) { R.length = 0; I.length = 0; R.push(...this.bgroup.children, ...(this.ambient?.g?.children || []), ...(this.war?.g?.children || []), ...(this.ruinObjs || [])); for (const k of ['haul', 'stage', 'cachev', 'build']) for (const o of this[k]?.g?.children || []) { o.userData.lodAny = true; R.push(o); } this.decor?.traverse((o) => { if (o.isInstancedMesh) I.push(o); }); }
     L.update(R, I, this.controls.target);
   }

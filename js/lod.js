@@ -55,12 +55,36 @@ function worker() {
 }
 /** 骨で動く形の頂点を、いまの姿勢の位置と向きに置く。骨ごとの座標のままだと、離れた部位どうしが同じ場所に見えてしまう */
 function posed(m, A) {
-  const g = m.geometry.userData.lodOf || m.geometry, S = m.skeleton, X = g.attributes.skinIndex, Y = g.attributes.skinWeight, P = A.position.a, N = A.normal?.a, n = P.length / 3, B = S.bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, S.boneInverses[i]).multiply(m.bindMatrix).elements), p = new Float32Array(n * 3), q = N && new Float32Array(n * 3);
+  const g = m.geometry.userData.lodOf || m.geometry, S = m.skeleton, X = g.attributes.skinIndex, Y = g.attributes.skinWeight, P = A.position.a, N = A.normal?.a, n = P.length / 3, W = new THREE.Matrix4().multiplyMatrices(m.matrixWorld, m.bindMatrixInverse), B = S.bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(W, b.matrixWorld).multiply(S.boneInverses[i]).multiply(m.bindMatrix).elements)   /* 大きく作って縮めて置く人物もあるので、置いたあとの実寸で量る */, p = new Float32Array(n * 3), q = N && new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
     for (let k = 0; k < 4; k++) { const w = Y.getComponent(i, k); if (!w) continue; const M = B[X.getComponent(i, k)]; if (!M) continue; a += w * (M[0] * x + M[4] * y + M[8] * z + M[12]); b += w * (M[1] * x + M[5] * y + M[9] * z + M[13]); c += w * (M[2] * x + M[6] * y + M[10] * z + M[14]); if (N) { const u = N[i * 3], v = N[i * 3 + 1], t = N[i * 3 + 2]; d += w * (M[0] * u + M[4] * v + M[8] * t); e += w * (M[1] * u + M[5] * v + M[9] * t); f += w * (M[2] * u + M[6] * v + M[10] * t); } }
     p[i * 3] = a; p[i * 3 + 1] = b; p[i * 3 + 2] = c; if (N) { const L = Math.hypot(d, e, f) || 1; q[i * 3] = d / L; q[i * 3 + 1] = e / L; q[i * 3 + 2] = f / L; } }
   let lo = Infinity, hi = -Infinity; for (let i = 1; i < p.length; i += 3) { if (p[i] < lo) lo = p[i]; if (p[i] > hi) hi = p[i]; } if (!(hi - lo > (m.userData.tall || 0.08))) return false;   /* 現れる途中で縮んでいる */
   A.position = { a: p, w: 3 }; if (N) A.normal = { a: q, w: 3 }; return true;
+}
+/** 影だけに使う形。影には色も向きも要らないので、位置だけで畳むと、同じずれでも面がずっと少なくなる。DARK=許すずれ（影の1画素 0.0215 の4分の1未満） */
+const DARK = 0.005, shade = new WeakMap(), plainDark = (m) => m.castShadow && !m.customDepthMaterial && (!Object.hasOwn(m, 'onBeforeShadow') || m.onBeforeShadow.fine) && ![].concat(m.material).some((q) => q.alphaTest > 0 || q.alphaMap || q.transparent);
+function dark(m, L) {
+  const full = m.geometry.userData.lodOf || m.geometry, g = full.userData.far || full; if (L < 2 && full.morphAttributes.position) return null;   /* 寄って見る柔らかい布は、揺れごと影にする */
+  const c = shade.get(g); if (c) return c === 1 ? null : c; if ((g.index ? g.index.count : g.attributes.position.count) < MIN_TRI * 3 || !plainDark(m)) return null;
+  shade.set(g, 1); let k = 1; if (!m.isSkinnedMesh) { k = Math.cbrt(Math.abs(m.matrixWorld.determinant())) || 1; if (m.isInstancedMesh && m.count) { const M = new THREE.Matrix4(); m.getMatrixAt(0, M); k *= m.userData.instK || Math.cbrt(Math.abs(M.determinant())) || 1; } } late.push([g, DARK / k, m.isSkinnedMesh ? m : null]); return null;
+}
+const late = [];
+function askDark([g, eps, skin]) {
+  const P = g.attributes.position; if (P.isInterleavedBufferAttribute || P.normalized) return; const A = { position: { a: Float32Array.from(P.array), w: 3 } }; if (skin && !posed(skin, A)) { shade.delete(g); return; }
+  if (skin) for (const k of ['skinIndex', 'skinWeight']) A[k] = { a: Float32Array.from(g.attributes[k].array), w: 4 };   /* 動きの違う所はつながない */
+  const n = g.index ? g.index.count : P.count, I = new Uint32Array(n); for (let i = 0; i < n; i++) I[i] = g.index ? g.index.array[i] : i;
+  busy++; wait.set(++wid, (r) => { if (!r || r.idx.length > n * 0.8) return; const o = build({ attributes: Object.fromEntries(['position', 'skinIndex', 'skinWeight'].filter((k) => g.attributes[k]).map((k) => [k, g.attributes[k]])), groups: g.groups, boundingSphere: g.boundingSphere, computeBoundingSphere() { g.computeBoundingSphere(); this.boundingSphere = g.boundingSphere; } }, r); o.userData = {}; shade.set(g, o); });
+  W[wid % CREW].postMessage({ id: wid, A, I, G: g.groups.length > 1 ? g.groups.map((q) => [q.start, q.count, q.materialIndex]) : [[0, n, 0]], eps }, [I.buffer]);
+}
+/** 影を描く間だけ、影用の形に差し替える */
+export function lightShadows(R, lod) {
+  const S = R.shadowMap, f = S.render; S.render = function (lights, scene, cam) {
+    if (!lights.some((l) => l.shadow && (l.shadow.autoUpdate || l.shadow.needsUpdate)) || scene !== lod.scene) return f.call(this, lights, scene, cam);
+    const was = []; const one = (m, L) => { if (!m.visible || !usable(m) || !m.castShadow) return; const g = dark(m, L); if (g) { was.push(m, m.geometry); m.geometry = g; } };
+    for (const r of lod.roots) if (r.visible) r.traverseVisible((m) => { if (m.isMesh && m.layers.mask) one(m, r.userData.lodL || 0); }); for (const m of lod.inst) one(m, lod.iL || 0);
+    try { f.call(this, lights, scene, cam); } finally { for (let i = 0; i < was.length; i += 2) was[i].geometry = was[i + 1]; }
+  };
 }
 let wid = 0; const ready = [];
 function ask(g, l, cell, skin) {
@@ -77,15 +101,16 @@ function build(g, r) {
 }
 
 export class Lod {
-  constructor(camera) { this.camera = camera; this.at = 0; this.on = true; }
+  constructor(camera) { this.camera = camera; this.at = 0; this.on = true; this.roots = []; this.inst = []; }
   /** 段の決め方：近づくときと離れるときで境目をずらし、行き来でちらつかせない */
   level(d, was = 0) { let L = 0; for (let i = 1; i < STEP.length; i++) if (d > STEP[i][0] * (was >= i ? 0.93 : 1.03)) L = i; return L; }
   /** roots: 物ごとの Group の並び（毎フレーム少しずつ見て回る）。inst: まとめて描いている木など */
   update(roots, inst, target) {
-    const cp = this.camera.position, n = roots.length;
+    const cp = this.camera.position, n = roots.length; this.roots = roots; this.inst = inst;
     for (let k = Math.min(n, Math.max(12, n / 12 | 0)); k > 0; k--) { const r = roots[this.at++ % n]; if (!r || !r.visible) continue; v.setFromMatrixPosition(r.matrixWorld); if (r.scale.y < 0.99 && !r.userData.lodAny) continue;   /* 建築の途中で伸びている建物は触らない */ const L = this.on ? this.level(cp.distanceTo(v), r.userData.lodL) : 0; r.userData.lodL = L; r.traverse((m) => { if (usable(m)) put(m, L); }); }
     const L = this.on ? this.level(cp.distanceTo(target) * 0.9, this.iL) : 0; this.iL = L; for (const m of inst) if (usable(m)) put(m, L);
     const w = worker(); if (w) for (const t0 = performance.now(); queue.length && busy < CREW * 4 && performance.now() - t0 < 1.5;) { const [g, l, cell, skin] = queue.shift(); ask(g, l, cell, skin); }
+    if (w && !queue.length) for (const t0 = performance.now(); late.length && busy < CREW * 2 && performance.now() - t0 < 1;) askDark(late.shift());
     for (const t0 = performance.now(), from = w ? ready : queue; from.length && performance.now() - t0 < 2.5;) {
       const [g, l, cell, r, skin] = from.shift(), c = cache.get(g), n = g.index ? g.index.count : g.attributes.position.count; if (!r) { c[l] = skin ? g : lighten(g, cell); continue; }
       const a = r.idx.length < n * 0.92 ? build(g, r) : g, b = skin ? a : lighten(a, cell); b.userData.lodOf = b === g ? undefined : g; c[l] = b;

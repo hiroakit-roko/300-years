@@ -3221,6 +3221,7 @@ function fineRange(mesh, geo, lite) {
   const near = (r, cam) => { const e = mesh.matrixWorld.elements, h = r.getSize(_sz).y, d = _at.set(e[12], e[13], e[14]).distanceTo(cam.position), s = Math.hypot(e[0], e[1], e[2]); return cam.isPerspectiveCamera ? s * h / (2 * Math.tan(cam.fov * Math.PI / 360) * Math.max(0.01, d)) : Infinity; };
   mesh.onBeforeRender = (r, _s, cam) => { geo.setDrawRange(0, near(r, cam) < FINE_PX ? lite : Infinity); };
   mesh.onBeforeShadow = (r, _o, cam) => { geo.setDrawRange(0, near(r, cam) < FINE_PX * 3 ? lite : Infinity); };   // 影は、寄ったときだけ細部まで
+  mesh.onBeforeShadow.fine = true;   // 影用の軽い形（lod.js）があれば、そちらを使ってよい
 }
 function mkMesh(m) {
   const mesh = new THREE.Mesh(m.geo, MATS[m.k] || MATS.matte);
