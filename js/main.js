@@ -988,13 +988,15 @@ function celebrateEra() {
   const e = s.era, ey = s.eraAt?.[e], eb = meta.eraAt?.[e], st = s, when = ey == null ? '' : `${ey}年目${eb != null && ey < eb ? `　自己最速 ▲${eb - ey}年` : ''}`;
   eraFlow = s; holdModal = Infinity; voice.stop(); hushWorld();   /* 発明の朗読はここで終える（映画の語りと重ねない） */
   /* 時の大河を次の時代へ渡る映画。終わったら、盤面でお祝い */
-  cin.play(eraFilm(e, when), { done: () => {
+  const film = eraFilm(e, when), go = () => cin.play(film, { done: () => {
     if (s !== st) return;
     cin.lift(); voice.hush(); music.era(s.era); Bt.onEra(s); view.sync(s); renderAll(); save();
     /* 盤面が落ち着いてから体制を選ぶ。選ぶものが無ければ、そのままお祝いへ */
     holdModal = performance.now() + 1500; const best = ey != null && eb != null && ey < eb;
     if (s.pend[0]?.type === 'gov') eraBest = best; else setTimeout(() => s === st && eraParty(best), 1500);
   } });
+  /* 舞台の用意が済んでいれば、すぐ映す。間に合っていなければ、盤面を止めて幕を下ろし、暗い間に仕上げる */
+  if (prep.eraReady(e)) go(); else { curtain = true; closing(film, false, go); }
 }
 /** 時代の進化の順番：発明の窓 → 時代の映画 → 体制を選ぶ → お祝い。前の段が閉じるまで、次を出さない。eraFlow はその途中の盤面 */
 let eraFlow = null, eraBest = false;

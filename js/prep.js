@@ -12,6 +12,7 @@ export class Prep {
   want(id) { if (this.id === id) return; this.drop(); this.id = id; if (id) { const { ids, era } = inventPlan(id); this.g = this.#steps(ids, era); this.rest = 20; } }
   /** 次の時代へ渡る映画の舞台。発明の用意がなく、窓が開いて盤面が止まっている間だけ進める */
   era(e, last = false) { const k = last ? 'last' + e : e; if (this.eraN === k) return; this.eraN = k; this.eg = e < 8 ? this.#eraSteps(e, last) : null; }   /* last：寿命の結末の舞台 */
+  eraReady(e) { return this.eraN === e && !this.eg; }
   *#eraSteps(e, last) { const o = yield* (last ? lastSteps : eraSteps)(e); yield; const { r, post } = this.cin; if (post.a) for (const q of rehearse(r, o.scene, post.a, this.cam)) { if (q) this.idle = true; yield; } }
   eraStep() {
     if (!this.eg || this.g || this.cin.active) return; this.idle = false; const t0 = performance.now(); let dt = 0;
