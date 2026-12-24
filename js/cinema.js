@@ -39,6 +39,7 @@ export class Cinema {
     const S = this.shots[i]; if (!S) return this.#end(); this.i = i; this.S = S; this.t = 0; this.cue = 0; this.subK = -1; this.sayK = 0; this.talk = null; this.cues = (S.cues || []).slice().sort((a, b) => a[0] - b[0]);
     const was = this.o; this.o = S.set(); (this.ease ||= new Ease()).reset(this.o.scene); if (was && was !== this.o && !was.shared && !this.shots.slice(i).some((q) => q.sc && q.sc === was.sc)) disposeSet(was);
     this.sub.textContent = ''; this.sub.classList.remove('on'); if (!S.holdCard) { this.card.className = 'fcard'; this.card.innerHTML = ''; } this.count.textContent = ''; S.enter?.(this.o, this); this.o.scene.traverse((h) => h.userData.snap?.());
+    if (i && this.post.a) { const r = this.r, t = r.getRenderTarget(); r.setRenderTarget(this.post.a); r.compile(this.o.scene, this.cam); r.setRenderTarget(t); this.fresh = true; }   /* いまは画面の外にいる物の描き方も、切り替わりの一瞬で用意する。カットの途中で初めて映ったときに、つっかえないように */
   }
   /** 次の区切りへ（一回のクリック） */
   next() { if (!this.shots) return; const S = this.S; if (S.hold || this.time < 1.2 || this.t < 0.6) return;   /* 読み込みの黒い画面で押したぶんや、続けざまの押しすぎでは進めない（this.time は絵が出ているあいだだけ進む） */ let j = this.i + 1; while (this.shots[j] && !this.shots[j].ch) j++; if (!this.shots[j] && this.firm) return;   /* 導入は、押しただけでは終わらせない。終えるのは「スキップ」だけ */ voice.hush(); if (!this.shots[j]) return this.skip(); this.#cut(j); }
@@ -80,7 +81,7 @@ export class Cinema {
     const L = { ...LOOK, bloom: 0.5, vignette: 0.45, grain: 0.035, focus: 0, ...(typeof S.look === 'function' ? S.look(t, k, p, l, o) : S.look) }; if (!L.focus) L.focus = p.distanceTo(l);
     const [fi = 0, fo = 0] = S.fade || []; let fd = 0; if (fi && t < fi) fd = 1 - t / fi; if (fo && !S.hold && t > S.dur - fo) fd = Math.max(fd, (t - S.dur + fo) / fo); L.fade = Math.max(L.fade || 0, io(fd)); L.fadeColor = t < fi ? S.fadeIn || L.fadeColor : S.fadeOut || L.fadeColor;
     this.bars += ((asp < 1.3 ? 0.06 : this.barsTo) - this.bars) * Math.min(1, dt * 3); L.bars = this.bars;
-    o.preDraw?.(C); this.post.render(o.scene, C, L, this.time);
+    o.preDraw?.(C); const all = []; if (this.fresh) { this.fresh = false; o.scene.traverseVisible((m) => { if (m.frustumCulled && m.geometry) { m.frustumCulled = false; all.push(m); } }); }   /* 切り替わりの 1 コマだけは、画面の外の物も描いて支度を終える */ this.post.render(o.scene, C, L, this.time); for (const m of all) m.frustumCulled = true;
   }
 }
 /* 別の画面へ移ったら声も止め、戻ったら続きから */

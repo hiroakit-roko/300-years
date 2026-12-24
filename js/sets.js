@@ -215,7 +215,16 @@ export function warpSet(renderer) {
 // ================= 大地（草原） =================
 export const quality = { grass: 1 };   /* 遅い機械・スマホでは草を減らす */
 const TUFT = {};
-export function grass(n, at, hAt, o = {}) { n = Math.round(n * quality.grass); const m = new THREE.InstancedMesh(TUFT[HI ? o.blades || 5 : 2] ||= tuftGeo(HI ? o.blades || 5 : 2), grassMat(), n), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = C(0), s = V(), y = V(0, 1, 0), A = C(o.a || '#5d8f34'), D = C(o.b || '#b8b658'); for (let i = 0; i < n; i++) { const [x, z] = at(i), k = (o.h || 0.34) * (0.55 + hash(i, 3) * 0.9) * (o.keep ? o.keep(x, z) : 1); q.setFromAxisAngle(y, hash(i, 4) * TAU); M4.compose(V(x, hAt(x, z) - 0.01, z), q, k < 0.01 ? s.setScalar(0.001) : s.set(o.w || 1, k, o.w || 1)); m.setMatrixAt(i, M4); m.setColorAt(i, c.copy(A).lerp(D, noise(x * 0.4, z * 0.4) * 0.7 + hash(i, 5) * 0.35)); } m.frustumCulled = false; m.receiveShadow = true; m.userData.grass = true; return m; }
+/** 草むら。区画ごとに分け、画面に入った区画だけを描く（見えない草に手間をかけない） */
+export function grass(n, at, hAt, o = {}) {
+  n = Math.round(n * quality.grass); const geo = TUFT[HI ? o.blades || 5 : 2] ||= tuftGeo(HI ? o.blades || 5 : 2), mat = grassMat(), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = C(0), s = V(), y = V(0, 1, 0), A = C(o.a || '#5d8f34'), D = C(o.b || '#b8b658'), P = [], K = []; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (let i = 0; i < n; i++) { const [x, z] = at(i), k = (o.h || 0.34) * (0.55 + hash(i, 3) * 0.9) * (o.keep ? o.keep(x, z) : 1); if (k < 0.01) continue; P.push(x, z); K.push(k, i); x0 = min(x0, x); x1 = max(x1, x); z0 = min(z0, z); z1 = max(z1, z); }
+  const g = new THREE.Group(), nx = n < 3000 ? 1 : 6, cw = (x1 - x0) / nx || 1, nz = max(1, min(6, round((z1 - z0) / cw))), cd = (z1 - z0) / nz || 1, cell = Array.from({ length: nx * nz }, () => []);
+  for (let j = 0; j < P.length; j += 2) cell[min(nx - 1, floor((P[j] - x0) / cw)) + nx * min(nz - 1, floor((P[j + 1] - z0) / cd))].push(j);
+  for (const L of cell) { if (!L.length) continue; const m = new THREE.InstancedMesh(geo, mat, L.length), b = new THREE.Box3(); L.forEach((j, t) => { const x = P[j], z = P[j + 1], k = K[j], i = K[j + 1], h = hAt(x, z) - 0.01; q.setFromAxisAngle(y, hash(i, 4) * TAU); M4.compose(_a3.set(x, h, z), q, s.set(o.w || 1, k, o.w || 1)); m.setMatrixAt(t, M4); m.setColorAt(t, c.copy(A).lerp(D, noise(x * 0.4, z * 0.4) * 0.7 + hash(i, 5) * 0.35)); b.expandByPoint(_a3); }); m.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); m.boundingSphere.radius += 1 + 0.4 * (o.w || 1); m.receiveShadow = true; m.userData.grass = true; g.add(m); }
+  g.material = mat; return g;
+}
+const _a3 = new THREE.Vector3();
 const treeSet = forest;
 /** 焚き火（炎・火の粉・灯り） */
 export const campfire = (k = 1) => hearth(k, { halo: groundHalo, motes });
@@ -259,7 +268,7 @@ export function wildSet(renderer) {
   const near = (i) => { const r = 17 * Math.sqrt(hash(i, 11)), a = hash(i, 12) * TAU; return [cos(a) * r, sin(a) * r]; }; const g1 = grass(36000, near, hAt, { h: 0.36, keep: (x, z) => (0.35 + 0.65 * sm(0.5, 1.6, hypot(x, z))) * sm(0.44, 0.62, hypot(x, z - 0.85) + 0.1 * hash(x * 9, z)) * sm(0.44, 0.62, hypot(x - 0.15, z + 1.15) + 0.1 * hash(x * 9, z)) }); scene.add(g1);
   /* 倒れた航の顔のまわりだけの、短く密な草。寄りの場面でだけ見せる */ const g4 = grass(HI ? 7000 : 0, (i) => { const r = 1.5 * Math.sqrt(hash(i, 41)), a = hash(i, 42) * TAU; return [cos(a) * r, sin(a) * r - 0.2]; }, hAt, { h: 0.1, w: 0.55, a: '#4c7a2c', b: '#93a548', keep: (x, z) => (hypot(x, z + 0.05) < 0.115 ? 0 : 1) }); g4.visible = false; scene.add(g4); o.bed = g4;
   const g2 = grass(24000, (i) => { const a = hash(i, 21) * TAU, r = 17 + 60 * hash(i, 22); return [cos(a) * r, sin(a) * r]; }, hAt, { h: 0.55, w: 2.4, blades: 3 }); scene.add(g2); const g3 = grass(15000, (i) => { const r = 11 * Math.sqrt(hash(i, 31)), a = hash(i, 32) * TAU; return [62 + cos(a) * r, -6 + sin(a) * r]; }, hAt, { h: 0.3, a: '#7a9a3c', b: '#d0bc60' }); scene.add(g3);
-  { const L = []; for (let i = 0; i < 260 && L.length < 130; i++) { const a = hash(i, 41) * TAU, r = 30 + 130 * hash(i, 42), x = cos(a) * r, z = sin(a) * r; if (hAt(x, z) < -1.6 || hypot(x - 62, z + 6) < 24 || (abs(x + 4) < 26 && z < 0 && z > -90)) continue; L.push([x, z, 1 + hash(i, 43)]); } scene.add(treeSet(L, hAt, 1.3)); }
+  { const L = []; for (let i = 0; i < 260 && L.length < 130; i++) { const a = hash(i, 41) * TAU, r = 30 + 130 * hash(i, 42), x = cos(a) * r, z = sin(a) * r; if (hAt(x, z) < -1.6 || hypot(x - 62, z + 6) < 24 || (abs(x + 4) < 26 && z < 0 && z > -90)) continue; L.push([x, z, 1 + hash(i, 43)]); } scene.add(treeSet(L, hAt, 1.3, { sectors: 8 })); }
   /* 花 */
   scene.add(flowers(520, (i) => near(i + 9000), hAt));
   /* 獣の群れ */

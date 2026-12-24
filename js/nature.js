@@ -72,7 +72,7 @@ export function treeGeo(kind, lo) {
 /** 木立。list=[x,z,s]、near=この距離より近い木は細かく作る */
 export function forest(list, hAt, k = 1, o = {}) {
   const g = new THREE.Group(), kinds = o.kinds || ['oak', 'tall', 'wide', 'oak', 'pine'], M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = C(0), slot = {}, [fx, fz] = o.at || [0, 0], near = HI ? o.near ?? 42 : 0;
-  list.forEach((t, i) => { const kd = kinds[floor(hash(i, 77) * kinds.length)], lo = hypot(t[0] - fx, t[1] - fz) > near; (slot[kd + '|' + (lo ? 1 : '')] ||= []).push([t, i]); });
+  list.forEach((t, i) => { const kd = kinds[floor(hash(i, 77) * kinds.length)], lo = hypot(t[0] - fx, t[1] - fz) > near; (slot[kd + '|' + (lo ? 1 : '') + (o.sectors ? '|' + floor((Math.atan2(t[0] - fx, t[1] - fz) / TAU + 0.5) * o.sectors * 0.9999) : '')] ||= []).push([t, i]); });   /* sectors：方角ごとに分け、映らない側の木は描かない */
   const leaves = []; for (const [id, L] of Object.entries(slot)) { const [kd, lo] = id.split('|'), G = treeGeo(kd, !!lo), W = new THREE.InstancedMesh(G.wood, barkMat(), L.length), F = new THREE.InstancedMesh(G.leaf, leafMat(G.mat), L.length); L.forEach(([[x, z, s = 1], i], n) => { q.setFromAxisAngle(V(0, 1, 0), hash(i) * TAU); M4.compose(V(x, hAt(x, z), z), q, V(s * k, s * k * (0.85 + hash(i, 1) * 0.35), s * k)); W.setMatrixAt(n, M4); F.setMatrixAt(n, M4); F.setColorAt(n, kd === 'cherry' ? c.set('#ffd9e6') : kd === 'pine' ? c.setHSL(0.33 + hash(i, 2) * 0.05, 0.36, 0.19 + hash(i, 3) * 0.06) : c.setHSL(0.22 + hash(i, 2) * 0.07, 0.5, 0.26 + hash(i, 3) * 0.09)); }); W.castShadow = F.castShadow = W.receiveShadow = F.receiveShadow = true; g.add(W, F); leaves.push(F); }
   g.userData.leaf = leaves; F0(g); return g;
 }
