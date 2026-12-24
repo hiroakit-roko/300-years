@@ -112,7 +112,10 @@ export class Fray {
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; q = { t, r: c.width / c.height }; this.numTex.set(key, q);
       if (this.numTex.size > 160) { const [k0, v0] = this.numTex.entries().next().value; v0.t.dispose(); this.numTex.delete(k0); }
     }
-    const m = this.nums.next(); m.material.map = q.t; m.material.needsUpdate = true; m.position.set(x + R(-0.08, 0.08), y, z); Object.assign(m.userData, { life: cls === 'gain' ? 1.7 : 0.85, r: q.r, s: 0.2 * big, vx: R(-0.18, 0.18), vy: cls === 'gain' ? 0.5 : 1.0 });
+    /* 続けて出る数字は、まだ見えている数字を避けて左右へずらす（51 と 19 が 519 に見えないように）。見下ろす画面なので、上下は高さと奥行きの両方で見る */
+    const wd = 0.2 * big * q.r, up = y - z * 0.8, free = (d) => !this.nums.a.some((o) => o.visible && o.userData.t < o.userData.life * 0.8 && Math.abs(o.position.x - x - d) < (wd + o.userData.s * o.userData.r) * 0.55 && Math.abs(o.position.y - o.position.z * 0.8 - up) < 0.2 * big);
+    const side = [0, 1, -1, 2, -2].map((d) => d * wd * 1.15).find(free) ?? 0;
+    const m = this.nums.next(); m.material.map = q.t; m.material.needsUpdate = true; m.position.set(x + side, y, z); Object.assign(m.userData, { life: cls === 'gain' ? 1.7 : 0.85, r: q.r, s: 0.2 * big, vx: Math.sign(side) * 0.08 + R(-0.04, 0.04), vy: cls === 'gain' ? 0.5 : 1.0 });
   }
   /** クリティカルの吹き出し：小さなギザギザの星に、数字と「!」だけ */
   crit(x, y, z, txt, big = 1) {

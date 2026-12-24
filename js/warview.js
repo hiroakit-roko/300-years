@@ -43,6 +43,8 @@ const LEAD_GEO = new THREE.RingGeometry(0.975, 1, 64).rotateX(-Math.PI / 2);
 BASE_MAT.led = new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.7, depthWrite: false });
 const CAMP_RING = new THREE.RingGeometry(0.78, 0.9, 40).rotateX(-Math.PI / 2);
 const CAMP_BEAM = new THREE.CylinderGeometry(0.05, 0.16, 3.2, 10, 1, true).translate(0, 1.6, 0);
+/** 空を飛ぶ兵（敵の無人機と、味方の無人機） */ const flies = (type) => type === 'skydrone' || !!FOES[type]?.fly;
+/** 棒や目印が頭に刺さらないよう、背の高い機械だけ上へ足す（体の大きさに対する割合） */ const TALL = { mech: 0.13, warmech: 0.18, missile: 0.07 };
 const BIG = { cannon: 1.1, artillery: 1.15, missile: 1.15, tank: 1.15, mech: 1.1, ram: 1.15, armored: 1.15, warmech: 1.1, horseman: 1.3 };
 BASE_MAT.wild = new THREE.MeshBasicMaterial({ color: '#fff3d0', transparent: true, opacity: 0.3, depthWrite: false });
 /* 足もとの印は、べた塗りの円でなく、縁の光る輪と、内へ薄れる色にする（足もとの草が透けて見える） */
@@ -232,7 +234,7 @@ export class WarView {
   }
   /** 当たった瞬間：白く光り、のけぞり、火花と数字が出て、ゲージが減る */
   #impact(e, dmg, hx, hz, kind, crit) {
-    const o = e.obj, x = o.position.x, z = o.position.z, zf = this.zf ?? 1, big = BIG[e.type] || e.sc > 3, h = (WILD_TOP[e.type] ? WILD_TOP[e.type] * e.sc * 0.6 : e.fly ? 0.45 : big ? 0.34 : 0.24) * zf;
+    const o = e.obj, x = o.position.x, z = o.position.z, zf = this.zf ?? 1, big = BIG[e.type] || e.sc > 3, h = (WILD_TOP[e.type] ? WILD_TOP[e.type] * e.sc * 0.6 : e.fly ? 0.68 : TALL[e.type] ? 0.46 : big ? 0.34 : 0.24) * zf;
     e.hit = 1; e.hx = hx; e.hz = hz; if (!o.visible) return;
     if (!e.was) { e.was = this.#swap(o, FLASH); } e.glow = 0.075;
     const hard = METAL.has(e.type), melee = kind === 'melee', px = x - hx * 0.1, pz = z - hz * 0.1;
@@ -266,7 +268,7 @@ export class WarView {
       while (df < -Math.PI) df += 2 * Math.PI;
       e.rot += df * Math.min(1, dt * 10);
       if (e.glow > 0) { e.glow -= dt; if (e.glow <= 0) this.#unglow(e); }
-      e.max = foe ? o.max : 60; e.fly = !!FOES[o.type]?.fly;
+      e.max = foe ? o.max : 60; e.fly = flies(o.type);
       e.hit *= Math.exp(-dt * 8); const kb = e.hit > 0.01 ? e.hit : 0, fw = Math.sin(e.rot) * e.hx + Math.cos(e.rot) * e.hz, sd = Math.cos(e.rot) * e.hx - Math.sin(e.rot) * e.hz, stiff = BIG[o.type] || e.boss ? 0.35 : 1;
       obj.position.set(x + e.hx * kb * 0.15 * stiff, 0, z + e.hz * kb * 0.15 * stiff);
       obj.rotation.set(fw * kb * 0.34 * stiff, e.rot, -sd * kb * 0.34 * stiff);   /* 打たれた向きへのけぞる */
@@ -279,7 +281,7 @@ export class WarView {
       /* 打った瞬間は、命中の知らせ（event）より先に間合いの時計が戻ることがある。知らせを待つ間も同じ型で振り抜く */
       { const C = (foe === 'wild' ? WILD : foe ? FOES : UNITS)[o.type]?.cd || 1, cd = o.cd || 0, came = e.n - (e.n0 ?? e.n); if (cd > (e.cd0 ?? cd) + 0.1 && cd > C * 0.62 && act0(o) === 'attack') { e.first = false; e.lag = (e.lag || 0) + 1; } if (came) e.lag = Math.max(0, (e.lag || 0) - came); e.n0 = e.n; e.cd0 = cd; }
       if (!foe && o.type !== 'hero') { const h = this.hero; e.base.material = h && Math.hypot(h.x - o.x, h.y - o.y) <= LEAD_R ? BASE_MAT.led : BASE_MAT.unit; }
-      e.base.position.set(x, FOES[o.type]?.fly ? 0.03 : 0.028, z); e.base.scale.setScalar((BIG[o.type] ? 1.5 : 1) * (0.8 + zf * 0.5)); e.base.visible = !o.down;
+      e.base.position.set(x, e.fly ? 0.03 : 0.028, z); e.base.scale.setScalar((BIG[o.type] ? 1.5 : 1) * (0.8 + zf * 0.5)); e.base.visible = !o.down;
       const act = o.down ? 'idle' : o.act || 'idle';
       /* 画面の上で実際に進んだ速さ。歩幅と歩調をこれに合わせ、足が地面を滑らないようにする */
       if (dt > 0) { const v = Math.hypot(x - (e.px ?? x), z - (e.pz ?? z)) / dt / obj.scale.x, u = obj.userData; e.px = x; e.pz = z; if (act === 'walk' && v < 6) { if (e.was !== 'walk' && v > 0) { u.pace?.fresh?.(); u.walk?.userData.pace?.fresh?.(); u.esc?.forEach((q) => q.userData.pace?.fresh?.()); } if (v > 0) e.was = act; u.pace?.set(v, dt); u.walk?.userData.pace?.set(v / 1.15, dt); u.esc?.forEach((q) => q.userData.pace?.set(v / q.scale.x, dt)); } else e.was = act; }
@@ -317,10 +319,10 @@ export class WarView {
       // 撃退の直後、兵は跳ねて喜ぶ
       if (this.t < (this.cheerUntil || 0) && !o.down && !foe) obj.position.y = bounce(this.t, 0.24, o.uid) * 0.6;
       e.boss = !!o.boss; const inView = !foe || fogVis(s, o.x, o.y);   /* 視界の外の敵は見えない */
-      if (inView && act === 'walk' && !FOES[o.type]?.fly && dt > 0) { e.dustIn = (e.dustIn ?? Math.random() * 0.3) - dt; if (e.dustIn <= 0) { e.dustIn = 0.16; this.#puff(x - Math.sin(e.rot) * 0.1, z - Math.cos(e.rot) * 0.1, BIG[o.type] ? 1.7 : 1); } }
+      if (inView && act === 'walk' && !e.fly && dt > 0) { e.dustIn = (e.dustIn ?? Math.random() * 0.3) - dt; if (e.dustIn <= 0) { e.dustIn = 0.16; this.#puff(x - Math.sin(e.rot) * 0.1, z - Math.cos(e.rot) * 0.1, BIG[o.type] ? 1.7 : 1); } }
       obj.visible = inView; if (!inView) e.base.visible = false;
       const max = foe ? o.max : unitMaxHp(s, o), k = (Math.max(0, o.hp) + e.pend) / max;   /* 飛んでいる弾のぶんは、着くまで減らさない */
-      const top = foe === 'wild' ? (WILD_TOP[o.type] * e.sc + 0.12) * zf : ((foe ? (FOES[o.type].fly ? 0.5 : 0.3) : o.type === 'hero' ? 0.3 : 0.25) * e.sc + (BIG[o.type] ? 0.25 : 0)) * zf;
+      const top = foe === 'wild' ? (WILD_TOP[o.type] * e.sc + 0.12) * zf : ((e.fly ? 0.5 : foe || o.type === 'hero' ? 0.3 : 0.25) * e.sc + (TALL[o.type] || 0) * e.sc + (BIG[o.type] ? 0.25 : 0)) * zf;
       e.top = top; e.bar.set(x, top + (o.boss ? 0.12 : 0), z, k, inView && !o.down && (k < 0.999 || (sel && sel.includes(o.uid))), o.boss ? 0.7 : BIG[o.type] || o.type === 'mammoth' ? 0.46 : 0.34); e.bar.step(dt);
       if (e.pin) { const hero = o.type === 'hero', on = !!(sel && sel.includes(o.uid)); e.pin.visible = !o.down && !this.quiet;
         if (e.pin.visible) { e.pin.material = pinMat(hero ? '🧑‍🔬' : UNITS[o.type]?.icon || '⚔️', hero, on); const h = this.pinK * (hero ? 60 : 38) * (on ? 1.18 : 1); e.pin.scale.set(h * 0.8, h, 1); e.pin.position.set(x, top + 0.07 + (hero || on ? 0.025 * (1 + Math.sin(this.t * 3.2 + o.uid)) : 0), z); if (hero) e.base.scale.multiplyScalar(1.12 + 0.1 * Math.sin(this.t * 3.2)); } }
@@ -412,12 +414,12 @@ export class WarView {
     }
     if (!seen && e.foe) return this.#land({ e, b: { x: bx, y: 0.14, z: bz }, hx, hz, kind: e.kind, mute: true });
     // 撃った瞬間：発砲炎と煙、弓は弦の風
-    const gun = e.kind === 'bullet' || e.kind === 'ball' || e.kind === 'rocket', fly0 = by?.fly, reach = by ? (BIG[by.type] ? 0.42 : 0.36) * zf : 0, up = by ? (fly0 ? 0.5 : BIG[by.type] ? 0.36 : 0.32) * zf : e.h;
+    const gun = e.kind === 'bullet' || e.kind === 'ball' || e.kind === 'rocket', fly0 = by?.fly, reach = by ? (BIG[by.type] ? 0.42 : 0.36) * zf : 0, up = by ? (fly0 ? 0.62 : BIG[by.type] ? 0.36 : 0.32) * zf : e.h;
     const sx = ax + hx * reach, sz = az + hz * reach;
     if (gun) { const k = e.kind === 'bullet' ? 0.4 : 0.85; fx.flash(sx, up, sz, k * zf, '#ffd98a', 0.09); fx.puff(sx, up, sz, 0.13 * (k + 0.6), '#e6e2da', 0.6, 0.3, 0.5); if (k > 0.5) { fx.puff(sx - hx * 0.1, up, sz - hz * 0.1, 0.32, '#cfc9c0', 0.9, 0.35, 0.6); this.#quake(sx, sz, 0.06); } }
     else if (e.kind === 'laser') fx.flash(sx, up, sz, 0.5 * zf, '#8af6ff', 0.14);
     const laser = e.kind === 'laser', shaft = e.kind === 'arrow' || e.kind === 'bolt', n = e.kind === 'arrow' && (e.tower != null || e.gun || e.by == null) ? 3 : by?.type === 'hero' ? 3 : 1;   /* 塔の矢は三本まとめて飛ぶ（傷は一本ぶん） */
-    const ty = to ? (WILD_TOP[to.type] ? WILD_TOP[to.type] * to.sc * 0.55 : e.fly ? 0.45 : BIG[to.type] ? 0.3 : 0.24) * zf : 0.3, S = (shaft ? 2.3 : e.kind === 'ball' ? 2 : 2.1) * Math.min(1.35, zf);
+    const ty = to ? (WILD_TOP[to.type] ? WILD_TOP[to.type] * to.sc * 0.55 : to.fly ? 0.68 : TALL[to.type] ? 0.44 : BIG[to.type] ? 0.3 : 0.24) * zf : 0.3, S = (shaft ? 2.3 : e.kind === 'ball' ? 2 : 2.1) * Math.min(1.35, zf);
     let life = 0;
     for (let i = 0; i < n; i++) {
       const obj = (this.pool[e.kind] ||= []).pop() || createWar(e.kind), w = i ? (i % 2 ? 1 : -1) * 0.13 : 0;
