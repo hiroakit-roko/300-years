@@ -1,7 +1,7 @@
 // 発明の場面の先読み。研究が始まったら、舞台・人・材質・面を、盤面を描く合間に少しずつ用意しておく。
 // 研究が終わったときには、もう描くだけになっているので、画面が止まらない。
 import * as THREE from 'three';
-import { inventPlan, eraSteps } from './films.js';
+import { inventPlan, eraSteps, lastSteps } from './films.js';
 import { rehearse } from './ahead.js';
 import { inventSteps } from './sets.js';
 
@@ -11,8 +11,8 @@ export class Prep {
   /** この技術の場面を用意する（同じものなら何もしない） */
   want(id) { if (this.id === id) return; this.drop(); this.id = id; if (id) { const { ids, era } = inventPlan(id); this.g = this.#steps(ids, era); this.rest = 20; } }
   /** 次の時代へ渡る映画の舞台。発明の用意がなく、窓が開いて盤面が止まっている間だけ進める */
-  era(e) { if (this.eraN === e) return; this.eraN = e; this.eg = e < 8 ? this.#eraSteps(e) : null; }
-  *#eraSteps(e) { const o = yield* eraSteps(e); yield; const { r, post } = this.cin; if (post.a) for (const q of rehearse(r, o.scene, post.a, this.cam)) { if (q) this.idle = true; yield; } }
+  era(e, last = false) { const k = last ? 'last' + e : e; if (this.eraN === k) return; this.eraN = k; this.eg = e < 8 ? this.#eraSteps(e, last) : null; }   /* last：寿命の結末の舞台 */
+  *#eraSteps(e, last) { const o = yield* (last ? lastSteps : eraSteps)(e); yield; const { r, post } = this.cin; if (post.a) for (const q of rehearse(r, o.scene, post.a, this.cam)) { if (q) this.idle = true; yield; } }
   eraStep() {
     if (!this.eg || this.g || this.cin.active) return; this.idle = false; const t0 = performance.now(); let dt = 0;
     try { do { if (this.eg.next().done) { this.eg = null; return; } dt = performance.now() - t0; } while (dt < 14 && !this.idle); } catch (e) { console.warn('prep', e); this.eg = null; }

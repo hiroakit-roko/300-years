@@ -1064,15 +1064,16 @@ function showPending() {
 /** 結末の幕：暗くなった画面の裏で最初の舞台を用意し、できてから映す（映ってから止まらないように）。lit：もう光で覆ってある */
 let curtain = false, closed = null;   /* closed：幕を下ろしている世界（二度は始めない） */
 async function closing(film, lit, go) {
-  const st = s, wait = (ms) => new Promise((q) => setTimeout(q, ms)), set = film[0].set; let d = null;
-  if (!lit) { d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#000;opacity:0;transition:opacity .8s ease'; document.body.appendChild(d); d.offsetWidth; d.style.opacity = '1'; await wait(850); }
-  else await wait(500);   /* 光が濃くなりきるまで */
-  curtain = true;
+  const st = s, wait = (ms) => new Promise((q) => setTimeout(q, ms)), set = film[0].set, ch = new MessageChannel(), next = () => new Promise((q) => { ch.port1.onmessage = q; ch.port2.postMessage(0); }); let d = null;
+  if (!lit) { d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#000;opacity:0;transition:opacity .8s ease'; document.body.appendChild(d); d.offsetWidth; d.style.opacity = '1'; }
+  const dark = performance.now() + (lit ? 500 : 850), left = () => dark - performance.now();   /* 暗く（光が濃く）なりきる時刻 */
   try {
-    if (set.step) for (let t = performance.now(); !set.step();) if (performance.now() - t > 12) { await wait(0); t = performance.now(); }
+    /* 暗くなっていく間は短く、なりきったら長めに区切って作る */
+    if (set.step) for (let t = performance.now(); !set.step();) { const fading = left() > 0; if (performance.now() - t > (fading ? 7 : 40)) { await (fading ? new Promise(requestAnimationFrame) : next()); if (!fading) curtain = true; t = performance.now(); } }
+    if (left() > 0) await wait(left()); curtain = true;
     await cin.warm(film);
   } catch (e) { console.warn('closing', e); }
-  curtain = false; closed = null; if (s === st) go();   /* 待つ間にタイトルへ戻っていたら、映さない */
+  if (left() > 0) await wait(left()); ch.port1.close(); curtain = false; closed = null; if (s === st) go();   /* 待つ間にタイトルへ戻っていたら、映さない */
   if (d) { d.style.pointerEvents = 'none'; d.style.transition = 'opacity .3s ease'; d.style.opacity = '0'; setTimeout(() => d.remove(), 350); }
 }
 function showEnd() {
@@ -1823,7 +1824,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now; if (loading || settling || curtain) return;   /* 始まる前の準備中は、何も描かない */
   if (airing) return airStep();
-  if (s && !s.over) { const id = s.labDone?.at(-1) || s.lab?.id; if (id) prep.want(id); prep.step(!$('#tech').hidden || !$('#modal').hidden, !!s.labDone?.length); if (!$('#tech').hidden || !$('#modal').hidden) { if (!(eraLook++ % 30)) { const c = S.advanceInfo(s)?.checks[0]; if (S.yearsLeft(s) <= 15) prep.era(s.era); /* 寿命が近い：結末に映る、いまの時代の街 */ else if (c && c.have >= c.need * 0.5) prep.era(s.era + 1); } prep.eraStep(); } } else prep.drop();   /* 次の時代が近づいたら、渡る映画の舞台も用意する。盤面を引っかけないよう、窓が開いて止まっている間だけ */
+  if (s && !s.over) { const id = s.labDone?.at(-1) || s.lab?.id; if (id) prep.want(id); prep.step(!$('#tech').hidden || !$('#modal').hidden, !!s.labDone?.length); if (!$('#tech').hidden || !$('#modal').hidden) { if (!(eraLook++ % 30)) { const c = S.advanceInfo(s)?.checks[0], y = S.yearsLeft(s); if (y > 15 && c && c.have >= c.need * 0.5) prep.era(s.era + 1); else if (y <= 40) prep.era(s.era, true); /* 寿命が近い：結末の舞台 */ } prep.eraStep(); } } else prep.drop();   /* 次の時代が近づいたら、渡る映画の舞台も用意する。盤面を引っかけないよう、窓が開いて止まっている間だけ */
   if (cin.active) return cin.update(dt);   /* 映画のあいだは、盤面を描かず、時間も進めない */
   if (s) {
     /* 選択待ちが残っているのに窓が出ていなければ、出す */
