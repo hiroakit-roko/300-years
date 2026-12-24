@@ -79,23 +79,24 @@ export function floorBoards(k, x0, x1, z0, z1, color, bw = 0.145) {
 }
 export function baseboard(k, a, b, y = 0, c = '#efe5d2') { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), r = -Math.atan2(b[1] - a[1], b[0] - a[0]), p = [(a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2]; k.at(p, r, 1, () => { k.add(rbox(l, 0.09, 0.018, 0.004), c, [0, 0.045, 0.009], { m: 'satin' }).add(rbox(l, 0.018, 0.026, 0.008), c, [0, 0.094, 0.011], { m: 'satin' }).add(rbox(l, 0.02, 0.014, 0.006), c, [0, 0.01, 0.022], { m: 'satin' }); }); }
 export function cornice(k, a, b, y, c = '#efe5d2') { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), r = -Math.atan2(b[1] - a[1], b[0] - a[0]); k.at([(a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2], r, 1, () => { [[0.05, 0.03, 0.02], [0.03, 0.05, 0.05], [0.025, 0.08, 0.085]].forEach(([h, d, o], i) => k.add(rbox(l, h, d, 0.01), c, [0, -0.12 + i * 0.038, d / 2], { m: 'satin' })); }); }
-export function sofa(k) {
+export function sofa(k) { for (const _ of sofaSteps(k)); }
+export function* sofaSteps(k) {
   const b = '#7c9080', cu = '#8fa392', pi = '#5f7263', O = { ...CL };
   k.add(pillow(2.26, 0.2, 0.9, 0.004, 0.05), b, [0, 0.21, -1.2], O); k.add(pillow(2.4, 0.66, 0.2, 0.01, 0.09), b, [0, 0.6, -1.65], { ...O, r: [-0.1, 0, 0] });
   for (const s of [-1, 1]) {
     k.add(pillow(1.03, 0.17, 0.82, 0.024, 0.05, s), cu, [s * 0.53, 0.375, -1.12], O);
     for (const y of [0.302, 0.448]) { const w = 0.505, d = 0.4, R = 0.045, P = []; for (let q = 0; q < 4; q++) for (let j = 0; j <= 4; j++) { const a = q * PI / 2 + j / 4 * PI / 2; P.push([s * 0.53 + (q === 0 || q === 3 ? 1 : -1) * (w - R) + cos(a) * R, y, -1.12 + (q < 2 ? 1 : -1) * (d - R) + sin(a) * R]); } k.add(tube(P, 0.0055, seg(100, 40), 6, true), pi, [0, 0, 0], O); }
-    /* 背もたれのクッション。ボタンでくぼむ */
+    yield; /* 背もたれのクッション。ボタンでくぼむ */
     const g = pillow(1.02, 0.18, 0.46, 0.05, 0.07, s + 2), p = g.attributes.position, B = [[-0.24, -0.02], [0.24, -0.02]]; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { let y = p.getY(i); for (const [x, z] of B) { const d = Math.hypot(p.getX(i) - x, p.getZ(i) - z); y -= 0.046 * Math.exp(-d * d * 220) + 0.022 * Math.exp(-d / 0.022) + 0.005 * cos(Math.atan2(p.getZ(i) - z, p.getX(i) - x) * 7) * Math.exp(-((d - 0.07) ** 2) * 700); } p.setY(i, y); } g.computeVertexNormals(); const pit = ([x, z]) => { let m = 9, y = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { const d = Math.hypot(p.getX(i) - x, p.getZ(i) - z); if (d < m) { m = d; y = p.getY(i); } } return y; };   /* ボタンは、くぼみの底に縫い付ける */
     k.at([s * 0.53, 0.7, -1.5], [PI / 2 - 0.16, 0, 0], 1, () => { k.add(g, cu, [0, 0, 0], O); for (const q of B) { const y = pit(q); k.add(ball(0.018, HI ? 24 : 12), pi, [q[0], y + 0.001, q[1]], { ...O, s: [1, 0.5, 1] }); if (HI) { k.add(torus(0.0185, 0.0032), '#3d4a3c', [q[0], y + 0.0005, q[1]], { ...O, r: [PI / 2, 0, 0] }); } } });
-    /* 丸い肘かけ：前は渦の飾りと縁のひも */
+    yield; /* 丸い肘かけ：前は渦の飾りと縁のひも */
     const A = (y) => { const t = y; return t; }; void A; k.add(pillow(0.2, 0.42, 0.94, 0.004, 0.06), b, [s * 1.19, 0.35, -1.2], O); k.add(cyl(0.118, 0.118, 0.92, seg(32, 14)), b, [s * 1.2, 0.6, -1.2], { ...O, r: [PI / 2, 0, 0] }); k.add(ball(0.118, 24), b, [s * 1.2, 0.6, -0.74], { ...O, s: [1, 1, 0.22] }); k.add(torus(0.116, 0.006), pi, [s * 1.2, 0.6, -0.738], O); k.add(torus(0.05, 0.004), pi, [s * 1.2, 0.6, -0.716], O); k.add(ball(0.014, 12), pi, [s * 1.2, 0.6, -0.712], O);
     for (const z of [-0.82, -1.56]) k.add(lathe([[0, 0], [0.018, 0], [0.024, 0.02], [0.02, 0.045], [0.034, 0.08], [0.036, 0.115], [0, 0.115]], 20), '#5b3820', [s * 1.08, 0, z], W());
   }
   k.add(tube([[-1.09, 0.13, -0.745], [0, 0.128, -0.738], [1.09, 0.13, -0.745]], 0.006), pi, [0, 0, 0], O);
-  /* クッション：縁のひもと房 */
+  yield; /* クッション：縁のひもと房 */
   for (const [x, c, a, e] of [[-0.86, '#d9824f', 0.25, '#f0c48c'], [0.9, '#3f7f86', -0.3, '#a9d0c8']]) k.at([x, 0.665, -1.27], [PI / 2 - 0.36, a, 0], 1, () => { const h = 0.2; k.add(pillow(0.4, 0.05, 0.4, 0.062, 0.02, x), c, [0, 0, 0], O); const P = []; for (const [u, v] of [[-1, -1], [0, -0.94], [1, -1], [0.94, 0], [1, 1], [0, 0.94], [-1, 1], [-0.94, 0]]) P.push([u * h, 0, v * h]); k.add(tube(P, 0.0055, seg(70, 30), 6, true), e, [0, 0, 0], O); for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) for (let i = 0; i < seg(7, 3); i++) { const q = i / 6 * TAU; k.add(tube([[u * h, 0, v * h], [u * (h + 0.018) + cos(q) * 0.006, sin(q) * 0.006, v * (h + 0.018)], [u * (h + 0.045) + cos(q) * 0.011, sin(q) * 0.011, v * (h + 0.04)]], 0.0018, 5, 4), e, [0, 0, 0], O); } for (const q of [-0.09, 0, 0.09]) k.add(sheet((u, v) => { const X = (u - 0.5) * 0.36, Z = q + (v - 0.5) * 0.016; return [X, 0.026 + 0.062 * (1 - (X / 0.2) ** 2) * (1 - (Z / 0.2) ** 2) + 0.0012, Z]; }, 14, 1), e, [0, 0, 0], { ...O, r: [0, 0, 0] }); });
-  /* 肘かけに掛けた、毛糸のひざ掛け */
+  yield; /* 肘かけに掛けた、毛糸のひざ掛け */
   const bl = (u, v) => { const L = (v - 0.5) * 0.98, r = 0.128, z = -1.18 + (u - 0.5) * (0.5 + 0.05 * abs(L)), a = max(-PI / 2, min(PI / 2, L / r)), rest = max(0, abs(L) - r * PI / 2), w = 0.008 * sin(u * 24 + L * 4) * sm(0.05, 0.3, rest); return [1.2 + sin(a) * r + sign(L) * w, 0.6 + cos(a) * r - rest, z]; };
   k.add(sheet(bl, seg(50, 20), seg(44, 18)), '#e9dcc0', [0, 0, 0], { t: T.knit, m: 'cloth' }); for (const v of [0.1, 0.16, 0.84, 0.9]) k.add(sheet((u, w) => { const p = bl(u, v + (w - 0.5) * 0.028); p[0] += sign(v - 0.5) * 0.003; return p; }, 40, 1), v < 0.13 || v > 0.87 ? '#c9744f' : '#3f7f86', [0, 0, 0], O); for (const v of [0, 1]) for (let i = 0; i <= seg(38, 14); i++) { const p = bl(i / seg(38, 14), v); k.add(tube([p, [p[0] + 0.004 * sin(i * 3), p[1] - 0.025, p[2] + 0.003 * cos(i * 5)], [p[0] + 0.006 * sin(i * 7), p[1] - 0.052, p[2] + 0.004 * sin(i * 2)]], 0.0026, 4, 4), '#efe4cc', [0, 0, 0], O); }
 }

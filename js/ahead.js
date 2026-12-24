@@ -6,6 +6,14 @@ import * as THREE from 'three';
 export const staged = (gen) => { let g = null, o = null; const f = () => { if (!o) { g ||= gen(); let r; do r = g.next(); while (!r.done); o = r.value; } return o; }; f.step = () => { if (o) return true; const r = (g ||= gen()).next(); if (r.done) o = r.value; return !!r.done; }; f.made = () => o; return f; };
 
 const shown = (m, top) => { for (let q = m; q && q !== top; q = q.parent) if (!q.visible) return false; return true; };
+const sent = new WeakMap(), BIG = 9e5;   /* 面 → 送るためだけの仮の面。元の面があるあいだ持っておく */
+/** 大きな面の頂点の列を、一列ずつ送る。同じ列を持つ仮の面を「0枚だけ描く」と、列だけが送られる */
+function* sendSteps(r, list, target, cam) {
+  let mesh = null, sc = null;
+  for (const { geometry: g } of list) { if (!g || sent.has(g)) continue; const cols = [...Object.values(g.attributes), g.index].filter((a) => a?.isBufferAttribute && !a.isInstancedBufferAttribute && a.array); if (cols.reduce((n, a) => n + a.array.byteLength, 0) < BIG) continue; const keep = []; sent.set(g, keep);
+    for (const a of cols) { const t = new THREE.BufferGeometry(); if (a === g.index) { t.setAttribute('position', g.attributes.position); t.setIndex(a); } else t.setAttribute('position', a); t.setDrawRange(0, 0); t.boundingSphere = new THREE.Sphere(); keep.push(t);
+      if (!mesh) { mesh = new THREE.Mesh(t, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); mesh.frustumCulled = false; sc = new THREE.Scene(); sc.add(mesh); } mesh.geometry = t; const o = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; r.setRenderTarget(target); try { r.render(sc, cam); } finally { r.setRenderTarget(o); r.autoClear = ac; } yield; } }
+}
 /** scene を描く支度。シェーダーは裏で組み立てさせ、面は数枚ずつ小さく描いて送る。隠してある物も、灯りを全部ともした姿も済ませる */
 export function* rehearse(r, scene, target, cam, rest = 'rest') {
   const list = [], lights = [], hidden = []; scene.traverse((m) => { if (m.isMesh || m.isSprite || m.isPoints || m.isLine) list.push(m); if (m.isLight) lights.push([m, shown(m, scene)]); if (!m.visible) hidden.push(m); });
@@ -15,9 +23,12 @@ export function* rehearse(r, scene, target, cam, rest = 'rest') {
     for (const m of H) m.visible = true; lights.forEach(([l, was]) => { l.visible = all || was; }); for (const m of list) m.layers.mask = 0; for (const m of only) { m.layers.mask = 1; m.frustumCulled = false; }
     target.viewport.set(0, 0, 48, 27); target.scissor.set(0, 0, 48, 27); target.scissorTest = true; r.setRenderTarget(target); r.autoClear = true;
     try { return f(); } finally { target.viewport.copy(vp); target.scissor.copy(sc); target.scissorTest = false; r.setRenderTarget(t); r.autoClear = ac; scene.background = bg; for (const m of H) m.visible = false; lights.forEach(([l], i) => { l.visible = L0[i]; }); list.forEach((m, i) => { m.layers.mask = M[i][0]; m.frustumCulled = M[i][1]; }); } };
-  const seen = new Set(), kinds = []; for (const m of list) { const k = [].concat(m.material).map((q) => q.uuid).join() + !!m.isSkinnedMesh + !!m.isInstancedMesh + !!m.instanceColor + !!m.receiveShadow + !!m.geometry?.morphAttributes?.position; if (!seen.has(k)) { seen.add(k); kinds.push(m); } }
+  const seen = new Set(), kinds = []; for (const m of list) { const k = [].concat(m.material).map((q) => q.uuid).join() + !!m.isSkinnedMesh + !!m.isInstancedMesh + !!m.instanceColor + !!m.receiveShadow + Object.keys(m.geometry?.attributes || {}) + Object.entries(m.geometry?.morphAttributes || {}).map(([n, l]) => n + l.length); if (!seen.has(k)) { seen.add(k); kinds.push(m); } }
   let ok = 0, want = 0; for (const all of looks) for (const m of kinds) { want++; const kids = m.children; m.children = []; try { on(all, [], () => r.compileAsync(m, cam, scene)).then(() => ok++, () => ok++); } finally { m.children = kids; } yield; }
   for (let i = 0; i < 600 && ok < want; i++) yield rest;
+  /* 絵（瞳など）と、頂点の多い面は、描く前に一つずつ送っておく */
+  const pics = new Set(); for (const m of list) for (const q of [].concat(m.material)) for (const k in q) { const t = q[k]; if (t?.isTexture && t.image && !t.isRenderTargetTexture && !t.isCubeTexture) pics.add(t); } for (const t of pics) { r.initTexture(t); yield; }
+  yield* sendSteps(r, list, target, cam);
   for (const all of looks) for (let i = 0; i < list.length;) { const part = []; let v = 0; while (i < list.length && part.length < 3) { const g = list[i].geometry, w = (g?.attributes?.position?.count || 0) * (1 + 2 * (g?.morphAttributes?.position?.length || 0)); if (part.length && v + w > 40000) break; if (g && !g.boundingSphere) g.computeBoundingSphere(); v += w; part.push(list[i++]); }   /* 表情の動きを持つ面は、そのぶん重く数える */ on(all, part, () => r.render(scene, cam)); yield; }
 }
 

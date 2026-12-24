@@ -3229,6 +3229,11 @@ function buildRocket(b) {
 /* ------------------------------------------------------------------ */
 const CACHE = new Map();
 
+/** 建物の形を、少しずつ作っておく。済めば createBuildingModel は並べるだけになる */
+export function* buildSteps(id) {
+  const rocket = id === 'rocket', key = rocket ? '_rocket' : id, fn = rocket ? buildRocket : Object.hasOwn(BUILDERS, id) ? BUILDERS[id] : null; if (!fn || CACHE.has(key)) return;
+  const b = new Builder(hashStr(key)); fn(b); yield; if (HI) { const n = b.parts.length; annex(key, b, C); for (let i = n; i < b.parts.length; i++) b.parts[i].fine = true; yield; } if (!CACHE.has(key)) CACHE.set(key, b.finish());
+}
 function blueprint(key, fn) {
   let bp = CACHE.get(key);
   if (!bp) {
