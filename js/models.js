@@ -1974,6 +1974,7 @@ const BUILDERS = {
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI - HP + 0.3;
       b.box(C.glassDark, 0.04, 0.06, 0.012, dx + Math.sin(a) * 0.15, 0.07, dz + Math.cos(a) * 0.15, { ry: a, k: 'window' });
+      if (HI) { b.push(dx + Math.sin(a) * 0.151, 0.07, dz + Math.cos(a) * 0.151, a); b.frame(0.04, 0.06, C.offwhite, 0.0045, 2, 2, false); b.pop(); }
     }
     b.cyl(C.steel, 0.02, 0.02, 0.02, dx, 0.345, dz, 8, { k: 'metal' });
     // antenna mast with dish
@@ -2432,8 +2433,8 @@ const BUILDERS = {
       b.cyl(C.stone, 0.1, 0.088, 0.045, x, h - 0.03, z, 10);
       merlonsRing(b, C.stoneLight, x, h + 0.015, z, 0.086, 6, 0.045, 0.04, 0.024);
       if (back) spire(b, C.navy, 0.085, 0.16, x, h + 0.015, z);
-      b.box(C.black, 0.014, 0.06, 0.014, x + sx * 0.0, h * 0.55, z + sz * 0.088, 0);
-      b.box(C.black, 0.014, 0.06, 0.014, x + sx * 0.088, h * 0.55, z);
+      if (!HI) b.box(C.black, 0.014, 0.06, 0.014, x + sx * 0.0, h * 0.55, z + sz * 0.0838, { raw: true });   /* 矢狭間：細かい形では annex.js が十字に切る */
+      if (!HI) b.box(C.black, 0.014, 0.06, 0.014, x + sx * 0.0838, h * 0.55, z, { raw: true });
     }
     // gatehouse
     b.box(C.stoneLight, 0.2, 0.4, 0.11, 0, 0, R);
@@ -2502,7 +2503,8 @@ const BUILDERS = {
       b.cyl(C.concreteDark, 0.15, 0.16, 0.025, x, 0, z, 16);
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * TAU;
-        b.box(C.black, 0.03, 0.03, 0.008, x + Math.sin(a) * 0.152, 0.028, z + Math.cos(a) * 0.152, a);
+        b.box(C.black, 0.036, 0.03, 0.008, x + Math.sin(a) * 0.152, 0.028, z + Math.cos(a) * 0.152, { ry: a, raw: true });   /* 空気の取り入れ口：奥の暗がりに、斜めの羽板 */
+        if (HI) { b.push(x + Math.sin(a) * 0.1555, 0.028, z + Math.cos(a) * 0.1555, a); for (let j = 0; j < 4; j++) b.box(C.steel, 0.036, 0.0012, 0.007, 0, 0.004 + j * 0.0075, 0, { raw: true, c: true, rx: 0.6, k: 'metal' }); for (const s of [-1, 1]) b.box(C.concrete, 0.005, 0.034, 0.011, s * 0.0195, -0.001, 0, { raw: true, k: 'smooth' }); b.box(C.concrete, 0.046, 0.005, 0.013, 0, 0.031, 0, { raw: true, k: 'smooth' }); b.pop(); }
       }
       b.torus(C.concrete, 0.115, 0.006, x, 0.54, z, { rx: HP, ts: 4, rs: 16, k: 'smooth' });
       b.smokeAt(x, 0.56, z);
