@@ -81,6 +81,29 @@ function figure(b, c, h, x, y, z, s, o) { b.lathe(c, [[h * 0.19, 0], [h * 0.14, 
 
 /* ---------- 一棟ずつ ---------- */
 const ADD = {
+  temple(b, C) {
+    const y = 0.09;
+    /* 破風の浮き彫り：輪光の盾をはさみ、中央ほど背の高い人物が並ぶ。表と裏 */
+    for (const f of [0, 1]) { b.push(0, 0, 0, f ? PI : 0);
+      b.cyl(C.gold, 0.0265, 0.0265, 0.006, 0, y + 0.392, 0.387, 28, { rx: HP, c: true, ...M }); b.cyl(C.bronze, 0.0205, 0.0205, 0.006, 0, y + 0.392, 0.389, 28, { rx: HP, c: true, ...M }); b.sph(C.gold, 0.0105, 0, y + 0.392, 0.391, { ...M, s: [1, 1, 0.6] });
+      for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; b.beam(C.gold, 0.0028, [sin(a) * 0.012, y + 0.392 + cos(a) * 0.012, 0.3925], [sin(a) * 0.024, y + 0.392 + cos(a) * 0.024, 0.391], RM); }
+      for (const s of [-1, 1]) { [[0.046, 0.05], [0.082, 0.0405], [0.116, 0.031], [0.148, 0.022]].forEach(([x, h]) => figure(b, C.marble, h, s * x, y + 0.362, 0.389, s, S)); b.beam(C.gold, 0.005, [s * 0.232, y + 0.361, 0.388], [0, y + 0.437, 0.388], RM); b.beam(C.marble, 0.013, [s * 0.362, y + 0.352, 0.384], [0, y + 0.468, 0.384], S); }
+      b.beam(C.gold, 0.005, [-0.232, y + 0.361, 0.388], [0.232, y + 0.361, 0.388], RM);
+      /* 梁の三本溝と、間の円い飾り */
+      for (let i = 0; i < 13; i++) { const x = -0.324 + i * 0.054; if (i % 2 === 0) for (const k of [-1, 0, 1]) b.box(C.marble, 0.0062, 0.026, 0.006, x + k * 0.0088, y + 0.303, 0.3915, RS); else b.sph(C.bronze, 0.0085, x, y + 0.316, 0.391, { ...M, s: [1, 1, 0.35] }); }
+      for (let i = 0; i < 34; i++) b.box(C.marble, 0.012, 0.0085, 0.01, -0.34 + i * 0.0206, y + 0.3405, 0.394, RS);
+      b.pop(); }
+    for (const s of [-1, 1]) { for (let i = 0; i < 15; i++) { const z = -0.364 + i * 0.052; if (i % 2 === 0) for (const k of [-1, 0, 1]) b.box(C.marble, 0.006, 0.026, 0.0062, s * 0.3515, y + 0.303, z + k * 0.0088, RS); else b.sph(C.bronze, 0.0085, s * 0.351, y + 0.316, z, { ...M, s: [0.35, 1, 1] }); }
+      /* 軒先の飾り瓦 */ for (let i = 0; i < 15; i++) { const z = -0.364 + i * 0.052; b.sph(C.tileDark, 0.0095, s * 0.366, y + 0.352, z, { s: [0.4, 1.25, 1] }); } }
+    /* 青銅の扉：鏡板・鋲・獅子の輪、石の枠 */
+    for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) { b.box(C.bronze, 0.036, 0.036, 0.005, s * 0.0235, y + 0.011 + i * 0.0465, 0.2385, M); b.box(C.gold, 0.026, 0.026, 0.003, s * 0.0235, y + 0.016 + i * 0.0465, 0.2415, RM); b.box(C.bronze, 0.022, 0.022, 0.004, s * 0.0235, y + 0.018 + i * 0.0465, 0.2425, RM); } b.torus(C.gold, 0.0075, 0.0018, s * 0.01, y + 0.096, 0.246, { ts: 8, rs: 20, ...M }); b.sph(C.gold, 0.0045, s * 0.01, y + 0.104, 0.246, M); b.box(C.marble, 0.014, 0.205, 0.016, s * 0.0585, y, 0.236, S); }
+    b.box(C.marble, 0.16, 0.009, 0.03, 0, y + 0.219, 0.242, S); b.box(C.marbleDark, 0.13, 0.007, 0.03, 0, y, 0.246, S);
+    /* 供え物の台：果物の鉢と油壺 */
+    b.box(C.marble, 0.13, 0.05, 0.05, 0, y, 0.3, S); b.box(C.marbleDark, 0.142, 0.008, 0.06, 0, y + 0.05, 0.3, S);
+    b.lathe(C.bronze, [[0.009, 0], [0.007, 0.006], [0.023, 0.017], [0.025, 0.02], [0.021, 0.018], [0, 0.012]], 0, y + 0.058, 0.3, 24, M); for (let i = 0; i < 8; i++) b.sph(i % 3 ? C.red : C.yellow, 0.0065, sin(i * 2.4) * 0.012 * (i > 5 ? 0.4 : 1), y + 0.077 + (i > 5 ? 0.008 : 0), 0.3 + cos(i * 2.4) * 0.012 * (i > 5 ? 0.4 : 1), { k: 'smooth' });
+    for (const s of [-1, 1]) b.lathe(C.tile, [[0.006, 0], [0.012, 0.012], [0.011, 0.022], [0.0045, 0.03], [0.007, 0.036], [0, 0.034]], s * 0.048, y + 0.058, 0.3, 20);
+    /* 裏の壁の壁がん */ b.box(C.marble, 0.11, 0.15, 0.012, 0, y + 0.05, -0.274, S); b.box(C.navy, 0.082, 0.118, 0.006, 0, y + 0.064, -0.279, R); figure(b, C.gold, 0.1, 0, y + 0.064, -0.288, 1, M); b.box(C.marble, 0.13, 0.012, 0.03, 0, y + 0.048, -0.284, S);
+  },
   factory(b, C) {
     const W = 0.84, D = 0.46, H = 0.28; b.push(0, 0, 0.02);
     for (let i = 0; i < 4; i++) { const x = -0.315 + i * 0.21, a = atan2(0.11, 0.21), L = hypot(0.11, 0.21);
@@ -101,6 +124,11 @@ const ADD = {
   },
   coalplant(b, C) {
     b.push(-0.2, 0, -0.2); const W = 0.44, D = 0.4;
+    /* 裏：柱型・帯・よろい窓・点検口・配管と計器盤 */
+    b.push(0, 0, 0, PI); for (let i = 0; i <= 11; i++) if (i % 3 !== 1) b.box(C.concreteDark, 0.008, 0.335, 0.01, -W / 2 + i * W / 11, 0.04, D / 2 + 0.003, RS); for (const y of [0.078, 0.32]) b.box(C.concreteDark, W + 0.016, 0.008, 0.014, 0, y, D / 2 + 0.004, RS);
+    for (const x of [-0.06, 0.06, 0.18]) { b.box(C.steelDark, 0.064, 0.07, 0.008, x, 0.225, D / 2 + 0.003, M); for (let j = 0; j < 7; j++) b.box(C.steel, 0.056, 0.006, 0.006, x, 0.231 + j * 0.0088, D / 2 + 0.009, { rx: 0.6, ...RM }); }
+    b.box(C.steelDark, 0.07, 0.13, 0.01, 0.06, 0.004, D / 2 + 0.004, M); for (let j = 0; j < 9; j++) b.box(C.steel, 0.062, 0.0035, 0.004, 0.06, 0.012 + j * 0.0135, D / 2 + 0.01, RM); b.box(C.yellow, 0.084, 0.006, 0.014, 0.06, 0.136, D / 2 + 0.006, RS); lantern(b, 0.06, 0.158, D / 2 + 0.012);
+    for (const [x, r] of [[0.15, 0.009], [0.176, 0.007]]) { pipe(b, C.steel, r, [[x, 0.01, D / 2 + 0.018], [x, 0.36, D / 2 + 0.018], [x, 0.36, D / 2 - 0.02]]); for (const y of [0.1, 0.2, 0.3]) b.box(C.steelDark, r * 3, 0.008, 0.02, x, y, D / 2 + 0.01, RM); } b.box(C.steel, 0.045, 0.06, 0.018, -0.03, 0.06, D / 2 + 0.01, M); for (const u of [-1, 1]) b.cyl(C.cream, 0.0075, 0.0075, 0.004, -0.03 + u * 0.011, 0.103, D / 2 + 0.02, 16, { rx: HP, c: true }); b.pop();
     for (let i = 0; i <= 11; i++) { const x = -W / 2 + i * W / 11; if (i % 3 !== 1) b.box(C.concreteDark, 0.008, 0.335, 0.01, x, 0.04, D / 2 + 0.003, RS); } for (let i = 0; i <= 9; i++) for (const s of [-1, 1]) b.box(C.concreteDark, 0.01, 0.335, 0.007, s * (W / 2 + 0.003), 0.04, -D / 2 + i * D / 9, RS);
     for (const y of [0.078, 0.32]) { b.box(C.concreteDark, W + 0.016, 0.008, 0.014, 0, y, D / 2 + 0.004, RS); b.box(C.concreteDark, 0.014, 0.008, D, W / 2 + 0.004, y, 0, RS); }
     deck(b, C.steel, C.steel, 0.46, 0.42, 0, 0.4, 0, 13, 0.012); deck(b, C.steel, C.steel, 0.28, 0.32, -0.06, 0.536, -0.02, 9, 0.01);
@@ -208,6 +236,11 @@ const ADD = {
     for (let i = 0; i < 12; i++) b.hcyl(C.log, 0.009, 0.1, -0.35, 0.01 + (i > 4 ? i > 8 ? 0.032 : 0.016 : 0), 0.07 + (i > 8 ? (i - 9) * 0.02 + 0.02 : i > 4 ? (i - 5) * 0.02 + 0.01 : i * 0.02), 0.05 * (i % 3 - 1), 9); for (let i = 0; i < 9; i++) { const a = b.rand() * 6; b.beam(C.cream, 0.004, [0.16 + cos(i) * 0.03, 0.005, 0.05 + sin(i * 2) * 0.03], [0.16 + cos(i) * 0.03 + cos(a) * 0.025, 0.005, 0.05 + sin(i * 2) * 0.03 + sin(a) * 0.025], { round: true }); } for (let i = 0; i < 22; i++) { const a = i * 2.4, r = 0.2 + 0.24 * b.rand(); b.rock(i % 2 ? C.stone : C.gravel, 0.006 + 0.005 * b.rand(), cos(a) * r, 0, sin(a) * r); }
   },
   hospital(b, C) {
+    /* 裏の通用口：両開きの扉・ひさし・灯り・搬入の台車・室外機・雨どい・酸素の容器 */
+    b.push(-0.12, 0, -0.14 - 0.19, PI); b.box(C.offwhite, 0.12, 0.112, 0.008, 0, 0, 0.003, S); for (const s of [-1, 1]) { b.box(C.steel, 0.047, 0.1, 0.008, s * 0.025, 0.002, 0.006, M); b.box(C.glassDark, 0.018, 0.028, 0.004, s * 0.025, 0.063, 0.011, R); b.box(C.steelDark, 0.003, 0.026, 0.006, s * 0.005, 0.04, 0.013, RM); b.box(C.yellow, 0.043, 0.008, 0.002, s * 0.025, 0.018, 0.0112, R); spout(b, C.steel, s * 0.292, 0.52, 0.008); }
+    b.box(C.glassBlue, 0.15, 0.007, 0.06, 0, 0.12, 0.03, S); for (const s of [-1, 1]) b.beam(C.steel, 0.003, [s * 0.065, 0.127, 0.054], [s * 0.065, 0.16, 0.002], RM); lantern(b, 0.082, 0.1, 0.012);
+    for (const x of [-0.2, 0.2]) { b.box(C.steel, 0.05, 0.042, 0.026, x + 0.03, 0.004, 0.02, M); b.torus(C.steelDark, 0.015, 0.0022, x + 0.03, 0.025, 0.034, { ts: 6, rs: 24, ...M }); for (let i = 0; i < 6; i++) b.box(C.steelDark, 0.03, 0.0016, 0.002, x + 0.03, 0.025, 0.034, { rz: i * PI / 6, c: true, ...RM }); }
+    for (let i = 0; i < 4; i++) { b.cyl(i % 2 ? C.green : C.offwhite, 0.0085, 0.0085, 0.05, -0.13 + i * 0.019, 0.003, 0.018, 16, S); b.sph(i % 2 ? C.green : C.offwhite, 0.0085, -0.13 + i * 0.019, 0.053, 0.018, { k: 'smooth' }); b.cyl(C.steel, 0.003, 0.003, 0.012, -0.13 + i * 0.019, 0.058, 0.018, 10, M); } b.box(C.steelDark, 0.082, 0.004, 0.004, -0.1015, 0.036, 0.028, RM); b.pop();
     const mx = -0.12, mz = -0.14, W = 0.6, D = 0.38, H = 0.52, hy = 0.545; deck(b, C.concreteDark, C.white, W + 0.02, D + 0.02, mx, hy, mz, 8, 0.012); rail(b, C.steel, [[mx - 0.3, hy + 0.014, mz + 0.19], [mx + 0.3, hy + 0.014, mz + 0.19], [mx + 0.3, hy + 0.014, mz - 0.19], [mx - 0.3, hy + 0.014, mz - 0.19]], 0.028, 0.04, 0.0025, 1); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; b.sph(i % 2 ? C.yellow : C.green, 0.004, mx + sin(a) * 0.165, hy + 0.01, mz + cos(a) * 0.165, { k: 'glow' }); }
     for (const y of [0.285, 0.4]) { b.box(C.offwhite, W + 0.01, 0.006, D + 0.01, mx, y - 0.018, mz, RS); } for (let i = 0; i < 2; i++) for (const s of [-1, 1]) for (let r = 0; r < 3; r++) { const x = mx + s * 0.18 + (i - 0.5) * 0.11, y = 0.17 + r * 0.115; b.box(C.offwhite, 0.088, 0.005, 0.02, x, y - 0.007, mz + D / 2 + 0.008, RS); b.box(C.glassBlue, 0.088, 0.004, 0.024, x, y + 0.075, mz + D / 2 + 0.012, RS); if ((i + r + (s > 0 ? 1 : 0)) % 3 === 0) { b.box(C.steel, 0.032, 0.02, 0.018, x + 0.028, y - 0.03, mz + D / 2 + 0.01, M); for (let j = 0; j < 4; j++) b.box(C.steelDark, 0.026, 0.002, 0.002, x + 0.028, y - 0.027 + j * 0.004, mz + D / 2 + 0.02, RM); } }
     for (const s of [-1, 1]) spout(b, C.steel, mx + s * (W / 2 - 0.008), H, mz + D / 2 + 0.008); const z = mz + D / 2 + 0.121; for (let i = -2; i <= 2; i++) b.box(C.steel, 0.004, 0.092, 0.006, mx + i * 0.04, 0.008, z + 0.004, RM); for (const s of [-1, 1]) { b.beam(C.steel, 0.007, [mx + s * 0.14, 0.004, z + 0.034], [mx + s * 0.14, 0.13, z + 0.034], P); b.box(C.white, 0.03, 0.1, 0.006, mx + s * 0.105, 0.01, z + 0.001, RS); } b.box(C.white, 0.16, 0.022, 0.006, mx, 0.146, z + 0.034, { ...S, ty: 17 }); b.box(C.red, 0.006, 0.016, 0.003, mx - 0.06, 0.149, z + 0.038, { ...R, ty: 17 }); b.box(C.red, 0.016, 0.006, 0.003, mx - 0.06, 0.154, z + 0.038, { ...R, ty: 17 }); sign(b, C.navy, 'HOSPITAL', mx + 0.014, 0.1505, z + 0.038, 0.0125); for (const s of [-1, 1]) b.beam(C.steel, 0.003, [mx + s * 0.12, 0.146, z + 0.03], [mx + s * 0.12, 0.21, z - 0.12], RM);
@@ -218,7 +251,7 @@ const ADD = {
   greatlibrary(b, C) {
     const y = 0.1, uy = y + 0.366; seams(b, C.copper, 0.44, 0.56, 0.1, 0, uy + 0.18, -0.12, HP, 0.015, 0.016, 0.03); { const a = atan2(0.1, 0.28), L = hypot(0.28, 0.1) + 0.015; for (const s of [-1, 1]) for (let j = 1; j < 5; j++) { const l = L * j / 5; b.box(C.copper, 0.004, 0.004, 0.468, s * cos(a) * l, uy + 0.28 - sin(a) * l + 0.0165, -0.12, RM); } } for (let i = 0; i < 12; i++) b.cone(C.gold, 0.006, 0.02, 0, uy + 0.296, -0.32 + i * 0.036, 6, M);
     cornice(b, C.marbleDark, 0.011, 0.011, 0.012, 0.892, 0.692, 0, y + 0.338, -0.1, 0.0245); cornice(b, C.marble, 0.012, 0.02, 0.012, 0.525, 0.405, 0, uy + 0.13, -0.12, 0.034); cornice(b, C.gold, 0.007, 0.02, 0.004, 0.884, 0.684, 0, y + 0.311, -0.1, 0.055);
-    for (const s of [-1, 1]) { b.beam(C.marble, 0.012, [s * 0.28, uy + 0.182, 0.104], [0, uy + 0.282, 0.104], S); for (let i = 0; i < 4; i++) { const x = s * (0.045 + i * 0.038), h = 0.05 - i * 0.0098; figure(b, C.gold, h, x, uy + 0.19, 0.109, s, M); } for (let i = 0; i < 4; i++) { b.box(C.bronze, 0.036, 0.036, 0.004, s * 0.024, y + 0.012 + i * 0.047, 0.15, M); b.sph(C.gold, 0.0035, s * 0.024, y + 0.03 + i * 0.047, 0.153, M); } }
+    for (const s of [-1, 1]) { b.beam(C.marble, 0.012, [s * 0.28, uy + 0.182, 0.104], [0, uy + 0.282, 0.104], S); for (let i = 0; i < 4; i++) { const x = s * (0.045 + i * 0.038), h = 0.05 - i * 0.0098; figure(b, C.gold, h, x, uy + 0.19, 0.109, s, M); b.push(0, 0, -0.24, PI); figure(b, C.bronze, h, x, uy + 0.19, 0.111, s, M); b.pop(); } for (let i = 0; i < 4; i++) { b.box(C.bronze, 0.036, 0.036, 0.004, s * 0.024, y + 0.012 + i * 0.047, 0.15, M); b.sph(C.gold, 0.0035, s * 0.024, y + 0.03 + i * 0.047, 0.153, M); } }
     for (const x of [-0.26, -0.14, 0.14, 0.26]) { b.gable(C.marble, 0.014, 0.02, 0.07, x, y + 0.226, 0.148, { ry: HP, ...S }); b.box(C.marble, 0.066, 0.007, 0.018, x, y + 0.222, 0.148, RS); } b.gable(C.marble, 0.02, 0.03, 0.16, 0, y + 0.217, 0.15, { ry: HP, ...S }); for (let k = 0; k < 4; k++) b.box(C.marbleDark, 0.56, 0.004, 0.006, 0, (k + 1) * 0.025 - 0.004, 0.25 + 0.05 * (4 - k) + 0.001, RS);
     /* 回廊の巻物棚と読書机 */ for (const s of [-1, 1]) { b.box(C.woodDark, 0.09, 0.09, 0.02, s * 0.2, y, 0.158); for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) b.add(new THREE.CylinderGeometry(0.0058, 0.0058, 0.02, 8).rotateX(HP), i % 3 ? C.cream : C.canvas, s * 0.2 - 0.034 + i * 0.0136, y + 0.018 + r * 0.027, 0.163); }
   },

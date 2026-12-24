@@ -1664,7 +1664,7 @@ const BUILDERS = {
     b.roof(C.tile, 0.76, 0.7, 0.12, 0, y + 0.345, 0, { ry: HP, over: 0.02, t: 0.018 });
     b.gable(C.navy, 0.008, 0.075, 0.46, 0, y + 0.36, 0.381, HP);
     b.gable(C.navy, 0.008, 0.075, 0.46, 0, y + 0.36, -0.381, HP);
-    b.sph(C.gold, 0.018, 0, y + 0.4, 0.384, { ws: 6, hs: 5, k: 'metal' });
+    if (!HI) b.sph(C.gold, 0.018, 0, y + 0.4, 0.384, { ws: 6, hs: 5, k: 'metal' });
     for (const z of [-0.39, 0.39]) {
       b.cone(C.gold, 0.02, 0.05, 0, y + 0.48, z, 6, { k: 'metal' });
       b.sph(C.gold, 0.014, -0.34, y + 0.37, z, { ws: 6, hs: 4, k: 'metal' });
@@ -1856,6 +1856,7 @@ const BUILDERS = {
     for (const s of [-1, 1]) facade(b, 0, D / 2 + 0.001, 2, 3, 0.22, 0.17, 0.115, 0.075, 0.07, mx + s * 0.18, mz);
     facade(b, 2, D / 2 + 0.001, 5, 3, 0.55, 0.17, 0.115, 0.075, 0.07, mx, mz);
     facade(b, 3, W / 2 + 0.001, 3, 3, 0.34, 0.17, 0.115, 0.075, 0.07, mx, mz);
+    for (const s of [-1, 1]) facade(b, 2, D / 2 + 0.001, 1, 1, 0.1, 0.055, 0, 0.075, 0.065, mx + s * 0.135, mz);
     facade(b, 1, W / 2 + 0.001, 3, 1, 0.34, 0.4, 0, 0.075, 0.07, mx, mz);
     // red cross on facade
     b.box(C.white, 0.12, 0.34, 0.01, mx, 0.16, mz + D / 2 + 0.002, { k: 'smooth' });
@@ -2825,6 +2826,7 @@ const BUILDERS = {
     b.gable(C.marble, 0.44, 0.1, 0.56, 0, uy + 0.18, -0.12, { ry: HP, k: 'smooth' });
     b.roof(C.copper, 0.44, 0.56, 0.1, 0, uy + 0.18, -0.12, { ry: HP, over: 0.015, t: 0.016, k: 'metal' });
     b.gable(C.navy, 0.008, 0.07, 0.4, 0, uy + 0.19, 0.101, HP);
+    b.gable(C.navy, 0.008, 0.07, 0.4, 0, uy + 0.19, -0.341, HP); b.cyl(C.bronze, 0.022, 0.022, 0.008, 0, uy + 0.215, -0.346, HI ? 28 : 10, { rx: HP, c: true, k: 'metal' });
     b.cyl(C.gold, 0.022, 0.022, 0.008, 0, uy + 0.215, 0.106, 10, { rx: HP, c: true, k: 'metal' });
     for (const z of [0.1, -0.34]) b.cone(C.gold, 0.018, 0.05, 0, uy + 0.295, z, 6, { k: 'metal' });
     // terrace statues + urns
