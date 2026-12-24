@@ -6,6 +6,7 @@ import { thatchRect, hash, boulder } from './relics.js';
 import { HI, crafted, flameify, createFlame, roundRings, crease } from './detail.js';
 import { rope as cord, shade as tone } from './fine.js';
 import { orb } from './season.js';
+import { depotRear } from './rear.js';
 import { sheet, hem, log as timber } from './flag.js';
 const fine = p => ({hard:true,face:(c,...v) => p.face(c,v)});
 
@@ -110,6 +111,7 @@ export function createExtra(id) {
     let parts = []; const skin = key === 'depot' || key === 'vault' ? metal : key === 'storehouse' ? straw : matte;
     if (key === '?') body.box(wood,0,40,0,80,80,80);
     else parts = builders[key](body) || [];
+    if (HI && key === 'depot') depotRear(body);
     if (key === 'depot' || key === 'vault') for (const q of [body,...parts.map(v => v.part)]) tint(q,[[9,orange,gold,blue,navy,iron,steel,silver,0xe9582c,0xa33826,0x2379c9,0x195497,0x24ab99,0x147975,0x407593]]);
     cache.set(key,[{part:body},...parts].map(({part,material=skin,pose}) =>
       ({geometry:part.geometry(),material,pose})));

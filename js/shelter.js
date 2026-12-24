@@ -2,7 +2,8 @@
 import { sweep, heights } from './curve.js';
 import * as THREE from 'three';
 import { trim } from './models.js';
-import { fineLoft, kindAttr, dress } from './refine.js';
+import { fineLoft, kindAttr, dress, tint } from './refine.js';
+import { kindly } from './rear.js';
 import { HI, crafted, flameify, roundRings, crease } from './detail.js';
 import { boulder as rock } from './relics.js';
 import { orb } from './season.js';
@@ -96,6 +97,7 @@ export function createShelter(id) {
     const flag = new Part(), bell = new Part();
     builders[key](body,door,light,flag,bell);
     if (key==='shelter_bunker') dress(body,11);
+    if (key==='shelter_cave') tint(body,[[10,earth,0xb28b55]]);   // 土の斜面に木目を出さない
     cache.set(key,{
       body: body.geometry(), door: door.geometry(), light: light.geometry(),
       flag: flag.positions.length ? flag.geometry() : null,
@@ -234,7 +236,7 @@ function cave(p,door,fire,flag) {
     [-178,183,134,127,150,113,2],[171,165,132,141,159,132,0],
     [0,253,146,141,121,109,3],[29,237,-269,126,91,96,2],
     [-211,0,-312,110,147,102,2],[113,0,-336,113,163,99,3],
-  ]) boulder(p,x,y,z,w,h,d,rocks[i],caps[i]);
+  ]) kindly(p,14,() => boulder(p,x,y,z,w,h,d,rocks[i],caps[i]));
 
   const mouth = z => (HI ? [[-160,0],[160,0],[160,160],[154,190],[138,218],[114,239],[84,249],[-84,249],[-114,239],[-138,218],[-154,190],[-160,160]] : [[-160,0],[160,0],[160,171],[109,249],[-109,249],[-160,171]])
     .map(([x,y]) => [x,y,z]);

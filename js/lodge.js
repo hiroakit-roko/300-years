@@ -7,6 +7,7 @@ import { HI, crafted, flameify, roundRings, crease, sole } from './detail.js';
 import { sheet, hem } from './flag.js';
 import { rope as cord, shade as tone } from './fine.js';
 import { dense } from './livery.js';
+import { masonRear, guildRear, worksRear, kindly } from './rear.js';
 const fine = p => ({hard:true,face:(c,...v) => p.face(c,v)});
 
 export const LODGES = {
@@ -117,6 +118,7 @@ export function createLodge(id) {
       return shape;
     }
     builders[key](part('body'),part);
+    if (HI) ({lodge_classical:masonRear,lodge_medieval:guildRear,lodge_industrial:worksRear})[key]?.(parts[0].shape);
     if (key!=='lodge_primitive') for (const {shape} of parts) tint(shape,[[9,iron,steel,silver,...(/industrial|modern|future/.test(key) ? [gold,lemon,orange,navy,teal,white,0x2e6966,0x4e6b78,0x527796,0x7095af] : [])],[3,0xb46a3a,0xd58a51],[11,0xa9aba6,0xc4c6c0]]);
     cache.set(key,{parts:parts.map(({shape,...p}) => ({...p,geometry:shape.geometry()}))});
   }
@@ -467,7 +469,7 @@ function medieval(p,part) {
   p.box(iron,231,183,299,76,8,12);
   for (let i=0; i<5; i++) p.face(oak,rect(110+20*i,180,265,4,21));
   for (let i=0; i<3; i++) {
-    for (const x of [205,334]) p.block(i%2 ? 0x958875 : 0xb7a991,x,8+62*i,-310,125,61,141,0xd5ccae);
+    kindly(p,14,() => { for (const x of [205,334]) p.block(i%2 ? 0x958875 : 0xb7a991,x,8+62*i,-310,125,61,141,0xd5ccae); });
   }
 }
 
