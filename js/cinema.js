@@ -19,7 +19,7 @@ const REST = 0.9;   /* 言い終えてから、字幕が残る秒数 */
 export class Cinema {
   constructor(view) {
     this.view = view; this.r = view.renderer; const low = matchMedia('(pointer: coarse)').matches; if (low) quality.grass = 0.4;
-    this.post = new Post(this.r, low ? 0 : 4); if (!low) view.post = this.post;   /* 盤面の仕上げにも使う */ this.cam = new THREE.PerspectiveCamera(40, 1.78, 0.05, 2000);
+    this.post = new Post(this.r, 4, low ? 4 : 2); this.low = low; if (!low) view.post = this.post;   /* 盤面の仕上げにも使う */ this.cam = new THREE.PerspectiveCamera(40, 1.78, 0.05, 2000);
     this.ui = el('film'); this.ui.id = 'film'; this.ui.hidden = true; this.ui.innerHTML = '<div class="fcount"></div><div class="fcard"></div><div class="fsub"></div><div class="fgo"><span class="fhint">クリックで先へ</span><button data-film="skip">スキップ ▸▸</button></div>'; document.body.appendChild(this.ui);
     this.sub = this.ui.querySelector('.fsub'); this.card = this.ui.querySelector('.fcard'); this.count = this.ui.querySelector('.fcount'); this.go = this.ui.querySelector('.fgo'); this.ui.addEventListener('click', (e) => { if (!this.shots || this.quiet) return; e.stopPropagation(); if (e.target.dataset.film === 'skip') this.skip(); else this.next(); });
   }
@@ -66,7 +66,7 @@ export class Cinema {
     if (next && this.t >= next[0] && (!q || q.done || q.e >= q.len + 0.3)) { const [len, sub] = LINES[next[1]]; this.sayK++; this.talk = q = { len, sub, e: 0, wait: 0, n: -1, a: null, done: false }; if (voice.tell('story_in_' + next[1])) q.a = voice.line; q.n = 0; this.#caption(sub[0][1]); }
   }
   #caption(txt) { this.sub.classList.remove('on'); this.sub.innerHTML = txt; void this.sub.offsetWidth; this.sub.classList.add('on'); }
-  #pace(dt) { if (document.hidden || dt >= 0.1 || this.t < 1) { this.pT = this.pN = 0; return; } this.pT = (this.pT || 0) + dt; this.pN = (this.pN || 0) + 1; if (this.pT < 1.5) return; const ms = this.pT / this.pN * 1000; this.pT = this.pN = 0; const pr = this.r.getPixelRatio(); const lo = Math.min(this.view.prFloor, this.view.prCap); if (ms > 27 && pr > lo + 0.01) { this.view.prMax = Math.max(lo, pr - 0.25); this.view.resize(); } else if (ms > 30 && quality.grass > 0.2) { quality.grass *= 0.6; this.o?.scene?.traverse((m) => { if (m.userData.grass) m.count = Math.round(m.count * 0.6); if (m.isPointLight) m.castShadow = false; }); } }
+  #pace(dt) { if (document.hidden || dt >= 0.1 || this.t < 1) { this.pT = this.pN = 0; return; } this.pT = (this.pT || 0) + dt; this.pN = (this.pN || 0) + 1; if (this.pT < 1.5) return; const ms = this.pT / this.pN * 1000; this.pT = this.pN = 0; const pr = this.r.getPixelRatio(); const lo = Math.min(this.view.prFloor, this.view.prCap); if (ms > 24 && this.low && this.post.samples) this.post.samples = 0;   /* スマホで重いときは、まず輪郭の処理を外す */ else if (ms > 27 && pr > lo + 0.01) { this.view.prMax = Math.max(lo, pr - 0.25); this.view.resize(); } else if (ms > 30 && quality.grass > 0.2) { quality.grass *= 0.6; this.o?.scene?.traverse((m) => { if (m.userData.grass) m.count = Math.round(m.count * 0.6); if (m.isPointLight) m.castShadow = false; }); } }
   update(dt) {
     if (!this.shots) return; const t0 = performance.now(); this.#pace(dt); dt = Math.min(dt, 0.05); this.time += dt; this.t += dt; let S = this.S;
     if (!S.hold && this.t >= S.dur && !this.#talking(S)) { this.#cut(this.i + 1); if (!this.shots) return; S = this.S; }
@@ -75,7 +75,7 @@ export class Cinema {
     while (this.cue < this.cues.length && this.cues[this.cue][0] <= t) this.cues[this.cue++][1](o, this);
     if (S.say) this.#speak(S, dt); else if (S.sub) { let n = -1; S.sub.forEach(([a], j) => { if (t >= a) n = j; }); if (n !== this.subK) { this.subK = n; const q = S.sub[n]; this.sub.classList.remove('on'); if (q && q[1]) { this.sub.innerHTML = q[1]; void this.sub.offsetWidth; this.sub.classList.add('on'); } } }
     S.act?.(o, t, dt, k, this); this.ease.step(dt);
-    const C = this.cam, c = typeof S.cam === 'function' ? S.cam(o, t, k) : S.cam, e = (EASE[c.ease || 'io'])(k), p = path(c.p, e), l = path(c.l, e), h = (c.shake ?? 0.35) * 0.012 * p.distanceTo(l) * 0.35;
+    const C = this.cam, sc = S.tall && innerWidth < innerHeight * 0.8 ? S.tall : S.cam, c = typeof sc === 'function' ? sc(o, t, k) : sc,   /* tall：縦長の画面で、人が端で切れる場面だけの構図 */ e = (EASE[c.ease || 'io'])(k), p = path(c.p, e), l = path(c.l, e), h = (c.shake ?? 0.35) * 0.012 * p.distanceTo(l) * 0.35;
     p.x += Math.sin(this.time * 0.9) * h + Math.sin(this.time * 2.3) * h * 0.3; p.y += Math.cos(this.time * 1.1) * h * 0.8 + Math.sin(this.time * 1.9 + 2) * h * 0.3; if (this.jolt > 0.001) { const j = this.jolt * p.distanceTo(l) * 0.03; p.x += (Math.random() - 0.5) * j; p.y += (Math.random() - 0.5) * j; this.jolt *= Math.exp(-dt * (S.joltDecay ?? 2.5)); }
     C.position.copy(p); C.up.set(Math.sin(c.roll ? lerp(c.roll[0], c.roll[1], e) : 0), 1, 0).normalize(); C.lookAt(l); const asp = (this.r.domElement.clientWidth || innerWidth) / (this.r.domElement.clientHeight || innerHeight), f = c.fov ? lerp(c.fov[0], c.fov[1] ?? c.fov[0], e) : 40;
     C.fov = asp < 1.3 ? Math.min(82, f * (1.3 / asp) ** 0.62) : f; C.aspect = asp; C.near = S.near ?? 0.05; C.far = S.far ?? 1500; C.updateProjectionMatrix();

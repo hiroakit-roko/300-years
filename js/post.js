@@ -94,20 +94,20 @@ const mat = (d) => new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clon
 export const LOOK = { bloom: 0.35, bloomR: 0.6, bloomT: 1.0, bloomMax: 1e4, aperture: 0, focus: 6, exposure: 1, vignette: 0.3, grain: 0.025, aberration: 0, saturation: 1.05, contrast: 1.03, lift: [0, 0, 0], tint: [1, 1, 1], fade: 0, fadeColor: [0, 0, 0], bars: 0, radial: 0 };
 
 export class Post {
-  constructor(renderer, samples = 4) {
-    this.r = renderer; this.samples = samples;
+  constructor(renderer, samples = 4, fine = 2) {   /* fine：画素の細かい画面での、輪郭の処理の倍数 */
+    this.r = renderer; this.samples = samples; this.fine = fine;
     this.dof = mat(DOF); this.fin = mat(FINAL);
     this.qDof = new FullScreenQuad(this.dof); this.qFin = new FullScreenQuad(this.fin);
     this.size = new THREE.Vector2();
   }
   #fit() {
     const s = this.r.getDrawingBufferSize(new THREE.Vector2());
-    if (this.a && s.equals(this.size)) return;
-    this.size.copy(s);
+    if (this.a && s.equals(this.size) && this.was === this.samples) return;
+    this.size.copy(s); this.was = this.samples;
     this.a?.depthTexture.dispose(); this.a?.dispose(); this.b?.dispose();
     const w = Math.max(2, s.x), h = Math.max(2, s.y), o = { type: THREE.HalfFloatType, depthBuffer: false };
     /* 画素の細かい画面では、輪郭の処理は2倍で足りる */
-    this.a = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.r.getPixelRatio() >= 1.4 ? Math.min(2, this.samples) : this.samples, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
+    this.a = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.r.getPixelRatio() >= 1.4 ? Math.min(this.fine, this.samples) : this.samples, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
     this.b = new THREE.WebGLRenderTarget(w, h, o);
     if (!this.bloom) this.bloom = new Glow(new THREE.Vector2(w, h), 0.4, 0.6, 1);
     this.bloom.setSize(w >> 1, h >> 1);   /* にじみは半分の細かさで足りる */
