@@ -69,7 +69,7 @@ const FINAL = {
     vec4 px(vec2 u){ vec4 k = texture2D(tColor, u); if (glow > 0.5) k.rgb += texture2D(tGlow, u).rgb; return k; }
     void main(){
       vec2 q = vUv - 0.5; vec3 c;
-      if (radial > 0.001) { c = vec3(0.0); for (int i = 0; i < 12; i++) c += px(0.5 + q * (1.0 - radial * float(i) / 12.0)).rgb; c /= 12.0; }
+      if (radial > 0.001) { c = vec3(0.0); /* 画素ごとに始まりをずらす。等間隔のままだと、像が段々に並んで見える */ float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); for (int i = 0; i < 14; i++) c += px(0.5 + q * (1.0 - radial * (float(i) + j) / 14.0)).rgb; c /= 14.0; }
       else c = px(vUv).rgb;
       if (sharp > 0.001 && radial <= 0.001) {   /* 画面より粗く描いたとき、引き伸ばしで眠くなるぶんだけ輪郭を立てる。隣より明るく・暗くはしすぎない */
         vec3 a = px(vUv + vec2(texel.x, 0.0)).rgb, b = px(vUv - vec2(texel.x, 0.0)).rgb, d = px(vUv + vec2(0.0, texel.y)).rgb, e = px(vUv - vec2(0.0, texel.y)).rgb;
