@@ -1227,7 +1227,8 @@ async function settle(st) {
 /** 押してから始まるまで：すぐにロード中の画面を出し、準備を小分けに進めて、最初の絵が描けてから消す。
     回る輪は CSS の transform だけで動かすので、準備で処理が詰まっても止まらない */
 let loading = false, film0 = null;
-const breathe = () => new Promise((r) => setTimeout(r));   /* 画面に一息つかせる（描かれるのは待たない） */
+const air = new MessageChannel(), airQ = []; air.port1.onmessage = () => airQ.shift()?.();
+const breathe = () => new Promise((r) => { airQ.push(r); air.port2.postMessage(0); });   /* 画面に一息つかせる（描かれるのは待たない）。setTimeout は続けて使うと毎回 4ms 以上待たされる */
 const painted = () => new Promise((r) => { let n = 0; const go = () => { if (!n++) r(); }; requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 200); });   /* 裏のタブでは描画が止まるので、時間でも進む */
 async function launch(make) {
   if (loading) return; loading = true;
@@ -1236,7 +1237,7 @@ async function launch(make) {
   try {
     await on(0.06); await humans; cin.stop(); await on(0.15);
     const st = make();
-    if (st.intro != null) try { let n = 0; await prepareLab(view.renderer, () => { bar.style.transform = `scaleX(${0.15 + 0.2 * (1 - Math.exp(-++n / 20))})`; return new Promise((q) => setTimeout(q)); }); film0 = introFilm(view.renderer); await cin.warm(film0, (k) => on(0.35 + k * 0.5)); } catch (e) { console.warn('warm', e); film0 = null; }
+    if (st.intro != null) try { let n = 0; await prepareLab(view.renderer, () => { bar.style.transform = `scaleX(${0.15 + 0.2 * (1 - Math.exp(-++n / 20))})`; return breathe(); }); film0 = introFilm(view.renderer); await cin.warm(film0, (k) => on(0.35 + k * 0.5)); } catch (e) { console.warn('warm', e); film0 = null; }
     S.migrate(st); S.recalc(st); Bt.init(st); for (const _ of view.setSteps(st)) await breathe(); if (st.intro == null) for (const _ of view.war.heroSteps(st.era || 0)) await breathe();   /* 盤面も小分けに作る */
     startGame(st, true); await on(0.88);
     if (st.intro == null) await unveil(() => s === st).catch((e) => console.warn('reveal', e)); await on(0.95);   /* 盤面も、幕の裏で少しずつ描いておく */

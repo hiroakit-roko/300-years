@@ -31,10 +31,10 @@ export class Cinema {
   }
   /** 最初の場面を、映す前に用意する（舞台を作る → シェーダーを裏で組み立てる → 黒いまま1回描く）。on(進み 0〜1) */
   async warm(film, on = () => {}) {
-    const S = film[0], o = S.set(), r = this.r, C = this.cam, T = this.post.a, t = r.getRenderTarget(), rest = () => new Promise((q) => setTimeout(q)); await on(0.5);
+    const S = film[0], o = S.set(), r = this.r, C = this.cam, T = this.post.a, t = r.getRenderTarget(), ch = new MessageChannel(), rest = () => new Promise((q) => { ch.port1.onmessage = q; ch.port2.postMessage(0); }); await on(0.5);   /* setTimeout は区切りごとに 4ms 以上待たされる */
     C.position.set(0, 2, 6); C.lookAt(0, 1.4, 0); C.updateMatrixWorld();
     await on(0.6); await reveal(r, o.scene, C, T, rest);   /* 少しずつ現して、何コマかに分けて送る */
-    await on(0.9); this.post.render(o.scene, C, { ...LOOK, fade: 1, focus: 6 }, 0); await on(1);
+    await on(0.9); this.post.render(o.scene, C, { ...LOOK, fade: 1, focus: 6 }, 0); ch.port1.close(); await on(1);
   }
   #cut(i) {
     const S = this.shots[i]; if (!S) return this.#end(); this.i = i; this.S = S; this.t = 0; this.cue = 0; this.subK = -1; this.sayK = 0; this.talk = null; this.cues = (S.cues || []).slice().sort((a, b) => a[0] - b[0]);
