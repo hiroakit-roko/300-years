@@ -1065,18 +1065,19 @@ function showPending() {
 
 /** 結末の幕：暗くなった画面の裏で最初の舞台を用意し、できてから映す（映ってから止まらないように）。lit：もう光で覆ってある */
 let curtain = false, closed = null;   /* closed：幕を下ろしている世界（二度は始めない） */
-async function closing(film, lit, go) {
-  const st = s, wait = (ms) => new Promise((q) => setTimeout(q, ms)), set = film[0].set, ch = new MessageChannel(), next = () => new Promise((q) => { ch.port1.onmessage = q; ch.port2.postMessage(0); }); let d = null;
+async function closing(film, lit, go, line = '') {   /* line：支度に数秒かかるとき、暗がりに静かに出す一文 */
+  const st = s, wait = (ms) => new Promise((q) => setTimeout(q, ms)), set = film[0].set, ch = new MessageChannel(), next = () => new Promise((q) => { ch.port1.onmessage = q; ch.port2.postMessage(0); }); let d = null, w = null, since = 0;
   if (!lit) { d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#000;opacity:0;transition:opacity .8s ease'; document.body.appendChild(d); d.offsetWidth; d.style.opacity = '1'; }
   const dark = performance.now() + (lit ? 500 : 850), left = () => dark - performance.now();   /* 暗く（光が濃く）なりきる時刻 */
   try {
     /* 暗くなっていく間は短く、なりきったら長めに区切って作る */
-    patient.on = true; if (set.step) for (let t = performance.now(); !set.step();) { if (set.hold) { await set.hold; t = performance.now(); } const fading = left() > 0; if (performance.now() - t > (fading ? 7 : 40)) { await (fading ? new Promise(requestAnimationFrame) : next()); if (!fading) curtain = true; t = performance.now(); } }
+    patient.on = true; if (set.step) for (let t = performance.now(); !set.step();) { if (set.hold) { await set.hold; t = performance.now(); } const fading = left() > 0; if (performance.now() - t > (fading ? 7 : 40)) { await (fading ? new Promise(requestAnimationFrame) : next()); if (!fading) { curtain = true; if (line && !w) { w = document.createElement('p'); w.className = 'veilsay'; w.textContent = line; document.body.appendChild(w); since = performance.now(); } } t = performance.now(); } }
     if (left() > 0) await wait(left()); curtain = true;
-    await cin.warm(film);
+    await cin.warm(film); if (w) await wait(Math.max(0, 2600 - (performance.now() - since)));   /* 読み終わる前に消さない */
   } catch (e) { console.warn('closing', e); }
   patient.on = false; if (left() > 0) await wait(left()); ch.port1.close(); curtain = false; closed = null; if (s === st) go();   /* 待つ間にタイトルへ戻っていたら、映さない */
   if (d) { d.style.pointerEvents = 'none'; d.style.transition = 'opacity .3s ease'; d.style.opacity = '0'; setTimeout(() => d.remove(), 350); }
+  if (w) { w.classList.add('off'); setTimeout(() => w.remove(), 1100); }   /* 明けていく絵に溶けて消える */
 }
 function showEnd() {
   if (closed === s) return; closed = s;
@@ -1106,7 +1107,7 @@ s.endSaid = 1;
   hushWorld(); $('#modal').hidden = true;
   const film = win ? winFilm(view.renderer, wi < 0 ? 1 : wi, s.era, said, S.age(s)) : s.over === 'time' ? timeFilm(s.era, said) : loseFilm(view.renderer, s.era, said);
   if (s.over === 'time') music.cue('title');   /* 支度のあいだの暗い画面を、無音にしない */
-  return closing(film, win, () => cin.play(film, { onHold: () => showResult(end, win, sc, prevBest) }));
+  return closing(film, win, () => cin.play(film, { onHold: () => showResult(end, win, sc, prevBest) }), s.over === 'time' ? STORY.timeVeil : '');
 }
 function showResult(end, win, sc, prevBest) {
   $('#modal').hidden = false;

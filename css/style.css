@@ -901,3 +901,8 @@ body:not(.ready) #title::after { content: '読み込み中'; color: #fff8; font-
 .ldbar b { display: block; height: 100%; background: linear-gradient(90deg, #c98a35, #ffd98c); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.35s ease-out; }
 @keyframes ldspin { to { transform: rotate(1turn); } }
 @keyframes lddot { 0%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
+/* 結末の支度のあいだ、暗がりに出す一文。動きは不透明度だけなので、支度で忙しくても滑らか */
+.veilsay { font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; position: fixed; z-index: 61; left: 6%; right: 6%; top: 47%; margin: 0; text-align: center; color: #e9dfcc; font-size: clamp(17px, 1.9vw, 30px); line-height: 1.7; letter-spacing: 0.16em; pointer-events: none; animation: veilsay 1.5s ease both; }
+.veilsay.off { animation: veilout 1s ease both; }
+@keyframes veilsay { from { opacity: 0; } }
+@keyframes veilout { to { opacity: 0; } }
