@@ -6,7 +6,8 @@ import { bevelBox, skull, rope, shade } from './fine.js';
 import { dress, kindAttr } from './refine.js';
 import { sheet, hem, log } from './flag.js';
 import { flagMorph, waveFlag } from './soft.js';
-import { flagWave } from './fine.js';
+import { flagWave, hiveBody, hiveCrown, hiveRing } from './fine.js';
+import { createWar3 } from './war3.js';
 import { boulder } from './relics.js';
 import { smokeBall, softMaterial } from './storm.js';
 import { flameify, createFlame } from './detail.js';
@@ -179,6 +180,7 @@ function assemble(id,tier) {
       for (const s of sides) { const q = createFlame(95,190,HI?4:2,.5); q.position.set(s*203,-6,0); f.add(q); }
     } else flameify(rig[n],n==='fire'?1.5:1.35);
   }
+  if (HI && rig.drone) { const d = createWar3('drone'); d.scale.setScalar(620); d.position.y = -170; rig.drone.add(d); rig.guard = d; }
   const data = group.userData;
   if (id==='ruin') {
     data.animate = t => smoke(rig,t,1);
@@ -252,7 +254,8 @@ function bind(r,data,id) {
     }
     if (r.ring) {
       r.ring.rotation.y = t*1.06;
-      r.signal.material = r.eye.material = m;
+      r.signal.material = m; if (r.eye.isMesh) r.eye.material = m;
+      r.guard?.userData.animate?.(t,true);
       r.drone.position.y = 647+26*sin(3*t);
       r.drone.rotation.set(.1*cos(3*t),.32*sin(1.6*t),.11*sin(2.3*t));
       r.drone.visible = damage<.7;
@@ -749,13 +752,14 @@ function hive(part,p,g) {
   const z = -108;
   p.profile(k => [ink,iron,coal,ink,coal,iron,ink][k],0,z,8,
     [[20,331],[74,319],[112,231],[274,220],[323,287],[446,284],[524,168],[591,121]]);
-  for (const y of [133,244,396]) {
+  for (const y of HI ? [133,244] : [133,244,396]) {
     const r = y===396 ? 290 : 234;
     g.profile(ember,0,z,8,[[y,r],[y+20,r]]);
   }
+  if (HI) hiveBody(p,g,z);
   for (let i=0; i<8; i++) {
     const a = i*PI/4, x = sin(a), d = cos(a);
-    p.beam(ink,[303*x,29,z+303*d],[245*x,357,z+245*d],55,33);
+    if (!HI) p.beam(ink,[303*x,29,z+303*d],[245*x,357,z+245*d],55,33);
     p.box(soot,270*x,381,z+270*d,89,163,54,0,a);
     g.box(red,273*x,472,z+273*d,55,20,40,0,a);
     if (i%2) {
@@ -771,6 +775,7 @@ function hive(part,p,g) {
   crown.profile(k => [ink,wine,coal][k],0,0,8,[[0,95],[85,86],[112,66],[195,26]]);
   const ring = part('ring',0,95,0,'crown');
   const signal = part('signal',0,0,0,'ring',true);
+  if (HI) { hiveCrown(crown); hiveRing(ring,signal); }
   for (const s of sides) {
     const start = s<0 ? 1 : 13;
     arc(ring,ink,0,-13,0,260,52,35,start,10,24);
@@ -787,6 +792,7 @@ function hive(part,p,g) {
   }
   const drone = part('drone',292,647,205);
   const eye = part('eye',0,0,0,'drone',true);
+  if (HI) return 794;   // 見張りのドローンは、戦いに出る敵のドローンと同じ形（assemble で載せる）
   drone.profile(k => [ink,red,coal][k],0,0,6,[[-43,36,55],[-7,72,83],[9,72,83],[38,41,46]]);
   drone.box(ink,0,-19,68,67,41,47);
   eye.patch(ember,0,-18,93,53,18);

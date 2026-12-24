@@ -196,6 +196,42 @@ export function lens(p) {
   const ramp = (t) => t < 0.3 ? mixC(0x0b3a55, 0x138aa3, t / 0.3) : t < 0.7 ? mixC(0x138aa3, 0x5ff2f6, (t - 0.3) / 0.4) : mixC(0x5ff2f6, 0xffffff, (t - 0.7) / 0.3);
   for (let k = 0; k < M; k++) for (let i = 0; i < N; i++) { const t = (k + 0.5) / M, blade = k > 0 && k < 6 && (i + k) % 6 === 0, a = (i + 0.5) / N * TAU, shine = k >= 1 && k <= 2 && a > 1.75 && a < 2.75, c = shine ? 0xe9ffff : blade ? shade(ramp(t), 0.62) : ramp(t); const q = [P(k, i), P(k, i + 1), P(k + 1, i + 1), P(k + 1, i)]; out(p, c, k === M - 1 ? q.slice(0, 3) : q, [0, 0, 1]); }
 }
+/** ドローンの巣：蜂の巣の発進口、支柱の装甲、屋根の鉄板。g=光る面の部品 */
+export function hiveBody(p, g, z) {
+  const Q = (r, a, y) => [sin(a) * r, y, z + cos(a) * r], S = [0x3d3848, 0x4a4456, 0x353140];
+  hard(p, () => {
+    /* 蜂の巣：六角の穴を3段。奥が赤く光るものと、扉の閉じたもの */
+    const wall = (y) => lerp(287, 284, (y - 323) / 123);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < (j % 2 ? 2 : 3); k++) {
+      const a0 = (i + 0.5) * PI / 4, y0 = 349 + j * 34.5, u0 = (k - (j % 2 ? 0.5 : 1)) * 39, n = [sin(a0 + u0 / 286), 0, cos(a0 + u0 / 286)], hex = (r, o) => Array.from({ length: 6 }, (_, e) => { const b = (e + 0.5) * PI / 3, y = y0 + sin(b) * r; return Q(wall(y) + o, a0 + (u0 + cos(b) * r) / 286, y); });
+      const A = hex(21.5, -1), B = hex(20, 9), C = hex(14, 9), D = hex(12.5, 2), lit = hash(i * 9 + j, k) > 0.42, col = shade(iron, 0.8 + 0.3 * hash(i + j * 5, k + 3)), mid = Q(wall(y0) + (lit ? 2 : 4.5), a0 + u0 / 286, y0);
+      for (let e = 0; e < 6; e++) { const f = (e + 1) % 6, m = add(add(A[e], A[f]), mid, -2), v = [m[0], m[1], m[2]]; out(p, shade(col, 0.75), [A[e], A[f], B[f], B[e]], v); out(p, col, [B[e], B[f], C[f], C[e]], n); out(p, shade(col, 0.45), [C[e], C[f], D[f], D[e]], v.map((q) => -q)); out(lit ? g : p, lit ? (e % 2 ? 0xff3b22 : 0xe32a1c) : e % 2 ? 0x2a2735 : 0x393548, [D[e], D[f], mid], n); }
+    }
+    /* 壁の上下の締め輪 */
+    for (const [r, y, t, c] of [[288, 327, 5, iron], [286, 443, 5, iron], [236, 280, 6, iron], [170, 524, 5, iron], [232, 114, 5, iron]]) rope(p, c, Array.from({ length: 49 }, (_, k) => Q(r, k / 48 * TAU, y)), t, 6);
+    /* 屋根の鉄板：2段、1枚ずつ色と浮きが違う */
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 24; i++) { if (i % 3 === 1 && j === 0 && i % 2) continue; const y0 = 451 + j * 36, y1 = y0 + 32, R = (y) => lerp(285, 169, (y - 446) / 78), a = (i + 0.06) / 24 * TAU, b = (i + 0.94) / 24 * TAU, m = (a + b) / 2, up = unit([sin(m) * 78, 116, cos(m) * 78]); pad(p, shade(hash(i, j) > 0.7 ? 0x5e6f8a : iron, 0.82 + 0.3 * hash(i * 3, j)), [Q(R(y0), a, y0), Q(R(y0), b, y0), Q(R(y1), b, y1), Q(R(y1), a, y1)], up, 4 + 3 * hash(i, j + 7), 0.06); }
+    /* 支柱：外側の装甲板と鋲、警告の縞 */
+    for (let i = 0; i < 8; i++) { const a = i * PI / 4, A = Q(303, a, 29), B = Q(245, a, 357), d = unit(sub(B, A)), side = [cos(a), 0, -sin(a)], n0 = unit(cross(side, d)), n = n0[0] * sin(a) + n0[2] * cos(a) < 0 ? n0.map((v) => -v) : n0, at = (t, s, o) => { const w = lerp(55, 33, t) * 0.707; return add(add(A.map((v, k) => lerp(v, B[k], t)), side, s * w), n, w + o); };
+      /* 柱そのもの：どの向きでも、平らな面を外へ向ける */ for (const [q, v] of [[[[-1, 0], [1, 0]], n], [[[1, 0], [1, -2]], side], [[[1, -2], [-1, -2]], n.map((e) => -e)], [[[-1, -2], [-1, 0]], side.map((e) => -e)]]) { const P = (t, [s, o]) => at(t, s, o * lerp(55, 33, t) * 0.707); out(p, 0x1b1927, [P(0, q[0]), P(0, q[1]), P(1, q[1]), P(1, q[0])], v); }
+      [[0.05, 0.27], [0.32, 0.55], [0.6, 0.82]].forEach(([t0, t1], j) => { pad(p, j === 1 ? shade(iron, 0.95) : S[(i + j) % 3], [at(t0, -0.8, 0), at(t0, 0.8, 0), at(t1, 0.8, 0), at(t1, -0.8, 0)], n, 6, 0.08); for (const s of sides) for (const t of [t0 + 0.035, t1 - 0.035]) rivet(p, steel, at(t, s * 0.55, 6), n, 3.4);
+        if (j === 1) for (let k = 0; k < 4; k++) { const q = (e) => lerp(t0 + 0.05, t1 - 0.05, e), e0 = k / 4, e1 = e0 + 0.13; out(p, k % 2 ? 0xffbc36 : 0xe8a42a, [at(q(e0), -0.42, 6.6), at(q(min(1, e0 + 0.12)), 0.42, 6.6), at(q(min(1, e1 + 0.12)), 0.42, 6.6), at(q(e1), -0.42, 6.6)], n); } }); }
+  });
+}
+/** 巣の上の塔：縦の骨、締め輪、先のアンテナ */
+export const hiveCrown = (p) => hard(p, () => {
+  const R = (y) => (y < 85 ? lerp(95, 86, y / 85) : y < 112 ? lerp(86, 66, (y - 85) / 27) : lerp(66, 26, (y - 112) / 83));
+  for (const [y, t, c] of [[12, 6, iron], [84, 5, iron], [113, 4, 0xf12732], [140, 3, iron], [168, 3, iron], [194, 4.5, iron]]) hoop(p, c, 0, y, 0, R(y) + 1, t, 1, 32);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; rope(p, i % 3 ? 0x2a2735 : iron, [116, 142, 168, 193].map((y) => arc(R(y) + 0.5, a, y)), 3, 5); if (i % 2) { const b = 0.2; pad(p, 0x4a4456, [arc(R(28), a - b, 28), arc(R(28), a + b, 28), arc(R(70), a + b, 70), arc(R(70), a - b, 70)], [sin(a), 0, cos(a)], 5, 0.1); for (const y of [37, 61]) rivet(p, steel, arc(R(y) + 4, a, y), [sin(a), 0, cos(a)], 3); } }
+  p.beam(steel, [0, 194, 0], [0, 236, 0], 5, 2.5, 10); for (const [y, r] of [[206, 13], [215, 10], [223, 7]]) hoop(p, silver, 0, y, 0, r, 1.6, 1, 20); orb(p, 0xf12732, 0, 239, 0, 6, 6, 6, 12, 8);
+});
+/** 回る輪：外側の鉄帯と鋲、端の止め金、角の節 */
+export const hiveRing = (p, g) => hard(p, () => {
+  for (const st of [1, 13]) { const A = (i) => (st + i) * TAU / 24; for (const [y, t] of [[-10, 3.4], [19, 3.4]]) rope(p, iron, Array.from({ length: 21 }, (_, k) => arc(260, A(k / 2), y)), t, 6);
+    for (let i = 0; i < 20; i++) { const a = A(i / 2 + 0.25); if (i % 4 === 1) { const b = 0.045; pad(p, 0x5e6f8a, [arc(258, a - b, -7), arc(258, a + b, -7), arc(258, a + b, 16), arc(258, a - b, 16)], [sin(a), 0, cos(a)], 7, 0.12); out(g, 0xff6a3a, [arc(267, a - 0.02, 1), arc(267, a + 0.02, 1), arc(267, a + 0.02, 8), arc(267, a - 0.02, 8)], [sin(a), 0, cos(a)]); } else rivet(p, steel, arc(259, a, 4.5), [sin(a), 0, cos(a)], 3.6); }
+    for (const i of [0, 10]) { const a = A(i); p.box(iron, sin(a) * 234, 4, cos(a) * 234, 12, 46, 62, 0, a); p.hard = true; } }
+  for (const s of sides) for (const [y, w] of [[6, 58], [42, 45], [78, 33]]) { p.box(y === 42 ? 0x811e32 : iron, s * 234, y, 0, w, 9, w); p.hard = true; }
+});
 /** 敵の機動兵器の肩の角：節のある反った角と、根もとの受け金 */
 export const shoulderHorn = (p, s) => hard(p, () => {
   const Q = Array.from({ length: 25 }, (_, i) => { const t = i / 24; return [s * (139 + 26 * t + 30 * t * t), 136 + 96 * t - 6 * t * t, -26 * t * t - 6 * t]; });
