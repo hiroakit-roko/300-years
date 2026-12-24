@@ -7,6 +7,7 @@ import { HI } from './detail.js';
 import { fineLoft, kindAttr, dress } from './refine.js';
 import { crafted, flameify, roundRings, crease } from './detail.js';
 import { boulder } from './relics.js';
+import { kindly } from './rear.js';
 
 const eras = {
   primitive:  {name:'狩人の陣幕', build:primitive, ground:0xc09659},
@@ -360,6 +361,20 @@ function classical(p) {
   }
   p.box(0xffae5a,0,435,-214,34,22,416);
   badge(p,0,323,-6);
+  if (!HI) return;
+  // 裏の破風：縁の蛇腹と、丸い盾の浮き彫り。
+  p.box(cream,0,290,-424,632,14,12);
+  for (const s of signs) p.rod(cream,[s*316,292,-424],[0,406,-424],8,6);
+  for (const [c,r,z] of [[cream,37,-427],[bronze,29,-431],[cream,11,-436]]) p.loft(c,[disc(0,336,z+8,r,20).reverse(),disc(0,336,z,r*.93,20).reverse()],c);
+  // 横の壁：明かり取りの小窓2つと、壁際に置いた水がめ。
+  for (const s of signs) {
+    for (const z of [-326,-196]) {
+      const at=(c,out,y,dz,t,h,d) => p.box(c,s*(288+out),y,z+dz,t,h,d);
+      at(shade,1,170,0,3,76,46); for (const q of signs) at(sand,5,170,q*29,12,88,12); at(sand,6,216,0,15,14,78); at(sand,8,126,0,19,11,80);
+      kindly(p,1,() => { for (const q of signs) at(oak,3,170,q*8,6,74,6); });
+    }
+    kindly(p,11,() => p.loft(clay,[[35,20],[62,33],[88,30],[104,17],[113,22]].map(([y,r]) => ring(s*326,y,-262,r,16)),shade));
+  }
 }
 
 function medieval(p) {
@@ -392,10 +407,23 @@ function medieval(p) {
   badge(p,0,282,-4);
 }
 
+// 横の壁の上げ下げ窓：石のまぐさと窓台、塗った枠、二段の桟。
+function sash(p,s,x,z) {
+  const at=(c,out,y,dz,t,h,d) => p.box(c,s*(x+out),y,z+dz,t,h,d);
+  at(cream,5,211,0,16,20,132); at(cream,8,88,0,24,13,136);
+  kindly(p,9,() => {
+    for (const q of signs) at(navy,4,148,q*49,11,108,11);
+    at(navy,4,197,0,11,10,108); at(navy,4,99,0,11,10,108); at(navy,5,148,0,10,10,96);
+    at(navy,3,148,0,7,98,6);
+  });
+  at(glass,1,148,0,4,98,92);
+}
+
 function industrial(p) {
   const brick=0xac5437, clay=0xd87b4e;
   p.block(iron,0,8,-218,679,45,361);
-  p.block(brick,0,53,-218,656,197,343);
+  kindly(p,3,() => p.block(brick,0,53,-218,656,197,343));
+  if (HI) for (const s of signs) sash(p,s,328,-226);
   for (const s of signs) {
     for (let i=0; i<4; i++) p.front(clay,s*302,55+48*i,-45,45+18*(i%2),42);
     const x=s*191;
@@ -406,7 +434,7 @@ function industrial(p) {
     p.front(navy,x,103,-43,110,107);
     for (const j of signs) p.front(glass,x+j*26,111,-42,44,91);
     p.box(pine,x,92,-37,145,17,35);
-    p.block(brick,s*213,265,-294,76,196,85);
+    kindly(p,3,() => p.block(brick,s*213,265,-294,76,196,85));
     p.box(clay,s*213,455,-294,91,34,98);
     p.face(shade,rect(s*213,473,-294,55,62));
   }
