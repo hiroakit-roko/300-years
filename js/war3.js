@@ -1632,6 +1632,19 @@ function tower(part,id) {
       seat.box(steel,s*152,101,0,55,124,184);
       seat.box(gold,s*181,108,0,10,30,126);
     }
+    if (HI) {   // 機械の背面：点検扉・放熱の羽板・つまみ・太い電線・踏み段
+      const z=-150;
+      seat.box(steel,-58,108,z,128,92,14);
+      seat.box(white,-58,108,z-7,112,76,8);
+      for (const u of sides) for (const w of sides) seat.beam(iron,[-58+u*48,108+w*30,z-9],[-58+u*48,108+w*30,z-15],4.5,3.5,10);
+      for (const w of sides) seat.box(iron,-116,108+w*26,z-8,14,20,12);
+      seat.beam(iron,[-14,92,z-20],[-14,124,z-20],3.6,3.6,8); for (const y of [92,124]) seat.beam(iron,[-14,y,z-9],[-14,y,z-21],3.6,3.6,8);
+      seat.box(gold,-66,132,z-12,56,8,2);
+      seat.box(ink,70,112,z,98,84,12);
+      for (let i=0;i<7;i++) seat.box(steel,70,78+i*11.5,z-8,90,3.4,14,.55);
+      for (const u of sides) seat.box(steel,70+u*50,112,z-6,7,92,14); for (const u of sides) seat.box(steel,70,112+u*46,z-6,107,7,14);
+      for (const [x,c] of [[28,laser?cyan:gold],[112,ink]]) { Fine.rope(seat,c,[[x,72,z+6],[x,58,z-18],[x*.9,40,z-26],[x*.8,20,z-12],[x*.7,2,z+18]],7.5,12); seat.beam(steel,[x,74,z+4],[x,64,z-10],11,11,12); }
+    }
     if (laser) {
       gun.beam(navy,[0,0,26],[0,0,201],106,87,10);
       gun.beam(white,[0,0,155],[0,0,203],113,114,10);

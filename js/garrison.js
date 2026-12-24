@@ -285,6 +285,18 @@ function primitive(p) {
   }
   p.face(shade,[[x-288,12,-49],[x+288,12,-49],[x,346,-49]]);
   p.face(bark,[[x+291,12,-396],[x-291,12,-396],[x,346,-396]]);
+  if (HI) {   // 裏の幕：縫い合わせた皮、編み上げのひも、青い文様、裾のおもり石
+    const z=-397, at=(u,v,d=0) => [x-u*(1-v)*286,14+v*330,z-d];   // u=横(-1〜1), v=高さ(0〜1)
+    const skins=[0xd9924a,0xe9ad62,0xcf8a44,0xe3a257,0xd9924a];
+    for (let i=0;i<5;i++) for (let j=0;j<4;j++) { const a=-1+i*.4, b=a+.4, c=j/4*.94, e=(j+1)/4*.94, k=.94+.09*((i*7+j*3)%4)/3; const hex=skins[(i+j*2)%5], q=n=>Math.min(255,Math.round((hex>>n&255)*k))<<n;
+      p.face(q(16)|q(8)|q(0),[at(a,c,1),at(b,c,1),at(b,e,1),at(a,e,1)]); }
+    for (let i=1;i<5;i++) p.rod(rope,at(-1+i*.4,.01,3),at(-1+i*.4,.93,3),2.6,6);
+    for (let j=1;j<4;j++) p.rod(rope,at(-1,j/4*.94,3),at(1,j/4*.94,3),2.6,6);
+    for (let k=0;k<9;k++) { const v=.05+k*.075; for (const s of signs) p.rod(cream,at(s*.055/(1-v),v,5),at(-s*.055/(1-v),v+.06,5),2.8,6); }
+    p.face(blue,[at(-1,.27,4),at(1,.27,4),at(1,.35,4),at(-1,.35,4)]);
+    for (let i=0;i<7;i++) { const u=-.78+i*.26, m=at(u,.31,5.5); p.face(gold,[[m[0]+13,m[1],m[2]],[m[0],m[1]-11,m[2]],[m[0]-13,m[1],m[2]],[m[0],m[1]+11,m[2]]]); }
+    for (let i=0;i<9;i++) { const X=x-252+i*63, r=17+6*((i*5)%3); p.loft([0x8e8a86,0xa39d95,0x8e8a86],[[8,.9],[8+r*.5,1.12],[8+r,.8],[8+r*1.25,.3]].map(([y,w]) => ring(X,y,z-13,r*w,9,i*.37)),0xa39d95); }
+  }
   p.rod(oak,[x,352,-414],[x,352,7],22,6,pine);
   p.box(rope,x,355,-25,62,38,49);
   badge(p,x,293,1);
@@ -441,6 +453,13 @@ function modern(p) {
   badge(p,0,282,-4);
   p.front(iron,0,128,-406,-302,57);
   for (const x of [-94,0,94]) p.front(glass,x,137,-407,-82,39);
+  if (HI) {   // 裏口：波板の扉と踏み段、灯り、換気口、ボンベの棚
+    p.box(steel,196,92,-409,98,176,12); p.box(navy,196,90,-414,82,160,8); for (let i=0;i<5;i++) p.box(slate,196,30+i*30,-419,74,5,5);
+    p.rod(silver,[166,82,-424],[166,112,-424],3.5,8,silver); p.box(gold,196,186,-416,98,8,20); p.block(iron,196,8,-428,110,16,34); p.box(cream,196,206,-416,26,15,14);
+    for (const X of [-236,-10]) { p.box(iron,X,232,-409,92,54,10); for (let i=0;i<5;i++) p.box(silver,X,214+i*9.5,-416,82,3.5,9); }
+    for (let i=0;i<5;i++) { const X=-296+i*27, c=i%2 ? white:blue; p.loft([c,c,c,steel,iron,iron],[[8,11],[78,11],[86,10],[92,6],[93,3.5],[103,3.5],[104,1]].map(([y,r]) => ring(X,y,-417,r,16)),iron); }
+    for (const y of [32,68]) p.box(silver,-242,y,-428.5,142,5,4); for (const X of [-315,-169]) p.box(iron,X,46,-418,7,84,24);
+  }
   p.block(iron,-161,295,-288,53,84,53);
   p.rod(steel,[-161,379,-288],[-161,546,-288],7,4,silver);
   for (const y of [477,525]) p.box(silver,-161,y,-288,128,10,12);
@@ -458,6 +477,14 @@ function future(p) {
     p.box(blue,178*s,128,-6,39,243,48);
     p.front(cyan,178*s,59,19,14,147);
     for (let i=0; i<4; i++) p.face(iron,rect(172*s,391,-267+i*39,96,24));
+  }
+  if (HI) {   // 裏の壁：二重の搬出口、放熱板、青い灯の帯、太い管、点検口
+    const at=y => -411+(y-67)*22/156;   // 壁は上へいくほど内へ傾く
+    p.box(slate,0,132,at(132)-3,214,168,26); for (const s of signs) { p.box(steel,s*49,126,at(126)-15,92,146,14); for (let i=0;i<4; i++) p.box(silver,s*49,72+i*36,at(72+i*36)-24,74,20,6); p.box(cyan,s*106,132,at(132)-17,6,150,6); p.rod(iron,[s*12,108,at(110)-27],[s*12,144,at(144)-27],4,8,iron); }
+    p.box(blue,0,222,at(222)-4,246,18,40); p.box(gold,0,50,at(67)-16,206,8,10);
+    for (const s of signs) { const X=s*196; p.box(iron,X,176,at(176)-2,104,62,18); for (let i=0;i<6;i++) p.box(silver,X,152+i*9.6,at(152+i*9.6)-13,94,3.6,10);
+      p.box(steel,X,104,at(104)-2,84,50,14); p.box(white,X,104,at(104)-9,72,38,6); p.box(s>0 ? gold : cyan,X,116,at(116)-14,40,5,4);
+      p.rod(steel,[s*276,10,at(67)-10],[s*276,214,at(214)-10],9,14,steel); p.rod(steel,[s*276,212,at(214)-10],[s*276,214,at(214)+26],9,14,steel); for (const y of [50,120,190]) p.box(iron,s*276,y,at(y)-6,30,8,22); }
   }
   p.box(white,0,235,-3,425,47,56);
   p.front(cyan,0,221,26,318,16);
