@@ -142,6 +142,7 @@ function ink(m, code) {
   q.onBeforeCompile = (sh, r) => { b0?.call(q, sh, r); sh.vertexShader = 'attribute vec4 rp; varying vec4 vRp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRp = rp;'); sh.fragmentShader = 'varying vec4 vRp;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n { vec3 q = vRp.xyz, col = diffuseColor.rgb; float arm = vRp.w, e = max(length(fwidth(q)), 1e-5) * 0.7;\n${code}\n diffuseColor.rgb = col; }`); };
   q.customProgramCacheKey = () => (k0 ? k0() : '') + 'ink' + code; had[code] = q; inked.set(m, had); return q;
 }
+export { ink };
 export const glc = (hex) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
 function shell(c, K, { paint = null, from = 'tights', lv = c.lod ?? (HI ? 2 : 1), f, ease = () => 0.008, color, type = T.cotton, fold = 0.0022, mat, rim = 0.004, dirt = 0, move = null, freq = 1, span = null, fall = 1 }) {   /* span(p, info)：布が張り渡る強さ。体のくぼみ（背筋・腰）へ落ち込まず、出っぱりからまっすぐ渡す。fall：腰のくびれを、まっすぐ下ろした線へどれだけ寄せるか（0〜1） */
   const { S, s } = c, A = c.part(from, lv), { tp, r } = A, n = tp.n, D = data(), p = V(), F = new Float32Array(n), pos = new Float32Array(A.pos), J = tp.si, W = tp.sw, at = (v) => p.set(r[v * 3], r[v * 3 + 1], r[v * 3 + 2]), g = A.g, info = (v) => ({ arm: g.arm[v], leg: g.leg[v], head: g.head[v] });
