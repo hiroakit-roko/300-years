@@ -17,7 +17,7 @@ const decal = (p, c, pts, off) => { const v = pts.map(([x, y]) => [x, y, frontZ(
 const oval = (x, y, w, h, n = 10) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU; return [x + w * cos(a), y + h * sin(a)]; });
 
 /** 頭（髪なし）。brow=眉の色 */
-export function figHead(p, skin, brow = 0x33241e, { old = false, eye = 0x3a2418 } = {}) {
+export function figHead(p, skin, brow = 0x33241e, { old = false, eye = 0x3a2418, stern = false } = {}) {   /* stern：兵や像の引き締まった顔。ふつうは眉がなだらかで、口角が少し上がる */
   const ys = [0, 1.2, 2.8, 4.4, 5.8, 7.2, 8.6, 10.4, 12.4, 14, 16, 18.4, 20.8, 23, 24.8, 26], n = 32, cheek = tint(skin, 0.24, 0xc83c32), sh = tint(skin, 0.24, 0x3a1410);
   /* 頬の赤みは、点ごとに濃さを変えてぼかす */
   const R = ys.map((y) => Array.from({ length: n }, (_, i) => ringAt(y, i / n * TAU))), lin = (c) => [16, 8, 0].map((s) => { const v = ((c >> s) & 255) / 255; return v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }), c0 = lin(skin), c1 = lin(cheek);
@@ -31,13 +31,13 @@ export function figHead(p, skin, brow = 0x33241e, { old = false, eye = 0x3a2418 
     decal(p, sh, oval(x, y + 0.15, 2.75, 1.75), 0.08); decal(p, 0xf3ece2, oval(x, y, 2.3, 1.25), 0.2); decal(p, eye, oval(x - s * 0.1, y, 1.15, 1.2), 0.3); decal(p, 0x0d0a0a, oval(x - s * 0.1, y, 0.6, 0.65, 8), 0.38); decal(p, 0xffffff, oval(x + 0.35, y + 0.5, 0.28, 0.28, 6), 0.46);
     /* 上まぶたと眉 */
     const L = [], U = []; for (let i = 0; i <= 5; i++) { const u = -1 + i * 0.4; L.push([x + u * 2.5, y + 1.25 * sqrt(max(0, 1 - u * u)) + 0.05]); U.push([x + u * 2.7, y + 1.75 * sqrt(max(0, 1 - u * u * 0.9)) + 0.2]); } for (let i = 0; i < 5; i++) { const f = (q, o) => [q[0], q[1], frontZ(q[0], q[1]) + o]; p.face(0x2a1712, f(L[i], 0.55), f(L[i + 1], 0.55), f(U[i + 1], 0.35), f(U[i], 0.35)); }
-    const B = [[1.9, 14.2, 0.55], [3.4, 14.9, 0.75], [5.4, 15.2, 0.7], [7.6, 14.3, 0.3]]; for (let i = 0; i < 3; i++) { const [a, b, h] = B[i], [c, d, g] = B[i + 1], P = [[a, b - h], [c, d - g], [c, d + g], [a, b + h]].map(([X, Y]) => [s * X, Y, frontZ(X, Y) + 0.45]); if (s < 0) P.reverse(); p.face(brow, ...P); }
+    const B = stern ? [[1.9, 14.2, 0.55], [3.4, 14.9, 0.75], [5.4, 15.2, 0.7], [7.6, 14.3, 0.3]] : [[2.1, 15, 0.42], [3.6, 15.5, 0.56], [5.4, 15.35, 0.5], [7.5, 14, 0.24]]; for (let i = 0; i < 3; i++) { const [a, b, h] = B[i], [c, d, g] = B[i + 1], P = [[a, b - h], [c, d - g], [c, d + g], [a, b + h]].map(([X, Y]) => [s * X, Y, frontZ(X, Y) + 0.45]); if (s < 0) P.reverse(); p.face(brow, ...P); }
     /* 耳 */
     blob(p, skin, s * 11.9, 10.6, -0.8, 1.1, 2.9, 1.9, 8, 6); blob(p, sh, s * 12.6, 10.8, -0.5, 0.5, 1.6, 0.9, 6, 4);
     if (old) decal(p, sh, s > 0 ? [[3.1, 8.4], [4.4, 5.4], [4.8, 5.6], [3.5, 8.5]] : [[-3.5, 8.5], [-4.8, 5.6], [-4.4, 5.4], [-3.1, 8.4]], 0.12);
   }
   /* 唇 */
-  const lip = tint(skin, 0.42, 0xa03034), T = [[-3, 5], [-1.5, 5.45], [0, 5.25], [1.5, 5.45], [3, 5]], M = [[-3, 5], [-1.5, 4.75], [0, 4.7], [1.5, 4.75], [3, 5]], D = [[-3, 5], [-1.5, 3.95], [0, 3.7], [1.5, 3.95], [3, 5]], z = ([x, y], o) => [x, y, frontZ(x, y) + o]; for (let i = 0; i < 4; i++) { p.face(tint(lip, 0.25, 0x401010), z(M[i], 0.25), z(M[i + 1], 0.25), z(T[i + 1], 0.45), z(T[i], 0.45)); p.face(lip, z(D[i], 0.3), z(D[i + 1], 0.3), z(M[i + 1], 0.6), z(M[i], 0.6)); }
+  const lip = tint(skin, 0.42, 0xa03034), e = stern ? 0 : 0.85, w = stern ? 3 : 3.4, T = [[-w, 5 + e], [-1.6, 5.45 + e * 0.12], [0, 5.25 - e * 0.1], [1.6, 5.45 + e * 0.12], [w, 5 + e]], M = [[-w, 5 + e], [-1.6, 4.75 + e * 0.1], [0, 4.7 - e * 0.2], [1.6, 4.75 + e * 0.1], [w, 5 + e]], D = [[-w, 5 + e], [-1.6, 3.95 + e * 0.1], [0, 3.7 - e * 0.1], [1.6, 3.95 + e * 0.1], [w, 5 + e]], z = ([x, y], o) => [x, y, frontZ(x, y) + o]; for (let i = 0; i < 4; i++) { p.face(tint(lip, 0.25, 0x401010), z(M[i], 0.25), z(M[i + 1], 0.25), z(T[i + 1], 0.45), z(T[i], 0.45)); p.face(lip, z(D[i], 0.3), z(D[i + 1], 0.3), z(M[i + 1], 0.6), z(M[i], 0.6)); }
 }
 
 /** 髪。横の分け目から、束がつむじへ流れる。色は束ごとに少しずつ変え、太い縞にしない。hat のときは帽子の下に出る所だけ */

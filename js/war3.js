@@ -366,7 +366,7 @@ function strap(p,c,s=1) {
 
 function figHead2(p,face,hair,wild,hero) {
   if(!HI) return false;
-  p.hard=true; figHead(p,face,hair); figHair(p,hair,{hat:!(hero||wild),wild,seed:2}); if(wild) figBeard(p,hair,1.1); p.hard=false;
+  p.hard=true; figHead(p,face,hair,{stern:!hero}); figHair(p,hair,{hat:!(hero||wild),wild,seed:2}); if(wild) figBeard(p,hair,1.1); p.hard=false;
   return true;
 }
 
@@ -1111,7 +1111,7 @@ function crewTorso(p,x,enemy,heavy) {
     q.loft([coat,leather,coat,coat,coat],S.map((_,k)=>Array.from({length:32},(_,i)=>at(k,i))));
     figCoat(q,coat,{hem:-13,w:27,d:23,open:true,seed:enemy?1:0});
     const h=new Part(); h.hard=true;
-    figHead(h,skin,ink); figHair(h,ink,{hat:true});
+    figHead(h,skin,ink,{stern:true}); figHair(h,ink,{hat:true});
     if(!enemy&&!heavy) tricorn(h,0,15,0); else headwear(h,enemy?'raider_spear':'rifleman',skin,enemy?red:blue);
     for(let i=0;i<h.positions.length;i+=3) h.positions[i+1]+=56,h.positions[i+2]+=2;
     q.positions.push(...h.positions); q.colors.push(...h.colors);
