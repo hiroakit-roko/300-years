@@ -708,4 +708,13 @@ flank('hut', 1, 0.35, 0.2, (b, C) => {
   for (let i = 0; i < 3; i++) { const x = 0.04 + i * 0.03; b.beam(C.thatch, 0.002, [x, 0.128, 0.012], [x, 0.108, 0.013], R); if (i === 1) { b.lathe(C.thatchDark, [[0, 0], [0.011, 0.001], [0.0145, 0.012], [0.0125, 0.026], [0.014, 0.028], [0.0115, 0.028], [0.0105, 0.012], [0, 0.006]], x, 0.08, 0.015, 22); for (let k = 0; k < 4; k++) b.torus(C.thatch, 0.0126 + (k === 1 ? 0.0016 : 0), 0.0012, x, 0.084 + k * 0.007, 0.015, { rx: HP, ts: 5, rs: 22 }); } else b.lathe(0xc9973f, [[0, 0], [0.007, 0.001], [0.0105, 0.009], [0.006, 0.018], [0.0062, 0.023], [0.002, 0.031], [0, 0.032]], x, 0.077, 0.014, 20); }
   for (let i = 0; i < 12; i++) b.beam([C.wood, C.woodLight, C.woodDark][i % 3], 0.0052, [0.03 + (i % 4) * 0.0105, 0.007 + (i / 4 | 0) * 0.0085, 0.012], [0.03 + (i % 4) * 0.0105 + 0.05, 0.007 + (i / 4 | 0) * 0.0085, 0.03], WR); b.torus(C.thatch, 0.024, 0.0018, 0.07, 0.016, 0.021, { ry: HP - 0.35, ts: 5, rs: 20 }); tufts(b, C, -0.12, 0.0, 0.016, 7, 0.7);
 });
-export function annex(id, b, C) { if (Object.hasOwn(ADD, id)) ADD[id](b, C); }
+/** 板の家の、横の壁と破風に張る板（下から上へ、重ねて打つ）。[x, y, z, 幅, 奥行, 壁の高さ, 屋根の高さ, 右の壁の始まり, 左の壁の始まり, 窓] */
+const PLANKED = { fisher: [-0.2, 0.05, -0.22, 0.34, 0.28, 0.17, 0.14, 0, 0, 1], farm: [-0.26, 0, -0.3, 0.26, 0.2, 0.15, 0.1, 0, 0, 0], woodcutter: [-0.25, 0, -0.26, 0.3, 0.26, 0.17, 0.12, 0.17, 0, 0], hunter: [-0.13, 0, -0.16, 0.44, 0.32, 0.2, 0.16, 0.2, 0.2, 0], barracks: [-0.1, 0, -0.2, 0.5, 0.24, 0.15, 0.12, 0, 0, 0] };
+function planks(b, C, [x, y, z, w, d, h, rh, r0, l0, win]) {
+  const p = 0.0185, tone = [C.wood, C.woodDark, C.wood, C.wood]; b.push(x, y, z);
+  for (const s of [-1, 1]) { const X = s * (w / 2 + 0.0015);
+    for (let v = s > 0 ? r0 : l0, i = 0; v < h + rh - 0.014; v += p, i++) { const top = v + p, wide = top <= h ? d - 0.012 : (d - 0.004) * (1 - (top - h) / rh); if (wide < 0.012) break; const c = tone[(i * 3 + (s > 0 ? 1 : 0) + (i >> 2)) % 4], cut = wide > 0.12 ? (((i * 7) % 5) - 2) * 0.028 : null;
+      if (cut === null) b.box(c, 0.0045, p + 0.001, wide, X, v, 0, { rz: s * 0.09, raw: true }); else { const a = -wide / 2, e = wide / 2; b.box(c, 0.0045, p + 0.001, cut - a - 0.001, X, v, (a + cut) / 2, { rz: s * 0.09, raw: true }); b.box(tone[(i * 3 + 2) % 4], 0.0045, p + 0.001, e - cut - 0.001, X, v, (cut + e) / 2, { rz: s * 0.09, raw: true }); } }
+    if (win) { b.box(C.black, 0.004, 0.05, 0.056, X + s * 0.002, 0.082, -0.02, R); for (const u of [-1, 1]) { b.box(C.timber, 0.009, 0.064, 0.008, X + s * 0.003, 0.075, -0.02 + u * 0.031, R); b.box(C.timber, 0.009, 0.008, 0.074, X + s * 0.003, u > 0 ? 0.131 : 0.075, -0.02, R); } b.box(C.timber, 0.006, 0.05, 0.005, X + s * 0.003, 0.082, -0.02, R); }
+  } b.pop(); }
+export function annex(id, b, C) { if (Object.hasOwn(PLANKED, id)) planks(b, C, PLANKED[id]); if (Object.hasOwn(ADD, id)) ADD[id](b, C); }
