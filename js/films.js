@@ -247,7 +247,7 @@ export function timeFilm(era, text) {
     { sc: 'river', set, near: 0.01, far: 400, dur: 13, hold: true, ch: 1, cam: (o) => { const p = o.hills[e]; return { p: [[p.x + 0.34, p.y + 0.22, p.z + 0.78], [p.x + 0.7, p.y + 0.9, p.z + 2.0], [p.x + 0.9, p.y + 1.6, p.z + 3.2]], l: [[p.x - 0.05, p.y + 0.05, p.z - 1], [p.x + 0.2, p.y + 0.6, p.z - 3], [p.x + 0.2, p.y + 2.6, p.z - 3]], fov: [42, 48], shake: 0.25 }; }, look: { bloom: 0.6, exposure: 1.15 }, sub: sub.slice(2).map((q, i) => [1 + i * step, q]), act: (o, t, dt) => act(o, t + 7.5, dt) }];
 }
 export function loseFilm(renderer, era, text) {
-  const set = once(() => Sets.ashSet(renderer, era)), act = (o, t, dt) => o.update(t, dt), sub = text.split(/(?<=。)/).filter(Boolean);
+  const set = staged(() => Sets.ashSteps(renderer, era)), act = (o, t, dt) => o.update(t, dt), sub = text.split(/(?<=。)/).filter(Boolean);
   return [{ sc: 'ash', set, dur: 6.4, ch: 1, fade: [1.2, 0], cam: { p: [[-5, 3.4, 9], [-1.5, 1.3, 4.2]], l: [[0, 2.4, -10], [0, 1.2, -6]], fov: [46, 42] }, look: { bloom: 0.6, saturation: 0.85 }, enter: () => { music.cue(null); sfx.filmBed('film_fire', 0.8); sfx.filmBed('amb_wind', 0.5); sfx.filmBoom(0.6); }, cues: [[1.4, () => voice.tell('story_lose')], [4, () => sfx.play('crow_far', { vol: 0.5 })]], sub: [[1.4, sub[0] || ''], [3.4, sub[1] || '']], act },
     { sc: 'ash', set, dur: 9, hold: true, ch: 1, near: 0.02, cam: { p: [[0.5, 0.55, 1.1], [0.2, 0.32, 0.46]], l: [[0.05, 0.06, 0], [0.05, 0.03, 0.02]], fov: [40, 34] }, look: { bloom: 0.45, aperture: 0.5, saturation: 0.95, exposure: 2.6 }, enter: () => { sfx.play('memory', { vol: 0.5, rate: 0.7, rev: 0.7 }); }, act: (o, t, dt) => o.update(t + 6.4, dt) }];
 }

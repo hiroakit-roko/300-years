@@ -9,7 +9,7 @@ import { Cinema } from './cinema.js';
 import { loadHumans } from './human.js';
 import { Prep } from './prep.js';
 import { introFilm, eraFilm, inventFilm, winFilm, timeFilm, loseFilm, titleFilm, titleReady } from './films.js';
-import { prepareLab } from './sets.js';
+import { prepareLab, patient } from './sets.js';
 import * as Dz from './disaster.js';
 /* 置くときの印：🌊 洪水で浸かる／🏜️ 干ばつで枯れる／🤒 井戸がなく病がうつる／🛣️ 道の効き目／📉 恐慌で止まる（道で遠い）／♨️ 火のそばで吹雪でも凍らない */
 /* 街ができた・育った瞬間：敷石の色の粉と印、煉瓦と小銭の音 */
@@ -1069,11 +1069,11 @@ async function closing(film, lit, go) {
   const dark = performance.now() + (lit ? 500 : 850), left = () => dark - performance.now();   /* 暗く（光が濃く）なりきる時刻 */
   try {
     /* 暗くなっていく間は短く、なりきったら長めに区切って作る */
-    if (set.step) for (let t = performance.now(); !set.step();) { const fading = left() > 0; if (performance.now() - t > (fading ? 7 : 40)) { await (fading ? new Promise(requestAnimationFrame) : next()); if (!fading) curtain = true; t = performance.now(); } }
+    patient.on = true; if (set.step) for (let t = performance.now(); !set.step();) { if (set.hold) { await set.hold; t = performance.now(); } const fading = left() > 0; if (performance.now() - t > (fading ? 7 : 40)) { await (fading ? new Promise(requestAnimationFrame) : next()); if (!fading) curtain = true; t = performance.now(); } }
     if (left() > 0) await wait(left()); curtain = true;
     await cin.warm(film);
   } catch (e) { console.warn('closing', e); }
-  if (left() > 0) await wait(left()); ch.port1.close(); curtain = false; closed = null; if (s === st) go();   /* 待つ間にタイトルへ戻っていたら、映さない */
+  patient.on = false; if (left() > 0) await wait(left()); ch.port1.close(); curtain = false; closed = null; if (s === st) go();   /* 待つ間にタイトルへ戻っていたら、映さない */
   if (d) { d.style.pointerEvents = 'none'; d.style.transition = 'opacity .3s ease'; d.style.opacity = '0'; setTimeout(() => d.remove(), 350); }
 }
 function showEnd() {

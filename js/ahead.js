@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 /** 舞台の作り手 gen（細切れに進む）を包む。呼べば舞台を返す（途中なら残りを一気に作る）。step() は一歩だけ進めて、出来たら true */
-export const staged = (gen) => { let g = null, o = null; const f = () => { if (!o) { g ||= gen(); let r; do r = g.next(); while (!r.done); o = r.value; } return o; }; f.step = () => { if (o) return true; const r = (g ||= gen()).next(); if (r.done) o = r.value; return !!r.done; }; f.made = () => o; return f; };
+export const staged = (gen) => { let g = null, o = null; const f = () => { if (!o) { g ||= gen(); let r; do r = g.next(); while (!r.done); o = r.value; } return o; }; f.step = () => { if (o) return true; const r = (g ||= gen()).next(); f.hold = r.value?.then ? r.value : null; if (r.done) o = r.value; return !!r.done; };   /* hold：続ける前に待つ約束 */ f.made = () => o; return f; };
 
 const shown = (m, top) => { for (let q = m; q && q !== top; q = q.parent) if (!q.visible) return false; return true; };
 const sent = new WeakMap(), BIG = 9e5;   /* 面 → 送るためだけの仮の面。元の面があるあいだ持っておく */
