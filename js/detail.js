@@ -24,7 +24,7 @@ vec2 dB(vec2 u, vec2 s, float wob){ u.y += wob; float r = floor(u.y / s.y); u.x 
 vec4 gDetail;   /* rgb=色の倍率, a=高さ */ float gRough;
 void dDetail(vec3 base){
   float t = floor(vDl.w + 0.5); vec3 L = vDl.xyz, O = vDo, n = normalize(vDn), a = abs(n); float px = max(length(dFdx(O)), length(dFdy(O))) + 1e-6;
-  if (uDa < -0.5) { t = abs(L.x) + abs(L.y) + abs(L.z) < 1e-6 && t > 1.5 ? t : 0.0; if (t > 26.5) { L = t < 27.5 ? O.yxz : t < 28.5 ? O : O.xzy; t = 1.0; } else if (t == 4.0 || t == 12.0) L = O; }   /* 27〜29＝木目の向き（横・縦・奥行き）を決めた木。わらと樹皮は形の座標で描く */    /* 種類だけ指定された面（dl=0,0,0,種類） */
+  if (uDa < -0.5) { bool L0 = abs(L.x) + abs(L.y) + abs(L.z) < 1e-6; t = L0 && t > 1.5 || t == 4.0 ? t : 0.0; if (t > 26.5) { L = t < 27.5 ? O.yxz : t < 28.5 ? O : O.xzy; t = 1.0; } else if (L0 && (t == 4.0 || t == 12.0)) L = O; }   /* 27〜29＝木目の向き（横・縦・奥行き）を決めた木。わらと樹皮は形の座標で描く */    /* 種類だけ指定された面（dl=0,0,0,種類） */
   bool kd = (uDa > 24.5 && uDa < 25.5 || uDa > 12.5 && uDa < 13.5) && t > 1.5 && dot(abs(L), vec3(1.0)) < 1e-6;   /* 毛や布の材質の中で、目・蹄・くちばし・金具など別の質感の面 */
   if (uDa > 0.5 && !kd) { t = uDa; if (dot(abs(L), vec3(1.0)) < 1e-6) L = O; if (t > 24.5 && t < 25.5) L = O * vec3(1300.0, 700.0, 330.0); }
   if (t < 0.5) { L = O; float mx = max(base.r, max(base.g, base.b)), mn = min(base.r, min(base.g, base.b)), sat = (mx - mn) / max(mx, 0.001);

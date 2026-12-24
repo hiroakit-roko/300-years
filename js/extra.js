@@ -148,10 +148,25 @@ function storehouse(p) {
     p.loft(oak,[rect(x,0,205,14,28),rect(x,125,59,14,28)]);
   }
 
+  if (HI) {
+    const q = fine(p);   // 戸：板・横木・取っ手。筋交いは厚みのある材
+    for (let i=0; i<6; i++) p.box(i%2 ? 0x7a4a2a : 0x6a3e22,-110+i*23.2,178,40+(i%3),22,112,5);
+    for (const y of [140,214]) p.box(oak,-52,y,45,128,11,6);
+    cord(q,0x8d8a86,[[-20,186,44],[-20,186,52],[-20,170,52],[-20,170,44]],2.6,7);
+    p.box(oak,-52,236,42,150,12,12);
+    for (const x of [-212,108]) { cord(q,wood,[[x-70,140,43],[x+70,212,43]],6.5,8); cord(q,wood,[[x-70,212,47],[x+70,140,47]],6.5,8); for (let i=0; i<3; i++) cord(q,0xdcb676,[[x-9+i*4,166,48],[x-7+i*4,176,55],[x-1+i*4,187,48]],1.7,5); }
+    // 寄棟の茅葺き。軒から棟まで束を重ね、隅は太い茅の束で押さえる
+    p.loft([0x8a6428,0x9c7430],[rect(-52,224,-130,600,420),rect(-52,236,-130,622,442),rect(-52,384,-130,330,22)],0x9c7430,oak);
+    thatchRect(p,-52,-130,234,630,450,388,336,24,3);
+    for (const sx of signs) for (const sz of signs) {
+      const at = t => [-52+sx*(317-149*t),240+152*t,-130+sz*(227-215*t)];
+      cord(q,(i,j) => tone(0xc99d48,.82+.3*hash(i*7+j,5)),Array.from({length:9},(_,i) => at(i/8)),t => 12-2*t,10);
+      for (const t of [.12,.34,.56,.78]) cord(q,oak,[at(t-.008),at(t+.012)],13.4-2*t,10);
+    }
+  }
   // Overlapping courses of bundled straw.
-  for (let i=0; i<3; i++) {
+  if (!HI) for (let i=0; i<3; i++) {
     const y = 226+47*i, w = 640-102*i, d = 460-144*i;
-    if (HI) { p.loft([0xa9702c,0xb98234],[rect(-52,y,-130,w-34,d-34),rect(-52,y+14,-130,w-34,d-34),rect(-52,y+63,-130,w-134,d-162)],0xb98234,oak); thatchRect(p,-52,-130,y+6,w-16,d-16,y+63,w-128,d-156,i); continue; }
     p.loft([0xb5732c,[0xe3a33a,0xf4bc4e,0xffcf69][i]],[
       rect(-52,y,-130,w,d),rect(-52,y+17,-130,w-6,d-6),
       rect(-52,y+63,-130,w-130,d-158),
@@ -171,7 +186,13 @@ function storehouse(p) {
     p.loft(i%2 ? oak : bark,[disk(x,y,-280,38,6),disk(x,y,end,38,6)]);
     p.face(pine,disk(x,y,end+1,30,6));
   }
-  for (const z of [-203,54]) {
+  if (HI) for (const z of [-203,54]) for (const d of [-6,5]) {   // 丸太の束に、ぴったり沿わせた縄
+    const L = [], arc = (x,y,a,b) => { for (let i=0; i<=8; i++) { const t = a+(b-a)*i/8; L.push([x+38*sin(t),y+38*cos(t),z+d+1.5*sin(L.length)]); } }, k = Math.atan2(116,68);
+    arc(335,154,-k,k); arc(403,38,k,PI); arc(267,38,PI,2*PI-k); L.push(L[0]);
+    cord(fine(p),0xd8b67c,L,4.2,7);
+    if (d>0) { orb(fine(p),0xd8b67c,402,115,z,8,8,10,10,7); for (const s of signs) cord(fine(p),0xd8b67c,[[403,115,z],[414,106,z+s*9],[424,88,z+s*13]],t => 3.4-t,6); }
+  }
+  else for (const z of [-203,54]) {
     p.prism(0xe1b170,z,19,[[236,10],[434,10],[434,53],[354,186],[316,186],[236,53]]);
   }
 
@@ -190,7 +211,7 @@ function storehouse(p) {
   for (const [x,y] of [[-365,72],[-292,43],[-220,81]]) {
     if (HI) {
       const q = fine(p), b = y+4, h = 150-b; // 骨つきの腿肉。脂の筋と縄
-      orb(q,(a,k) => tone([0xa82e28,0xbd3a30,0x8f2722][(k+(a|0))%3] || 0xa82e28,1),x,b+h*.4,239,22,h*.47,20,24,14,(a,v) => 1+.05*Math.sin(a*2+x)-.12*Math.max(0,Math.sin(v)));
+      orb(q,(a,k) => tone(0xa83a30,.86+.16*Math.sin(a*.9+x)+.1*Math.sin(k*.8)),x,b+h*.4,239,22,h*.47,20,24,14,(a,v) => 1+.05*Math.sin(a*2+x)-.12*Math.max(0,Math.sin(v)));
       cord(q,0xf0c8a8,[[x-12,b+h*.66,239+14],[x-17,b+h*.45,239+17],[x-10,b+h*.2,239+15]],3,6); cord(q,0xf0c8a8,[[x+7,b+h*.6,239+16],[x+10,b+h*.42,239+17],[x+8,b+h*.24,239+16]],2.2,6);
       cord(q,0xf4e6cc,[[x,b+h*.7,239],[x,b+h*.95,239],[x,b+h+6,239]],5.5,8); for (const s of signs) orb(q,0xf4e6cc,x+s*5,b+h+8,239,6.5,6.5,6.5,10,6);
       cord(q,0xc9a066,[[x-7,b+h,239],[x-4,b+h+20,239],[x-2,196,250],[x+2,202,239],[x+4,196,228],[x+4,b+h+20,239],[x+7,b+h,239]],2.4,5);
@@ -350,10 +371,25 @@ function depot(p) {
   lift.box(iron,0,54,0,180,47,119);
   lift.box(gold,18,90,0,161,48,124);
   lift.box(gold,69,122,0,57,41,118);
-  lift.prism(0x407593,0,105,[[-58,113],[49,113],[49,189],[-41,189]]);
-  lift.strip(iron,-45,150,54,9,76,-.22);
-  lift.strip(iron,43,150,54,9,76);
-  lift.box(gold,0,195,0,130,17,130);
+  if (HI) {   // 骨組みだけの運転席。座席・ハンドル・運転する人
+    const q = fine(lift), bar = (A,B,r=3.6) => cord(q,iron,[A,B],r,8), skin = 0xd9a47c, vest = 0xff7427, cloth = 0x2f4a6b;
+    for (const z of [-56,56]) { bar([-52,112,z],[-44,198,z]); bar([56,140,z],[50,198,z]); bar([-44,198,z],[50,198,z]); }
+    for (let k=0; k<7; k++) bar([-44+k*15.6,199,-56],[-44+k*15.6,199,56],2.6);
+    for (const y of [122,160]) bar([57,y,-56],[54,y,56],2.6);
+    lift.box(dark,-16,113,0,78,5,100); lift.box(0x23262e,26,122,0,40,16,50); lift.box(0x23262e,46,146,0,10,46,48);
+    lift.box(iron,-52,124,0,12,30,84); cord(q,iron,[[-48,136,0],[-31,148,0]],3,8);
+    cord(q,dark,Array.from({length:21},(_,k) => { const a = k*PI/10; return [-30+7*cos(a),149+9*cos(a),13*sin(a)]; }),2,6);
+    orb(q,cloth,24,136,0,15,9,19,16,8);
+    orb(q,(a,k) => k%5===2 ? 0xf1f3c8 : vest,25,154,0,13,20,19,20,14);
+    orb(q,skin,20,181,0,9.5,11,9,18,12); orb(q,0xf2c230,21,187,0,11.5,8.5,11,18,8); cord(q,0xf2c230,[[10,187,-6],[7,186,0],[10,187,6]],2,6);
+    for (const z of [-1,1]) { cord(q,cloth,[[20,134,z*9],[-6,136,z*11],[-14,122,z*11],[-15,115,z*11]],7,10); orb(q,dark,-19,117,z*11,9,4.5,5.5,12,6); cord(q,vest,[[24,166,z*17],[12,153,z*21],[2,149,z*18]],5.4,10); cord(q,skin,[[4,149,z*19],[-14,151,z*14],[-27,151,z*11]],3.8,9); orb(q,skin,-29,152,z*11,4.6,4.4,4.6,10,7); }
+    for (const z of [-50,50]) { cord(q,iron,[[-56,152,z],[-66,154,z]],2.4,6); q.hard = true; orb(q,silver,-68,154,z,4,8,8,14,8); orb(q,0xfff2c0,-72,154,z,3,6,6,12,6); }
+  } else {
+    lift.prism(0x407593,0,105,[[-58,113],[49,113],[49,189],[-41,189]]);
+    lift.strip(iron,-45,150,54,9,76,-.22);
+    lift.strip(iron,43,150,54,9,76);
+    lift.box(gold,0,195,0,130,17,130);
+  }
   for (const s of signs) {
     lift.box(dark,-92,129,s*47,15,223,15);
     lift.box(iron,-143,29,s*36,115,10,13);

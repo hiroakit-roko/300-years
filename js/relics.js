@@ -95,8 +95,22 @@ export { blossom, bevelBox, rope, orb, shade, hash, fineLoft, shifted };
 /** face(色, a,b,c,d) 形式の部品を、face(色, [点…]) 形式として使う */
 export const fan = (p) => ({ get positions() { return p.positions; }, face: (c, q) => { for (let i = 2; i < q.length; i++) p.face(c, q[0], q[i - 1], q[i]); } });
 /** 長方形の藁屋根の一段：縁から束がこぼれる */
-export function thatchRect(p, cx, cz, y0, w0, d0, y1, w1, d1, seed = 0) { const q = via(p), C = [0xd49133, 0xeab950, 0xf4c972, 0xdba640, 0xc58a34];
-  for (const [ax, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { const L0 = ax ? d0 : w0, L1 = ax ? d1 : w1, O0 = (ax ? w0 : d0) / 2, O1 = (ax ? w1 : d1) / 2; for (let row = 0; row < 2; row++) { const n = round(L0 / 17); for (let i = 0; i < n; i++) { const h = (k) => hash(i + row * 50, seed + k + ax * 7 + s * 3), u = (i + 0.5 * (row % 2)) / n - 0.5 + 0.25 / n, t0 = row ? 1.02 : 0.62, t1 = (row ? 0.42 : -0.1) - 0.1 * h(1), P = (t, e, up) => { const l = u * (L0 + (L1 - L0) * t) + e, o = O0 + (O1 - O0) * t + up, y = y0 + (y1 - y0) * t + up * 0.7; return ax ? [cx + s * o, y, cz - s * l] : [cx + s * l, y, cz + s * o]; }, c = shade(C[floor(h(2) * 5)], 0.86 + 0.24 * h(3)), W = L0 / n * 0.62, up = 5 + 5 * h(4), S = 3; for (let k = 0; k < S; k++) { const a = t0 + (t1 - t0) * k / S, b = t0 + (t1 - t0) * (k + 1) / S, ua = up * (0.4 + 0.6 * k / S), ub = up * (0.4 + 0.6 * (k + 1) / S); q.face(c, P(b, -W, ub * 0.3), P(b, 0, ub + 3), P(a, 0, ua + 3), P(a, -W * 0.9, ua * 0.3)); q.face(shade(c, 0.93), P(b, 0, ub + 3), P(b, W, ub * 0.3), P(a, W * 0.9, ua * 0.3), P(a, 0, ua + 3)); } q.face(0x9a6726, P(t1, W, up * 0.3), P(t1, 0, up + 3), P(t1, -W, up * 0.3)); } } } }
+export function thatchRect(p, cx, cz, y0, w0, d0, y1, w1, d1, seed = 0) {
+  const G = p.grain ||= [], C = [0xcfa650, 0xd4ac57, 0xc9a04b, 0xd8b160, 0xc49a47]; let no = 0;
+  for (const [ax, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) {
+    const L0 = ax ? d0 : w0, L1 = ax ? d1 : w1, O0 = (ax ? w0 : d0) / 2, O1 = (ax ? w1 : d1) / 2, run = Math.hypot(O0 - O1, y1 - y0), ny = (O0 - O1) / run, no_ = (y1 - y0) / run, rows = Math.max(3, round(run / 34));
+    const P = (l, t, up) => { const o = O0 + (O1 - O0) * t + up * no_, y = y0 + (y1 - y0) * t + up * ny; return ax ? [cx + s * o, y, cz - s * l] : [cx + s * l, y, cz + s * o]; };   /* l=横, t=軒0〜棟1, up=面からの厚み */
+    const put = (c, ...q) => { const a = p.positions.length / 3; p.face(c, q.map((v) => P(...v))); const b = p.positions.length / 3; for (let e = a, k = 0; e < b; e++, k++) { const v = q[k % 3 ? floor(k / 3) + k % 3 : 0]; G.push([e, v[0] / 1000 + no * 0.37, v[1] * run / 1000 + no * 0.13]); } };
+    for (let j = 0; j < rows; j++) {
+      const t1 = j / rows, wide = L0 + (L1 - L0) * (t1 + 0.4 / rows), n = Math.max(4, round(wide / 7.6));
+      for (let i = 0; i <= n; i++) {
+        const h = (k) => hash(i + j * 97, seed + k + ax * 7 + s * 3); no = (no + 1) % 61; const x = ((i + (h(1) - 0.5) * 0.9) / n - 0.5) * wide, hw = 7.6 * (0.6 + 0.4 * h(2)), sk = (h(3) - 0.5) * 7, up = 7 + 5 * h(4), e = t1 - ((h(5) - 0.35) * 26 + (j ? 0 : 10)) / run, b = Math.min(1.02, t1 + 58 / run), kx = (l, t) => l * (L0 + (L1 - L0) * t) / wide, c = C[floor(h(6) * 5)], k = 0.86 + 0.24 * h(7);
+        const A = [kx(x - hw * 0.7, b), b, 2.5], B = [kx(x + hw * 0.7, b), b, 2.5], D = [x + hw + sk, e, up], E = [x - hw + sk, e, up], M = [x + sk, e + (b - e) * 0.3, up + 1.6];
+        put(shade(c, k * 0.97), A, E, M); put(shade(c, k), E, D, M); put(shade(c, k * 0.97), D, B, M); put(shade(c, k * 0.95), B, A, M); put(shade(c, k * 0.66), D, E, [x + sk + (h(9) - 0.5) * hw, e - (4 + 10 * h(8)) / run, up * 0.4]);
+      }
+    }
+  }
+}
 /** 石に彫って墨を入れた、母と子の絵（元の下絵の座標） */
 export function carved(p, ink, stone) {
   const q = via(p), O = [[-42, 48], [-41, 66], [-40, 83], [-31, 89], [0, 89.5], [33, 88], [42, 82], [42, 62], [41, 43], [25, 36], [-3, 36], [-31, 38]], n = 96, m = O.length;
