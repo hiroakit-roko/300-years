@@ -2,7 +2,7 @@
 import { via, weave, orb, rope, shade, hash, fish, boulder } from './relics.js';
 import { sheaf, pumpkin } from './season.js';
 
-const { sin, cos, PI, max, sqrt, abs } = Math, TAU = PI * 2, sides = [-1, 1], lerp = (a, b, t) => a + (b - a) * t;
+const { sin, cos, PI, max, min, floor, sqrt, abs } = Math, TAU = PI * 2, sides = [-1, 1], lerp = (a, b, t) => a + (b - a) * t;
 const at = (p, x, y, z, s = 1, ry = 0) => via(p, (v) => [x + s * (v[0] * cos(ry) + v[2] * sin(ry)), y + s * v[1], z + s * (v[2] * cos(ry) - v[0] * sin(ry))]);
 const two = (q, c, ...v) => { q.face(c, ...v); q.face(shade(c, 0.82), ...v.slice().reverse()); };
 
@@ -45,6 +45,27 @@ export function strawman(p, x, z) {
 }
 /** 畝の土くれと、納屋の板目・蝶番・干し草 */
 export function soil(p, rows) { const q = via(p), pitch = 492 / rows; for (let i = 0; i < 150; i++) { const r = i % rows, x = -392 + 726 * hash(i, 1), z = -124 + pitch * (r + 0.5) + (hash(i, 2) - 0.5) * pitch * 0.8, s = 3.5 + 6 * hash(i, 3), k = 1 + 0.2 * hash(i, 4); orb(q, (e) => shade([0x6b4028, 0x7d4e31, 0x5a3520][i % 3], 0.85 + 0.3 * hash(e, i)), x, 37 + 3 * hash(i, 5), z, s * k, s * 0.7, s, 6, 4); } for (let i = 0; i < 13; i++) { const x = -249 - 120 + i * 20; rope(q, 0x6d3a20, [[x, 24, -198.4], [x, 168, -198.4]], 1.3, 4); } for (const s of sides) for (const y of [58, 128]) { rope(q, 0x3c3f48, [[-249 + s * 54, y, -186], [-249 + s * 22, y, -186]], 3, 5); orb(q, 0x55585f, -249 + s * 50, y, -183, 3, 3, 2, 8, 5); } for (let i = 0; i < 60; i++) { const a = i * 2.4, x = 200 + 150 * (hash(i, 7) - 0.5) * 1.5, z = -245 + 40 * hash(i, 8); rope(q, shade(0xe3b050, 0.8 + 0.4 * hash(i, 9)), [[x, 25, z], [x + 13 * sin(a), 26.5, z + 13 * cos(a)]], 1.2, 4); } }
+/** 畝と前庭の土。冬の雪の形も、面の数は同じ */
+export function mounds(p, rows, winter, top) {
+  const pitch = 492 / rows, from = p.positions.length / 3, vn = (x, z, s) => { const i = floor(x), j = floor(z), u = x - i, v = z - j, k = u * u * (3 - 2 * u), l = v * v * (3 - 2 * v), h = (a, b) => hash(a * 7 + s, b * 13 + s); return lerp(lerp(h(i, j), h(i + 1, j), k), lerp(h(i, j + 1), h(i + 1, j + 1), k), l); };
+  const sheet = (N, M, P, C) => { for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) p.face(top(C(i, j)), [P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j)]); };
+  for (let r = 0; r < rows; r++) {
+    const z0 = -124 + pitch * (r + 0.5), N = 46, M = 9;
+    sheet(N, M, (i, j) => { const end = min(1, min(i, N - i) / 1.6) ** 0.6, u = j / M * 2 - 1, X = -32 + 374 * (i / N * 2 - 1), n = vn(i * 0.62, j * 0.8 + r * 20, 3), m = vn(i * 1.7, j * 1.9 + r * 20, 5), H = max(0, cos(u * PI / 2)) ** 0.75 * (0.82 + 0.3 * n) * end; return [X + 5 * (m - 0.5), 20 + (winter ? 33 : 23) * H + (abs(u) < 0.95 ? 4.5 * (m - 0.5) * end : 0), z0 + u * pitch * 0.49 + 7 * (n - 0.5) * (1 - u * u)]; },
+      (i, j) => { const u = abs((j + 0.5) / M * 2 - 1); return shade([0x7a4e32, 0x744a2e][r % 2], (1.06 - 0.36 * u * u) * (0.95 + 0.09 * vn(i * 0.35, j * 0.4 + r * 11, 8))); });
+  }
+  sheet(34, 13, (i, j) => { const X = -445 + 890 * i / 34, Z = -448 + 316 * j / 13, n = vn(i * 0.55, j * 0.55, 21), m = vn(i * 1.6, j * 1.6, 23); return [X, (winter ? 31 : 21.5) + 4 * n + 2.4 * m, Z]; }, (i, j) => shade(0x8f6844, 0.95 + 0.08 * vn(i * 0.3, j * 0.3, 31)));
+  (p.kinds ||= []).push([from, p.positions.length / 3, 10]);
+}
+/** 干し草の梱：麻ひもで締まってくびれた、藁の束 */
+export function bale(p, x, y, z) {
+  const G = p.grain ||= [], N = 22, M = 36, col = (k, i) => shade([0xd2ab56, 0xcda54f, 0xd7b15c][floor(3 * hash(k * 41, y + x))], 0.95 + 0.1 * hash(i, k + x)), T = (i) => { const u = i / N * 2 - 1; return 67 * Math.sign(u) * abs(u) ** 0.92; }, o = (v) => Math.sign(v) * abs(v) ** 0.3;
+  const P = (i, k, q = 1) => { const X = T(i), a = k / M * TAU, d = sides.reduce((m, s) => m - 0.055 * Math.exp(-(((X - s * 36) / 7) ** 2)), 1), end = 1 - 0.07 * max(0, abs(X) / 67 - 0.86) / 0.14, w = d * end * q * (1 + 0.03 * (hash(i, (k % M) * 3 + x) - 0.5)); return [x + X, y + 36 + 36 * o(sin(a)) * w, z + 64 * o(cos(a)) * w]; };
+  const put = (cl, q, l) => { const a = p.positions.length / 3; p.face(cl, q); const t = [0, 1, 2, 0, 2, 3], n = p.positions.length / 3 - a; for (let e = 0; e < n; e++) G.push([a + e, l[t[e]][0], l[t[e]][1]]); };
+  for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) { const f = (I, K) => [K * 0.011 + x * 0.01, T(I) / 1000 + floor(k / 3) * 0.31]; put(col(k, floor(i / 2)), [P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1)], [f(i, k), f(i + 1, k), f(i + 1, k + 1), f(i, k + 1)]); }
+  for (const e of [0, N]) for (let r = 0; r < 5; r++) for (let k = 0; k < M; k++) { const sg = e ? 1 : -1, V = (R, K) => { const v = P(e, K, R / 5 || 0.001); v[0] += R < 5 ? sg * (3 * (1 - R / 5) + 2.5 * hash(R, K % M)) : 0; return v; }, v = [V(r, k), V(r + 1, k), V(r + 1, k + 1), V(r, k + 1)], l = v.map((w) => [w[2] / 900, w[1] / 3000]); put(shade(0xc09848, 0.93 + 0.12 * hash(k + r * 40, x)), e ? v.reverse() : v, e ? l.reverse() : l); }
+  for (const s of sides) for (const d of [-1.7, 1.7]) rope(via(p), 0x8a5a30, Array.from({ length: M + 1 }, (_, k) => { const a = k / M * TAU; return [x + s * 36 + d, y + 36 + 35.6 * o(sin(a)), z + 62.6 * o(cos(a))]; }), 1.7, 6);
+}
 /** ついばむ鳥 */
 export function crow(p) { const q = via(p), k = 0x2c2a38, sh = (i) => shade(k, 0.85 + 0.5 * hash(i)); orb(q, (i) => sh(i), 0, 15, -2, 11, 10.5, 17, 16, 10); orb(q, sh, 0, 25, 13, 7.6, 7.4, 8, 14, 9); two(q, 0xe5a032, [-2.6, 25, 19], [2.6, 25, 19], [0, 22.6, 31]); two(q, 0xb87a1e, [-2.2, 22, 19], [2.2, 22, 19], [0, 22, 29]); for (const s of sides) { orb(q, 0xf6e7b0, s * 5.4, 27, 17, 1.7, 1.7, 1.4, 8, 5); orb(q, 0x0c0b10, s * 5.9, 27, 18, 0.9, 0.9, 0.9, 6, 4); for (let i = 0; i < 6; i++) two(q, shade(0x3a3850, 0.7 + 0.1 * i), [s * 9.5, 22 - i * 1.4, 8 - i * 2], [s * 12.4, 16 - i, 4 - i * 2], [s * (10 - i * 0.4), 13 - i * 0.4, -20 - i * 2.6], [s * 8, 19 - i, -10 - i * 2]); rope(q, 0xc98a34, [[s * 4, 8, 0], [s * 4.4, 0, 1]], 0.9, 5); for (const t of [-0.5, 0, 0.5]) rope(q, 0xc98a34, [[s * 4.4, 0.6, 1], [s * 4.4 + 5 * sin(t), 0.6, 1 + 6 * cos(t)]], 0.7, 4); } for (let i = -2; i < 3; i++) two(q, shade(0x232130, 1 + 0.12 * abs(i)), [i * 2, 16, -15], [i * 2 + 2, 16, -15], [i * 3.4 + 2.4, 17, -38], [i * 3.4 - 1.4, 17, -38]); }
 

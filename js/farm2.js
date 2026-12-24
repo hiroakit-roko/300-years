@@ -1,7 +1,7 @@
 // One tile = 1000 model units. The barn doors face the field (+Z).
 import * as THREE from 'three';
 import { fineLoft, kindAttr } from './refine.js';
-import { cropField, sheafPair, gourd, fruitBasket, strawman, crow, soil, baleStraw, ragSleeve } from './farmbits.js';
+import { bale, mounds, cropField, sheafPair, gourd, fruitBasket, strawman, crow, soil, baleStraw, ragSleeve } from './farmbits.js';
 import { HI, crafted, flameify } from './detail.js';
 
 const {sin, cos, PI} = Math, sides = [-1,1];
@@ -14,6 +14,7 @@ const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughne
 const leaves = new THREE.MeshStandardMaterial({
   vertexColors:true, roughness:.88, flatShading:true, side:THREE.DoubleSide, userData:{snow:true},
 });
+const ground = HI ? crafted(leaves.clone()) : leaves;   // 畑の土・屋根・水路。色と種類から質感を付ける
 const sparkle = new THREE.MeshBasicMaterial({vertexColors:true, toneMapped:false});
 
 function rect(x,y,z,w,d) {
@@ -109,7 +110,8 @@ function yard(p) {
 
   // Bound bales stacked two over one. Bands run over each bale and down its face.
   for (const [bx,by,c] of [[135,22,0xd79936],[275,22,0xe7b451],[202,94,0xf1bb53]]) {
-    p.box(c,bx,by+36,-326,136,72,128); if (HI) baleStraw(p,bx,by,-326,c);
+    if (HI) { bale(p,bx,by,-326); baleStraw(p,bx,by,-326,0xd6b25c); continue; }
+    p.box(c,bx,by+36,-326,136,72,128);
     for (const side of sides) {
       const u = bx+side*39;
       p.face(rope,rect(u,by+75,-326,9,132));
@@ -148,7 +150,7 @@ function surfaces(rows,x,z,winter) {
   const p = new Part(); p.plain = true;   // 雪の姿と、面の数をそろえるため
   const top = c => winter ? snow : c, edge = c => winter ? ice : c;
   const pitch = 492/rows;
-  for (let i=0; i<rows; i++) {
+  if (HI) mounds(p,rows,winter,top); else for (let i=0; i<rows; i++) {
     const v = -124+pitch*(i+.5);
     const shoulder = rect(-32,winter ? 39 : 36,v,737,pitch*.65);
     p.loft(i%2 ? 0x603a23 : 0x694129,rect(-32,20,v,747,pitch*.88),shoulder);
@@ -156,7 +158,7 @@ function surfaces(rows,x,z,winter) {
       rect(-32,winter ? 54 : 42,v,720,pitch*(winter ? .49 : .42)),
       top(i%2 ? 0x825233 : 0x74452b));
   }
-  p.face(top(0x986c45),rect(0,winter ? 31 : 23,-290,890,316));
+  if (!HI) p.face(top(0x986c45),rect(0,winter ? 31 : 23,-290,890,316));
   // Irrigation channel down the right side, frozen over in winter.
   const bank = rect(381,35,118,73,534);
   p.loft(0x66432b,rect(381,20,118,82,543),bank);
@@ -342,7 +344,7 @@ export function createFarm2(variant = 0) {
     return mesh;
   }
   add(body);
-  const caps = add(surface,leaves), grain = add(field,leaves), stooks = add(produce);
+  const caps = add(surface,ground), grain = add(field,leaves), stooks = add(produce);
   const sleeves = sides.map(s => {
     const mesh = add(cuff);
     mesh.position.set(x+28*s,209,z);
