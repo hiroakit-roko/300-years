@@ -535,21 +535,43 @@ function arms(p,tech) {
   p.block(iron,156,8,197,132,24,121);
   p.box(gold,156,33,197,112,5,101);
   p.rod(steel,[156,30,197],[156,212,197],13,8);
+  if (HI && !tech) { p.box(bark,156,177,197,204,20,20); dummy(p); return; }
   const from=p.positions.length/3;
   const torso=tech ? [[92,48],[118,53],[176,72],[214,64],[232,28]] : [[86,44],[104,56],[184,66],[222,40]];
-  const oval=(y,r,d=.66,k=8) => ring(156,y,197,r,k).map(([x,,z]) => [x,y,197+(z-197)*d]);
-  p.loft(tech>1 ? white : tech ? 0x3c4a3c : 0xc9a257,torso.map(([y,r]) => oval(y,r)),tech ? shade : pine,shade);
-  p.loft(tech>1 ? navy : tech ? 0xb98d68 : cream,[oval(232,20,1),oval(246,36,1),oval(276,40,1),oval(300,18,1)],tech>1 ? navy : tech ? 0xb98d68 : cream);
+  const oval=(y,r,d=.66,k=HI ? 32 : 8) => ring(156,y,197,r,k).map(([x,,z]) => [x,y,197+(z-197)*d]);
+  p.loft(tech>1 ? white : tech ? 0x3c4a3c : 0xc9a257,(HI && tech ? [[90,40],[92,48],[104,50],[118,53],[134,58],[150,63.5],[164,68.5],[176,71.5],[188,72],[200,69],[211,63],[220,51],[227,38],[232,26]] : torso).map(([y,r]) => oval(y,r)),tech ? shade : pine,shade);
+  p.loft(tech>1 ? navy : tech ? 0xb98d68 : cream,(HI ? [[226,18],[234,19],[239,25],[245,32],[252,36],[262,38.5],[276,39],[290,30],[300,18]].map(([y,r]) => oval(y,r,1)) : [oval(232,20,1),oval(246,36,1),oval(276,40,1),oval(300,18,1)]),tech>1 ? navy : tech ? 0xb98d68 : cream);
   if (tech) {
-    p.loft(tech>1 ? white : 0x4c5b48,[oval(266,43,1.02),oval(290,38,1.02),oval(309,16,1)],tech>1 ? white : 0x4c5b48,shade);
-    p.box(tech>1 ? cyan : shade,156,264,235,54,14,12);
+    p.loft(tech>1 ? white : 0x4c5b48,[...(HI ? [[262,45],[266,45],[270,43],[280,42.5],[290,39],[299,32],[305,23],[309,12],[311,3]].map(([y,r]) => oval(y,r,1.02)) : [oval(266,43,1.02),oval(290,38,1.02),oval(309,16,1)])],tech>1 ? white : 0x4c5b48,shade);
+    if (HI) { const g=(x,y,o) => { const a=x/44; return [156+(44+o)*sin(a),y,197+(45+o)*cos(a)]; };   // ゴーグル：顔の丸みに沿った帯と枠
+      for (let i=-6; i<6; i++) { p.face(tech>1 ? cyan : 0x2a3a44,[g(i*5,256,2.5),g(i*5+5,256,2.5),g(i*5+5,271,2.5),g(i*5,271,2.5)]); for (const y of [255,272]) p.rod(tech>1 ? navy : 0x1d211c,g(i*5,y,2),g(i*5+5.4,y,2),2.2,6); }
+      for (const d of signs) p.rod(tech>1 ? navy : 0x1d211c,g(d*30,254,2),g(d*30,273,2),2.4,6); }
+    else p.box(tech>1 ? cyan : shade,156,264,235,54,14,12);
     for (const s of signs) {
       p.box(tech>1 ? navy : 0x2f3b30,156+s*32,214,197,20,16,84);
       p.box(tech>1 ? navy : 0x2f3b30,156+s*31,128,242,40,30,16);
       p.box(gold,156+s*31,136,251,30,4,3);
-      p.loft(tech>1 ? white : 0x4c5b48,[ring(156+s*82,176,197,20,8),ring(156+s*84,204,197,27,8),ring(156+s*78,224,197,14,8)],tech>1 ? white : 0x4c5b48,shade);
+      p.loft(tech>1 ? white : 0x4c5b48,(HI ? [[80,166,17],[82,170,21],[83,180,23],[84,194,26.5],[84,204,27],[82,214,24],[79,222,17],[76,227,7]].map(([x,y,r]) => ring(156+s*x,y,197,r,24)) : [ring(156+s*82,176,197,20,8),ring(156+s*84,204,197,27,8),ring(156+s*78,224,197,14,8)]),tech>1 ? white : 0x4c5b48,shade);
     }
     p.box(tech>1 ? cyan : steel,156,180,243,46,34,10);
+    if (HI) {
+      const R=[[92,48],[118,53],[150,63.5],[176,71.5],[188,72],[200,69],[211,63],[232,26]], rad=y => { for (let i=0; i<R.length-1; i++) if (y<=R[i+1][0]) return R[i][1]+Math.max(0,(y-R[i][0])/(R[i+1][0]-R[i][0]))*(R[i+1][1]-R[i][1]); return 26; };
+      const on=(x,y,o=1.5) => { const r=rad(y),q=Math.max(-.98,Math.min(.98,(x-156)/r)); return [x,y,197+(.66*r)*Math.sqrt(1-q*q)+o]; };
+      const line=(c,q,w,o) => { for (let i=0; i<q.length-1; i++) p.rod(c,on(...q[i],o),on(...q[i+1],o),w,5); }, span=(x0,x1,y,n=8) => Array.from({length:n+1},(_,i) => [156+x0+(x1-x0)*i/n,y]);
+      const ink=tech>1 ? 0x9fb4c4 : 0x26301f, web=tech>1 ? navy : 0x59674b;
+      if (tech>1) {   // 強化服：装甲の割れ目、光る筋、ボルト
+        line(ink,span(-60,60,205),1.4,1); line(ink,span(-54,54,150),1.4,1); line(ink,span(-46,46,116),1.4,1);
+        for (const s of signs) { line(ink,[[156+s*30,206],[156+s*42,180],[156+s*36,150],[156+s*24,117]],1.4,1); line(cyan,[[156+s*52,198],[156+s*56,176],[156+s*48,152]],1.8,1.5); for (const y of [202,154,121]) p.rod(silver,on(156+s*22,y,0),on(156+s*22,y,3.5),3.2,10); }
+        for (let i=0; i<4; i++) p.box(navy,156,171+i*6,249,34,2.2,2);
+      } else {        // 防弾着：横に渡した取り付け帯と縫い留め、肩ひも、名札
+        for (const y of [112,122,156,204]) { line(web,span(-.8*rad(y),.8*rad(y),y,12),2.1,.4); for (let x=-.66*rad(y); x<=.67*rad(y); x+=12) p.rod(ink,on(156+x,y-2.8,2.6),on(156+x,y+2.8,2.6),.9,4); }
+        for (const s of signs) { line(ink,[[156+s*40,222],[156+s*41,204],[156+s*37,190]],2,2.4); line(ink,span(s*66,s*50,140,4),2.6,.6); }
+        for (let i=0; i<3; i++) p.box(ink,156,172+i*8,249,38,1.6,2);
+      }
+      for (const s of signs) { p.rod(tech>1 ? cyan : ink,[156+s*37,262,214],[156+s*21,237,226],1.8,6); p.box(web,156+s*31,150,244,42,8,17,2); p.rod(silver,[156+s*31,146,253],[156+s*31,146,256],2.4,10); }
+      if (tech<2) { p.rod(ink,[135,237,226],[177,237,226],1.8,6); p.box(ink,156,292,236,16,12,8,2); for (let i=0; i<14; i++) { const a=i/14*Math.PI*2,b=(i+.7)/14*Math.PI*2; p.rod(web,[156+43*sin(a),276,197+43.5*cos(a)],[156+43*sin(b),276,197+43.5*cos(b)],1.6,5); } }
+      else for (const s of signs) { p.rod(navy,[156+s*41,272,197],[156+s*47,272,197],10,16); p.rod(cyan,[156+s*47,272,197],[156+s*48.5,272,197],5,14); }
+    }
     if (HI) (p.kinds ||= []).push([from,p.positions.length/3,tech>1 ? 9 : 13]);   // 布の戦闘服・強化服の塗装
   } else {
     for (const y of [108,142,176]) p.loft(rope,[oval(y,64,.7),oval(y+7,64,.7)],rope,rope);
@@ -639,9 +661,34 @@ function dummy(p) {
   kinded(p,13,() => {
     sack(0xc79f62,[[84,20],[90,41],[100,49],[108,58],[118,64],[128,64],[138,68],[150,69],[160,66],[170,66],[180,60],[190,53],[198,45],[207,32]]);
     sack(0xe3c78f,[[203,30],[209,37],[216,38],[224,41],[236,43],[250,43],[262,41],[272,35],[280,25],[286,12],[288,3]]);
-    const n=10, at=(i,y) => { const a=(i/n-.5)*1.05; return [156+72*sin(a),y,197+72*cos(a)]; };
-    for (let i=0; i<n; i++) p.face(blue,[at(i,137),at(i+1,137),at(i+1,158),at(i,158)]);
+    // 腕：麻布を巻いた藁束
+    for (const d of signs) sackArm(p,d);
   });
+  const R=[[100,49],[108,58],[118,64],[128,64],[138,68],[150,69],[160,66],[170,66],[180,60],[190,53],[198,45],[207,32]];
+  const rad=y => { for (let i=0; i<R.length-1; i++) if (y<=R[i+1][0]) { const q=(y-R[i][0])/(R[i+1][0]-R[i][0]); return R[i][1]+q*(R[i+1][1]-R[i][1]); } return 32; };
+  const on=(u,y,o) => { const r=rad(y)*1.02+o; return [156+r*sin(u),y,197+r*cos(u)]; };
+  // 胸の的：同心円を布の丸みに沿わせて描く
+  const disk=(c,r0,r1,o) => { const N=28; for (let i=0; i<N; i++) { const q=(r,k) => { const a=k/N*Math.PI*2; return on(sin(a)*r/66,150+cos(a)*r,o); };
+    p.face(c,r0 ? [q(r0,i),q(r0,i+1),q(r1,i+1),q(r1,i)] : [on(0,150,o),q(r1,i+1),q(r1,i)]); } };
+  disk(cream,0,37,4.2); disk(0xa8412f,27,35,5); disk(0xa8412f,11,19,5); disk(0xa8412f,0,5,5);
+  // 荒縄の巻き締めと、背と脇の縫い目
+  const wrap=(y,r) => { const k=36; for (let i=0; i<k; i++) { const a=i/k*Math.PI*2,b=(i+1.25)/k*Math.PI*2; p.rod(rope,[156+r*sin(a),y-2.2,197+r*cos(a)],[156+r*sin(b),y+2.2,197+r*cos(b)],3,6); } };
+  wrap(100,51); wrap(106,57); wrap(204,37); wrap(209,38);
+  for (const u of [-1.25,1.25,3.14]) for (let y=112; y<196; y+=7) p.rod(bark,on(u-.05,y,1.2),on(u+.05,y+3,1.2),.9,4);
+  // 縫い付けた目と口、つぎ
+  const hd=(x,y) => { const r=43.5+.5*(y>252 ? 252-y : 0)*.5; return [156+x,y,197+Math.sqrt(Math.max(1,r*r-x*x))+1]; };
+  for (const d of signs) for (const e of signs) p.rod(bark,hd(d*15-6,249-e*6),hd(d*15+6,249+e*6),1.6,5);
+  for (let i=0; i<6; i++) p.rod(bark,hd(-15+i*5,228+Math.abs(i-2.5)*1.4),hd(-11.5+i*5,228+Math.abs(i-2)*1.4),1.3,5);
+  // はみ出した藁：首、裾、頭のてっぺん
+  const straw=(o,v,n,l,s) => { for (let i=0; i<n; i++) { const a=i/n*Math.PI*2+.4*sin(i*7.3), k=.65+.35*sin(i*12.9+s); p.rod(i%3 ? 0xd9b45c : 0xb98f42,[o[0]+v*sin(a)*.8,o[1],o[2]+v*cos(a)*.8],[o[0]+sin(a)*(v+l*.55*k),o[1]+(s<0 ? -1 : 1)*l*k,o[2]+cos(a)*(v+l*.55*k)],.9,3); } };
+  straw([156,88,197],36,44,24,-1); straw([156,206,197],30,26,13,1); straw([156,284,197],7,14,20,2);
+}
+/** 人形の腕：横木に藁束を巻き、縄で二か所しばって、先から藁を出す */
+function sackArm(p,d) {
+  const row=(x,r) => Array.from({length:20},(_,i) => { const a=d*i/20*Math.PI*2,q=r*(1+.03*sin(i*2.1+x)); return [156+d*x,177+cos(a)*q,197+sin(a)*q]; });
+  p.loft(0xc79f62,[[44,20],[60,22],[70,19],[74,17],[78,19],[88,22],[97,20],[101,17],[105,19],[112,20]].map(([x,r]) => row(x,r)),0xb08a50,0xb08a50);
+  for (const x of [72,76,101]) for (let i=0; i<18; i++) { const a=i/18*Math.PI*2,b=(i+1.2)/18*Math.PI*2; p.rod(rope,[156+d*x,177+18.5*cos(a),197+18.5*sin(a)],[156+d*(x+1),177+18.5*cos(b),197+18.5*sin(b)],2.2,5); }
+  for (let i=0; i<26; i++) { const a=i*2.4, r=18*Math.sqrt((i+.5)/26), l=14+7*sin(i*5.1); p.rod(i%3 ? 0xd9b45c : 0xb98f42,[156+d*110,177+r*cos(a),197+r*sin(a)],[156+d*(112+l),177+r*1.35*cos(a),197+r*1.35*sin(a)],.9,3); }
 }
 function mounted(p,paved) {
   if (paved) {
