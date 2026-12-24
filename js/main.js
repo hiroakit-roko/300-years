@@ -1823,7 +1823,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now; if (loading || settling || curtain) return;   /* 始まる前の準備中は、何も描かない */
   if (airing) return airStep();
-  if (s && !s.over) { const id = s.labDone?.at(-1) || s.lab?.id; if (id) prep.want(id); prep.step(!$('#tech').hidden || !$('#modal').hidden, !!s.labDone?.length); if (!$('#tech').hidden || !$('#modal').hidden) { if (!(eraLook++ % 30)) { const c = S.advanceInfo(s)?.checks[0]; if (c && c.have >= c.need * 0.5) prep.era(s.era + 1); } prep.eraStep(); } } else prep.drop();   /* 次の時代が近づいたら、渡る映画の舞台も用意する。盤面を引っかけないよう、窓が開いて止まっている間だけ */
+  if (s && !s.over) { const id = s.labDone?.at(-1) || s.lab?.id; if (id) prep.want(id); prep.step(!$('#tech').hidden || !$('#modal').hidden, !!s.labDone?.length); if (!$('#tech').hidden || !$('#modal').hidden) { if (!(eraLook++ % 30)) { const c = S.advanceInfo(s)?.checks[0]; if (S.yearsLeft(s) <= 15) prep.era(s.era); /* 寿命が近い：結末に映る、いまの時代の街 */ else if (c && c.have >= c.need * 0.5) prep.era(s.era + 1); } prep.eraStep(); } } else prep.drop();   /* 次の時代が近づいたら、渡る映画の舞台も用意する。盤面を引っかけないよう、窓が開いて止まっている間だけ */
   if (cin.active) return cin.update(dt);   /* 映画のあいだは、盤面を描かず、時間も進めない */
   if (s) {
     /* 選択待ちが残っているのに窓が出ていなければ、出す */
