@@ -1,7 +1,7 @@
 // 配役と衣装。createHuman(だれ, 設定) で、動かせる人物をひとり作る。
 import * as THREE from 'three';
 import { HI, T } from './detail.js';
-import { rnd, shape, skeleton, cut, skinMat, garb } from './human.js';
+import { rnd, shape, skeleton, cut, skinMat, garb, solo } from './human.js';
 import { ink, prepare, makeHead, glc, shell, drape, plumb, guard, furry, fixed, round3, belt, strand, tone, Cloth, beardAt } from './people.js';
 import { makePoses } from './poses.js';
 
@@ -418,7 +418,7 @@ export const createHuman = (who, o) => run(humanSteps(who, o));
 /** createHuman を細切れに進める。呼ぶ側が next() のたびに画面を1コマ描ける */
 export function* humanSteps(who, o = {}) {
   const F = { ...FACE[who], ...o.look }, age = o.age || 0, S = shape(who, o.H || F.H, who === 'wataru' && age ? 'wataru_old' : null, min(1, age * 0.92)), K = skeleton(S); yield; const c = prepare(S), rig = K.rig, g = K.g, far = !!o.lod; if (far) { c.lod = 1; c.furK = 0.62; }
-  yield; c.skinM = skinMat(); c.clothM = garb(); /* 腰から布を下げる服は、帯の下も腰のくびれをなぞりきらない */ if (['girl', 'tunic', 'farmer', 'merchant', 'monk', 'noble'].includes(o.outfit) || (o.outfit === 'citizen' && o.female)) { c.fall = 0.5; const w0 = c.wide, pl = plumb(c); c.wide = (y) => { const w = w0(y); const k = sm(c.J.spine.p.y, c.J.thighL.p.y + 0.02 * c.s, y), p = pl(y); return [mix(w[0], p[0], k), w[1], mix(w[2], p[2], 0.5 + 0.5 * k)]; };   /* 腰骨より下は、いちばん張った所から真下へ落とす */ } const h = yield* makeHead(c, K, { flush: 0.55, irisK: 0.5, shut: 1, smile: 0.08, dens: (far ? 0.42 : 1) * (HI ? 1 : 0.35), ...F, paint: o.paint, beard: o.beard });
+  yield; c.skinM = solo(skinMat(), T.skin); c.clothM = garb(); /* 腰から布を下げる服は、帯の下も腰のくびれをなぞりきらない */ if (['girl', 'tunic', 'farmer', 'merchant', 'monk', 'noble'].includes(o.outfit) || (o.outfit === 'citizen' && o.female)) { c.fall = 0.5; const w0 = c.wide, pl = plumb(c); c.wide = (y) => { const w = w0(y); const k = sm(c.J.spine.p.y, c.J.thighL.p.y + 0.02 * c.s, y), p = pl(y); return [mix(w[0], p[0], k), w[1], mix(w[2], p[2], 0.5 + 0.5 * k)]; };   /* 腰骨より下は、いちばん張った所から真下へ落とす */ } const h = yield* makeHead(c, K, { flush: 0.55, irisK: 0.5, shut: 1, smile: 0.08, dens: (far ? 0.42 : 1) * (HI ? 1 : 0.35), ...F, paint: o.paint, beard: o.beard });
   if (o.glasses) specs(c, K); const n0 = g.children.length; yield; { const w = OUTFIT[o.outfit](c, K, o); if (w?.next) yield* w; } yield; if (o.hat) c.hat?.();
   { const B = c.B, cv = c.covers || [], s = c.s, p = V(), hidden = (v) => { p.set(B.r[v * 3], B.r[v * 3 + 1], B.r[v * 3 + 2]); const q = { arm: B.g.arm[v], leg: B.g.leg[v], head: B.g.head[v] }; return cv.some((f) => f(p, q, v) > 0.02 * s); }, base = Cl(F.skin), red = Cl(F.blush), nail = base.clone().lerp(Cl('#ffe0d6'), 0.5) , keep = new Uint8Array(B.tp.n); for (let v = 0; v < B.tp.n; v++) keep[v] = hidden(v) ? 0 : 1;
     const bm = K.bind(cut(B.tp, B.pos, B.nor, (v) => keep[v], (v, C) => { C.copy(base); const q = B.tp.mk; C.lerp(nail, sm(0.3, 0.7, q[v * 6 + 1] + q[v * 6 + 2])); const si = B.tp.si[v * 4]; if (c.jx.f11L <= si && si <= c.jx.f53R) C.lerp(red, 0.16 * (1 - q[v * 6 + 1])); }, { any: (v) => !c.isHead(v) }), c.skinM);

@@ -132,6 +132,8 @@ export function irisMap(col, k = 0.5) {
 }
 /** 肌。口の中（唇の裏と頬の内側。暗い色で塗ってある面）は、つやを出さない。灯りは頭を通り抜けて当たるので、背後の灯りで口の中が光ってしまう */
 export const skinMat = (o = {}) => { const m = detail(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.6, sheen: 0.3, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ff9a78'), specularIntensity: 0.55, ...o }), {}), b0 = m.onBeforeCompile, k0 = m.customProgramCacheKey?.bind(m); m.onBeforeCompile = (sh, r) => { b0?.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n { float mk = smoothstep(0.006, 0.016, vColor.g); reflectedLight.directSpecular *= mk; reflectedLight.directDiffuse *= mix(0.3, 1.0, mk);\n#ifdef USE_SHEEN\n sheenSpecularDirect *= mk;\n#endif\n }`); }; m.customProgramCacheKey = () => (k0 ? k0() : '') + 'mouthskin'; return m; };
+/** 全部の面が同じ質感の材質を、その質感だけの軽い計算にする。見た目は同じ */
+export const solo = (m, type) => { m.defines = { ...m.defines, ONLY: type }; return m; };
 export const garb = (o = {}) => detail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, ...o }), {});
 export const data = () => D;
 export { unit };

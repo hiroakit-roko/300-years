@@ -69,12 +69,12 @@ void dDetail(vec3 base){
 export function detail(mat, { scale = 1, type = 0, bump = 1, stone = 0 } = {}) {
   if (mat.userData.detail) return mat; mat.userData.detail = { scale, type, bump, stone };
   /* 画面を広くおおう地面は、質感の種類を定数にして組み立てる。26種ぶんの計算を抱えたままだと、使わなくても遅い。見た目は同じ */
-  const only = type === T.turf;
+  const only = type === T.turf;   /* 髪・毛皮・肌も同じ理由で、材質の defines.ONLY に種類を書いて専用にする（human.js の solo） */
   const prev = mat.onBeforeCompile, U = { uDs: { value: scale }, uDa: { value: type }, uDm: { value: stone }, uNz: { value: noiseTable() } }; mat.userData.detailU = U;
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r); Object.assign(sh.uniforms, U);
     sh.vertexShader = 'attribute vec4 dl; varying vec4 vDl; varying float vThin; varying vec3 vDo, vDn; uniform float uDs;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDl = dl; vDo = position * uDs;\n#ifdef USE_INSTANCING\n vDo += instanceMatrix[3].xyz * 0.37;\n#endif').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n if (dot(objectNormal, objectNormal) < 1e-4) objectNormal = vec3(0.0, 1.0, 0.0);\n vThin = 1.0 - smoothstep(0.3, 0.9, dot(objectNormal, objectNormal)); objectNormal = normalize(objectNormal); vDn = objectNormal;');
-    sh.fragmentShader = (only ? GLSL.replace('uniform float uDs, uDa, uDm;', `uniform float uDs, uDm; const float uDa = ${type.toFixed(1)};`) : GLSL) + '\nvarying float vThin;\n' + sh.fragmentShader
+    sh.fragmentShader = (only ? GLSL.replace('uniform float uDs, uDa, uDm;', `uniform float uDs, uDm; const float uDa = ${type.toFixed(1)};`) : GLSL.replace('uniform float uDs, uDa, uDm;', '\n#ifdef ONLY\nuniform float uDs, uDm; const float uDa = float(ONLY);\n#else\nuniform float uDs, uDa, uDm;\n#endif\n')) + '\nvarying float vThin;\n' + sh.fragmentShader
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         if (vThin > 0.01) { float lit = 0.0;   /* 薄い面は、裏からの光を通す。日なた側には足さない（白い布が飛ぶ） */
         #if NUM_DIR_LIGHTS > 0
