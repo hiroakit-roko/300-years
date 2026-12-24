@@ -906,3 +906,5 @@ body:not(.ready) #title::after { content: '読み込み中'; color: #fff8; font-
 .veilsay.off { animation: veilout 1s ease both; }
 @keyframes veilsay { from { opacity: 0; } }
 @keyframes veilout { to { opacity: 0; } }
+/* 縦長の画面の発明：長い年代は折り返し、題名は割らない */
+@media (max-width: 720px) { #lore { grid-template-columns: minmax(0, 1fr); } #loreBox { min-width: 0; } #loreBox .lcap { flex-wrap: wrap; } #loreBox .lttl { flex: 1 0 auto; max-width: calc(100% - 74px); } #loreBox h2 { white-space: nowrap; } #loreBox .lwhen { flex: 0 1 auto; max-width: 100%; white-space: normal; border-radius: 14px; } }
