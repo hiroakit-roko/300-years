@@ -162,7 +162,7 @@ function stone(p) {
     const z = s*250;
     p.box(0xafa795,0,49,z,1000,38,40);
     const coping = Array.from({length:6},(_,i) => section(i*200-500,76,z,16,52));
-    p.loft([0xd6cbb5,0xc6b6a1,0xd6cbb5,0xc6b6a1,0xd6cbb5],coping,cap,cap);
+    p.loft(HI ? [0xd6cbb5,0xcfc3ac,0xd6cbb5,0xcfc3ac,0xd6cbb5] : [0xd6cbb5,0xc6b6a1,0xd6cbb5,0xc6b6a1,0xd6cbb5],coping,cap,cap);
     for (const x of [-400,400]) p.box(wall,x,64,z,56,68,62,cap);
   }
 }

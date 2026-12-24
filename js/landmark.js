@@ -1,7 +1,7 @@
 // Dimensions in thousandths of a tile. The street side faces +Z.
 import * as THREE from 'three';
 import { trim } from './models.js';
-import { fineLoft, kindAttr } from './refine.js';
+import { fineLoft, kindAttr, tint } from './refine.js';
 import { gear as cog, anvilTrim, rope as cord, via, orb, blossom } from './relics.js';
 import { HI, detail, crafted, flameify, roundRings, crease, sole } from './detail.js';
 
@@ -13,6 +13,8 @@ export const LANDMARKS = {
 
 const builders = { landmark_know: know, landmark_gold: gold, landmark_craft: craft };
 const cache = new Map();
+// 色ごとの質感。塗った鉄や真鍮に木目が、れんがに樹皮が出ないようにする
+const PAINT = { landmark_know: [[9,0x80512e,0xe3a54a,0xffcf60],[17,0x205bbb]], landmark_gold: [[9,0xcb3226,0x882325,0x80512e,0xe3a54a,0xffcf60,0x33283a]], landmark_craft: [[3,0x953833,0xbc5034,0xd76a42,0xa9402b,0xb04a33],[2,0x79534a]] };
 const {sin, cos, PI} = Math, signs = [-1,1];
 const bronze = 0x80512e, brass = 0xe3a54a, gilt = 0xffcf60;
 const matte = crafted(new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}));
@@ -82,6 +84,7 @@ export function createLandmark(id) {
   if (!cache.has(key)) {
     const body = new Part(), moving = new Part();
     const pivot = builders[key](body,moving);
+    tint(body,PAINT[key]);
     if (HI) {   // 紙と文字盤の白は、石積みの目地も漆喰のひびも出さない
       const [r,g,b] = new THREE.Color(0xfff5dd).toArray(), K = body.colors;
       for (let i=0; i<K.length; i+=9) if (Math.abs(K[i]-r)+Math.abs(K[i+1]-g)+Math.abs(K[i+2]-b)<.004) (body.kinds ||= []).push([i/3,i/3+3,9]);
@@ -240,7 +243,7 @@ function craft(p,gear) {
       const point = (f,h) => [x+(u-x)*f,y+h,z+(v-z)*f];
       let a = 0;
       for (const b of ((i+j)%2 ? [.25,.75,1] : [.5,1])) {
-        p.face(brick[(i+j+a*4)%4],[point(a,0),point(b,0),point(b,34),point(a,34)]);
+        p.face(HI ? 0xb04a33 : brick[(i+j+a*4)%4],[point(a,0),point(b,0),point(b,34),point(a,34)]);
         a = b;
       }
     }

@@ -612,7 +612,7 @@ function medieval(p,f,part) {
     for (const x of [-538,538]) {
       const gable = z => [[x-104,791,z],[x+104,791,z],[x,988,z]];
       const d=-370+s*313;
-      p.loft(bark,[gable(d-120),gable(d+120)],cream,cream);
+      p.loft(HI ? navy : bark,[gable(d-120),gable(d+120)],cream,cream);
       p.front(HI ? glass : navy,x,804,-370+s*434,s*74,105);
     }
     p.rod(bronze,[s*310,674,151],[s*503,674,151],14,4,gold);
