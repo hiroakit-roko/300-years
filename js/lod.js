@@ -30,7 +30,7 @@ export function lighten(g, cell) {
   for (const name in g.attributes) { const s = g.attributes[name]; if (s.isInstancedBufferAttribute || s.isInterleavedBufferAttribute) return g; const w = s.itemSize, a = new s.array.constructor(src.length * w); for (let i = 0; i < src.length; i++) for (let j = 0; j < w; j++) a[i * w + j] = s.array[src[i] * w + j]; o.setAttribute(name, new THREE.BufferAttribute(a, w, s.normalized)); }
   const p = o.attributes.position; for (let i = 0; i < src.length; i++) { const c = cellOf[src[i]]; p.setXYZ(i, rx[c] / rn[c], ry[c] / rn[c], rz[c] / rn[c]); }
   o.setIndex(idx); if (g.groups.length > 1) for (const [s, c, m] of out) o.addGroup(s, c, m);
-  if (!g.boundingSphere) g.computeBoundingSphere(); o.boundingSphere = g.boundingSphere.clone(); o.userData.lodOf = g; return o;
+  if (!g.boundingSphere) g.computeBoundingSphere(); o.boundingSphere = g.boundingSphere.clone(); o.userData.lodOf = g.userData?.lodOf || g; return o;
 }
 const usable = (m) => m.isMesh && m.geometry && ((m.geometry.userData.lodOf || m.geometry).userData.far || !m.geometry.morphAttributes.position || m.geometry.userData.soft) && m.geometry.attributes.position && m.geometry.attributes.position.usage === THREE.StaticDrawUsage && m.geometry.drawRange.count === Infinity && !m.userData.noLod;
 
@@ -40,11 +40,11 @@ function put(m, L) {
   if ((full.index ? full.index.count : full.attributes.position.count) < MIN_TRI * 3) return;
   let c = cache.get(full); if (!c) cache.set(full, c = []);
   if (c[L]) { if (m.geometry !== c[L]) m.geometry = c[L]; return; }
-  if (c[-L]) return; c[-L] = 1;
+  if (c[-L]) return; c[-L] = 1; const plain = L > 1 && full.userData.plain, from = plain || full; if (plain) cache.set(plain, c);   /* 離れたら、鋲や細い輪のような小さな飾りを除いた形から畳む */
   if (m.isSkinnedMesh) { if (worker()) queue.push([full, L, STEP[L][1] * (m.userData.tall ? 1 : 0.5), m]); return; }   /* 骨で動く人は、いまの姿勢での実寸で量る（目を引くので細かさは倍） */
   const s = Math.cbrt(Math.abs(m.matrixWorld.determinant())) || 1;
   let k = m.userData.instK || 1; if (!m.userData.instK && m.isInstancedMesh && m.count) { const M = new THREE.Matrix4(); m.getMatrixAt(0, M); k = Math.cbrt(Math.abs(M.determinant())) || 1; }
-  queue.push([full, L, STEP[L][1] / (s * k)]);
+  queue.push([from, L, STEP[L][1] / (s * k)]);
 }
 
 /** 別スレッドで余分な面を畳む。使えない環境では、ます目の方だけで作る */
@@ -65,7 +65,7 @@ function posed(m, A) {
 /** 影だけに使う形。影には色も向きも要らないので、位置だけで畳むと、同じずれでも面がずっと少なくなる。DARK=許すずれ（影の1画素 0.0215 の4分の1未満） */
 const DARK = 0.005, shade = new WeakMap(), plainDark = (m) => m.castShadow && !m.customDepthMaterial && (!Object.hasOwn(m, 'onBeforeShadow') || m.onBeforeShadow.fine) && ![].concat(m.material).some((q) => q.alphaTest > 0 || q.alphaMap || q.transparent);
 function dark(m, L) {
-  const full = m.geometry.userData.lodOf || m.geometry, g = full.userData.far || full; if (L < 2 && full.morphAttributes.position) return null;   /* 寄って見る柔らかい布は、揺れごと影にする */
+  const full = m.geometry.userData.lodOf || m.geometry, g = full.userData.far || full.userData.plain || full; if (L < 2 && full.morphAttributes.position) return null;   /* 寄って見る柔らかい布は、揺れごと影にする */
   const c = shade.get(g); if (c) return c === 1 ? null : c; if ((g.index ? g.index.count : g.attributes.position.count) < MIN_TRI * 3 || !plainDark(m)) return null;
   shade.set(g, 1); let k = 1; if (!m.isSkinnedMesh) { k = Math.cbrt(Math.abs(m.matrixWorld.determinant())) || 1; if (m.isInstancedMesh && m.count) { const M = new THREE.Matrix4(); m.getMatrixAt(0, M); k *= m.userData.instK || Math.cbrt(Math.abs(M.determinant())) || 1; } } late.push([g, DARK / k, m.isSkinnedMesh ? m : null]); return null;
 }
@@ -97,7 +97,7 @@ function ask(g, l, cell, skin) {
 /** 畳んだ結果から形を組む */
 function build(g, r) {
   const o = new THREE.BufferGeometry(), { src, idx, groups } = r; for (const k in g.attributes) { const s = g.attributes[k], w = s.itemSize, a = new s.array.constructor(src.length * w); for (let i = 0; i < src.length; i++) for (let j = 0; j < w; j++) a[i * w + j] = s.array[src[i] * w + j]; o.setAttribute(k, new THREE.BufferAttribute(a, w, s.normalized)); }
-  o.setIndex(new THREE.BufferAttribute(src.length < 65536 ? Uint16Array.from(idx) : idx, 1)); if (g.groups.length > 1) for (const [s, c, m] of groups) o.addGroup(s, c, m); if (!g.boundingSphere) g.computeBoundingSphere(); o.boundingSphere = g.boundingSphere.clone(); o.userData.lodOf = g; return o;
+  o.setIndex(new THREE.BufferAttribute(src.length < 65536 ? Uint16Array.from(idx) : idx, 1)); if (g.groups.length > 1) for (const [s, c, m] of groups) o.addGroup(s, c, m); if (!g.boundingSphere) g.computeBoundingSphere(); o.boundingSphere = g.boundingSphere.clone(); o.userData.lodOf = g.userData?.lodOf || g; return o;
 }
 
 export class Lod {

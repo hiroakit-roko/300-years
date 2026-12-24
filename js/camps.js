@@ -5,6 +5,8 @@ import { HI, organic, organicBands, crease, crafted, detail, roundRings } from '
 import { bevelBox, skull, rope, shade } from './fine.js';
 import { dress, kindAttr } from './refine.js';
 import { sheet, hem, log } from './flag.js';
+import { flagMorph, waveFlag } from './soft.js';
+import { flagWave } from './fine.js';
 import { boulder } from './relics.js';
 import { smokeBall, softMaterial } from './storm.js';
 import { flameify, createFlame } from './detail.js';
@@ -149,7 +151,10 @@ function build(id,tier) {
     // 洞窟とたき火の石は自然の岩、詰所と巣は鉄板。石積みの目地は砦だけに残す。
     if (tier!==2) for (const j of joints) if (!j.glow) dress(j.shape,tier<2 ? 14 : 9);
   }
-  return {height,joints:joints.map(({shape,...joint}) => ({...joint,geo:shape.finish()}))};
+  return {height,joints:joints.map(({shape,...joint}) => {
+    const geo = shape.finish(); if (geo && shape.flag) flagMorph(geo,...shape.flag);
+    return {...joint,geo};
+  })};
 }
 
 function assemble(id,tier) {
@@ -225,9 +230,12 @@ function bind(r,data,id) {
     r.glow.material = m;
     if (r.cloth) {
       const a = t*(alert ? 10 : 6);
-      r.cloth.rotation.y = .32*sin(a);
-      r.tail.rotation.y = .63*sin(a-1.3);
-      r.tail.rotation.z = .09*cos(a);
+      if (HI) { waveFlag(r.cloth,a/7); r.cloth.rotation.y = .09*sin(a*.21)+.05*sin(a*.47); }
+      else {
+        r.cloth.rotation.y = .32*sin(a);
+        r.tail.rotation.y = .63*sin(a-1.3);
+        r.tail.rotation.z = .09*cos(a);
+      }
       if (r.pennant) {
         r.pennant.rotation.y = -.4*sin(a+.7);
         r.pennant.position.y = alert ? 39 : 0;
@@ -334,7 +342,8 @@ function banner(part,p,x,y,z,h,ragged=false) {
   const tail = part('tail',158,0,0,'cloth');
   if (HI) {
     // 一枚の布として波打たせ、紋章も同じうねりに乗せる
-    const Z = (x,y) => 9*Math.sin(x*.045+y*.007)*Math.min(1,x/60), T = (x,y) => Z(x+158,y), f = q => (c,v) => q.face(c,...v);
+    const W = 280, H = 228, Z = (x,y) => flagWave(x,y,W,H), f = q => (c,v) => q.face(c,...v), far = q => (c,v) => q.face(c,...v.map(([x,y,z]) => [x+158,y,z])), T = (x,y) => Z(x+158,y);   /* 端の布もさお側と同じ1枚に入れる */
+    cloth.flag = [W,H];
     sheet(f(cloth),red,[[0,-101],[160,-101],[160,101],[0,101]],16,10,Z,1);
     for (const s of sides) sheet(f(cloth),ink,[[0,s*93-9],[160,s*93-9],[160,s*93+9],[0,s*93+9]],16,1,Z,1.8);
     sheet(f(cloth),ink,[[23,0],[81,-67],[138,0],[81,67]],8,8,Z,2.4);
@@ -342,9 +351,10 @@ function banner(part,p,x,y,z,h,ragged=false) {
     hem(f(cloth),gold,[[81,-74],[145,0],[81,74],[16,0],[81,-74]],Z,1.7);
     for (const s of sides) {
       const e = ragged ? 87 : 119, P = [[0,0],[43,0],[e,s*114],[0,s*101]];
-      sheet(f(tail),red,P,10,8,T,1);
-      if (ragged) for (let i=0; i<4; i++) { const u = .2+i*.22, x = 43+(e-43)*u, y = s*114*u; sheet(f(tail),i%2 ? wine : red,[[x-6,y-9*s],[x+7,y+11*s],[x+34-i*5,y+3*s],[x+26-i*5,y-3*s]],4,2,T,.9); }
-      hem(f(tail),wine,[[0,s*101],[e,s*114],[43,0]],T,1.7);
+      sheet(far(cloth),red,P,10,8,T,1);
+      sheet(far(cloth),ink,[[0,s*84],[43+(e-43)*.85,s*97],[e,s*114],[0,s*102]],8,1,T,1.8);
+      if (ragged) for (let i=0; i<4; i++) { const u = .2+i*.22, x = 43+(e-43)*u, y = s*114*u; sheet(far(cloth),i%2 ? wine : red,[[x-6,y-9*s],[x+7,y+11*s],[x+34-i*5,y+3*s],[x+26-i*5,y-3*s]],4,2,T,.9); }
+      hem(far(cloth),wine,[[0,s*101],[e,s*114],[43,0]],T,1.7);
       for (const y0 of [1,.33]) rope(p,bone,Array.from({length:15},(_,i) => [x+19*Math.cos(i*tau/14),y+h-210+s*92*y0+3*Math.sin(i),z+19*Math.sin(i*tau/14)]),3,6);
     }
     return;

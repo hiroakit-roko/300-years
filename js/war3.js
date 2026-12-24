@@ -8,7 +8,7 @@ import { HI, organic, crease, sole, detail, crafted, flameify, roundRings, round
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
 import { pacer, tread, runPhase, soleDepth, roll } from './pace.js';
-import { skirt, swayHem, capeMorph, swayCape, digits, flex } from './soft.js';
+import { flagMorph, waveFlag, skirt, swayHem, capeMorph, swayCape, digits, flex } from './soft.js';
 import { shieldBack, pelt, hat } from './garb.js';
 import { orb } from './season.js';
 import { brimmed, steelHat, pack, endGrain, powerCell } from './kit.js';
@@ -168,6 +168,10 @@ class Part {
       for(const [a,b,t] of this.bare) for(let i=a;i<b;i++) k[4*i+3]=t;
       g.setAttribute('dl',new THREE.BufferAttribute(k,4));
     }
+    if(this.minor) {   // 小さな飾りに印を付ける（curve で点が増えても、印は引き継がれる）
+      const k=new Float32Array(p.count); for(const [a,b] of this.minor) k.fill(1,a,b);
+      g.setAttribute('mn',new THREE.BufferAttribute(k,1));
+    }
     return HI ? curve(g,50) : g;
   }
 }
@@ -195,6 +199,20 @@ const builders = {
   banner:prop,warn:prop,camp:prop,rubble:prop
 };
 
+// 離れて見るとき用に、細かな飾りの範囲を除いた形を添えておく（lod.js が使う）
+function minus(geo) {
+  const mn=geo.attributes.mn; geo.deleteAttribute('mn'); if(!mn || geo.index) return;
+  const n=mn.count, keep=Uint8Array.from(mn.array,v=>v>.5?0:1);
+  const k=keep.reduce((s,v)=>s+v,0), g=new THREE.BufferGeometry();
+  for(const name in geo.attributes) {
+    const {array,itemSize,normalized}=geo.attributes[name], out=new array.constructor(k*itemSize);
+    for(let i=0,j=0;i<n;i++) if(keep[i]) { for(let e=0;e<itemSize;e++) out[j*itemSize+e]=array[i*itemSize+e]; j++; }
+    g.setAttribute(name,new THREE.BufferAttribute(out,itemSize,normalized));
+  }
+  geo.computeBoundingSphere();
+  g.boundingSphere=geo.boundingSphere.clone(); g.userData.lodOf=geo; geo.userData.plain=g;
+}
+
 function build(id) {
   const joints=[];
   function part(name,x=0,y=0,z=0,parent='root',material=cloth) {
@@ -212,8 +230,10 @@ function build(id) {
   if(make===beast) for(const j of joints) if(j.material===cloth && !['rider','swordArm','sabre','rhead'].includes(j.name)) j.material=HI&&id==='wolf'?wild:hide;
   return {bind,shadow:make!==shot,joints:joints.map(({shape,...joint})=>{
     const geo=shape.finish();
+    if(geo && shape.minor) minus(geo);
     if(geo && HI) digits(geo,shape);
     if(geo && shape.skirt) skirt(geo,shape.skirt);
+    if(geo && shape.flag) flagMorph(geo,...shape.flag);
     if(geo && shape.cape) capeMorph(geo,shape.cape,49,shape.cape[2]);
     return {...joint,geo};
   })};
@@ -1796,7 +1816,7 @@ function flag(part,base,x,z,height,enemy) {
   const cloth = part('cloth',x,y,z), tail = part('tail',w,0,0,'cloth');
   const color = enemy ? red : blue;
   if(HI) {
-    Fine.flagCloth(cloth,color,enemy?wine:gold,w,h,enemy?ink:white,false); Fine.flagCloth(tail,color,enemy?wine:gold,w*1.05,h,null,true);
+    Fine.flagCloth(cloth,color,enemy?wine:gold,w,h,enemy?ink:white); cloth.flag=[w*2.05,h];
     for(const s of sides) Fine.rope(base,bone,[[x,height-34+s*4,z],[x+8,y+s*h*.46,z],[x+2,y+s*h*.42,z]],2.4,5);
     base.profile(gold,x,z,10,[[height*.79-h*.5-14,0],[height*.79-h*.5-6,9],[height*.79-h*.5,0]]);
     return;
@@ -1854,7 +1874,7 @@ function prop(part,id) {
   } else {
     const enemy = id==='warn';
     flag(part,base,0,0,enemy ? 500 : 350,enemy);
-    base.profile(enemy ? coal : steel,0,0,6,[[0,46],[19,47],[38,19]]);
+    if(HI) Fine.cairn(base,enemy); else base.profile(enemy ? coal : steel,0,0,6,[[0,46],[19,47],[38,19]]);
     if (enemy && HI) Fine.skull(base);
     else if (enemy) {
       base.beam(oak,[-80,0,0],[-100,338,0],13,10);
@@ -1869,9 +1889,11 @@ function prop(part,id) {
   }
   return (r,data) => {
     data.animate = t => {
+      if(HI) { waveFlag(r.cloth,t); r.cloth.rotation.y=.1*sin(1.3*t)+.05*sin(3.1*t); } else {
       r.cloth.rotation.y = .31*sin(7*t);
       r.tail.rotation.y = .59*sin(7*t-1.35);
-      r.tail.rotation.z = HI ? 0 : .075*sin(5*t);
+      r.tail.rotation.z = .075*sin(5*t);
+      }
       if (r.fire) {
         r.fire.scale.y = 1+.14*sin(18*t)+.12*cos(11*t);
         r.fire.rotation.z = .14*sin(13*t);

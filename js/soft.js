@@ -2,7 +2,7 @@
 // 頂点のずれ（モーフ）と骨の重みだけで動かし、遠くでは lod.js が動かない軽い形へ替える。
 import * as THREE from 'three';
 import { HI } from './detail.js';
-import { rope } from './fine.js';
+import { rope, flagWave } from './fine.js';
 const { sin, cos, PI, max, min, abs, atan2, hypot } = Math, clamp = (x, a = 0, b = 1) => max(a, min(b, x)), sm = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
 
 // ---------- すそ ----------
@@ -66,6 +66,13 @@ export function aimPalm(hand, lower, s) {
 
 // ---------- マント ----------
 /** 胴の形のうち [from,to) を占めるマントに、横波2つと、後ろへ流れる分の3つのずれを付ける */
+/** 旗：いまの波の形を元に、波が端へ流れるための2つのずれ（法線ごと）を付ける */
+export function flagMorph(g, W, h) {
+  const P = g.attributes.position, V = g.attributes.normal, D = [0, 1].map(() => new Float32Array(P.count * 3)), M = [0, 1].map(() => new Float32Array(P.count * 3));
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), f = V.getZ(i) < 0 ? -1 : 1; for (const k of [0, 1]) { const q = (a, b) => flagWave(a, b, W, h, k ? PI / 2 : 0); D[k][i * 3 + 2] = q(x, y); M[k][i * 3] = -f * (q(x + 0.5, y) - q(x - 0.5, y)); M[k][i * 3 + 1] = -f * (q(x, y + 0.5) - q(x, y - 0.5)); } }
+  morph(g, D); g.morphAttributes.normal = M.map((d) => new THREE.BufferAttribute(d, 3)); return g;
+}
+export function waveFlag(m, t) { const w = m?.morphTargetInfluences; if (!w || w.length < 2) return; const k = 0.86 + 0.14 * sin(t * 0.9), a = t * 7; w[0] = k * cos(a) - 1; w[1] = k * sin(a); }
 export function capeMorph(g, [from, to], top, length) {
   const P = g.attributes.position, D = [0, 1, 2].map(() => new Float32Array(P.count * 3));
   for (let i = from; i < to; i++) { const x = P.getX(i), v = clamp((top - P.getY(i)) / length), z = P.getZ(i); if (z > 6 || v <= 0) continue; const w = v * v, a = 4.6 * v + x * 0.055; D[0][i * 3 + 2] = -5 * w * cos(a); D[1][i * 3 + 2] = 5 * w * sin(a); D[0][i * 3] = 2.4 * w * sin(a); D[1][i * 3] = 2.4 * w * cos(a); D[2][i * 3 + 1] = 13 * w; D[2][i * 3 + 2] = -34 * w; }
