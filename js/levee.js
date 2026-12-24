@@ -1,7 +1,7 @@
 // Dimensions in thousandths of a tile. The sluices face +Z.
 import * as THREE from 'three';
 import { trim } from './models.js';
-import { fineLoft, kindAttr, dress } from './refine.js';
+import { fineLoft, kindAttr, dress, tint } from './refine.js';
 import { organic, organicBands, crease, sole, crafted, detail, roundRings, HI } from './detail.js';
 import { bag } from './flag.js';
 import { rope as cord, shade as tone } from './fine.js';
@@ -90,6 +90,7 @@ export function createLevee(id) {
     const body = new Part(), light = new Part(), moving = new Part();
     builders[key](body,light,moving);
     if (key==='levee_concrete') dress(body,11);
+    if (key==='levee_earth') tint(body,[[10,0x925833,0x784524,0xb67440,0xc49350]]);   // 土の面に木目を出さない
     cache.set(key,{
       body: body.geometry(),
       light: light.positions.length ? light.geometry() : null,

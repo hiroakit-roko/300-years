@@ -2,6 +2,7 @@
 import { rope, shade, bevelBox } from './fine.js';
 import { orb } from './season.js';
 import { skin } from './fauna.js';
+import { tint } from './refine.js';
 
 const { sin, cos, PI, abs, max, min, floor, sign } = Math, TAU = PI * 2, sides = [-1, 1];
 const hash = (x, y = 0) => { const s = sin(x * 127.1 + y * 311.7) * 43758.5453; return s - floor(s); }, lerp = (a, b, t) => a + (b - a) * t;
@@ -56,6 +57,9 @@ export function floatBody(p, c, petals) { hard(p, () => {
   /* 中の段：ひだの幕と、渦巻きの額 */
   wall(p, IVORY, 84, 149, 119, 160); mould(p, GOLD, 86, 151, 159, 3); mould(p, GOLD, 85, 150, 122, 2.4); lid(p, shade(c, 0.8), 84, 149, 161);
   for (const s of sides) { const A = (x, y) => [s * 85.5, y, x]; for (let i = -1; i <= 1; i++) { const z = i * 78; p.face(c, ...(s > 0 ? [[85.2, 128, z + 32], [85.2, 128, z - 32], [85.2, 153, z - 32], [85.2, 153, z + 32]] : [[-85.2, 128, z - 32], [-85.2, 128, z + 32], [-85.2, 153, z + 32], [-85.2, 153, z - 32]])); rope(p, GOLD, [A(z - 32, 128), A(z + 32, 128), A(z + 32, 153), A(z - 32, 153), A(z - 32, 128)], 1.4, 5); for (const e of sides) scroll(p, A, z + e * 4, 140.5, e, 0.86); orb(p, GOLD, s * 86, 140.5, z, 3, 4, 4, 9, 6); } }
+  /* 前と後ろの面にも、丸みに沿わせた額と渦巻き */
+  { const Z = (x) => 149 * (1 - (abs(x) / 84) ** 4.762) ** 0.21 + 1.4;
+    for (const s of sides) { const A = (x, y) => [x, y, s * (Z(x) + 0.5)]; for (let i = -1; i <= 1; i++) { const x = i * 45, L = (y) => Array.from({ length: 9 }, (_, j) => A(x - 19 + j * 4.75, y)), lo = L(128), hi = L(153); for (let j = 0; j < 8; j++) p.face(c, ...(s > 0 ? [lo[j], lo[j + 1], hi[j + 1], hi[j]] : [lo[j + 1], lo[j], hi[j], hi[j + 1]])); rope(p, GOLD, [...lo, ...hi.reverse(), lo[0]], 1.4, 5); for (const e of sides) scroll(p, A, x + e * 2, 140.5, e, 0.56); orb(p, GOLD, x, 140.5, s * (Z(x) + 1), 2.6, 3.4, 2.6, 9, 6); } } }
   garland(p, [petals[0], c, petals[1]], 83, 148, 162, 9.5);
   /* 上の段 */
   wall(p, shade(c, 1.08), 58, 70, 161, 189); for (let i = 0; i < 28; i++) { const R = ring(59, 71, 0, 28)[i]; rope(p, i % 2 ? GOLD : DEEP, [[R[0], 163, R[2]], [R[0], 187, R[2]]], 1.5, 5); }
@@ -70,7 +74,7 @@ export function floatBody(p, c, petals) { hard(p, () => {
   for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, l = i % 2 ? 40 : 31, w = 0.1, f = (k, t, z) => [sin(a + t) * k, 100 + cos(a + t) * k, z]; for (const s of sides) two(p, shade(i % 2 ? GOLD : 0xf6cf6a, s > 0 ? 1 : 0.78), f(13, 0, 222), f(17, s * w, 218), f(l, 0, 217)); }
   bloom(p, petals[1], [0, 100, 215], [0, 0.1, 1], 21, 0.3); bloom(p, IVORY, [0, 100, 221], [0, 0.1, 1], 9, 1);
   for (const s of sides) for (const [x, k] of [[50, 1.4], [76, 0.8]]) scroll(p, (a, b) => [a, b, 206 - abs(a) * 0.06], s * x, 104, s, k);
-}); }
+}); tint(p, [[17, IVORY]]); }
 
 /** 風になびく二つに割れた旗。根元は (0,0,0)、後ろ（-Z）へ */
 export function pennant(p, c, trim, s = 1, L = 108, H = 60) { hard(p, () => { const n = 20, m = 6, at = (u, v) => { const cut = abs(v - 0.5) * 2, l = L * (0.74 + 0.26 * cut); return [s * (3 + 11 * u) * sin(u * 7.5 + v * 0.7), 4 - H * v * (1 - 0.2 * u) - 9 * u * u, -u * l]; }; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const k = j === 0 || j === m - 1 ? trim : i > 5 && i < 9 ? IVORY : c, w = 0.92 + 0.12 * cos(i / n * 7.5); two(p, shade(k, w), at(i / n, j / m), at(i / n, (j + 1) / m), at((i + 1) / n, (j + 1) / m), at((i + 1) / n, j / m)); } for (const v of [0, 1]) rope(p, GOLD, Array.from({ length: n + 1 }, (_, i) => at(i / n, v)), 1.1, 4); for (let i = 0; i < 9; i++) { const q = at(1, i / 8); rope(p, GOLD, [q, add(q, [0, -2, -8])], 0.9, 4); } }); }
