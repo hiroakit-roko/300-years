@@ -886,8 +886,8 @@ function woodwork(r,a,era) {
       for(const [x,y,c] of [[-10,-6,oak],[10,-6,wood],[0,10,0x865031]]) {
         if(HI) {   // 樹皮のうね、年輪の見える切り口
           p.hard=true; const n=22, at=(z,r)=>bore(x,y,z,r,n).map(([u,v,w],i)=>{ const q=1+(r>10?.035*sin(i*2.4+z*.05)+.03*(i%2):0); return [x+(u-x)*q,y+(v-y)*q,w]; });
-          p.loft((k,i)=>[c,0x6b3a24,c,0x7d4a2e][(i+k)%4],[-81,-50,-18,14,48,81].map(z=>at(z,11)),false);
-          const end=z=>[[11,0],[10,.6],[7.4,.6],[6.8,.6],[4.4,.6],[3.8,.6],[.3,.6]].map(([r,o])=>at(z+Math.sign(z)*o,Math.min(r,9.9)));
+          p.loft((k,i)=>[c,0x6b3a24,c,0x7d4a2e,c,0x74422a,0x5f3422][(i*3)%7],[-81,-50,-18,14,48,81].map(z=>at(z,11)),false);
+          const end=z=>[[11,0],[10,.6],[7.4,.6],[6.8,.6],[4.4,.6],[3.8,.6],[.02,.6]].map(([r,o])=>at(z+Math.sign(z)*o,r));
           const tone=[oak,honey,0xb5783f,0xe0ab68,0xb5783f,honey]; p.loft(tone,end(81),false); p.loft(k=>tone[5-k],end(-81).reverse(),false);
           p.hard=false; continue;
         }
@@ -899,7 +899,12 @@ function woodwork(r,a,era) {
           for(let i=2;i<5;i++) p.face(honey,end[0],end[i-1],end[i]);
         }
       }
-      for(const z of [-34,30]) p.barrel(bone,0,0,6,[[z,24],[z+6,24]],false);
+      if(HI) {   // 三本を締める縄。二巻きして、上で結ぶ
+        const C=[[-10,-6],[10,-6],[0,10]], hull=(z,r)=>Array.from({length:49},(_,i)=>{ const a=i*tau/48, q=C.reduce((m,v)=>v[0]*cos(a)+v[1]*sin(a)>m[0]*cos(a)+m[1]*sin(a)+1e-6?v:m); return [q[0]+r*cos(a),q[1]+r*sin(a),z+.8*sin(a*2)]; });
+        p.hard=true;
+        for(const z of [-31,33]) { for(const o of [-2.4,.1,2.6]) rope(p,o===.1?0xe3c48a:0xc9a56a,hull(z+o,12.2),1.35,6); orb(p,0xc9a56a,0,22.6,z,3.4,2.6,3.6,10,7); for(const s of sides) rope(p,0xd8b87c,[[0,23,z],[s*5,25,z+s*3],[s*9,20,z+s*6]],1.1,5); }
+        p.hard=false;
+      } else for(const z of [-34,30]) p.barrel(bone,0,0,6,[[z,24],[z+6,24]],false);
     }
   });
   r.dress(tool,p=>{

@@ -1,6 +1,6 @@
 // Three visits to the square. +Z forward, 1000 units per tile as in life2.
 import * as THREE from 'three';
-import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { HI, organic, crease, detail, roundRings, flameify } from './detail.js';
 import { bevelBox } from './fine.js';
 import { torso, sash } from './revel.js';
 import { GIFTS, flameOf, plinth, pocketWatch, portrait as groupPhoto } from './gift.js';
@@ -636,6 +636,7 @@ export function createElderGift(index,era) {
   const flame=light && mesh('flame',light,fire.clone());
   if(flame) {
     flame.position.set(era===2?43:0,era===2?68:34,era===2?-9:-8);
+    if(HI && era===2) flameify(flame);
     group.addEventListener('removed',()=>flame.material.dispose());
   }
   group.userData.height=.001*Math.max(base.boundingBox.max.y,

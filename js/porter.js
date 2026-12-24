@@ -364,7 +364,7 @@ function carry(p,kind,era) {
     }
     if(kind==='stone') {
       boulder(p,0,7,39,30,42,22,0);
-      return HI ? {lean:-.21,left:[-19,7,44],right:[19,7,44]} : {lean:-.21,left:[-23,9,42],right:[23,9,42]};
+      return HI ? {lean:-.21,left:[-16,10.5,31],right:[16,10.5,31]} : {lean:-.21,left:[-23,9,42],right:[23,9,42]};
     }
     if(kind==='food') {
       basket(p,29,23,33);

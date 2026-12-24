@@ -822,7 +822,7 @@ function leafpile(r,v) {
       leaf(p,autumn[i%5],150*r*sin(a),y,37+115*r*cos(a),15+i%9,a+.9);
     }
   });
-  const a=person(r,'sweeper',-40,-119,.26,v,{style:'bun'});
+  const a=person(r,'sweeper',-40,-119,.26,v,{style:'bun',elbow:2.6});
   const broom=r.joint(a.base,'broom',0,95,0);
   r.dress(broom,p=>{
     p.beam(oak,[0,38,6],[0,-70,87],5);
@@ -1157,7 +1157,14 @@ function pump(r,v) {
   const height=u=>123+u*(33+362*(1-u));
   r.prop('hose and brass nozzle',p=>{
     const hose=[[0,66,-16],[66,14,17],[85,13,98],[45,34,148],[5,85,151]];
-    for(let i=1;i<hose.length;i++) p.beam(ink,hose[i-1],hose[i],13,13,6);
+    if(HI) {   // 重みでたわむ布ホース：なめらかな曲線、織りの筋、両端の真鍮の継ぎ手
+      const path=new THREE.CatmullRomCurve3([[0,66,-16],[34,46,-8],[64,16,14],[88,11,58],[84,11,104],[52,22,142],[20,58,152],[5,85,151]].map(q=>new THREE.Vector3(...q)));
+      const at=(u)=>path.getPointAt(u).toArray(), h0=p.hard; p.hard=true;
+      rope(p,k=>shade(0x3a3230,k%2?1:.86),Array.from({length:49},(_,i)=>at(i/48)),9.5,16);
+      for(const u of [0,.93]) rope(p,brass,[at(u),at(u+.035),at(u+.07)],12,16);
+      for(const u of [.012,.055,.945,.985]) rope(p,gold,[at(Math.max(0,u-.006)),at(u+.008)],13.6,16);
+      p.hard=h0;
+    } else for(let i=1;i<hose.length;i++) p.beam(ink,hose[i-1],hose[i],13,13,6);
     p.beam(brass,[4,85,151],[-8,117,198],17,10,6);
     p.beam(gold,[-8,117,198],[-8,123,207],13,13,5);
     p.beam(sky,[-8,123,207],[-8,height(.18),270],10,7);
