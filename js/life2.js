@@ -907,7 +907,7 @@ function ungulate(b,head,tail,c,horse) {
     head.profile(ink,0,-20,5,[[9,11,13],[39,10,13,18],[55,8,14,42]]);
     head.barrel([c,c,c,leather,ink],0,40,7,[[14,12,13],[32,19,21],[48,16,18,-5],
       [66,11,13,-17],[77,13,12,-23],[86,8,8,-23]]);
-    head.beam(white,[0,54,44],[0,31,74],4,2);
+    if(!HI) head.beam(white,[0,54,44],[0,31,74],4,2);
     tail.profile(ink,0,0,6,[[-81,0,0,-34],[-54,12,12,-28],[-23,14,16,-20],[4,8]]);
     animalEyes(head,15,43,47,3);
   } else {
@@ -960,7 +960,7 @@ function livestock(b,head,tail,c,id,v) {
       [[-79,23,29,2],[-52,40,42,1],[-21,41,42,-3],[18,42,45,-4],[49,40,41],[71,23,29]]);
     b.profile(0xe59c89,0,-32,6,[[-46,10,16],[-31,18,24],[-17,16,18]]);
     head.profile(c,0,0,6,[[-19,22,21],[16,30,27,14],[26,18,21,30]]);
-    head.barrel(HI?[patch,c,c,0xb88474,0xc99080,0xc08a7a,0xab7466]:[patch,c,c,0xe59c89],0,16,7,HI?[[19,16,18],[40,26,28],[61,20,24,-4],[72,17.4,18,-11],[79,17.8,15.5,-13.4],[85.5,15.8,12.6,-14],[88.8,12.6,9.6,-14],[90,8.6,6,-14]]:[[19,16,18],[40,26,28],[61,20,24,-4],[77,18,17,-13],[89,15,11,-14]]);
+    head.barrel(HI?[patch,c,c,0xc08a7c,0xc08a7c,0xbd8778,0xb27c6e]:[patch,c,c,0xe59c89],0,16,7,HI?[[19,16,18],[40,26,28],[61,20,24,-4],[72,17.4,18,-11],[79,17.8,15.5,-13.4],[85.5,15.8,12.6,-14],[88.8,12.6,9.6,-14],[90,8.6,6,-14]]:[[19,16,18],[40,26,28],[61,20,24,-4],[77,18,17,-13],[89,15,11,-14]]);
     animalEyes(head,21,20,58,3.5);
     if(!HI) for(const s of sides) {
       head.beam(bone,[s*15,34,39],[s*47,62,33],9,0,6);
@@ -1051,7 +1051,7 @@ function animal(part,id,v) {
   const [h,spread,base,r,rate,dip]=anatomy[id];
   const rabbit=id==='rabbit', chicken=id==='chicken', dog=id==='dog', big=id==='mammoth';
   const coat=rabbit||chicken||id==='sheep'?[white,0xe6d6bd,0xfff0cc,0xb0a69d][v]
-    :id==='wolf'?[iron,0x948a82,0xbfc2bf,0x686678][v]:id==='cow'?[white,0xd39258,0xb27347,0xe0bc82][v]:fur[v];
+    :id==='wolf'?[0x5f5a55,0x948a82,0xbfbbb2,0x6e6257][v]:id==='cow'?[white,0xd39258,0xb27347,0xe0bc82][v]:fur[v];
   const b=part('back',0,h), head=part('head',0,0,chicken?16:base,'back');
   const tail=part('tail',0,h*.15,chicken?-19:-base*1.41,'back');
   if(big) mammoth(b,head,tail,coat);
