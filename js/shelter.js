@@ -97,7 +97,7 @@ export function createShelter(id) {
     const flag = new Part(), bell = new Part();
     builders[key](body,door,light,flag,bell);
     if (key==='shelter_bunker') dress(body,11);
-    if (key==='shelter_cave') tint(body,[[10,earth,0xb28b55]]);   // 土の斜面に木目を出さない
+    tint(body,[[10,earth,0xb28b55]]);   // 土の斜面に木目を出さない
     cache.set(key,{
       body: body.geometry(), door: door.geometry(), light: light.geometry(),
       flag: flag.positions.length ? flag.geometry() : null,
@@ -306,8 +306,8 @@ function cellar(p,door,lantern,flag,bell) {
     rect(0,308,-132,750,537),rect(0,337,-132,710,507),rect(0,355,-132,609,416)],turf);
   for (const s of signs) {
     for (const z of [-308,44]) {
-      p.loft([0x938772,0xb5aa95,0xd3c6af],[rect(s*375,0,z,117,109),rect(s*375,65,z,117,109),
-        rect(s*360,218,z,85,95),rect(s*356,253,z,87,100)],stone[3]);
+      kindly(p,2,() => p.loft([0x938772,0xb5aa95,0xd3c6af],[rect(s*375,0,z,117,109),rect(s*375,65,z,117,109),
+        rect(s*360,218,z,85,95),rect(s*356,253,z,87,100)],stone[3]));
     }
     for (const [x,z] of [[191,-272],[260,-193],[213,-29],[280,18]]) {
       p.loft(grass,[rect(s*x,354,z,44,23),rect(s*x+12,378,z,27,9)],grass);
@@ -411,8 +411,8 @@ function bunker(p,door,beacon) {
   door.box(gold,-41,131,258,16,64,6);
 
   // Enamel rescue sign on the roof over the entrance.
-  p.box(0x068554,0,365,170,204,19,145);
-  p.box(0x09b862,0,391,170,207,36,145);
+  kindly(p,9,() => { p.box(0x068554,0,365,170,204,19,145);
+  p.box(0x09b862,0,391,170,207,36,145); });   // 塗った箱に草の質感を出さない
   p.face(cream,rect(0,410,170,110,31));
   for (const s of signs) p.face(cream,rect(0,410,170+s*35,31,39));
 
