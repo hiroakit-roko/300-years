@@ -1,6 +1,6 @@
 // Town miniatures. As in war3.js, +Z is forward and a tile is 1000 model units.
 import * as THREE from 'three';
-import { HI as FULL, organic, crease, detail, roundRings } from './detail.js';
+import { HI as FULL, organic, crease, detail, roundRings, hue } from './detail.js';
 import { bevelBox } from './fine.js';
 import { groom } from './fauna.js';
 import { horseBody, horseLeg } from './cavalry.js';
@@ -123,7 +123,7 @@ class Part {
     for(let i=0;i<n;i++) {
       if(whole[i]===1) { id[i]=i; continue; }
       const g=whole[i]===2?1.3:kind[i]===1?grid:2.4;   /* 目・蹄・鼻は細かいまま */
-      const k=(Math.round(P[3*i]/g)+2048)*16777216+(Math.round(P[3*i+1]/g)+2048)*4096+Math.round(P[3*i+2]/g)+2048+Math.round(C[3*i]*31+C[3*i+1]*577+C[3*i+2]*9001)%997*68719476736;
+      const k=(Math.round(P[3*i]/g)+2048)*16777216+(Math.round(P[3*i+1]/g)+2048)*4096+Math.round(P[3*i+2]/g)+2048+hue(C,3*i)*68719476736;
       let q=M.get(k); if(q===undefined) M.set(k,q=i); id[i]=q;
     }
     const p=[], c=[], bare=[];
@@ -188,7 +188,7 @@ function* steps(make,id,v) {
   const done=[];
   for(const {shape,...joint} of joints) {
     yield;
-    shape.grid=/^(leg|foot)/.test(joint.name) ? 4 : {sheep:11,chicken:6,mammoth:9}[id] || (joint.name==='head' ? 3.6 : GRID);
+    shape.grid=id==='chicken' ? {back:6.4,head:3,tail:3.4}[joint.name]||1.7 : /^(leg|foot)/.test(joint.name) ? 4 : {sheep:10,mammoth:9}[id] || (joint.name==='head' ? 3.6 : GRID);
     const geo=shape.finish();
     if(geo) { digits(geo,shape); if(HI && shape.hem) skirt(geo,shape.hem); }
     done.push({...joint,geo});

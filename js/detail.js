@@ -195,6 +195,11 @@ export function sole(o, idx = null, from = 0) {   /* idx：骨の番号の列。
   return o;
 }
 /** スマホ：升目に入る同じ色の点を1つにまとめ、つぶれた面を捨てる */
+/** 色の仲間（0〜996）。同じ色を濃淡で塗り分けた面は同じ仲間にして、間引いたときに境目の点がずれて穴があくのを防ぐ */
+export function hue(C,j) {
+  const r=C[j], g=C[j+1], b=C[j+2], m=Math.max(r,g,b,.002), q=v=>Math.round(Math.sqrt(v/m)*6);
+  return (q(r)*49+q(g)*7+q(b)+Math.max(0,Math.round(3+Math.log2(m)*.55))*343)%997;
+}
 export function gather(o,grid,idx=null) {   /* idx：骨の番号の列（4つ組）。関節の違う点はまとめない */
   if(o.gathered) return; o.gathered=true;
   const P=o.positions, C=o.colors, n=P.length/3, M=new Map(), id=new Int32Array(n), kind=new Uint8Array(n), grain=new Map(), J=o.joints?new Uint8Array(n):null, from=o.joints?.map(q=>q.start);
@@ -206,7 +211,7 @@ export function gather(o,grid,idx=null) {   /* idx：骨の番号の列（4つ�
   for(let i=0;i<n;i++) {
     if(whole[i]===1) { id[i]=i; continue; }
     const grid=whole[i]===2?1.3:part;
-    const k=(Math.round(P[3*i]/grid)+2048)*16777216+(Math.round(P[3*i+1]/grid)+2048)*4096+Math.round(P[3*i+2]/grid)+2048+Math.round(C[3*i]*31+C[3*i+1]*577+C[3*i+2]*9001)%997*68719476736+(idx?idx[4*i]%120:J?J[i]:0)*68719476736*1024;
+    const k=(Math.round(P[3*i]/grid)+2048)*16777216+(Math.round(P[3*i+1]/grid)+2048)*4096+Math.round(P[3*i+2]/grid)+2048+hue(C,3*i)*68719476736+(idx?idx[4*i]%120:J?J[i]:0)*68719476736*1024;
     let q=M.get(k); if(q===undefined) M.set(k,q=i); id[i]=q;
   }
   const p=[], c=[], kinds=[], g=[], ix=[], cape=o.cape&&[Infinity,0]; let jt=0;
