@@ -84,8 +84,10 @@ const MUSCLE = {
   back: [[1, 44, 20, 11, 3.6, 0.3], [6, 28, 22, 4.5, -2.4, 0.35], [-14, 57, 10, 8, 2, 0], [20, 26, 8, 12, 1, 0], [6, -29, 13, 8, -2.4, -0.3], [5, -51, 20, 14, 3.8, -0.2], [-10, -37, 9, 4, -1.2, 0.4], ...[-14, -6, 2, 10, 18].map((z) => [-6, z, 15, 1.9, -0.5, -0.16])],
   head: [[37, 34, 9, 9, 2, 0], [28, 24, 5, 12, -1.6, 0.5], [32, 58, 3.4, 13, -1.3, -0.3], [44, 58, 3, 12, -0.9, -0.35], [8, 14, 16, 5, 1.4, 0.5], [2, 24, 18, 4, -1.3, 0.4]],
 };
+/** 部品 P の、いままでに作った面を起伏の表 list で彫る（濃淡も付ける） */
+export const sculpt = (P, list) => { const p = P.positions, k = P.colors; for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; let d = 0; for (const [cy, cz, sy, sz, A, t] of list) { const v = y - cy, w = z - cz - t * v; d += A * Math.exp(-(v * v) / (sy * sy) - (w * w) / (sz * sz)); } d *= min(1, abs(x) / 9); p[i] = x + Math.sign(x) * d; const c = max(0.72, min(1.14, 1 + 0.085 * d)); k[i] *= c; k[i + 1] *= c; k[i + 2] *= c; } };
 function muscle(g) {
-  const cut = (P, list) => { const p = P.positions, k = P.colors; for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; let d = 0; for (const [cy, cz, sy, sz, A, t] of list) { const v = y - cy, w = z - cz - t * v; d += A * Math.exp(-(v * v) / (sy * sy) - (w * w) / (sz * sz)); } d *= min(1, abs(x) / 9); p[i] = x + Math.sign(x) * d; const c = max(0.72, min(1.14, 1 + 0.085 * d)); k[i] *= c; k[i + 1] *= c; k[i + 2] *= c; } };
+  const cut = sculpt;
   cut(g('back'), MUSCLE.back); cut(g('head'), MUSCLE.head);
   for (let i = 0; i < 4; i++) cut(g('leg' + i), i < 2 ? [[-14, 4, 9, 7, 1.6, 0], [-14, -6, 11, 3, -1, 0], [-36, 0, 6, 7, 0.9, 0]] : [[-10, 12, 12, 8, 2.2, 0.2], [-16, 0, 13, 3, -1.4, 0.3], [-34, -2, 8, 5, 1.2, 0]]);
 }
@@ -93,7 +95,7 @@ export const groom = (id, g, c, knees, r, v) => {
   const wet = { cow: 71, boar: 60.5, horse: 65 }[id]; if (wet) { const h = g('head'), p = h.positions; for (let i = 0; i < p.length; i += 9) if ((p[i + 2] + p[i + 5] + p[i + 8]) / 3 > wet) (h.bare ||= []).push([i / 3, i / 3 + 3, 17]); }
   /* 馬は短い毛がぴったり寝ているので、房は植えず、なめらかな肌の質感にする。鹿毛（v 0・1）は足先ほど黒い */
   if (id === 'horse') { muscle(g); const q = new Color(), k = new Color(0x241a17); for (const n of ['back', 'head', 'leg0', 'leg1', 'leg2', 'leg3', 'foot0', 'foot1', 'foot2', 'foot3']) { const P = g(n), low = n.startsWith('foot') && v < 2; (P.bare ||= []).unshift([0, P.positions.length / 3, 15]);
-    for (let i = 0; i < P.positions.length; i += 3) { const y = P.positions[i + 1], u = low ? min(1, max(0, -y / (knees[n.at(-1)] * 0.7))) : n === 'back' ? 0.3 * max(0, min(1, (-y - 4) / 26)) : 0; q.fromArray(P.colors, i).multiplyScalar(0.88 + 0.3 * noise([P.positions[i], y, P.positions[i + 2]], 24, 7) + (n === 'back' ? 0.12 * max(0, min(1, y / 26)) : 0)); if (u > 0) q.lerp(k, u * 0.85); q.toArray(P.colors, i); } } }   /* 肩や尻の丸みに沿う、ゆるい濃淡 */
+    for (let i = 0; i < P.positions.length; i += 3) { const y = P.positions[i + 1], u = low ? min(1, max(0, -y / (knees[n.at(-1)] * 0.7))) : n === 'back' ? 0.3 * max(0, min(1, (-y - 4) / 26)) : n === 'head' ? max(0, min(1, (P.positions[i + 2] - 60) / 17)) ** 1.5 : 0;   /* 鼻先は黒 */ q.fromArray(P.colors, i).multiplyScalar(0.88 + 0.3 * noise([P.positions[i], y, P.positions[i + 2]], 24, 7) + (n === 'back' ? 0.12 * max(0, min(1, y / 26)) : 0)); if (u > 0) q.lerp(k, u * 0.85); q.toArray(P.colors, i); } } }   /* 肩や尻の丸みに沿う、ゆるい濃淡 */
   /* 膝：曲げてもすき間が出ないように、関節を丸くつなぐ */
   if (id !== 'chicken' && id !== 'mammoth' && id !== 'horse') for (let i = 0; i < 4; i++) orb(via(g('foot' + i)), id === 'sheep' ? 0x383540 : c, 0, 0, 0, r * 1.06, r * 1.15, r * 1.2, 12, 8);
   return G[id]?.(g, c, { k: knees, r }, v); };   /* 毛の多い動物は、途中で手を離す（続きを返す） */
