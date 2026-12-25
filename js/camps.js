@@ -6,7 +6,7 @@ import { bevelBox, skull, rope, shade } from './fine.js';
 import { dress, kindAttr } from './refine.js';
 import { sheet, hem, log } from './flag.js';
 import { flagMorph, waveFlag } from './soft.js';
-import { flagWave, hiveBody, hiveCrown, hiveRing, outpostMast, outpostShed, outpostLamp, outpostTruck, beaconCage } from './fine.js';
+import { flagWave, hiveBody, hiveCrown, hiveRing, outpostMast, outpostMastLite, outpostShed, outpostLamp, outpostTruck, beaconCage } from './fine.js';
 import { createWar3 } from './war3.js';
 import { boulder } from './relics.js';
 import { smokeBall, softMaterial } from './storm.js';
@@ -701,7 +701,8 @@ function outpost(part,p,g) {
 
   if (HI) outpostShed(p);
   const crown = part('crown',-292,24,-135);
-  if (HI) { outpostMast(crown); beaconCage(crown); } else {
+  if (!FULL) outpostMastLite(crown);
+  else if (HI) { outpostMast(crown); beaconCage(crown); } else {
   for (const s of sides) {
     crown.beam(steel,[s*68,0,0],[s*16,613,0],15,9);
     crown.beam(iron,[s*63,0,-84],[s*16,613,0],14,9);

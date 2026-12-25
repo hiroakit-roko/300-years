@@ -85,12 +85,12 @@ export function createLandmark(id) {
     const body = new Part(), moving = new Part();
     const pivot = builders[key](body,moving);
     tint(body,PAINT[key]);
-    if (HI) {   // 紙と文字盤の白は、石積みの目地も漆喰のひびも出さない
+    {   // 紙と文字盤の白は、石積みの目地も漆喰のひびも出さない
       const [r,g,b] = new THREE.Color(0xfff5dd).toArray(), K = body.colors;
       for (let i=0; i<K.length; i+=9) if (Math.abs(K[i]-r)+Math.abs(K[i+1]-g)+Math.abs(K[i+2]-b)<.004) (body.kinds ||= []).push([i/3,i/3+3,9]);
     }
     const shape = body.geometry();
-    if (HI && body.split) { shape.addGroup(0,body.split,0); shape.addGroup(body.split,1/0,1); }
+    if (body.split) { shape.addGroup(0,body.split,0); shape.addGroup(body.split,1/0,1); }
     cache.set(key,{body:shape, moving:moving.geometry(), pivot});
   }
   const model = cache.get(key);
@@ -143,11 +143,11 @@ function know(p,fire) {
     const cover = [[0,-5],[99,8],[99,19],[0,6]];
     p.loft(ink,[-48,84].map(z => section(z,cover)),blue,blue);
     const leaf = x => 22+18*Math.sin(Math.min(1,(x-3)/90)*PI*.62)**.8-5*Math.max(0,(x-50)/43)**2;   // 綴じ目からふくらんで端へ下がる紙
-    const pages = HI ? [[3,6],[93,18],...Array.from({length:19},(_,i) => [93-5*i,leaf(93-5*i)])] : [[3,6],[93,18],[93,33],[50,39],[3,22]];
+    const pages = [[3,6],[93,18],...Array.from({length:19},(_,i) => [93-5*i,leaf(93-5*i)])];
     p.loft(ivory,[-43,79].map(z => section(z,pages)),0xe1d2b1,0xe1d2b1);
     for (const z of [-14,8,30,52]) {
       const end = z===52 ? 58 : 81;
-      const line = HI ? Array.from({length:15},(_,i) => { const x = 18+(end-18)*i/14; return [x,leaf(x)+.8]; }) : [[18,40-32*17/47],[50,40],[end,40-(end-50)*6/43]];
+      const line = Array.from({length:15},(_,i) => { const x = 18+(end-18)*i/14; return [x,leaf(x)+.8]; });
       for (let i=1; i<line.length; i++) {
         const [x,h] = line[i-1], [u,v] = line[i];
         const pts = [top(s*x,z+5,h),top(s*u,z+5,v),top(s*u,z,v),top(s*x,z,h)];
@@ -157,7 +157,7 @@ function know(p,fire) {
   }
 
   // A bronze lamp with a long wick spout on the back ledge.
-  const N = HI ? 40 : 6;
+  const N = HI ? 40 : 18;
   p.loft([bronze,brass,bronze,brass,gilt],[ring(-11,258,-59,19,N),ring(-11,286,-59,12,N),
     ring(-11,293,-59,18,N),ring(-11,315,-59,35,N),ring(-11,322,-59,35,N),
     ring(-11,322,-59,28,N)],0x51392b);
@@ -187,13 +187,13 @@ function know(p,fire) {
 function gold(p,banner) {
   const red = 0xcb3226, wine = 0x882325, cream = 0xfff5dd, black = 0x33283a;
   p.loft([0x8c6550,0xdbae76,brass],[[0,105],[21,105],[35,81],[44,81]]
-    .map(([y,r]) => ring(0,y,0,r,HI ? 56 : 10)),cream);
+    .map(([y,r]) => ring(0,y,0,r,HI ? 56 : 28)),cream);
   p.loft([wine,gilt,red,brass,wine],[[44,71],[76,63],[87,63],[174,41],...(HI ? [[188,42,8],[235,36,2]] : [[188,56],[235,50]])]
     .map(([y,w,z=-10]) => rect(0,y,z,w,w)));   // 上は時計の胴の中へおさめ、裏の扉を突き抜けない
 
   // Tip the dial up towards the camera. The gold bezel stands proud of the enamel.
   const dial = (x,y,z) => [x,284+y*cos(.32)+z*sin(.32),-14+z*cos(.32)-y*sin(.32)];
-  const rim = (z,r) => ring(0,0,0,r,HI ? 72 : 16).map(([u,,v]) => dial(v,u,z));
+  const rim = (z,r) => ring(0,0,0,r,HI ? 72 : 32).map(([u,,v]) => dial(v,u,z));
   p.loft([wine,gilt,bronze],[rim(-28,94),rim(25,94),rim(33,81),rim(28,74)],cream,red);
   for (let i=0; i<12; i++) {
     const a = i*PI/6, w = i%3 ? 3 : 6, h = i%3 ? 59 : 51;
@@ -204,7 +204,7 @@ function gold(p,banner) {
     p.face(black,[[-6,-6],[6,-6],[5,l-6],[0,l],[-5,l-6]]
       .map(([x,y]) => dial(x*cos(a)+y*sin(a),y*cos(a)-x*sin(a),d)));
   }
-  p.face(red,ring(0,0,0,10,HI ? 24 : 6).map(([u,,v]) => dial(v,u,36)));
+  p.face(red,ring(0,0,0,10,HI ? 24 : 12).map(([u,,v]) => dial(v,u,36)));
   if (HI) p.loft([brass,bronze,brass,gilt,gilt,gilt,gilt,gilt],[[358,17],[368,13],[374,13],[386,23],[391,22],[397,15],[402,7],[409,3.5],[418,1.2]].map(([y,r]) => ring(0,y,-42,r,36)),gilt);
   else p.loft([brass,gilt],[ring(0,365,-42,13,5),ring(0,386,-42,22,5),
     ring(0,401,-42,6,5)],gilt);
@@ -235,7 +235,6 @@ function gold(p,banner) {
 
 function craft(p,gear) {
   const dark = 0x493831, patina = 0x42615b, edge = 0xc49053, orange = 0xff7b18;
-  const brick = [0x953833,0xbc5034,0xd76a42,0xa9402b];
   p.loft(dark,[0,18].map(y => rect(0,y,0,202,180)),bronze);
   // Stagger the brick joints around the corners.
   for (let j=0; j<2; j++) {
@@ -245,7 +244,7 @@ function craft(p,gear) {
       const point = (f,h) => [x+(u-x)*f,y+h,z+(v-z)*f];
       let a = 0;
       for (const b of ((i+j)%2 ? [.25,.75,1] : [.5,1])) {
-        p.face(HI ? 0xb04a33 : brick[(i+j+a*4)%4],[point(a,0),point(b,0),point(b,34),point(a,34)]);
+        p.face(0xb04a33,[point(a,0),point(b,0),point(b,34),point(a,34)]);
         a = b;
       }
     }
@@ -263,38 +262,19 @@ function craft(p,gear) {
   // The handle and head share a tilted local frame on the anvil face.
   const hammer = (x,y,z) => [-33+x*cos(.39)+y*sin(.39),207+y*cos(.39)-x*sin(.39),45+z];
   p.loft([bronze,orange,bronze],[0,74,97,146].map(y =>
-    (HI ? ring(0,y,0,1,28).map(([x,v,z]) => [x*(13+1.6*cos(y*.05)),v,z*(14.5+1.6*cos(y*.05))]) : rect(0,y,0,25,27)).map(v => hammer(...v))));
-  if (HI) {
+    (ring(0,y,0,1,HI ? 28 : 14).map(([x,v,z]) => [x*(13+1.6*cos(y*.05)),v,z*(14.5+1.6*cos(y*.05))])).map(v => hammer(...v))));
+  {
     // 丸い打面・くびれ・くさび形のかしら
-    const q = {hard:true,face:(c,...v) => p.face(c,v)}, n = 32, S = [[-74,20,edge],[-73,24,edge],[-69,26.5,edge],[-58,27,dark],[-52,23,dark],[-30,22,patina],[-24,27,patina],[24,27,patina],[34,23,patina],[52,20,dark],[68,13,edge],[73,8,edge]];
+    const q = {hard:true,face:(c,...v) => p.face(c,v)}, n = HI ? 32 : 16, S = [[-74,20,edge],[-73,24,edge],[-69,26.5,edge],[-58,27,dark],[-52,23,dark],[-30,22,patina],[-24,27,patina],[24,27,patina],[34,23,patina],[52,20,dark],[68,13,edge],[73,8,edge]];
     const at = (k,i) => { const [x,r] = S[k], a = i/n*2*PI, f = x>34 ? Math.min(1,(x-34)/39) : 0; return hammer(x,151+r*cos(a)*(1-.35*f),r*sin(a)*(1+1.4*f)); };
     for (let k=0; k<S.length-1; k++) for (let i=0; i<n; i++) q.face(S[k][2],at(k+1,i+1),at(k+1,i),at(k,i),at(k,i+1));
     p.face(edge,Array.from({length:n},(_,i) => at(0,n-1-i))); p.face(edge,Array.from({length:n},(_,i) => at(S.length-1,i)));
-  } else p.loft([edge,dark,patina],[[-71,43],[-55,53],[34,53],[72,35]].map(([x,h]) =>
-    [[-1,-1],[1,-1],[1,1],[-1,1]].map(([y,z]) => hammer(x,151+y*h/2,z*h/2))),edge,edge);
-
-  // One trapezoidal tooth and one sector of the open rim per pitch.
-  const point = (a,r,z) => [r*cos(a),r*sin(a),z];
-  if (HI) cog(gear,56,80,101,14,11,bronze,edge,dark);
-  else for (let i=0; i<8; i++) {
-    const a = i*PI/4, next = a+PI/4;
-    const section = z => [point(a-.21,79,z),point(a-.13,102,z),point(a+.13,102,z),
-      point(a+.21,79,z),point(next-.21,79,z),point(next-.21,54,z),point(a-.21,54,z)];
-    const back = section(-10), front = section(10);
-    for (let j=0; j<4; j++) {
-      gear.face(j===1 ? edge : bronze,[back[j],back[j+1],front[j+1],front[j]]);
-    }
-    gear.face(dark,[back[5],back[6],front[6],front[5]]);
-    for (const face of [[0,1,2,3],[0,3,4,5,6]]) {
-      gear.face(edge,face.map(k => front[k]));
-      gear.face(bronze,face.reverse().map(k => back[k]));
-    }
   }
-  if (!HI) { gear.loft(bronze,[-62,62].map(y => rect(0,y,0,20,16)));
-  gear.loft(bronze,[-62,62].map(x => [[-9,-7],[9,-7],[9,7],[-9,7]].map(([y,z]) => [x,y,z])));
-  gear.face(edge,ring(0,0,0,17,6).map(([u,,v]) => [v,u,9])); }
+
+  cog(gear,56,80,101,14,11,bronze,edge,dark);
+  if (!HI) for (let i=0; i<3; i++) { const e=i*PI/3, c=cos(e), n=sin(e); gear.loft(bronze,[-62,62].map(u => [[-6,-5],[6,-5],[6,5],[-6,5]].map(([v,z]) => [u*c-v*n,u*n+v*c,z]))); }   // 輻
   return {
-    material:HI ? metal : matte, position:[0,204,-47],
+    material:metal, position:[0,204,-47],
     animate(wheel,t) { wheel.rotation.set(-.5,0,.19*t); },
   };
 }

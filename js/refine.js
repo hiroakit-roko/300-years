@@ -21,10 +21,17 @@ export const addMetal = (...c) => c.forEach((v) => METAL.add(v));
 /** 木目は、三角形のいちばん長い辺の向きに走らせる（27=横, 28=縦, 29=奥行き） */
 const woodAxis = (P, i) => { let m = -1, v = 28; for (let e = 0; e < 3; e++) { const a = (i + e) * 3, b = (i + (e + 1) % 3) * 3, q = [0, 1, 2].map((k) => abs(P[a + k] - P[b + k])), l = q[0] ** 2 + q[1] ** 2 + q[2] ** 2; if (l > m) { m = l; v = 27 + q.indexOf(max(...q)); } } return v; };
 /** p.grain=[[頂点, 横, 流れ]…] は、茅の流れる向き */
-export function kindAttr(p, g) { if (!p.kinds && !p.grain) return; p.kinds ||= []; const n = g.attributes.position.count, d = new Float32Array(n * 4); for (const [a, b, k] of p.kinds) for (let i = a; i < b; i++) d[i * 4 + 3] = k === 1 ? woodAxis(p.positions, i - i % 3) : k; for (const [i, x, y] of p.grain || []) { d[i * 4] = x; d[i * 4 + 1] = y; d[i * 4 + 3] = 4; } g.setAttribute('dl', new g.attributes.position.constructor(d, 4)); }
+let METAL_LIN = null;
+/** スマホ：鉄の色の面に石の目地を出さない（PCでは部品ごとに fineLoft が決める） */
+function plate(p) {
+  METAL_LIN ||= [...METAL].map(LIN); const out = [], K = p.colors;
+  for (let i = 0, n = p.positions.length / 3; i < n; i += 3) { const r = K[i * 3], g = K[i * 3 + 1], b = K[i * 3 + 2]; if (!METAL_LIN.some((q) => abs(q[0] - r) + abs(q[1] - g) + abs(q[2] - b) < 0.004)) continue; const q = out.at(-1); if (q && q[1] === i) q[1] = i + 3; else out.push([i, i + 3, 9]); }
+  if (out.length) p.kinds = [...out, ...(p.kinds || [])];
+}
+export function kindAttr(p, g) { if (!HI && !p.art && p.colors) plate(p); if (!p.kinds && !p.grain) return; p.kinds ||= []; const n = g.attributes.position.count, d = new Float32Array(n * 4); for (const [a, b, k] of p.kinds) for (let i = a; i < b; i++) d[i * 4 + 3] = k === 1 ? woodAxis(p.positions, i - i % 3) : k; for (const [i, x, y] of p.grain || []) { d[i * 4] = x; d[i * 4 + 1] = y; d[i * 4 + 3] = 4; } g.setAttribute('dl', new g.attributes.position.constructor(d, 4)); }
 /** 色ごとに質感を決める（[[種類, 色…]…]）。塗った鉄に石の目地、コンテナに草の目が出るのを防ぐ。p.kinds で個別に決めた面はそのまま */
 export function tint(p, table) {
-  if (!HI && !p.art) return p; const L = []; for (const [k, ...cs] of table) for (const c of cs) { const v = LIN(c); L.push([v[0], v[1], v[2], k]); }
+  const L = []; for (const [k, ...cs] of table) for (const c of cs) { const v = LIN(c); L.push([v[0], v[1], v[2], k]); }
   const out = [], K = p.colors; for (let i = 0, n = p.positions.length / 3; i < n; i += 3) { const r = K[i * 3], g = K[i * 3 + 1], b = K[i * 3 + 2], m = L.find((q) => abs(q[0] - r) + abs(q[1] - g) + abs(q[2] - b) < 0.004); if (!m) continue; const q = out.at(-1); if (q && q[1] === i && q[2] === m[3]) q[1] = i + 3; else out.push([i, i + 3, m[3]]); }
   if (out.length) p.kinds = [...out, ...(p.kinds || [])]; return p;
 }

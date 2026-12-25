@@ -137,7 +137,7 @@ export function createExtra(id) {
   }
 
   const group = new THREE.Group();
-  if (HI && key === 'gate') for (const s of signs) for (const w of signs) { const f = createFlame(.055,.075,3,.5); f.position.set(s*.21,.212,w*.232); group.add(f); }
+  if (key === 'gate') for (const s of signs) for (const w of signs) { const f = createFlame(.055,.075,HI ? 3 : 2,.5); f.position.set(s*.21,.212,w*.232); group.add(f); }
   for (const {geometry,material,pose} of cache.get(key)) {
     const mesh = new THREE.Mesh(geometry,material);
     mesh.castShadow = mesh.receiveShadow = true;
