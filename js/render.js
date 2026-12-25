@@ -438,8 +438,10 @@ export class View {
         for (let d = 1; d <= h && n < 200; d++) { const ny = y - d, k = ny * s.w + x; if (ny < 0 || seen.has(k) || s.terrain[k] === T.WATER || s.terrain[k] === T.MOUNTAIN) continue; seen.add(k); n++; } }
       this.#shade(s, seen); }
     { const m4 = new THREE.Matrix4(), col = new THREE.Color(); let n = 0;
-      for (let i = 0; i < s.b.length && n < 400; i++) { const b = s.b[i]; if (!b || !b.dist) continue; m4.makeTranslation((i % s.w) + 0.5 + this.ox, 0, ((i / s.w) | 0) + 0.5 + this.oz); this.pave.setMatrixAt(n, m4); this.pave.setColorAt(n, col.set(DISTRICT[b.dist.k].color)); n++; }
-      this.pave.count = n; this.pave.instanceMatrix.needsUpdate = true; if (this.pave.instanceColor) this.pave.instanceColor.needsUpdate = true; }
+      /* 1マスを縁・中・縁に割って、塗る所を一度だけ塗る（板を重ねると、重なりが濃い帯になる） */
+      const E = [0, 0.17, 0.83, 1], M = new Map(); for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (!b || !b.dist) continue; const X = i % s.w, Y = (i / s.w) | 0; for (let v = -1; v < 4; v++) for (let u = -1; u < 4; u++) { const own = u >= 0 && u < 3 && v >= 0 && v < 3, k = (Y * 3 + v + 3) * 4096 + X * 3 + u + 3; if (own || !M.has(k)) M.set(k, [b.dist.k, own ? 0.4 : 1]); } }
+      const P = [], K = []; for (const [k, [d, w]] of M) { const a = (k % 4096) - 3, c = Math.floor(k / 4096) - 3, X = Math.floor(a / 3), Y = Math.floor(c / 3), u = a - X * 3, v = c - Y * 3, x0 = X + E[u] + this.ox, x1 = X + E[u + 1] + this.ox, z0 = Y + E[v] + this.oz, z1 = Y + E[v + 1] + this.oz; col.set(DISTRICT[d].color); P.push(x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0); for (let q = 0; q < 6; q++) K.push(col.r, col.g, col.b, w); }
+      this.pave.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 4)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => +(i % 3 === 1)), 3)); this.pave.geometry = g; this.pave.visible = P.length > 0; }
     this.s = s;
     if (s.mapVer !== this.mapVer) {
       this.mapVer = s.mapVer;
@@ -558,8 +560,8 @@ export class View {
     this.flow = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.03).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e8fbff', transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }), 300);
     this.flow.count = 0; this.flow.frustumCulled = false; this.flow.renderOrder = 3; this.scene.add(this.flow);
     this.shd.visible = false; this.shd.renderOrder = 2; this.scene.add(this.shd);
-    this.pave = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.34, 1.34).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }), 400);
-    this.pave.count = 0; this.pave.renderOrder = 1; this.pave.frustumCulled = false; this.pave.position.y = 0.03; this.scene.add(this.pave);
+    this.pave = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false })); this.pave.receiveShadow = true;
+    this.pave.visible = false; this.pave.renderOrder = 1; this.pave.frustumCulled = false; this.pave.position.y = 0.022;   /* 港や漁場の水面（0.03）より下に */ this.scene.add(this.pave);
     // 住環境の影響表示（範囲の枠と、影響を受ける住居のマーカー）
     // 住みやすさの色分け（空き地1マスに1枚）
     this.heat = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.68, depthWrite: false }), 4096);

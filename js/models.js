@@ -42,7 +42,8 @@ export const WINDOW_MAT = glassify(new THREE.MeshStandardMaterial({
   color: 0x22384c, emissive: 0xffc45e, emissiveIntensity: 0.05, roughness: 0.12, metalness: 0.1,
 }));
 
-const std = (o) => detail(new THREE.MeshStandardMaterial(o));
+/* TOWN：建物に出てこない質感（髪・肌・毛皮・革・編み物・芝）の計算を抜いて組み立てる。見た目は同じで、塗るのが速い */
+const std = (o) => { const m = detail(new THREE.MeshStandardMaterial(o)); m.defines = { ...m.defines, ONLY: 0, TOWN: 1 }; return m; };
 /* 色ごとの質感。shade() で明暗を付けた色も、元の色の質感を引き継ぐ */
 const KIND = new Map(), kinds = (t, ...l) => l.forEach((n) => KIND.set(C[n], T[t]));
 kinds('dirt', 'dirt', 'dirtDark', 'soil', 'soilDark', 'sand', 'sandDark', 'gravel', 'coal', 'ore', 'wheat', 'wheatDark'); kinds('leaf', 'grass', 'grassDark', 'grassDry', 'moss', 'leaf', 'leafDark', 'leafLight', 'pine', 'pineDark');
@@ -3205,16 +3206,18 @@ function buildRocket(b) {
 /* ------------------------------------------------------------------ */
 const CACHE = new Map();
 
+/** あと付けの細部。遠いときは描かない印を付ける */
+function annexed(key, b) { const n = !HI && key[0] === '+' ? 0 : b.parts.length; annex(key, b, C); for (let i = n; i < b.parts.length; i++) b.parts[i].fine = true; }
 /** 建物の形を、少しずつ作っておく。済めば createBuildingModel は並べるだけになる */
 export function* buildSteps(id) {
   const rocket = id === 'rocket', key = rocket ? '_rocket' : id, fn = rocket ? buildRocket : Object.hasOwn(BUILDERS, id) ? BUILDERS[id] : null; if (!fn || CACHE.has(key)) return;
-  const b = new Builder(hashStr(key)); fn(b); yield; if (HI) { const n = b.parts.length; annex(key, b, C); for (let i = n; i < b.parts.length; i++) b.parts[i].fine = true; yield; } if (!CACHE.has(key)) CACHE.set(key, b.finish());
+  const b = new Builder(hashStr(key)); fn(b); yield; annexed(key, b); yield; if (!CACHE.has(key)) CACHE.set(key, b.finish());
 }
 function blueprint(key, fn) {
   let bp = CACHE.get(key);
   if (!bp) {
     const b = new Builder(hashStr(key));
-    fn(b); { const n = !HI && key[0] === '+' ? 0 : b.parts.length; annex(key, b, C); for (let i = n; i < b.parts.length; i++) b.parts[i].fine = true; }
+    fn(b); annexed(key, b);
     bp = b.finish();
     CACHE.set(key, bp);
   }
