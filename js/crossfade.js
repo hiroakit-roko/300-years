@@ -1,21 +1,29 @@
 import * as THREE from 'three';
 // 盤面の人や動物が「歩く⇔止まる⇔戦う」を切り替えるとき、1コマで姿勢が入れ替わらないように、直前の姿勢から短い時間でつなぐ。
 // 使い方：動かす前に mark(obj, いまの動きの名前)、動かしたあとに settle(obj, dt)。切り替わりの瞬間以外は何も計算しない。
-export function mark(obj, key) {
+/** t を渡すと、切り替わりの1コマだけ「前の動きをもう少し続けた姿勢」を見て勢いを測り、急に止まらず流れるようにつなぐ（切り替わらないコマでは何も計算しない） */
+export function mark(obj, key, t) {
   const u = obj.userData, s = (u.fade ||= { key, age: 9, n: null });
   if (s.key === key) return;
-  s.key = key; s.n = []; s.age = 0;
+  const old = s.key; s.key = key; s.n = []; s.age = 0; s.v = null;
   for (const c of obj.children) c.traverse((o) => { if (o.userData.roll) return; s.n.push(o, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w, o.position.x, o.position.y, o.position.z); });
+  if (t === undefined || (old !== true && old !== 'walk') || !obj.userData.animate) return;
+  obj.userData.animate(t, old); const n = s.n, v = s.v = new Float32Array(n.length);
+  for (let i = 0; i < n.length; i += 8) {
+    const q = n[i].quaternion, p = n[i].position, g = n[i + 1] * q.x + n[i + 2] * q.y + n[i + 3] * q.z + n[i + 4] * q.w < 0 ? -1 : 1;
+    v[i + 1] = q.x * g - n[i + 1]; v[i + 2] = q.y * g - n[i + 2]; v[i + 3] = q.z * g - n[i + 3]; v[i + 4] = q.w * g - n[i + 4]; v[i + 5] = p.x - n[i + 5]; v[i + 6] = p.y - n[i + 6]; v[i + 7] = p.z - n[i + 7];
+  }
 }
 const lerp = (a, b, k) => a + (b - a) * k;
 export function settle(obj, dt, len = 0.26) {
   const s = obj.userData.fade; if (!s || !s.n) return;
   s.age += dt; const u = s.age / len; if (u >= 1) { s.n = null; if (s.legs) s.legs.scale.y = 1; return; }
-  const k = u * u * (3 - 2 * u), n = s.n, hip = s.body ? s.body.position.y : 0;
+  if (s.v && s.age === dt) s.dt = dt;
+  const k = u * u * (3 - 2 * u), v = s.v, c = v ? Math.min(6, s.age / Math.max(1e-3, s.dt)) * (1 - u) ** 2 : 0, n = s.n, hip = s.body ? s.body.position.y : 0;
   for (let i = 0; i < n.length; i += 8) {
-    const o = n[i], q = o.quaternion, p = o.position, x = n[i + 1], y = n[i + 2], z = n[i + 3], w = n[i + 4], g = x * q.x + y * q.y + z * q.z + w * q.w < 0 ? -1 : 1;
+    const o = n[i], q = o.quaternion, p = o.position, x = n[i + 1] + (c && v[i + 1] * c), y = n[i + 2] + (c && v[i + 2] * c), z = n[i + 3] + (c && v[i + 3] * c), w = n[i + 4] + (c && v[i + 4] * c), g = x * q.x + y * q.y + z * q.z + w * q.w < 0 ? -1 : 1;
     q.set(lerp(x * g, q.x, k), lerp(y * g, q.y, k), lerp(z * g, q.z, k), lerp(w * g, q.w, k)).normalize();
-    p.set(lerp(n[i + 5], p.x, k), lerp(n[i + 6], p.y, k), lerp(n[i + 7], p.z, k));
+    p.set(lerp(n[i + 5] + (c && v[i + 5] * c), p.x, k), lerp(n[i + 6] + (c && v[i + 6] * c), p.y, k), lerp(n[i + 7] + (c && v[i + 7] * c), p.z, k));
   }
   if (s.legs) s.legs.scale.y = s.body.position.y / hip;   /* 立つ⇔座る：一体の脚の模型を、腰の高さまで伸び縮みさせて離れないようにする */
 }

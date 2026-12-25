@@ -454,7 +454,7 @@ export class Ambient {
       if (f) { const on = a.go && mv > 0 && !(a.chat > this.t);
         a.gp = (a.gp ?? rnd() * 9) + dt * (a.go ? Math.max(mv, 0.4) * (a.flee > this.t ? 1.7 : 1) : 1);   /* 歩調は積み上げる。「時刻×速さ」だと、速さが変わった瞬間に脚が飛ぶ */
         if (on) o.userData.pace?.set(a.speed * Math.max(0.4, a.turn ?? 1) * (a.flee > this.t ? 1.65 : 1) / a.sc, dt);
-        mark(o, on); f(a.gp, on); settle(o, dt); }
+        mark(o, on, a.gp); f(a.gp, on); settle(o, dt); }
       /* 雨具：降りだすと、歩いている人が葉・笠・傘を出す */
       if (a.slot === 'person' && !a.hero && !a.mark) {
         const wet = this.rain > 0.45;
