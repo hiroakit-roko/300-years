@@ -42,7 +42,14 @@ const LEAD_R = 2.5;
 const LEAD_GEO = new THREE.RingGeometry(0.975, 1, 64).rotateX(-Math.PI / 2);
 BASE_MAT.led = new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.7, depthWrite: false });
 const CAMP_RING = new THREE.RingGeometry(0.78, 0.9, 40).rotateX(-Math.PI / 2);
-const CAMP_BEAM = new THREE.CylinderGeometry(0.05, 0.16, 3.2, 10, 1, true).translate(0, 1.6, 0);
+const CAMP_BEAM = new THREE.CylinderGeometry(0.06, 0.24, 3.2, 20, 8, true).translate(0, 1.6, 0);
+/* 光の柱は、ふちと上下をぼかす（平らな板に見えないように） */
+const CAMP_GLOW = new THREE.MeshBasicMaterial({ color: '#ff4a3a', transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending });
+CAMP_GLOW.onBeforeCompile = (sh) => {
+  sh.vertexShader = 'varying vec3 vBn, vBv; varying float vBy;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vBn = normalMatrix * normal; vBv = -mvPosition.xyz; vBy = position.y;');
+  sh.fragmentShader = 'varying vec3 vBn, vBv; varying float vBy;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float bF = abs(dot(normalize(vBn), normalize(vBv))); diffuseColor.a *= bF * bF * 1.7 * smoothstep(0.25, 1.1, vBy) * (1. - smoothstep(1.9, 3.2, vBy));');
+};
+CAMP_GLOW.customProgramCacheKey = () => 'campbeam';
 /** 空を飛ぶ兵（敵の無人機と、味方の無人機） */ const flies = (type) => type === 'skydrone' || !!FOES[type]?.fly;
 /** 棒や目印が頭に刺さらないよう、背の高い機械だけ上へ足す（体の大きさに対する割合） */ const TALL = { mech: 0.13, warmech: 0.18, missile: 0.07 };
 const BIG = { cannon: 1.1, artillery: 1.15, missile: 1.15, tank: 1.15, mech: 1.1, ram: 1.15, armored: 1.15, warmech: 1.1, horseman: 1.3 };
@@ -139,7 +146,7 @@ export class WarView {
     for (const b of this.bbars.values()) b.dispose(this.g);
     this.bbars.clear(); this.burn.clear();
     for (const sc of this.scaf.values()) this.g.remove(sc); this.scaf.clear();
-    for (const e of (this.camps || new Map()).values()) { this.g.remove(e.obj, e.ring, e.beam); e.bar.dispose(this.g); }
+    for (const e of (this.camps || new Map()).values()) { this.g.remove(e.obj, e.ring, e.beam); if (e.wreck) this.g.remove(e.wreck); e.bar.dispose(this.g); }
     this.camps?.clear();
     for (const r of this.ruins || []) this.g.remove(r.obj);
     this.ruins = [];
@@ -456,8 +463,6 @@ export class WarView {
     if (e.t === 'campDown') {
       this.cheerUntil = this.t + 6;
       v.burst(e.x, e.y, 30, '#6d6258');
-      const obj = createCampRuin(e.tier); obj.scale.setScalar(CAMP_SC); obj.position.set(e.x + 0.5 + ox, 0, e.y + 0.5 + oz);
-      this.g.add(obj); (this.ruins ||= []).push({ obj, until: this.t + 45 });
     }
     if (e.t === 'shot') this.#shot(e, ox, oz);
     else if (e.t === 'hunt') { this.fx.num(e.x + ox, 0.85 * (this.zf ?? 1), e.y + oz, `🍖+${e.n}`, 'gain', 1.25); v.burst(e.x - 0.5, e.y - 0.5, 5, '#e8d2a0'); }
@@ -576,7 +581,7 @@ export class WarView {
       }
     }
     // 敵の拠点：傷むほど崩れ、敵を出している間は光る
-    this.camps ||= new Map();
+    this.camps ||= new Map(); this.ruins ||= [];
     const seenC = new Set();
     for (const c of s.camps || []) {
       seenC.add(c.uid);
@@ -585,7 +590,7 @@ export class WarView {
         const obj = spend(() => createCamp(CAMP_ID[c.tier] || 'den')); obj.scale.setScalar(CAMP_SC); obj.rotation.y = Math.atan2(s.cx - c.x, s.cy - c.y);
         this.g.add(obj);
         const ring = new THREE.Mesh(CAMP_RING, new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.8, depthWrite: false }));
-        const beam = new THREE.Mesh(CAMP_BEAM, new THREE.MeshBasicMaterial({ color: '#ff4a3a', transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+        const beam = new THREE.Mesh(CAMP_BEAM, Object.assign(CAMP_GLOW.clone(), { onBeforeCompile: CAMP_GLOW.onBeforeCompile, customProgramCacheKey: CAMP_GLOW.customProgramCacheKey }));
         ring.renderOrder = 2; beam.renderOrder = 3; this.g.add(ring, beam);
         e = { obj, ring, beam, bar: new Bar(this.g, '#ff5a5a'), born: this.t };
         this.camps.set(c.uid, e);
@@ -596,13 +601,17 @@ export class WarView {
       const pulse = 0.5 + 0.5 * Math.sin(this.t * (c.alert || c.cd < 3 ? 9 : 3));
       e.ring.position.set(c.x + 0.5 + ox, 0.03, c.y + 0.5 + oz); e.ring.scale.setScalar(1 + pulse * 0.08); e.ring.material.opacity = 0.45 + 0.4 * pulse;
       e.beam.position.set(c.x + 0.5 + ox, 0, c.y + 0.5 + oz); e.beam.material.opacity = 0.14 + 0.16 * pulse;
-      { const sv = c.fort || fogSeen(s, c.x + 0.5, c.y + 0.5); e.obj.visible = sv; e.ring.visible = e.beam.visible = sv && !c.ruin; e.hid = !sv || !!c.ruin; }   /* 砦は霧の中でも見える。壊れているあいだは輪もバーも出さない */
+      { const sv = c.fort || fogSeen(s, c.x + 0.5, c.y + 0.5); e.obj.visible = sv; e.ring.visible = e.beam.visible = sv && !c.ruin; e.hid = !sv || !!c.ruin;
+        /* 落とした砦は、建て直されるまで残骸だけを見せる */
+        if (c.ruin && !e.wreck) { const w = e.wreck = createCampRuin(c.tier); w.scale.setScalar(CAMP_SC * 1.32); w.position.set(c.x + 0.5 + ox, 0, c.y + 0.5 + oz); w.rotation.y = e.obj.rotation.y; this.g.add(w); }
+        else if (!c.ruin && e.wreck) { this.g.remove(e.wreck); e.wreck = null; e.born = this.t; }
+        if (e.wreck) { e.obj.visible = false; e.wreck.visible = sv; e.wreck.userData.animate?.(this.t); } }   /* 砦は霧の中でも見える。壊れているあいだは輪もバーも出さない */
       e.obj.userData.setDamage?.(c.ruin ? 1 : 1 - c.hp / c.max); e.obj.userData.setAlert?.(!!c.alert || c.cd < 3);
       e.obj.userData.animate?.(this.t);
       e.bar.set(c.x + 0.5 + ox, (e.obj.userData.height || 0.8) * CAMP_SC + 0.25, c.y + 0.5 + oz, c.hp / c.max, !e.hid, 0.9); e.bar.step(dt);
       if (c.hp < c.max * 0.6 && Math.random() < dt * 3) this.view.smoke(c.x + 0.5, c.y + 0.5, c.hp < c.max * 0.3);
     }
-    for (const [id, e] of this.camps) if (!seenC.has(id)) { this.g.remove(e.obj, e.ring, e.beam); e.ring.material.dispose(); e.beam.material.dispose(); e.bar.dispose(this.g); this.camps.delete(id); }
+    for (const [id, e] of this.camps) if (!seenC.has(id)) { if (e.wreck) { const w = e.wreck.position; if ((s.camps || []).some((c) => Math.hypot(c.x + 0.5 + ox - w.x, c.y + 0.5 + oz - w.z) < 1)) this.g.remove(e.wreck); else this.ruins.push({ obj: e.wreck, until: this.t + 45 }); }   /* 別の場所に建て直されたら、跡はしばらく残す */ this.g.remove(e.obj, e.ring, e.beam); e.ring.material.dispose(); e.beam.material.dispose(); e.bar.dispose(this.g); this.camps.delete(id); }
     for (let i = (this.ruins ||= []).length - 1; i >= 0; i--) { const r = this.ruins[i]; r.obj.userData.animate?.(this.t); if (this.t > r.until) { this.g.remove(r.obj); this.ruins.splice(i, 1); } }
     for (const sc of this.scaf.values()) sc.userData.animate(this.t, sc.userData.k);
     for (const bar of this.bbars.values()) bar.step(dt);
