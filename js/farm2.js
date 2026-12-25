@@ -176,8 +176,8 @@ function surfaces(rows,x,z,winter,far=false) {
       .map(([u,h,v]) => [u,h-.74*Math.abs(u+249),v]);
     p.loft(edge(0x753027),slope(262,148,244),slope(winter ? 297 : 284,winter ? 155 : 152,252),
       top(s<0 ? 0xb8492c : 0xcf5434));
-    if (HI) {   /* 板ぶき：下の段から重ね、色と長さを一枚ずつ変える */
-      const N=8, M=17, W=winter ? 155 : 152, up=(u,k) => [u,(winter ? 298 : 285)+k-.74*Math.abs(u+249)], rnd=(a,b) => { const v=Math.sin(a*127.1+b*311.7+s)*43758.5453; return v-Math.floor(v); };
+    {   /* 板ぶき：下の段から重ね、色と長さを一枚ずつ変える */
+      const N=HI ? 8 : 5, M=HI ? 17 : 9, W=winter ? 155 : 152, up=(u,k) => [u,(winter ? 298 : 285)+k-.74*Math.abs(u+249)], rnd=(a,b) => { const v=Math.sin(a*127.1+b*311.7+s)*43758.5453; return v-Math.floor(v); };
       for (let k=0; k<N; k++) for (let j=0; j<M; j++) {
         const a=W*(1-k/N)+1+3*rnd(k,j), b=W*(1-(k+1.25)/N), z0=-300-126+(j+(k%2)*.5)*252/M, z1=Math.min(-174,z0+252/M-1.3), za=Math.max(-426,z0), u0=-249+s*a, u1=-249+s*Math.max(4,b);
         const A=[...up(u0,6.5),z1], B=[...up(u1,2.2),z1], C=[...up(u1,2.2),za], D=[...up(u0,6.5),za], lo=v=>[v[0],v[1]-6,v[2]], c=top([0xb8462a,0xc75333,0xa83d25,0xd2603c,0xbd4a2d][Math.floor(5*rnd(j,k+9))]), q=s>0 ? [A,B,C,D].reverse() : [A,B,C,D], q2=[D,A,lo(A),lo(D)];

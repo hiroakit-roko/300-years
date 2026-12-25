@@ -464,21 +464,7 @@ function hanami(r,v) {
     const clumps=[[-152,212,-86,76,1],[-72,220,-111,93,0],
       [34,234,-115,94,1],[102,206,-71,70,0],[-40,263,-92,96,2],
       [-96,236,-32,68,1],[24,235,-33,76,2]];
-    if(HI) Sea.cherry(p,clumps,blooms);
-    else {
-    for (const [x,y,z,r,i] of clumps) {
-      p.ball(blooms[i],x,y,z,r,r*.68,r*.85);
-    }
-    // A few five-petal rosettes on the front of the canopy.
-    for (const [x,y,z] of [[-111,239,20],[34,235,25],[116,218,-21]]) {
-      for (let i=0; i<5; i++) {
-        const a = i*tau/5;
-        const point = (u,r) => [x+r*sin(u),y+r*cos(u),z];
-        p.face(0xffedf0,[x,y,z],point(a+.54,11),point(a,17),point(a-.54,11));
-      }
-      p.face(gold,[x-4,y-4,z+1],[x+4,y-4,z+1],[x+4,y+4,z+1],[x-4,y+4,z+1]);
-    }
-    }
+    Sea.cherry(p,clumps,blooms);
     for (let i=0; i<11; i++) leaf(p,blooms[i%3],124*sin(4*i),6,64+82*cos(i*2),8,i);
   });
   for(const s of sides) {

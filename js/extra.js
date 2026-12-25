@@ -176,22 +176,17 @@ function storehouse(p) {
     cord(q,0x8d8a86,[[-20,186,44],[-20,186,52],[-20,170,52],[-20,170,44]],2.6,7);
     p.box(oak,-52,236,42,150,12,12);
     for (const x of [-212,108]) { cord(q,wood,[[x-70,140,43],[x+70,212,43]],6.5,8); cord(q,wood,[[x-70,212,47],[x+70,140,47]],6.5,8); for (let i=0; i<3; i++) cord(q,0xdcb676,[[x-9+i*4,166,48],[x-7+i*4,176,55],[x-1+i*4,187,48]],1.7,5); }
+  }
+  {
     // 寄棟の茅葺き。軒から棟まで束を重ね、隅は太い茅の束で押さえる
+    const q = fine(p);
     p.loft([0x8a6428,0x9c7430],[rect(-52,224,-130,600,420),rect(-52,236,-130,622,442),rect(-52,384,-130,330,22)],0x9c7430,oak);
     thatchRect(p,-52,-130,234,630,450,388,336,24,3);
     for (const sx of signs) for (const sz of signs) {
       const at = t => [-52+sx*(317-149*t),240+152*t,-130+sz*(227-215*t)];
-      cord(q,(i,j) => tone(0xc99d48,.82+.3*hash(i*7+j,5)),Array.from({length:9},(_,i) => at(i/8)),t => 12-2*t,10);
-      for (const t of [.12,.34,.56,.78]) cord(q,oak,[at(t-.008),at(t+.012)],13.4-2*t,10);
+      cord(q,(i,j) => tone(0xc99d48,.82+.3*hash(i*7+j,5)),Array.from({length:HI ? 9 : 5},(_,i) => at(i/(HI ? 8 : 4))),t => 12-2*t,HI ? 10 : 6);
+      if (HI) for (const t of [.12,.34,.56,.78]) cord(q,oak,[at(t-.008),at(t+.012)],13.4-2*t,10);
     }
-  }
-  // Overlapping courses of bundled straw.
-  if (!HI) for (let i=0; i<3; i++) {
-    const y = 226+47*i, w = 640-102*i, d = 460-144*i;
-    p.loft([0xb5732c,[0xe3a33a,0xf4bc4e,0xffcf69][i]],[
-      rect(-52,y,-130,w,d),rect(-52,y+17,-130,w-6,d-6),
-      rect(-52,y+63,-130,w-130,d-158),
-    ],0xeeb14b,oak);
   }
   p.box(bark,-52,384,-130,344,26,42);
   for (const x of [-165,61]) p.box(cream,x,385,-130,17,30,46);

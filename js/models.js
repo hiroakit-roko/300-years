@@ -185,16 +185,17 @@ function hiRock(r, rand) {
 }
 /** 茅葺き：束を下から重ねる。面は x=幅 w、z=0（棟側）〜L（軒側）、上が +y */
 function thatchGeo(w, L, rand) {
-  const T3 = new Tris(), rows = Math.max(3, Math.round(L / 0.03)), pitch = 0.0095, n = Math.round(w / pitch);
+  const T3 = new Tris(), rows = Math.max(3, Math.round(L / (HI ? 0.03 : 0.045))), pitch = HI ? 0.0095 : 0.019,   /* スマホは束を大きく、数を少なく */ n = Math.round(w / pitch);
   for (let j = 0; j < rows; j++) { const z1 = L * (j + 1) / rows, len = L / rows * 1.7; for (let i = 0; i <= n; i++) { const x = -w / 2 + (i + (rand() - 0.5) * 0.9) * w / n, hw = pitch * (0.55 + 0.4 * rand()), z = z1 + (rand() - 0.4) * 0.016 + (j === rows - 1 ? 0.008 : 0), up = 0.0065 + 0.005 * rand(), sk = (rand() - 0.5) * 0.009, k = 0.72 + 0.42 * rand(), a = [x - hw * 0.7, 0.0025, z - len], b = [x + hw * 0.7, 0.0025, z - len], c = [x + hw + sk, up, z], d = [x - hw + sk, up, z], e = [x + sk, up * 0.6, z + 0.007 * rand()]; T3.quad(b, a, d, c, k * 0.82, k); T3.tri(d, e, c, k * 0.6, k * 0.8); const m = [x + sk, up + 0.0035, z - len * 0.3]; T3.tri(m, d, c, k * 1.15, k); } }
   return T3.geo();
 }
 /** 瓦・板葺き。round=丸瓦 */
 function shingleGeo(w, L, rand, round, pw = 0.03, pl = 0.034) {
+  if (!HI) { pw *= 1.5; pl *= 1.45; }   /* スマホは瓦を大きく、数を少なく */
   const T3 = new Tris(), rows = Math.max(2, Math.round(L / pl)), n = Math.max(2, Math.round(w / pw)), sw = w / n, sl = L / rows;
   for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const off = round ? 0 : (j % 2) * 0.5, x0 = -w / 2 + (i + off) * sw, z0 = j * sl - sl * 0.18, z1 = (j + 1) * sl + (rand() - 0.5) * 0.0025, k = 0.74 + 0.42 * rand(), kc = [k * (0.96 + 0.1 * rand()), k, k * (0.92 + 0.1 * rand())], t = 0.0042 + 0.0016 * rand();
-    if (round) { const S = 5; let pa = null; for (let q = 0; q <= S; q++) { const u = q / S, y = Math.sin(u * Math.PI) * sw * 0.36, x = x0 + sw * u, a = [x, y * 0.86 + 0.0005, z0], b = [x, y + t, z1]; if (pa) { T3.quad(a, pa[0], pa[1], b, kc.map((v) => v * 0.9), kc); T3.quad(b, pa[1], [pa[1][0], pa[1][1] - t, z1], [x, b[1] - t, z1], kc.map((v) => v * 0.55)); } pa = [a, b]; } }
-    else { const xa = Math.max(-w / 2, x0 + 0.0007), xb = Math.min(w / 2, x0 + sw - 0.0007); if (xb <= xa) continue; T3.quad([xb, 0.0006, z0], [xa, 0.0006, z0], [xa, t, z1], [xb, t, z1], kc.map((v) => v * 0.88), kc); T3.quad([xb, t, z1], [xa, t, z1], [xa, 0, z1], [xb, 0, z1], kc.map((v) => v * 0.5)); T3.quad([xa, 0.0006, z0], [xa, 0, z1], [xa, 0, z1], [xa, t, z1], kc.map((v) => v * 0.6)); T3.quad([xb, 0, z1], [xb, 0.0006, z0], [xb, 0.0006, z0], [xb, t, z1], kc.map((v) => v * 0.6)); } }
+    if (round) { const S = HI ? 5 : 3; let pa = null; for (let q = 0; q <= S; q++) { const u = q / S, y = Math.sin(u * Math.PI) * sw * 0.36, x = x0 + sw * u, a = [x, y * 0.86 + 0.0005, z0], b = [x, y + t, z1]; if (pa) { T3.quad(a, pa[0], pa[1], b, kc.map((v) => v * 0.9), kc); T3.quad(b, pa[1], [pa[1][0], pa[1][1] - t, z1], [x, b[1] - t, z1], kc.map((v) => v * 0.55)); } pa = [a, b]; } }
+    else { const xa = Math.max(-w / 2, x0 + 0.0007), xb = Math.min(w / 2, x0 + sw - 0.0007); if (xb <= xa) continue; T3.quad([xb, 0.0006, z0], [xa, 0.0006, z0], [xa, t, z1], [xb, t, z1], kc.map((v) => v * 0.88), kc); T3.quad([xb, t, z1], [xa, t, z1], [xa, 0, z1], [xb, 0, z1], kc.map((v) => v * 0.5)); if (HI) T3.quad([xa, 0.0006, z0], [xa, 0, z1], [xa, 0, z1], [xa, t, z1], kc.map((v) => v * 0.6)); if (HI) T3.quad([xb, 0, z1], [xb, 0.0006, z0], [xb, 0.0006, z0], [xb, t, z1], kc.map((v) => v * 0.6)); } }
   return T3.geo();
 }
 /** 丸太・枝：節とうねりのある筒。y=-h/2〜h/2 */
@@ -453,10 +454,10 @@ class Builder {
       const cz = s * (Math.cos(a) * L / 2 + Math.sin(a) * t / 2);
       const cy = rh - Math.sin(a) * L / 2 + Math.cos(a) * t / 2;
       this.box(c, w + over * 2, t, L, 0, cy, cz, { c: true, rx: s * a, k });
-      if (HI) this.cover(c, w + over * 2, L, 0, rh, 0, s, a, t, k);
+      this.cover(c, w + over * 2, L, 0, rh, 0, s, a, t, k);
     }
-    const kd = kindOf(c); if (HI && !k && kd === T.thatch) { this.hcyl(shade(c, 0.92), t * 0.95, w + over * 2 + 0.012, 0, rh + t * 0.55, 0, 0, 14, { ty: T.thatch }); for (let i = 0; i < Math.round(w / 0.07); i++) { const x2 = -w / 2 + (i + 0.5) * w / Math.round(w / 0.07); for (const q of [-1, 1]) this.beam(C.woodDark, 0.007, [x2 - q * 0.004, rh + t * 2.1, -q * 0.016], [x2 + q * 0.004, rh + t * 0.1 - 0.018, q * 0.05]); } this.pop(); return this; }
-    if (HI && !k && kd === T.tile) { const n = Math.round((w + over * 2) / 0.036); for (let i = 0; i < n; i++) this.hcyl(shade(c, 0.72 + 0.3 * this.rand()), t * 0.62 + (i % 2) * 0.0008, (w + over * 2) / n * 1.08, -w / 2 - over + (i + 0.5) * (w + over * 2) / n, rh + t * 0.72, 0, 0, 12); this.pop(); return this; }
+    const kd = kindOf(c); if (!k && kd === T.thatch) { this.hcyl(shade(c, 0.92), t * 0.95, w + over * 2 + 0.012, 0, rh + t * 0.55, 0, 0, HI ? 14 : 8, { ty: T.thatch }); if (HI) for (let i = 0; i < Math.round(w / 0.07); i++) { const x2 = -w / 2 + (i + 0.5) * w / Math.round(w / 0.07); for (const q of [-1, 1]) this.beam(C.woodDark, 0.007, [x2 - q * 0.004, rh + t * 2.1, -q * 0.016], [x2 + q * 0.004, rh + t * 0.1 - 0.018, q * 0.05]); } this.pop(); return this; }
+    if (!k && kd === T.tile) { const n = Math.round((w + over * 2) / (HI ? 0.036 : 0.07)); for (let i = 0; i < n; i++) this.hcyl(shade(c, 0.72 + 0.3 * this.rand()), t * 0.62 + (i % 2) * 0.0008, (w + over * 2) / n * 1.08, -w / 2 - over + (i + 0.5) * (w + over * 2) / n, rh + t * 0.72, 0, 0, HI ? 12 : 7); this.pop(); return this; }
     if (HI && k === 'metal') for (const s of [-1, 1]) { const n = Math.max(3, Math.round((w + over * 2) / 0.042)), p = (l, d) => [rh - Math.sin(a) * l + Math.cos(a) * d, s * (Math.cos(a) * l + Math.sin(a) * d)]; for (let i = 0; i <= n; i++) { const X = (i / n - 0.5) * (w + over * 2 - 0.006), [y0, z0] = p(0.004, t + 0.003), [y1, z1] = p(L, t + 0.003); this.beam(shade(c, 0.84), 0.0056, [X, y0, z0], [X, y1, z1], { k }); } for (let j = 1; j < 3; j++) { const [y, z] = p(L * j / 3, t + 0.0008); this.beam(shade(c, 0.72), 0.0026, [-w / 2 - over, y, z], [w / 2 + over, y, z], { k }); } }
     this.box(o.ridge ?? shade(c, 0.8), w + over * 2 + 0.004, t * 0.9, t * 1.5, 0, rh + t * 0.45, 0, { k });
     this.pop();
@@ -467,7 +468,7 @@ class Builder {
     const kd = kindOf(c); if (k || ![T.thatch, T.tile, T.wood, T.bark, T.hide].includes(kd) || w < 0.05 || L < 0.05) return this;
     const g = kd === T.thatch ? thatchGeo(w, L + 0.006, this.rand) : kd === T.tile ? shingleGeo(w, L, this.rand, c === C.tile || c === C.tileDark) : kd === T.hide ? null : shingleGeo(w, L, this.rand, false, 0.034, 0.05); if (!g) return this;
     const m = new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0)).multiply(new THREE.Matrix4().makeRotationX(a)).multiply(new THREE.Matrix4().makeTranslation(0, t, 0)); m.premultiply(new THREE.Matrix4().makeTranslation(x, y, z)); this.addM(g, c, m, { ty: kd === T.thatch ? T.thatch : undefined, ax: 2 });
-    const n = Math.max(2, Math.round(w / 0.07)), e = L - 0.022; for (let i = 0; i <= n; i++) { const X = -w / 2 + 0.012 + i * (w - 0.024) / n, P = (l, d) => { const p = new THREE.Vector3(X, d, l).applyMatrix4(m); return [p.x, p.y, p.z]; }; this.beam(C.woodDark, 0.0085, P(e - 0.05, -t - 0.004), P(e + 0.016, -t - 0.004), { round: true }); } return this;
+    if (!HI) return this; const n = Math.max(2, Math.round(w / 0.07)), e = L - 0.022; for (let i = 0; i <= n; i++) { const X = -w / 2 + 0.012 + i * (w - 0.024) / n, P = (l, d) => { const p = new THREE.Vector3(X, d, l).applyMatrix4(m); return [p.x, p.y, p.z]; }; this.beam(C.woodDark, 0.0085, P(e - 0.05, -t - 0.004), P(e + 0.016, -t - 0.004), { round: true }); } return this;
   }
   pt(x, y, z) { return new THREE.Vector3(x, y, z).applyMatrix4(this.M); }
   smokeAt(x, y, z) { this.smoke.push(this.pt(x, y, z)); return this; }
@@ -535,17 +536,15 @@ function facade(b, face, dist, cols, rows, span, y0, dy, w, h, ox = 0, oz = 0, k
 // walls + gable roof with overhang. Local origin at ground center, front = +z.
 /** 四方へ流れる屋根（四角錐）を板で葺く。隅には棟木 */
 function hipRoof(b, c, w, h, x, y, z) {
-  if (!HI) return b.pyr(c, w, h, w, x, y, z);
-  b.pyr(shade(c, 0.6), w * 0.96, h * 0.97, w * 0.96, x, y, z); const L = Math.hypot(w / 2, h), a = Math.atan2(h, w / 2), n = Math.max(4, Math.round(L / 0.028));
-  for (let q = 0; q < 4; q++) { b.push(x, y, z, q * HP); for (let j = 0; j < n; j++) { const l = L * (j + 0.6) / n, W = w * (j + 1) / n, m = Math.max(1, Math.round(W / 0.024)); for (let i = 0; i < m; i++) b.box(shade(c, 0.78 + 0.4 * b.rand()), W / m * 0.94, 0.005 + 0.002 * b.rand(), L / n * 1.28, -W / 2 + (i + 0.5) * W / m, h - Math.sin(a) * l + 0.004, Math.cos(a) * l, { c: true, rx: a - 0.07, raw: true }); }
+  b.pyr(shade(c, 0.6), w * 0.96, h * 0.97, w * 0.96, x, y, z); const L = Math.hypot(w / 2, h), a = Math.atan2(h, w / 2), n = Math.max(4, Math.round(L / (HI ? 0.028 : 0.05)));
+  for (let q = 0; q < 4; q++) { b.push(x, y, z, q * HP); for (let j = 0; j < n; j++) { const l = L * (j + 0.6) / n, W = w * (j + 1) / n, m = Math.max(1, Math.round(W / (HI ? 0.024 : 0.05))); for (let i = 0; i < m; i++) b.box(shade(c, 0.78 + 0.4 * b.rand()), W / m * 0.94, 0.005 + 0.002 * b.rand(), L / n * 1.28, -W / 2 + (i + 0.5) * W / m, h - Math.sin(a) * l + 0.004, Math.cos(a) * l, { c: true, rx: a - 0.07, raw: true }); }
     b.beam(C.woodDark, 0.008, [w / 2 + 0.004, 0.002, w / 2 + 0.004], [0, h + 0.004, 0], { round: true }); b.pop(); }
   b.sph(C.woodDark, 0.0085, x, y + h + 0.008, z);
 }
 /** とんがり屋根（円錐）を鱗のように葺き、軒の輪と飾りを付ける */
 function spire(b, c, r, h, x, y, z) {
-  if (!HI) return b.cone(c, r, h, x, y, z, 10);
-  b.cone(shade(c, 0.6), r * 0.97, h * 0.98, x, y, z, 24); const L = Math.hypot(r, h), a = Math.atan2(h, r), n = Math.round(L / 0.02);
-  for (let j = 0; j < n; j++) { const l = L * (j + 0.6) / n, R = r * (j + 1) / n, m = Math.max(5, Math.round(TAU * R / 0.02)); for (let i = 0; i < m; i++) { b.push(x, y, z, (i + (j % 2) * 0.5) / m * TAU); b.box(shade(c, 0.8 + 0.45 * b.rand()), TAU * R / m * 0.95, 0.0045, L / n * 1.35, 0, h - Math.sin(a) * l + 0.002, Math.cos(a) * l, { c: true, rx: a - 0.09, raw: true, ty: T.tile }); b.pop(); } }
+  b.cone(shade(c, 0.6), r * 0.97, h * 0.98, x, y, z, 24); const L = Math.hypot(r, h), a = Math.atan2(h, r), n = Math.round(L / (HI ? 0.02 : 0.036));
+  for (let j = 0; j < n; j++) { const l = L * (j + 0.6) / n, R = r * (j + 1) / n, m = Math.max(5, Math.round(TAU * R / (HI ? 0.02 : 0.04))); for (let i = 0; i < m; i++) { b.push(x, y, z, (i + (j % 2) * 0.5) / m * TAU); b.box(shade(c, 0.8 + 0.45 * b.rand()), TAU * R / m * 0.95, 0.0045, L / n * 1.35, 0, h - Math.sin(a) * l + 0.002, Math.cos(a) * l, { c: true, rx: a - 0.09, raw: true, ty: T.tile }); b.pop(); } }
   b.torus(C.stoneDark, r * 1.0, 0.0045, x, y + 0.001, z, { rx: HP }); b.sph(C.gold, 0.009, x, y + h + 0.004, z, { k: 'metal' }); b.cone(C.gold, 0.0045, 0.03, x, y + h + 0.01, z, 8, { k: 'metal' });
 }
 function house(b, o) {

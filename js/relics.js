@@ -99,13 +99,13 @@ export const fan = (p) => ({ get positions() { return p.positions; }, face: (c, 
 export function thatchRect(p, cx, cz, y0, w0, d0, y1, w1, d1, seed = 0) {
   const G = p.grain ||= [], C = [0xcfa650, 0xd4ac57, 0xc9a04b, 0xd8b160, 0xc49a47]; let no = 0;
   for (const [ax, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) {
-    const L0 = ax ? d0 : w0, L1 = ax ? d1 : w1, O0 = (ax ? w0 : d0) / 2, O1 = (ax ? w1 : d1) / 2, run = Math.hypot(O0 - O1, y1 - y0), ny = (O0 - O1) / run, no_ = (y1 - y0) / run, rows = Math.max(3, round(run / 34));
+    const L0 = ax ? d0 : w0, L1 = ax ? d1 : w1, O0 = (ax ? w0 : d0) / 2, O1 = (ax ? w1 : d1) / 2, run = Math.hypot(O0 - O1, y1 - y0), ny = (O0 - O1) / run, no_ = (y1 - y0) / run, rows = Math.max(3, round(run / (HI ? 34 : 52)));
     const P = (l, t, up) => { const o = O0 + (O1 - O0) * t + up * no_, y = y0 + (y1 - y0) * t + up * ny; return ax ? [cx + s * o, y, cz - s * l] : [cx + s * l, y, cz + s * o]; };   /* l=横, t=軒0〜棟1, up=面からの厚み */
     const put = (c, ...q) => { const a = p.positions.length / 3; p.face(c, q.map((v) => P(...v))); const b = p.positions.length / 3; for (let e = a, k = 0; e < b; e++, k++) { const v = q[k % 3 ? floor(k / 3) + k % 3 : 0]; G.push([e, v[0] / 1000 + no * 0.37, v[1] * run / 1000 + no * 0.13]); } };
     for (let j = 0; j < rows; j++) {
-      const t1 = j / rows, wide = L0 + (L1 - L0) * (t1 + 0.4 / rows), n = Math.max(4, round(wide / 7.6));
+      const t1 = j / rows, wide = L0 + (L1 - L0) * (t1 + 0.4 / rows), g = HI ? 7.6 : 16, n = Math.max(4, round(wide / g));   /* スマホは束を大きく、数を少なく */
       for (let i = 0; i <= n; i++) {
-        const h = (k) => hash(i + j * 97, seed + k + ax * 7 + s * 3); no = (no + 1) % 61; const x = ((i + (h(1) - 0.5) * 0.9) / n - 0.5) * wide, hw = 7.6 * (0.6 + 0.4 * h(2)), sk = (h(3) - 0.5) * 7, up = 7 + 5 * h(4), e = t1 - ((h(5) - 0.35) * 26 + (j ? 0 : 10)) / run, b = Math.min(1.02, t1 + 58 / run), kx = (l, t) => l * (L0 + (L1 - L0) * t) / wide, c = C[floor(h(6) * 5)], k = 0.86 + 0.24 * h(7);
+        const h = (k) => hash(i + j * 97, seed + k + ax * 7 + s * 3); no = (no + 1) % 61; const x = ((i + (h(1) - 0.5) * 0.9) / n - 0.5) * wide, hw = g * (0.6 + 0.4 * h(2)), sk = (h(3) - 0.5) * 7, up = 7 + 5 * h(4), e = t1 - ((h(5) - 0.35) * 26 + (j ? 0 : 10)) / run, b = Math.min(1.02, t1 + 58 / run), kx = (l, t) => l * (L0 + (L1 - L0) * t) / wide, c = C[floor(h(6) * 5)], k = 0.86 + 0.24 * h(7);
         const A = [kx(x - hw * 0.7, b), b, 2.5], B = [kx(x + hw * 0.7, b), b, 2.5], D = [x + hw + sk, e, up], E = [x - hw + sk, e, up], M = [x + sk, e + (b - e) * 0.3, up + 1.6];
         put(shade(c, k * 0.97), A, E, M); put(shade(c, k), E, D, M); put(shade(c, k * 0.97), D, B, M); put(shade(c, k * 0.95), B, A, M); put(shade(c, k * 0.66), D, E, [x + sk + (h(9) - 0.5) * hw, e - (4 + 10 * h(8)) / run, up * 0.4]);
       }
