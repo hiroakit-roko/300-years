@@ -31,7 +31,7 @@ export function groundify(mat) {
         float y = vWPos.y + (b.b - 0.5) * 0.045 + (bl - 0.5) * 0.05, sh = smoothstep(-0.012, -0.034, y);   /* 水ぎわの砂利。草との境は葉の形でぎざぎざに */
         vec3 pb = mix(vec3(0.42, 0.35, 0.235), vec3(0.30, 0.29, 0.26), smoothstep(0.35, 0.65, b.b)) * mix(0.45, 1.6, st);
         pb = mix(pb, sd, smoothstep(-0.12, -0.34, vWPos.y)); pb *= mix(1.0, 0.52, smoothstep(-0.055, -0.085, y));                            /* ぬれた所は暗い */
-        diffuseColor.rgb = mix(mix(sd, gr, gk), pb, sh); gdH = mix(bl * 0.009, st * 0.022, max(sh, 1.0 - gk)); }`)
+        diffuseColor.rgb = mix(mix(sd, gr, gk), pb, sh); gdH = mix(bl * 0.0032, st * 0.012, max(sh, 1.0 - gk)); }`)
       .replace('#include <normal_fragment_maps>', !HI ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
       { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float fd = 1.0 - smoothstep(0.012, 0.045, length(fwidth(vWPos.xz))); float hx = dFdx(gdH) * fd, hy = dFdy(gdH) * fd; vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec3 gr = sign(dt) * (hx * r1 + hy * r2); float lm = abs(dt) * 0.8, gl = length(gr); if (gl > lm) gr *= lm / gl; normal = normalize(abs(dt) * normal - gr); }`);
   };

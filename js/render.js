@@ -259,12 +259,15 @@ export class View {
         if (t === T.WATER) water = true; else land = true;
       }
       hh /= n;
-      let sx = 0, sz = 0;
-      { /* 岸：まわりの陸の割合でなだらかに掘り下げる。角も丸くなる */ const X = i / SEG, Y = j / SEG, l0 = LW(X, Y);
-        if (l0 > 0.02 && l0 < 0.98) { /* 岸の線に近い点は、線の上まで寄せる。マス目の段が消えて、岸がなめらかな曲線になる */ const gx = (LW(X + 0.04, Y) - LW(X - 0.04, Y)) / 0.08, gy = (LW(X, Y + 0.04) - LW(X, Y - 0.04)) / 0.08, g2 = gx * gx + gy * gy, e = (0.44 - l0) / Math.max(g2, 1e-6), a = gx * e, b = gy * e; if (g2 > 0.05 && Math.max(Math.abs(a), Math.abs(b)) < 0.5 / SEG) { sx = a; sz = b; } }
+      let sx = 0, sz = 0, near = 1;
+      { /* 岸：まわりの陸の割合でなだらかに掘り下げる。角も丸くなる */ const X = i / SEG, Y = j / SEG, l0 = near = LW(X, Y);
+        if (l0 > 0.02 && l0 < 0.98) { /* 岸の線に近い点は、線の上まで寄せる。マス目の段が消えて、岸がなめらかな曲線になる */ let a = 0, b = 0, ok = true; for (let n = 0; n < 3 && ok; n++) { const x = X + a, y = Y + b, gx = (LW(x + 0.04, y) - LW(x - 0.04, y)) / 0.08, gy = (LW(x, y + 0.04) - LW(x, y - 0.04)) / 0.08, g2 = gx * gx + gy * gy, e = (0.44 - LW(x, y)) / Math.max(g2, 1e-6); a += gx * e; b += gy * e; ok = g2 > 0.03 && Math.max(Math.abs(a), Math.abs(b)) < 0.62 / SEG; } if (ok) { sx = a; sz = b; } }
         const l = sx || sz ? 0.44 : Math.max(0, l0 + (h2(i + 31, j + 17) - 0.5) * 0.03), k = Math.max(0, Math.min(1, (0.44 - l) / 0.44)); let dp = 0; for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) dp = Math.min(dp, TH(tx + r, ty + q)); hh = l < 0.44 ? dp * (1 - (1 - k) ** 2) : 0; }
-      for (const yy of ys) for (const xx of xs) { tileCol(xx, yy, hh, tmp); acc.r += tmp.r / n; acc.g += tmp.g / n; acc.b += tmp.b / n; }
-      if (water && land) acc.lerp(cSand, 0.12);   /* 水ぎわの砂利を ground.js が画素ごとに描く */
+      /* 水の上でなければ、まわりの陸の色だけを混ぜ、岸へ近いほど砂の色へ。マス目の形の色むらを出さない */
+      let m = 0; const dryV = near >= 0.44 || sx || sz, X0 = i / SEG - 0.5, Y0 = j / SEG - 0.5, wet = near < 0.98;
+      if (dryV && wet) { const u = Math.floor(X0), v = Math.floor(Y0), p = X0 - u, q = Y0 - v; for (const [a, b, k] of [[u, v, (1 - p) * (1 - q)], [u + 1, v, p * (1 - q)], [u, v + 1, (1 - p) * q], [u + 1, v + 1, p * q]]) if (k > 1e-4 && TT(a, b) !== T.WATER) { tileCol(a, b, 0, tmp); acc.r += tmp.r * k; acc.g += tmp.g * k; acc.b += tmp.b * k; m += k; } if (m) acc.multiplyScalar(1 / m); }
+      if (!m) for (const yy of ys) for (const xx of xs) { tileCol(xx, yy, hh, tmp); acc.r += tmp.r / n; acc.g += tmp.g / n; acc.b += tmp.b / n; }
+      if (m) acc.lerp(cSand, 0.62 * Math.max(0, Math.min(1, (0.82 - near) / 0.36)) ** 1.5); else if (water && land) acc.lerp(cSand, 0.12);   /* 水ぎわの砂利は ground.js が画素ごとに描く */
       const g = 0.93 + h2(i * 7 + 3, j * 5 + 1) * 0.14;
       const k = (j * nx + i) * 3;
       pos[k] = i / SEG + this.ox + sx; pos[k + 1] = hh; pos[k + 2] = j / SEG + this.oz + sz;

@@ -37,7 +37,7 @@ const GLSL = `
     float a = wH(i), b = wH(i + vec2(1.0, 0.0)), c = wH(i + vec2(0.0, 1.0)), d = wH(i + vec2(1.0));
     return vec3(a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y, du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx)); }
   /* 底に揺れる光の網 */
-  float wLace(vec2 p, float t) { p += 0.45 * vec2(wN(p * 0.6 + t * 0.07).x, wN(p * 0.6 + 9.0 - t * 0.06).x); float a = abs(wN(p).x * 2.0 - 1.0), b = abs(wN(p * 2.3 + 4.0).x * 2.0 - 1.0); return (1.0 - smoothstep(0.0, 0.34, a)) * 0.65 + (1.0 - smoothstep(0.0, 0.42, b)) * 0.45; }
+  float wLace(vec2 p, float t) { p = mat2(0.83, 0.56, -0.56, 0.83) * p; p += 1.1 * (vec2(wN(p * 0.83 + t * 0.07).x, wN(p.yx * 0.83 + 9.0 - t * 0.06).x) - 0.5); float a = abs(wN(p).x * 2.0 - 1.0), b = abs(wN(mat2(0.6, 0.8, -0.8, 0.6) * p * 2.3 + 4.0).x * 2.0 - 1.0); return (1.0 - smoothstep(0.0, 0.34, a)) * 0.65 + (1.0 - smoothstep(0.0, 0.42, b)) * 0.45; }
   float wCaus(vec2 p, float t) { float k = 0.0; mat2 r = mat2(0.80, 0.60, -0.60, 0.80); for (int i = 0; i < 2; i++) { vec2 q = p + 0.55 * vec2(sin(p.y * 1.7 + t * 0.9), cos(p.x * 1.5 - t * 0.8)); vec3 n = wN(q * 1.9 + float(i) * 7.0 + t * 0.16); k += pow(1.0 - abs(n.x * 2.0 - 1.0), 4.0) * 0.6; p = r * p * 1.35 + 3.1; } return k; }
   float wShore, wFoam; vec3 wNrm;
 `;
