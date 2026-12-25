@@ -4,7 +4,8 @@ import * as Arms from './arms.js';
 import { dart, missile, tracer } from './relics.js';
 import * as THREE from 'three';
 import {swing,hop,load,pulse,kickOf} from './swing.js';
-import { HI, organic, crease, sole, detail, crafted, flameify, roundRings, roundSec } from './detail.js';
+import { rest } from './replay.js';
+import { HI as FULL, gather, organic, crease, sole, detail, crafted, flameify, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import * as Fine from './fine.js';
 import { pacer, tread, runPhase, soleDepth, roll } from './pace.js';
@@ -16,6 +17,7 @@ import { direWolf, skin as surface } from './fauna.js';
 import { cavalry } from './cavalry.js';
 import { sheet, hem, closed } from './flag.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figLimb, figShoe } from './figure.js';
+const HI=true;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う（gather）
 
 export const WAR3 = {
   hero:{name:'航'}, warrior:{name:'戦士'}, spearman:{name:'槍兵'}, knight:{name:'騎士'},
@@ -55,6 +57,7 @@ const girth=rings=>Math.max(...rings.map(r=>{ const m=[0,1,2].map(k=>r.reduce((a
 // Bake the cross sections into a single buffer for each independently moving piece.
 // Caps can be omitted where a cuff, joint or another section covers the opening.
 class Part {
+  art = true;
   positions = [];
   colors = [];
   color = new THREE.Color();
@@ -74,7 +77,7 @@ class Part {
   loft(c,rings,caps=true) {
     if(!this.hard) {
       const n=Math.max(...rings.map(r=>r.length)), mu=dense ? Math.max(2,Math.ceil(facets(girth(rings))/n)) : 2;
-      [c,rings]=organic(c,rings,mu,2,mu);
+      [c,rings]=organic(c,rings,mu,2,mu,true);
     }
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
@@ -95,7 +98,7 @@ class Part {
 
   // Y sections [height, half width, half depth, forward shift, lateral shift].
   profile(c,x,z,n,sections,caps=true) {
-    if(!this.hard) [c,n,sections]=roundSec(c,n,sections);
+    if(!this.hard) [c,n,sections]=roundSec(c,n,sections,12,true);
     this.loft(c,sections.map(([y,w,d=w,dz=0,dx=0])=>w===0 ? [[x+dx,y,z+dz]] :
       Array.from({length:n},(_,i)=>{
         const a=tau*(i+.5)/n;
@@ -150,6 +153,7 @@ class Part {
 
   finish() {
     if(!this.positions.length) return null;
+    if(!FULL) { this.kinds=this.bare; gather(this,this.flag ? .5 : this.grid||3); this.bare=this.kinds; this.kinds=null; if(!this.positions.length) return null; }
     sole(this);
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
@@ -172,7 +176,7 @@ class Part {
       const k=new Float32Array(p.count); for(const [a,b] of this.minor) k.fill(1,a,b);
       g.setAttribute('mn',new THREE.BufferAttribute(k,1));
     }
-    return HI ? curve(g,50) : g;
+    return FULL ? curve(g,50) : g;
   }
 }
 
@@ -213,10 +217,20 @@ function minus(geo) {
   g.boundingSphere=geo.boundingSphere.clone(); g.userData.lodOf=geo; geo.userData.plain=g;
 }
 
+const FINER={rhead:1.8,rider:3.6,swordArm:3.4,sabre:2.8,edge:2,back:6.5,tail:5};   // 獣と騎手の、こまかい部品
+const GRID={vehicle:6,fieldGun:6,drone:5.5,tower:9,ram:8,walker:5.5,wall:8,prop:7,beast:5.5,infantry:3.5,shot:2.5};   // スマホの升目
+const wips=new Map();   // 作りかけ：部品の形まで出来ていて、仕上げの途中のもの（コマをまたいで進める）
 function build(id) {
+  let w=wips.get(id); if(!w) { wips.set(id,w=model(id)); rest(); }
+  while(w.todo.length) { w.done.push(w.todo[0]()); w.todo.shift(); if(w.todo.length) rest(); }
+  wips.delete(id); return {bind:w.bind,shadow:w.shadow,joints:w.done};
+}
+/** 出番の前に、合間を見て少しずつ作っておく（replay.js の later へ渡す） */
+export const readyWar3=id => { if(Object.hasOwn(WAR3,id) && !cache.has(id)) cache.set(id,build(id)); return true; };
+function model(id) {
   const joints=[];
   function part(name,x=0,y=0,z=0,parent='root',material=cloth) {
-    const shape=new Part();
+    const shape=new Part(); shape.grid=name==='head' && make===infantry ? 1.7 : material===light ? 1.5 : FINER[name]&&make===beast ? FINER[name] : GRID[make.name];
     joints.push({name,x,y,z,parent,material,shape});
     return shape;
   }
@@ -228,10 +242,10 @@ function build(id) {
   dense=false;
   if(ROUGH.has(id)) for(const j of joints) if(j.material===cloth && !j.name.startsWith('cloth') && j.name!=='tail') j.material=rough;
   if(make===beast) for(const j of joints) if(j.material===cloth && !['rider','swordArm','sabre','rhead'].includes(j.name)) j.material=HI&&id==='wolf'?wild:hide;
-  return {bind,shadow:make!==shot,joints:joints.map(({shape,...joint})=>{
+  return {bind,shadow:make!==shot,done:[],todo:joints.map(({shape,...joint})=>()=>{
     const geo=shape.finish();
     if(geo && shape.minor) minus(geo);
-    if(geo && HI) digits(geo,shape);
+    if(geo && FULL) digits(geo,shape);
     if(geo && shape.skirt) skirt(geo,shape.skirt);
     if(geo && shape.flag) flagMorph(geo,...shape.flag);
     if(geo && shape.cape) capeMorph(geo,shape.cape,49,shape.cape[2]);
@@ -322,13 +336,13 @@ function cape(p,c,length,depth) {
   if(HI) {
     // 肩で寄せた布が、すそへ向かって深いひだになる
     const from=p.positions.length/3;
-    const N=40, M=14, dark=c===coal?ink:navy, at=(i,j,o)=>{ const u=i/N*2-1, v=j/M, g=.35+.65*v; return [u*(25+11*v)*(1-.05*v*cos(u*9)),49-length*v+2*sin(u*8)*v*v,-19+(19-depth)*v*(.8+.2*v)+9*u*u*(1-.4*v)-o+g*(2.6*cos(u*13+v*1.1)+1.1*cos(u*23))]; };
+    const N=FULL?40:26, M=FULL?14:8, dark=c===coal?ink:navy, at=(i,j,o)=>{ const u=i/N*2-1, v=j/M, g=.35+.65*v; return [u*(25+11*v)*(1-.05*v*cos(u*9)),49-length*v+2*sin(u*8)*v*v,-19+(19-depth)*v*(.8+.2*v)+9*u*u*(1-.4*v)-o+g*(2.6*cos(u*13+v*1.1)+1.1*cos(u*23))]; };
     for(let i=0;i<N;i++) for(let j=0;j<M;j++) {
       const u=(i+.5)/N*2-1, k=Fine.shade(j>=M-1?gold:c,1-.17*sin(u*13+j/M*1.1)), q=[at(i,j,0),at(i+1,j,0),at(i+1,j+1,0),at(i,j+1,0)];
       p.face(Fine.shade(dark,1-.1*sin(u*13)),q[3],q[2],q[1],q[0]);
       p.face(k,q[0],q[1],q[2],q[3]);
     }
-    p.cape=[from,p.positions.length/3,length];
+    p.cape=[from,p.positions.length/3,length]; if(!FULL) (p.whole||=[]).push([from,p.positions.length/3]);   // 薄い布は間引くと破れる
     {   // 胸に沿って渡る鎖と、左右の丸い留め金
       const h0=p.hard, d=c===coal?15.8:18, Z=x=>d*Math.sqrt(1-(x/25)**2); p.hard=true;
       const L=t=>{ const x=-15+30*t; return [x,46-3*sin(t*Math.PI),Z(x)+1.1]; };
@@ -1598,10 +1612,10 @@ function tower(part,id) {
   const base = part('base'), seat = part('seat');
   // The four flat sides of the footing meet wall ends at the tile boundary.
   const edge = 500/cos(PI/8);
-  const paving = watch ? [0xa06c4a,0xa06c4a] : [0x7a879a,0x8894a5];
+  const paving = watch ? [0xa06c4a,0xa06c4a] : [0x7a879a,0x8894a5], arc = FULL ? 1 : 4;   // PC は後の curve が丸める
   base.hard=HI;
-  base.profile((k,i) => k===0 ? (watch ? oak : iron) : paving[i%2],
-    0,0,8,[[0,edge],[21,edge],[30,watch ? 218 : 286]]);
+  base.profile((k,i) => k===0 ? (watch ? oak : iron) : paving[Math.floor(i/arc)%2],
+    0,0,8*arc,[[0,edge],[21,edge],[30,watch ? 218 : 286]]);
   base.hard=false;
   if(HI) Fine.paving(base,watch,watch?200:286);
   // Locations in the rotating seat's frame. The origin of the moving part

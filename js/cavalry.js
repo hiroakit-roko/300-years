@@ -1,5 +1,6 @@
 // 騎馬賊：なめらかな断面で作る馬体・馬具・騎手（1000 = 1マス、+Z が前）。部品の名前と関節の位置は war3.js の動きに合わせてある
 import { skin, via, orb, lock, curve, shade, hash, tube, eye, ear, nostrils, mouth } from './fauna.js';
+import { HI } from './detail.js';
 import { figHand, figShoe, shifted } from './figure.js';
 
 const { sin, cos, PI, abs, max, min, sqrt } = Math, TAU = PI * 2, sides = [-1, 1];
@@ -10,10 +11,12 @@ const hard = (p, f) => { const o = p.hard; p.hard = true; f(via(p)); p.hard = o;
 
 /** 背骨にそって楕円の断面をつなぐ。点は [y, z, 横幅, 縦幅, x]。色は (進み, 角度) から */
 function sweep(p, c, pts, n = 20, k = 4) {
+  const low = !HI && p.art && p.positions, at0 = low ? p.positions.length / 3 : 0; if (low) { n = p.keep ? n : Math.round(n * 0.6); k = max(2, k >> 1); }   // スマホ：初めから少ない面で作り、間引かない（色が少しずつ変わるので、間引くと穴があく）
   const P = curve(pts.map((q) => [q[0], q[1], q[2], q[3], q[4] || 0]), k), L = P.length - 1;
   const rings = P.map((q, i) => { const a = P[max(0, i - 1)], b = P[min(L, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dy = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l; return Array.from({ length: n }, (_, j) => { const t = j / n * TAU; return [q[4] + q[2] * sin(t), q[0] + q[3] * cos(t) * dz, q[1] - q[3] * cos(t) * dy]; }); });
   const col = typeof c === 'function' ? c : () => c;
   hard(p, (f) => { for (let i = 0; i < L; i++) for (let j = 0; j < n; j++) { const e = (j + 1) % n; f.face(col(i / L, j / n * TAU), rings[i][j], rings[i + 1][j], rings[i + 1][e], rings[i][e]); } f.face(col(0, 0), rings[0]); f.face(col(1, 0), rings[L].slice().reverse()); });
+  if (low) (p.whole ||= []).push([at0, p.positions.length / 3]);
 }
 /** 両面の布・革。at(u, v) */
 const sheet = (p, c, at, nu, nv) => hard(p, (f) => { for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = at(i / nu, j / nv), b = at((i + 1) / nu, j / nv), d = at((i + 1) / nu, (j + 1) / nv), e = at(i / nu, (j + 1) / nv), k = c(i / nu, j / nv); f.face(k, a, b, d, e); f.face(shade(k, 0.7), e, d, b, a); } });
@@ -31,6 +34,7 @@ export function cavalry(part, back, head, tail) {
   sweep(back, (u, a) => shade(COAT, 0.9 + 0.12 * cos(a)), [[14, 34, 24, 32], [36, 52, 19, 28], [60, 67, 14.5, 22], [82, 80, 12, 18], [95, 90, 11, 15]], 22, 5);
   for (const s of sides) { ball(back, shade(COAT, 0.94), s * 19, 16, 45, 17, 25, 21, 16, 10); ball(back, shade(COAT, 0.96), s * 19, 13, -56, 18, 27, 25, 16, 10); }
   // 頭：額から鼻先へ下がる。鼻すじの白、黒い口もと
+  head.keep = true;   // 額の白い筋の幅が変わらないように
   sweep(head, (u, a) => (u > 0.8 ? mix(COAT, DARK, (u - 0.76) * 6) : cos(a) > 0.9 && u > 0.26 ? 0xefe4d2 : shade(COAT, 0.92 + 0.1 * cos(a))), [[15, -11, 8, 9], [15, -2, 12, 15], [9, 14, 14.5, 18.5], [-3, 32, 13, 16.5], [-16, 49, 10, 12], [-27, 64, 9.4, 10], [-35, 74, 9, 8.6], [-39, 80, 5.5, 5]], 24, 5);
   const S = skin(head);
   for (const s of sides) { eye(head, S.side(s, 10, 21), 3.1, 0x4a2a16, COAT); ear(head, [s * 7.5, 26, 3], [s * 10, 48, 2], [s * 0.4, 0, 1], 5.4, 4.5, COAT, shade(COAT, 0.5), [0, 0, 2.5]); ball(head, shade(COAT, 0.96), s * 9, 0, 14, 5.6, 9, 9); }
@@ -99,7 +103,7 @@ function rider(part, back) {
   // 毛皮の肩かけ
   hard(p, (f) => { for (let i = 0; i < 260; i++) { const a = hash(i) * TAU, r = hash(i, 1), n = [sin(a) * 0.8, 0.6, cos(a) * 0.8], b = [sin(a) * lerp(12, 27, r), lerp(56, 44, r), cos(a) * lerp(10, 17, r)]; lock(f, shade(r > 0.75 ? 0x9a8570 : FUR, 0.75 + 0.6 * hash(i, 2)), b, [sin(a) * 7, -7 - 5 * hash(i, 3), cos(a) * 6], n, 2.2); } });
   // 風になびく短い外套
-  sheet(p, (u, v) => (u > 0.92 ? GOLD : u > 0.88 ? 0x4a1220 : shade(WINE, 0.86 + 0.22 * sin(v * 22) ** 2)), (u, v) => { const x = v * 2 - 1, w = lerp(20, 33, u); return [x * w, 50 - 50 * u - 3 * x * x, -13 - 26 * u ** 1.3 - (1 - x * x) * 5 + 3.2 * u * sin(v * 22)]; }, 16, 30);
+  const at1 = p.positions.length / 3; sheet(p, (u, v) => (u > 0.92 ? GOLD : u > 0.88 ? 0x4a1220 : shade(WINE, 0.86 + 0.22 * sin(v * 22) ** 2)), (u, v) => { const x = v * 2 - 1, w = lerp(20, 33, u); return [x * w, 50 - 50 * u - 3 * x * x, -13 - 26 * u ** 1.3 - (1 - x * x) * 5 + 3.2 * u * sin(v * 22)]; }, HI ? 16 : 8, HI ? 30 : 20); if (!HI) (p.whole ||= []).push([at1, p.positions.length / 3]);
   // 馬の胴をはさむ脚：革ずぼん、膝当て、毛皮のついた長靴、あぶみ
   for (const s of sides) {
     pipe(p, (t) => shade(COAL, 1 + 0.2 * t), [[s * 9, 2, 0], [s * 28, 0, 12], [s * 43, -14, 24], [s * 46, -26, 19]], (t) => 11.5 - 3.2 * t, 14, 5);

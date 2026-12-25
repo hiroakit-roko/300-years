@@ -1,9 +1,10 @@
 // 遠くの物の軽量化：画面で1画素に満たない凹凸をまとめた「軽い形」を、元の形から自動で作って差し替える。寄れば元の形に戻る。
 // まず平らな所の余分な面を畳み（js/lodwork.js、別スレッド）、残った1画素未満の凹凸をます目にそろえて捨てる。同じ場所の頂点は必ず同じ所へ動くので、すき間は開かない。
 import * as THREE from 'three';
+import { HI } from './detail.js';
 
 /** 段ごとの、使い始める距離と、ます目の大きさ（1マス=1） */
-const STEP = [[0, 0], [3.6, 0.0021], [7, 0.0042], [11, 0.0066], [16, 0.0098], [24, 0.0148]]   /* どの距離でも、Retina の画素でおよそ1.5画素ぶん */;
+const STEP = [[0, 0], [3.6, 0.0021], [7, 0.0042], [11, 0.0066], [16, 0.0098], [24, 0.0148]]   /* どの距離でも、Retina の画素でおよそ1.5画素ぶん */, WIDE = HI ? 1 : 1.7;   /* スマホは画素がずっと細かく、画面も小さいので、もう少し広く畳んでも見分けられない */
 const MIN_TRI = 160, KEEP = 0.8;   /* これより面の少ない形・あまり減らない形は、そのまま使う */
 const cache = new WeakMap(), queue = [], v = new THREE.Vector3();
 
@@ -40,11 +41,11 @@ function put(m, L) {
   if ((full.index ? full.index.count : full.attributes.position.count) < MIN_TRI * 3) return;
   let c = cache.get(full); if (!c) cache.set(full, c = []);
   if (c[L]) { if (m.geometry !== c[L]) m.geometry = c[L]; return; }
-  if (c[-L]) return; c[-L] = 1; const plain = L > 1 && full.userData.plain, from = plain || full; if (plain) cache.set(plain, c);   /* 離れたら、鋲や細い輪のような小さな飾りを除いた形から畳む */
-  if (m.isSkinnedMesh) { if (worker()) queue.push([full, L, STEP[L][1] * (m.userData.tall ? 1 : 0.5), m]); return; }   /* 骨で動く人は、いまの姿勢での実寸で量る（目を引くので細かさは倍） */
+  if (c[-L]) return; c[-L] = 1; const plain = L > (HI ? 1 : 0) && full.userData.plain, from = plain || full; if (plain) cache.set(plain, c);   /* 離れたら、鋲や細い輪のような小さな飾りを除いた形から畳む */
+  if (m.isSkinnedMesh) { if (worker()) queue.push([full, L, STEP[L][1] * WIDE * (m.userData.tall ? 1 : 0.5), m]); return; }   /* 骨で動く人は、いまの姿勢での実寸で量る（目を引くので細かさは倍） */
   const s = Math.cbrt(Math.abs(m.matrixWorld.determinant())) || 1;
   let k = m.userData.instK || 1; if (!m.userData.instK && m.isInstancedMesh && m.count) { const M = new THREE.Matrix4(); m.getMatrixAt(0, M); k = Math.cbrt(Math.abs(M.determinant())) || 1; }
-  queue.push([from, L, STEP[L][1] / (s * k)]);
+  queue.push([from, L, STEP[L][1] * WIDE / (s * k)]);
 }
 
 /** 別スレッドで余分な面を畳む。使えない環境では、ます目の方だけで作る */

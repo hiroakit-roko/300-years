@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { room } from './spare.js';
 import { soon, later, work } from './replay.js';
+import { readyWar3 } from './war3.js';
 import { createSite } from './construct.js';
 import { eraKind } from './buildview.js';
 import { SCENES as BASE, createScene as baseScene } from './scenes.js';
@@ -13,7 +14,7 @@ import { SEASONAL, createSeasonal } from './seasonal.js';
 import { FIRESCENES, createFireScene } from './firescene.js';
 import { CHEERS, createCheer } from './cheer.js';
 import { VISITS, createVisit } from './visit.js';
-import { SEASON_TICKS } from './data.js';
+import { SEASON_TICKS, BUILDINGS, FOES_OF_ERA } from './data.js';
 // 季節の情景も同じ仕組みで扱う
 const SCENES = { ...BASE, ...SEASONAL, ...FIRESCENES, ...CHEERS, ...VISITS, ...DISTRICT_SCENES };
 const createScene = (id) => (DISTRICT_SCENES[id] ? createDistrictScene(id) : null) || createScene3(id) || (VISITS[id] ? createVisit(id) : CHEERS[id] ? createCheer(id) : FIRESCENES[id] ? createFireScene(id) : SEASONAL[id] ? createSeasonal(id) : createScene2(id) || baseScene(id));
@@ -259,7 +260,8 @@ export class Stage {
     if (!s || !s.st) return;
     this.rain = rain;
     const mv = Math.min(sp, 3);
-    if (this.kitEra !== s.era) { const e = this.kitEra = s.era; for (const f of [() => createSite('site_' + eraKind(e)), () => createRibbonChild(e || 0), () => createElderPair(e || 0), () => createElderGift(s.gifts?.length || 0, e || 0)]) later(() => f() || true); }   /* この時代に出てくる大きな模型を、合間に作っておく */
+    if (this.kitEra !== s.era) { const e = this.kitEra = s.era; for (const f of [() => createSite('site_' + eraKind(e)), () => createRibbonChild(e || 0), () => createElderPair(e || 0), () => createElderGift(s.gifts?.length || 0, e || 0)]) later(() => f() || true);
+      for (const id of new Set([...(FOES_OF_ERA[e || 0] || []), ...Object.values(BUILDINGS).filter((b) => b.gar && b.era === (e || 0)).map((b) => b.gar), 'banner', 'rubble'])) later(() => readyWar3(id)); }   /* この時代に出てくる大きな模型を、合間に作っておく */
     this.t += dt; work();
     this.acc += dt * Math.max(mv, 0.2);
     if (this.party > 0) this.party -= dt * Math.max(mv, 0.3);

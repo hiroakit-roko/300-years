@@ -1,4 +1,5 @@
-// 盤面の兵・兵器・塔・城壁の、細部。1マス = 1000。Part（face / beam / box …）に面を足す。スマホ（HI でない）では使わない。
+// 盤面の兵・兵器・塔・城壁の、細部。1マス = 1000。Part（face / beam / box …）に面を足す。スマホでは、できた形を detail.js の gather で間引いて使う。
+import { HI } from './detail.js';
 const { sin, cos, PI, abs, sqrt, max, min, floor } = Math, TAU = PI * 2, sides = [-1, 1];
 const ink = 0x191d29, coal = 0x383540, iron = 0x48566a, steel = 0x91a8b9, silver = 0xd9e6e9, red = 0xe23732, blue = 0x2465cb, navy = 0x233d6c, oak = 0x603a29, wood = 0x9f5931, honey = 0xd69a55, bone = 0xffdfad, gold = 0xf4b842, white = 0xfff5dd, leather = 0x432e28;
 const hash = (x, y = 0) => { const s = sin(x * 127.1 + y * 311.7) * 43758.5453; return s - floor(s); }, lerp = (a, b, t) => a + (b - a) * t;
@@ -234,8 +235,10 @@ export const hiveRing = (p, g) => hard(p, () => {
 });
 /** 敵の機動兵器の肩の角：節のある反った角と、根もとの受け金 */
 export const shoulderHorn = (p, s) => hard(p, () => {
+  const at0 = p.positions.length / 3, k = HI ? 1 : 0.5;
   const Q = Array.from({ length: 25 }, (_, i) => { const t = i / 24; return [s * (139 + 26 * t + 30 * t * t), 136 + 96 * t - 6 * t * t, -26 * t * t - 6 * t]; });
-  rope(p, 0x59636f, Q, (t) => 28 * (1 - t) ** 0.85 * (1 + (t < 0.72 ? 0.07 * sin(t * 62) : 0)) + 0.5, 20); rope(p, 0xb9c4cd, Q.slice(17), (t) => 28 * (0.292 * (1 - t)) ** 0.85 + 1.1, 16);
+  rope(p, 0x59636f, Q, (t) => 28 * (1 - t) ** 0.85 * (1 + (t < 0.72 ? 0.07 * sin(t * 62) : 0)) + 0.5, 20 * k); rope(p, 0xb9c4cd, Q.slice(17), (t) => 28 * (0.292 * (1 - t)) ** 0.85 + 1.1, 16 * k);
+  if (!HI) (p.whole ||= []).push([at0, p.positions.length / 3]);
   const d = unit(sub(Q[1], Q[0])), u = unit(cross(d, [0, 0, 1])), v = cross(d, u), ring = (r, k) => Array.from({ length: 33 }, (_, i) => { const b = i / 32 * TAU; return add(add(add(Q[0], d, k), u, r * cos(b)), v, r * sin(b)); });
   rope(p, iron, ring(31, 14), 6, 8); rope(p, 0x892338, ring(29, 22), 3.4, 8); for (let i = 0; i < 8; i++) { const b = (i + 0.5) / 8 * TAU, n = add(u.map((k) => k * cos(b)), v, sin(b)); rivet(p, silver, add(add(Q[0], d, 14), n, 36), n, 4); }
 });

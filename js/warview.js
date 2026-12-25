@@ -16,6 +16,7 @@ const heroKeep = (id, era = 0) => createHeroKeepsake3(id, era) || createHeroKeep
 
 const createWar = (id) => createWar3(id) || (WAR2[id] ? createWar2(id) : createWar1(id));
 import { room, spend } from './spare.js';
+import { slice } from './replay.js';
 import { createCamp, createCampRuin } from './camps.js';
 import { createScaffold } from './scaffold.js';
 import { createScene } from './scenes.js';
@@ -260,7 +261,7 @@ export class WarView {
       let e = this.ents.get(o.uid);
       /* 時代が進んだら、主人公を年を重ねた姿に作り替える */
       if (e && (e.type !== o.type || (o.type === 'hero' && e.obj.userData.era !== (this.era || 0)))) { this.g.remove(e.obj, e.base); if (e.pin) this.g.remove(e.pin); e.bar.dispose(this.g); e = null; }
-      if (!e) { if (o.type !== 'hero' && !room(60)) continue; e = spend(() => this.#make(o, foe)); e.born = this.t; this.ents.set(o.uid, e); }
+      if (!e) { const h = o.type === 'hero'; if (!h && !room(16)) continue; e = spend(() => h ? this.#make(o, foe) : slice(9, () => this.#make(o, foe))); if (!e) continue;   /* 初めての兵は、数コマに分けて組み立てる */ e.born = this.t; this.ents.set(o.uid, e); }
       seen.add(o.uid);
       const obj = e.obj, x = o.x + ox, z = o.y + oz;
       let df = (o.a ?? e.rot) - e.rot;

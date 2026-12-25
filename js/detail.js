@@ -171,8 +171,8 @@ export function flameify(mesh, k = 1.35, gain = 0.5) {
 
 /** 少ない角で作った輪を、丸い輪に細かくする（円に近いものだけ）。戻り値 null ならそのまま */
 /** 5〜8 角の手足や胴を 12 角にする（n=4 の大きな箱はそのまま）。[色, 角数, 断面] を返す。断面は [y, 半幅, 半奥行, …] */
-export function roundSec(c, n, sec, m = 12) {
-  if (!HI || n < 4 || n >= m || (n === 4 && Math.max(...sec.map((s) => s[1])) > 13)) return [c, n, sec];
+export function roundSec(c, n, sec, m = 12, any = HI) {
+  if (!any || n < 4 || n >= m || (n === 4 && Math.max(...sec.map((s) => s[1])) > 13)) return [c, n, sec];
   const q = [0.86, 0.96, 0.97, 0.97, 0.95, 0.96, 0.97, 0.98][n - 4] ?? 0.99;
   return [typeof c === 'function' ? (k, i) => c(k, Math.floor(i * n / m)) : c, m, sec.map(([y, w, d = w, ...r]) => [y, w * q, d * q, ...r])];
 }
@@ -200,6 +200,7 @@ export function gather(o,grid,idx=null) {   /* idx：骨の番号の列（4つ�
   const P=o.positions, C=o.colors, n=P.length/3, M=new Map(), id=new Int32Array(n), kind=new Uint8Array(n), grain=new Map(), J=o.joints?new Uint8Array(n):null, from=o.joints?.map(q=>q.start);
   from?.forEach((s,k)=>J.fill(k,s));
   for(const [a,b,k] of o.kinds||[]) kind.fill(k,a,b);
+  const tiny=o.minor && new Uint8Array(n), minor=[]; for(const [a,b] of o.minor||[]) tiny.fill(1,a,b);   /* 遠くで省く小さな飾り（war3.js） */
   for(const [i,x,y] of o.grain||[]) grain.set(i,[x,y]);
   const part=grid, whole=new Uint8Array(n); for(const [a,b] of o.fine||[]) whole.fill(2,a,b); for(const [a,b] of o.whole||[]) whole.fill(1,a,b);   /* fine：顔など、細かい升目でまとめる所 */
   for(let i=0;i<n;i++) {
@@ -208,18 +209,21 @@ export function gather(o,grid,idx=null) {   /* idx：骨の番号の列（4つ�
     const k=(Math.round(P[3*i]/grid)+2048)*16777216+(Math.round(P[3*i+1]/grid)+2048)*4096+Math.round(P[3*i+2]/grid)+2048+Math.round(C[3*i]*31+C[3*i+1]*577+C[3*i+2]*9001)%997*68719476736+(idx?idx[4*i]%120:J?J[i]:0)*68719476736*1024;
     let q=M.get(k); if(q===undefined) M.set(k,q=i); id[i]=q;
   }
-  const p=[], c=[], kinds=[], g=[], ix=[]; let jt=0;
+  const p=[], c=[], kinds=[], g=[], ix=[], cape=o.cape&&[Infinity,0]; let jt=0;
   for(let i=0;i<n;i+=3) {
     if(from) while(jt<from.length && from[jt]<=i) o.joints[jt++].start=p.length/3;
     if(id[i]===id[i+1]||id[i+1]===id[i+2]||id[i]===id[i+2]) continue;
     const at=p.length/3, k=kind[i], last=kinds.at(-1);
+    if(cape && i>=o.cape[0] && i<o.cape[1]) { cape[0]=Math.min(cape[0],at); cape[1]=at+3; }   /* マントの揺れる範囲も付け替える */
     if(k) { if(last && last[1]===at && last[2]===k) last[1]=at+3; else kinds.push([at,at+3,k]); }
+    if(tiny?.[i]) { const m=minor.at(-1); if(m && m[1]===at) m[1]=at+3; else minor.push([at,at+3]); }
     for(let j=i;j<i+3;j++) { if(grain.has(j)) g.push([p.length/3,...grain.get(j)]); if(idx) ix.push(idx[4*j],idx[4*j+1],idx[4*j+2],idx[4*j+3]); const q=3*id[j]; p.push(P[q],P[q+1],P[q+2]); c.push(C[3*j],C[3*j+1],C[3*j+2]); }
   }
   if(from) while(jt<from.length) o.joints[jt++].start=p.length/3;
   if(idx) { idx.length=0; for(const q of ix) idx.push(q); }
+  if(cape) o.cape=[...cape,o.cape[2]];
   o.digits=null;   /* 指1本ずつの動きは PC だけ */
-  o.positions=p; o.colors=c; if(o.kinds) o.kinds=kinds; if(o.grain) o.grain=g;
+  o.positions=p; o.colors=c; if(o.kinds) o.kinds=kinds; if(tiny) o.minor=minor; if(o.grain) o.grain=g;
 }
 /** なだらかな角だけ陰影をつなげる（index なしの面） */
 export function crease(...a) { const g = creaseSteps(...a); for (;;) { const r = g.next(); if (r.done) return r.value; } }
