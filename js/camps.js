@@ -1,7 +1,7 @@
 // Hostile strongholds. Build in thousandths of a tile, with +Z forward.
 import * as THREE from 'three';
 import { trim } from './models.js';
-import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI as FULL, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 import { bevelBox, skull, rope, shade } from './fine.js';
 import { dress, kindAttr } from './refine.js';
 import { sheet, hem, log } from './flag.js';
@@ -12,6 +12,14 @@ import { boulder } from './relics.js';
 import { smokeBall, softMaterial } from './storm.js';
 import { flameify, createFlame } from './detail.js';
 const haze = softMaterial(false,1.2);
+/* 砦は盤面に4つだけなので、スマホでも細かい作りを使う。スマホでは、小さすぎて見えない面を組み立てのときに間引く（thin） */
+const HI = true, GRID = 12;
+function thin(g) {
+  const at = g.attributes, P = at.position.array, n = at.position.count, M = new Map(), id = new Int32Array(n);
+  for (let i = 0; i < n; i++) { const k = (Math.round(P[i*3]/GRID)+2048)*16777216+(Math.round(P[i*3+1]/GRID)+2048)*4096+Math.round(P[i*3+2]/GRID)+2048; let q = M.get(k); if (q === undefined) M.set(k,q = i); id[i] = q; }
+  const keep = []; for (let i = 0; i < n; i += 3) if (id[i]!==id[i+1] && id[i+1]!==id[i+2] && id[i]!==id[i+2]) keep.push(i,i+1,i+2);
+  for (const [name,a] of Object.entries(at)) { const z = a.itemSize, o = new a.array.constructor(keep.length*z); keep.forEach((i,k) => { const f = name==='position' ? id[i] : i; for (let q=0; q<z; q++) o[k*z+q] = a.array[f*z+q]; }); g.setAttribute(name,new THREE.BufferAttribute(o,z,a.normalized)); }
+}
 
 export const CAMPS = {
   den:     {name:'狼の巣', tier:0},
@@ -48,7 +56,7 @@ class Part {
 
   // Outward winding viewed from the far end. A single final vertex makes a point.
   loft(c,rings) {
-    { const R=roundRings(rings,4); if(R) { rings=R; if(typeof c==='function') { const f=c; c=(k,i)=>f(k,Math.floor(i/4)); } } }
+    { const m=FULL ? 4 : 2, R=roundRings(rings,m,true); if(R) { rings=R; if(typeof c==='function') { const f=c; c=(k,i)=>f(k,Math.floor(i/m)); } } }
     const first = rings[0], last = rings.at(-1), n = first.length;
     const tint = (k,i) => typeof c === 'function' ? c(k,i) : c;
     for (let k=0; k<rings.length-1; k++) {
@@ -75,7 +83,7 @@ class Part {
   }
 
   box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
-    if(HI && bevelBox(this,c,x,y,z,w,h,d,rx,ry,rz)) return;
+    if(FULL && bevelBox(this,c,x,y,z,w,h,d,rx,ry,rz)) return;
     const rot = new THREE.Euler(rx,ry,rz), v = new THREE.Vector3();
     this.loft(c,sides.map(s => [[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j]) => {
       v.set(i*w/2,s*h/2,j*d/2).applyEuler(rot);
@@ -109,6 +117,7 @@ class Part {
     geo.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     geo.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
     kindAttr(this,geo);
+    if (!FULL && !this.flag && !this.keep) thin(geo);
     crease(geo,48);
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
@@ -128,14 +137,14 @@ const shaft = new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, 
 function build(id,tier) {
   const joints = [];
   function part(name,x=0,y=0,z=0,parent='root',glow=false) {
-    const shape = new Part();
+    const shape = new Part(); shape.keep = glow;
     joints.push({name,x,y,z,parent,glow,shape});
     return shape;
   }
   const base = part('base'), ruin = id==='ruin';
   const ground = tier<3 ? [oak,0x814e40,0x945f44] : [ink,iron,soot];
   const radius = ruin ? 350 : 488;
-  base.profile((k,i) => k ? ground[1+i%2] : ground[0],0,0,8,
+  base.profile((k,i) => k ? ground[1+(FULL ? i : i>>1)%2] : ground[0],0,0,FULL ? 8 : 16,
     [[0,radius],[10,radius],[20,radius-24]]);
   let height;
   if (ruin) {
@@ -429,7 +438,7 @@ function crag(p,from,cx,cy,cz,amp=20,cave=false) {
   for (let i=0; i<P.length; i+=9) {
     const [a,b,c]=[0,3,6].map(o => [P[i+o],P[i+o+1],P[i+o+2]]), e=Math.max(...[[a,b],[b,c],[c,a]].map(([u,v]) => Math.hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2])));
     // 隣の面と点が合うよう、分け方は一定にする
-    const N=e>70 ? 12 : 4, at=(u,v) => push(a.map((q,j) => q+(b[j]-q)*u/N+(c[j]-q)*v/N));
+    const N=e>70 ? (FULL ? 12 : 6) : (FULL ? 4 : 2), at=(u,v) => push(a.map((q,j) => q+(b[j]-q)*u/N+(c[j]-q)*v/N));
     const tri=(...t) => { const m=t[0].map((_,j) => (t[0][j]+t[1][j]+t[2][j])/3), s=.8+.24*Math.abs(sin(m[1]*.05+1.4*sin(m[0]*.013+m[2]*.017)))+.1*sin(m[0]*.12+m[2]*.09); const T = cave ? strata(m) : [C[i],C[i+1],C[i+2]]; for (const v of t) { p.positions.push(...v); p.colors.push(T[0]*s,T[1]*s,T[2]*s); } };
     for (let u=0; u<N; u++) for (let v=0; v<N-u; v++) { tri(at(u,v),at(u+1,v),at(u,v+1)); if (u+v<N-1) tri(at(u+1,v),at(u+1,v+1),at(u,v+1)); }
   }

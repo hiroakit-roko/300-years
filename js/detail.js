@@ -163,8 +163,8 @@ export function roundSec(c, n, sec, m = 12) {
   return [typeof c === 'function' ? (k, i) => c(k, Math.floor(i * n / m)) : c, m, sec.map(([y, w, d = w, ...r]) => [y, w * q, d * q, ...r])];
 }
 
-export function roundRings(rings, m = 4) {
-  if (!HI) return null; const n = rings[0].length; if (n < 5 || n > 20) return null;
+export function roundRings(rings, m = 4, any = HI) {   /* any：スマホでも丸くする */
+  if (!any) return null; const n = rings[0].length; if (n < 5 || n > 20) return null;
   for (const r of rings) { if (r.length === 1) continue; if (r.length !== n) return null; const c = [0, 1, 2].map((k) => r.reduce((a, p) => a + p[k], 0) / n), d = r.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2])), a = Math.max(...d), b = Math.min(...d); if (a - b > a * 0.07) return null; const e = r.map((p, i) => { const q = r[(i + 1) % n]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }); if (Math.max(...e) - Math.min(...e) > Math.max(...e) * 0.12) return null; }
   return rings.map((r) => { if (r.length === 1) return r; const out = [], c = [0, 1, 2].map((k) => r.reduce((a, p) => a + p[k], 0) / n), sn = Math.sin(TAU_ / n); for (let i = 0; i < n; i++) { const a = r[i], b = r[(i + 1) % n]; for (let q = 0; q < m; q++) { const u = q / m, A = Math.sin((1 - u) * TAU_ / n) / sn, B = Math.sin(u * TAU_ / n) / sn; out.push([0, 1, 2].map((k) => c[k] + (a[k] - c[k]) * A + (b[k] - c[k]) * B)); } } return out; });
 }

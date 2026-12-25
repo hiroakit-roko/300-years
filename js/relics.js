@@ -3,6 +3,7 @@ import { rope, bevelBox, shade } from './fine.js';
 import { orb, basket, blossom } from './season.js';
 import { figFace, figHand, figShoe, figCoat, shifted } from './figure.js';
 import { hash, fineLoft } from './refine.js';
+import { HI } from './detail.js';
 
 const { sin, cos, PI, min, max, abs, sqrt, floor, round, hypot, sign } = Math, TAU = PI * 2, sides = [-1, 1], lerp = (a, b, t) => a + (b - a) * t;
 /** face(c, a,b,c,d) の書き方で足せるようにする。f は点の置き直し */
@@ -14,7 +15,7 @@ const two = (q, c, ...v) => { q.face(c, ...v); q.face(shade(c, 0.85), ...v.slice
 // ---------- 宝の山 ----------
 /** 割れた石：平らな割れ面を持つ塊 */
 export function boulder(p, c, x, y, z, r, h = r, cap = c, seed = x + z * 1.7) {
-  const cuts = Array.from({ length: 17 }, (_, i) => { const v = 1 - 2 * (i + 0.5) / 17, a = i * 2.39996 + seed, k = sqrt(1 - v * v); return [k * sin(a), v, k * cos(a), 0.68 + 0.26 * hash(seed, i)]; }), q = via(p), small = r < 9, n = small ? 14 : 30, m = small ? 9 : 19;
+  const cuts = Array.from({ length: 17 }, (_, i) => { const v = 1 - 2 * (i + 0.5) / 17, a = i * 2.39996 + seed, k = sqrt(1 - v * v); return [k * sin(a), v, k * cos(a), 0.68 + 0.26 * hash(seed, i)]; }), q = via(p), small = r < 9, n = small ? 14 : HI ? 30 : 16, m = small ? 9 : HI ? 19 : 10;
   /* いちばん深く削る面が、その場所の割れ面。二つの面が競るところが稜線 */
   const rad = (d) => { let o = 1, w = -1, o2 = 1; cuts.forEach(([a, b, e, l], i) => { const t = d[0] * a + d[1] * b + d[2] * e; if (t <= 0) return; const v = l / t; if (v < o) { o2 = o; o = v; w = i; } else if (v < o2) o2 = v; }); const edge = max(0, 1 - (o2 - o) / 0.05); return [o - 0.018 * edge + 0.012 * (hash(floor(d[0] * 9 + seed), floor(d[1] * 9 + d[2] * 5)) - 0.5), w, edge]; };
   const dir = (i, k) => { const v = -PI / 2 + PI * k / m, a = i / n * TAU; return [cos(v) * sin(a), sin(v), cos(v) * cos(a)]; }, at = (i, k) => { const d = dir(i, k), s = rad(d)[0]; return [x + d[0] * r * s, y + d[1] * h * s, z + d[2] * r * s]; };
