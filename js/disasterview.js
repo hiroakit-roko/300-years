@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { createCalamity, edgeMask } from './calamity.js';
 import { createRubble } from './rubble.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TERRAIN as T } from './data.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // 隕石が落ちる場所の印（赤い輪が縮んでいく）
@@ -17,7 +19,7 @@ export class DisasterView {
     this.t = 0;
   }
   #make(id) { const m = createCalamity(id); this.g.add(m); return m; }
-  #drop(o) { for (const m of o.all) this.g.remove(m); }
+  #drop(o) { for (const m of o.all) { this.g.remove(m); if (m.userData.own) m.geometry.dispose(); } }
   /** 洪水(0)と干ばつ(1)の濃さを、1マス1点の絵に書く（縁を崩すのに使う） */
   #paint(s, ox, oz, i, ch, lv) {
     let q = this.mask;
@@ -89,8 +91,15 @@ export class DisasterView {
         if (!o.built) {
           o.built = true;
           for (const [x, y, dist] of d.tiles) { const m = add(d.k); m.position.set(x + 0.5 + ox, 0, y + 0.5 + oz); const bn = m.children.find((c) => c.name === 'bones'); if (bn) bn.rotation.y = ((x * 7 + y * 3) % 4) * Math.PI / 2; m.userData.at = y * s.w + x; m.userData.dist = dist || 1; if ((x * 5 + y * 3 + ((x * y) % 3)) % 4) { const q = m.children.find((c) => c.name === 'flotsam' || c.name === 'bones'); if (q) m.remove(q); }   /* 流木や頭骨は、ところどころに */ m.userData.ph = (x * 13 + y * 7) % 10; }
+          if (d.k === 'drought') {   /* 畑は建物の下に隠れるので、まわりの8マスの地面もひび割れさせる。1枚にまとめて描く */
+            const own = new Set(d.tiles.map(([x, y]) => y * s.w + x)), near = new Set(); for (const [x, y] of d.tiles) for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const X = x + u, Y = y + v, i = Y * s.w + X; if (X >= 0 && Y >= 0 && X < s.w && Y < s.h && !own.has(i) && !(u && v && (X * 7 + Y * 11) % 3) && s.terrain[i] !== T.WATER && s.terrain[i] !== T.MOUNTAIN) near.add(i); }
+            o.near = [...near]; const e = o.all[0]?.children.find((c) => c.name === 'earth');
+            if (e && near.size) { const g = o.near.map((i) => e.geometry.clone().translate((i % s.w) + 0.5 + ox, 0, ((i / s.w) | 0) + 0.5 + oz)), m = new THREE.Mesh(mergeGeometries(g), e.material); g.forEach((q) => q.dispose()); m.receiveShadow = true; m.renderOrder = e.renderOrder; m.userData.own = true; this.g.add(m); o.spread = m; o.all.push(m); }
+          }
         }
+        if (o.near) for (const i of o.near) this.#paint(s, ox, oz, i, 1, clamp(d.t / 4) * clamp(left / 4));
         for (const m of o.all) {
+          if (m === o.spread) { m.visible = d.t > 0.1; continue; }
           const lv = d.k === 'flood' ? clamp((d.rise - (m.userData.dist === 1 ? 0 : 0.35)) / 0.65) : clamp(d.t / 4) * clamp(left / 4);
           this.#paint(s, ox, oz, m.userData.at, d.k === 'flood' ? 0 : 1, lv); m.visible = lv > 0.01; if (m.visible) m.userData.animate(t + m.userData.ph, lv);
         }

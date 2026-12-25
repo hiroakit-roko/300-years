@@ -481,7 +481,7 @@ function miasma(part) {
     const haze = fade(r.fog);
     r.vapour.material = haze;
     return (t,k=1) => {
-      haze.opacity = k;
+      haze.opacity = (HI ? .3 : .42)*k;   /* 中の家が透けて見える濃さ */
       r.fog.rotation.y = .45*t;
       r.fog.scale.y = .92+.08*sin(t*2);
       r.vapour.rotation.y = -.68*t;
