@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { roll } from './pace.js';
 import { curveSteps } from './curve.js';
-import { HI, thin, organic, creaseSteps, sole, detail, roundRings, roundSec } from './detail.js';
+import { HI as FULL, organic, creaseSteps, sole, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, shade, rope } from './fine.js';
 import { figHead, figHair, figHand, figShoe } from './figure.js';
 import { kindAttr } from './refine.js';
@@ -22,14 +22,16 @@ const glass=0x244660, sky=0x5488a3, cyan=0x61eee7;
 const paint=[0xd64435,0x277cca,0xf6ae32,0x188f81];
 const fur=[0xad6339,0x72432c,0xcf9358,0x584042], skins=[0xefac79,0x955335,0xc68154,0xf6c59b];
 // Thin sails, feathers, spokes and sheet metal share the joint they move with.
-const cloth = HI ? glassy(detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:13})) : detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:13});
+const HI=true, GRID=3;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う（gather）
+const cloth = FULL ? glassy(detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:13})) : detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const sailcloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.84,metalness:.03}),{scale:.004,type:23});
-const metal=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.49,metalness:.32}); if(HI) glassy(metal);
+const metal=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.49,metalness:.32}); if(FULL) glassy(metal);
 const cache = new Map(), tints = new Map();
 
 // Bake the cross sections into a single buffer for each independently moving piece.
 // Caps can be omitted where a cuff, joint or another section covers the opening.
 class Part {
+  art = true;
   positions = [];
   colors = [];
   color = new THREE.Color();
@@ -46,7 +48,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
-    if(this.soft) [c,rings]=organic(c,rings,3,3); else { const R=roundRings(rings,3); if(R) { if(typeof c==='function') { const f=c; c=(k,i)=>f(k,Math.floor(i/3)); } rings=R; } }
+    if(this.soft) [c,rings]=organic(c,rings,FULL?3:2,FULL?3:2,2,true); else { const R=roundRings(rings,3,true); if(R) { if(typeof c==='function') { const f=c; c=(k,i)=>f(k,Math.floor(i/3)); } rings=R; } }
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -113,13 +115,29 @@ class Part {
     this.face(c,[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]);
   }
 
+  /** スマホ：升目に入る同じ色の点を1つにまとめ、つぶれた面を捨てる */
+  gather(grid) {
+    const P=this.positions, C=this.colors, n=P.length/3, M=new Map(), id=new Int32Array(n), kind=new Uint8Array(n), grain=new Map();
+    for(const [a,b,k] of this.kinds||[]) kind.fill(k,a,b);
+    for(const [i,x,y] of this.grain||[]) grain.set(i,[x,y]);
+    for(let i=0;i<n;i++) {
+      const k=(Math.round(P[3*i]/grid)+2048)*16777216+(Math.round(P[3*i+1]/grid)+2048)*4096+Math.round(P[3*i+2]/grid)+2048+Math.round(C[3*i]*31+C[3*i+1]*577+C[3*i+2]*9001)%997*68719476736;
+      let q=M.get(k); if(q===undefined) M.set(k,q=i); id[i]=q;
+    }
+    const p=[], c=[], kinds=[], g=[];
+    for(let i=0;i<n;i+=3) {
+      if(id[i]===id[i+1]||id[i+1]===id[i+2]||id[i]===id[i+2]) continue;
+      const at=p.length/3, k=kind[i], last=kinds.at(-1);
+      if(k) { if(last && last[1]===at && last[2]===k) last[1]=at+3; else kinds.push([at,at+3,k]); }
+      for(let j=i;j<i+3;j++) { if(grain.has(j)) g.push([p.length/3,...grain.get(j)]); const q=3*id[j]; p.push(P[q],P[q+1],P[q+2]); c.push(C[3*j],C[3*j+1],C[3*j+2]); }
+    }
+    this.positions=p; this.colors=c; if(this.kinds) this.kinds=kinds; if(this.grain) this.grain=g;
+  }
+
   /** 部品の仕上げ。重いので、途中で何度か手を離す */
   *finish() {
     if(!this.positions.length) return null;
-    if(this.lean && !HI) {   // スマホの御者：小さすぎて見えない面を間引く
-      const q=new THREE.BufferGeometry(); q.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3)); q.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-      thin(q,3.2); this.positions=Array.from(q.attributes.position.array); this.colors=Array.from(q.attributes.color.array); this.kinds=null; yield;
-    }
+    if(!FULL) { this.gather(this.lean ? 3.2 : this.grid || GRID); yield; if(!this.positions.length) return null; }
     sole(this); yield;
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
@@ -134,7 +152,7 @@ class Part {
       for(let j=0;j<3;j++) this.colors[3*i+j]*=shade;
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    yield; return HI ? yield* curveSteps(g,46,.7) : g;
+    yield; return FULL ? yield* curveSteps(g,46,.7) : g;
   }
 }
 
@@ -190,8 +208,8 @@ function* steps(make,id,v) {
   const animate=make(part,id,v);
   yield;
   if(HI) dress(id,name=>joints.find(j=>j.name===name).shape,id==='bird' ? [white,0x71a9cd,0xd88354,0x8293ac][v] : id==='eagle' ? fur[v] : paint[v]);
-  const done=[];
-  for(const {shape,...joint} of joints) { yield; done.push({...joint,geo:yield* shape.finish()}); }
+  const done=[], grid=id==='bird'||id==='eagle' ? 2 : makers[id]===cart ? 4 : GRID;
+  for(const {shape,...joint} of joints) { yield; shape.grid=grid; done.push({...joint,geo:yield* shape.finish()}); }
   return {animate,joints:done};
 }
 const build=(...a)=>{ const g=steps(...a); for(;;) { const r=g.next(); if(r.done) return r.value; } };
