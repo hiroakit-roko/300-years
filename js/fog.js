@@ -9,7 +9,7 @@ export const found = [];
 export const SIGHT = { terr: 2.5, claim: 2, tower: 5, hero: 5.5, unit: 4 };
 function stamp(s, v, cx, cy, r) {
   const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(s.w - 1, Math.ceil(cx + r)), y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(s.h - 1, Math.ceil(cy + r));
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) { const i = y * s.w + x; v[i] = 1; if (!s.seen[i]) { s.seen[i] = 1; if (s.fogInit && s.feat[i] === FEAT.RUINS) found.push({ t: 'ruin', x, y }); } }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) { const i = y * s.w + x; v[i] = 1; if (!s.seen[i]) { s.seen[i] = 1; if (s.fogInit && s.feat[i] === FEAT.RUINS) found.push({ t: 'ruin', x, y }); else if (s.fogInit && s.feat[i] === FEAT.WONDER) found.push({ t: 'sight', x, y }); } }
 }
 /** 視界を計算し直す */
 export function update(s) {

@@ -20,10 +20,11 @@ function groundTexture() {
 /** 地形の材質に、草・小石・土を描き足す（vWPos は render.js の #terrify が渡す） */
 export function groundify(mat) {
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uGT = { value: groundTexture() };
-    sh.fragmentShader = 'uniform sampler2D uGT; float gdH;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.uniforms.uGT = { value: groundTexture() }; sh.uniforms.uWarm = mat.userData.warm ||= { value: 0 };
+    sh.fragmentShader = 'uniform sampler2D uGT; uniform float uWarm; float gdH;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 fn = abs(cross(dFdx(vWPos), dFdy(vWPos))); vec2 P = fn.y > 0.75 * max(fn.x, fn.z) ? vWPos.xz : vec2(fn.x > fn.z ? vWPos.z : vWPos.x, vWPos.y * 1.1);   /* 急な岸は横から貼り、伸びを防ぐ */ vec3 a = texture2D(uGT, P * 0.92).rgb, b = texture2D(uGT, mat2(0.80, 0.60, -0.60, 0.80) * P * 0.41 + 0.3).rgb; vec2 m = vec2(texture2D(uGT, P * 0.071 + 0.17).b, b.b); diffuseColor.rgb *= 0.826;
-        float gk = smoothstep(0.98, 1.22, diffuseColor.g / max(diffuseColor.r, 1e-3)), bl = a.r * 0.62 + b.r * 0.38, st = a.g * 0.6 + b.g * 0.4;
+        float gk = smoothstep(0.98, 1.22, diffuseColor.g / max(diffuseColor.r, 1e-3)); gk = mix(gk, smoothstep(0.38, 0.28, diffuseColor.b / max(diffuseColor.r, 1e-3)), uWarm);   /* 紅葉や枯れ草の土地：緑でなくても草とみなす */
+        float bl = a.r * 0.62 + b.r * 0.38, st = a.g * 0.6 + b.g * 0.4;
         vec3 gr = diffuseColor.rgb * mix(0.64, 1.36, bl) * mix(vec3(0.80, 0.90, 0.78), vec3(1.16, 1.07, 0.84), m.x) * mix(0.88, 1.12, m.y);
         float so = smoothstep(0.70, 0.86, m.y * 0.7 + m.x * 0.3 + (0.5 - bl) * 0.35);              /* 草がすり切れて土の見える所 */
         gr = mix(gr, vec3(0.20, 0.135, 0.075) * mix(0.55, 1.5, st), so * 0.6);

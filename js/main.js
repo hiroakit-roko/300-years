@@ -5,10 +5,11 @@ import { RES, RES_KEYS, ERAS, eraTitle, CATS, TERRAIN as T, BUILDINGS as B, TECH
 import { network, roads, isRoad } from './roads.js';
 import * as Bt from './battle.js';
 import * as Fog from './fog.js';
+import { LANDS, WONDERS, landOf } from './lands.js';
 import { Cinema } from './cinema.js';
 import { loadHumans } from './human.js';
 import { Prep } from './prep.js';
-import { introFilm, eraFilm, inventFilm, winFilm, timeFilm, loseFilm, titleFilm, titleReady } from './films.js';
+import { introFilm, eraFilm, inventFilm, winFilm, timeFilm, loseFilm, titleFilm, titleReady, trimRiver } from './films.js';
 import { prepareLab, patient } from './sets.js';
 import * as Dz from './disaster.js';
 /* 置くときの印：🌊 洪水で浸かる／🏜️ 干ばつで枯れる／🤒 井戸がなく病がうつる／🛣️ 道の効き目／📉 恐慌で止まる（道で遠い）／♨️ 火のそばで吹雪でも凍らない */
@@ -325,6 +326,7 @@ function drawMini(now) {
   const dot = (x, y, c, r) => { g.fillStyle = c; g.beginPath(); g.arc(x * k, y * k, r, 0, 6.3); g.fill(); };
   for (const o of s.wild || []) if (Fog.visible(s, o.x, o.y)) dot(o.x, o.y, '#e9d3a0', 2);   /* 野の動物 */
   if (s.techs.bronze) for (const q of view.veins.list) if (q.f === FEAT.IRON && s.seen?.[q.y * s.w + q.x]) dot(q.x + 0.5, q.y + 0.5, '#ff8a4a', 3);   /* 鉄の山 */
+  for (const q of s.wonders || []) if (!s.seen || s.seen[q.y * s.w + q.x]) { dot(q.x + 0.5, q.y + 0.5, '#fff6d8', 4.4); dot(q.x + 0.5, q.y + 0.5, S.inTerr(s, q.x, q.y) ? '#ffc93c' : '#a06bff', 3.2); }   /* 自然の名所。紫はまだ領土の外 */
   for (const u of s.units || []) if (!u.down) dot(u.x, u.y, u.type === 'hero' ? '#ffd166' : '#5dff8a', u.type === 'hero' ? 4.5 : 3.5);
   for (const f of s.foes || []) if (Fog.visible(s, f.x, f.y)) dot(f.x, f.y, '#ff4040', 3.5);
   if (Math.floor(now / 300) % 2) for (let i = 0; i < s.b.length; i++) if (s.b[i]?.fire) dot((i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, '#ffb020', 4);
@@ -583,6 +585,18 @@ function bonusStep() {
     const p = view.project(q.x, q.y, 1.25); q.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; q.el.style.visibility = p.z < 1 ? '' : 'hidden'; q.el.classList.toggle('out', a > q.life - 450); return true;
   });
 }
+/** 土地や名所の名を、画面の上のほうに静かに掲げる */
+let bannerT = 0;
+function banner(icon, name, tip, small = '') {
+  const el = $('#land'); clearTimeout(bannerT); el.hidden = false; el.classList.remove('on'); el.innerHTML = `<small>${small}</small><b>${name}</b><i></i><span>${icon} ${tip}</span>`; void el.offsetWidth; el.classList.add('on'); bannerT = setTimeout(() => { el.classList.remove('on'); el.hidden = true; }, 5600);
+}
+function landCard(wait) { const st = s; if (!s.land) return; const L = landOf(s); setTimeout(() => { if (s === st && !cin.active) banner(L.icon, L.name, [L.tip, S.fxChips(L.fx).join('　')].join('　'), 'この土地は'); }, wait); }
+/** 自然の名所を領土に取り込んだ */
+function claimEvents() {
+  if (!s.claimed?.length || cin.active) return;
+  for (const q of s.claimed.splice(0)) { const W = WONDERS[q.k]; banner(W.icon, W.name, W.tip, '名所を手に入れた'); view.burst(q.x, q.y, 34, '#ffe08a'); setTimeout(() => view.burst(q.x, q.y, 20, '#c9a2ff'), 320); view.direct({ x: q.x + 0.5, z: q.y + 0.5 }, 5.5, 6, 2); view.stage.celebrate(12); if (!sfx.play('discover', { vol: 0.8, rev: 0.35 })) sfx.good(); pings.push({ x: q.x + 0.5, y: q.y + 0.5, at: performance.now(), c: '#ffe08a' }); }
+  renderAll(); save();
+}
 function builtEvents() {
   /* 順番待ちだった敷地に職人が向かい始めた：小さな土ぼこりと音で知らせる */
   if (s.begun && s.begun.length) { let n = 0; for (const i of s.begun.splice(0)) { if (i < 0) continue; view.burst(i % s.w, (i / s.w) | 0, 8, '#ffd166'); n++; } if (n) { sfx.play('ui_tick') || sfx.move(); view.sync(s); renderAll(); } }
@@ -605,6 +619,7 @@ const pings = [];
 function foundEvents() {
   for (const e of Fog.found.splice(0)) {
     const camp = e.t === 'camp';
+    if (e.t === 'sight') { const w = s.wonders?.find((q) => q.x === e.x && q.y === e.y); if (!w || S.inTerr(s, w.x, w.y)) continue; const W = WONDERS[w.k]; S.log(s, W.icon, `${W.name}を見つけた。開拓地を伸ばして領土に入れると ${W.tip}`, 'good'); if (!sfx.play('discover', { vol: 0.6, rev: 0.3 })) sfx.quest(); view.burst(e.x, e.y, 18, '#c9a2ff'); pings.push({ x: e.x + 0.5, y: e.y + 0.5, at: performance.now(), c: '#c9a2ff' }); continue; }
     if (e.t === 'cache') { pings.push({ x: e.x, y: e.y, at: performance.now(), c: '#ffe08a' }); continue; }
     S.log(s, camp ? '☠️' : '🏛️', camp ? '敵の拠点を見つけた' : '遺跡を見つけた', camp ? 'bad' : 'good');
     if (camp) sfx.bad(); else if (!sfx.play('discover', { vol: 0.7, rev: 0.3 })) sfx.quest();
@@ -1001,7 +1016,7 @@ function celebrateEra() {
   /* 時の大河を次の時代へ渡る映画。終わったら、盤面でお祝い */
   const film = eraFilm(e, when), go = () => cin.play(film, { done: () => {
     if (s !== st) return;
-    cin.lift(); voice.hush(); music.era(s.era); Bt.onEra(s); view.sync(s); renderAll(); save();
+    cin.lift(); voice.hush(); tidyRiver(); music.era(s.era); Bt.onEra(s); view.sync(s); renderAll(); save();
     /* 盤面が落ち着いてから体制を選ぶ。選ぶものが無ければ、そのままお祝いへ */
     holdModal = performance.now() + 1500; const best = ey != null && eb != null && ey < eb;
     if (s.pend[0]?.type === 'gov') eraBest = best; else setTimeout(() => s === st && eraParty(best), 1500);
@@ -1048,7 +1063,7 @@ function showIntro() {
   if (cin.active && !cin.quiet) return;
   const st = s; hushWorld();
   const film = film0 || introFilm(view.renderer); film0 = null;
-  cin.play(film, { firm: true, done: () => { if (s !== st) return; delete s.intro; cin.lift(1.6, settle(st)); music.era(s.era); setTimeout(() => { if (s === st && s.era === 0) voice.tell('story_era_0'); }, 1600); renderAll(); save(); showPending(); } });
+  cin.play(film, { firm: true, done: () => { if (s !== st) return; delete s.intro; cin.lift(1.6, settle(st)); landCard(2600); music.era(s.era); setTimeout(() => { if (s === st && s.era === 0) voice.tell('story_era_0'); }, 1600); renderAll(); save(); showPending(); } });
 }
 function showPending() {
   if (s.intro != null) return showIntro();
@@ -1256,9 +1271,11 @@ async function launch(make) {
   await painted(); if (!cin.active) for (let i = 0; i < 40 && owing(); i++) await painted();   /* 人や情景がそろってから、幕を上げる */
   await on(1); L.classList.add('off'); setTimeout(() => { if (!loading) L.hidden = true; }, 500);
 }
+/** 映画の街のうち、しばらく映さないものを手放す（1つの時代で数百 MB） */
+const tidyRiver = () => { if (trimRiver(s.era || 0)) prep.eraN = null; };
 function startGame(state, built) {
   cin.stop();
-  s = state; sandLeft = 0; burnArm = null; clearSmoke(); clearLights(); wasNight = null; view.auraExtra = [];
+  s = state; tidyRiver(); sandLeft = 0; burnArm = null; clearSmoke(); clearLights(); wasNight = null; view.auraExtra = [];
   S.migrate(s);
   S.recalc(s);
   Bt.init(s); Bt.events.length = 0; selU = []; selE = null;
@@ -1268,7 +1285,7 @@ function startGame(state, built) {
   $('#title').hidden = true; $('#hud').hidden = false;
   music.era(s.era); music.battle(!!s.raid?.live);
   if (STORY.era[s.era] && s.intro == null) { const er = s.era; setTimeout(() => { if (s && s.era === er && !cin.active) voice.tell('story_era_' + er); }, 1600); }
-  if (s.intro == null) cin.lift();
+  if (s.intro == null) { cin.lift(); landCard(1500); }
   setSpeed(1);
   renderAll();
   showPending();
@@ -1438,7 +1455,7 @@ function onHover(x, y, px, py) {
     else if (c.ok) { if (Math.abs(c.m - 1) > 0.001) T(`×${c.m.toFixed(2)}`, 'この場所での効率。地形・となりの建物・道などを掛け合わせた倍率で、産出や住める人数に掛かる'); if (au.some((q) => q.d > 0)) T(`▲${au.filter((q) => q.d > 0).length}`, 'ここに置くと、まわりの建物（緑の輪）の効率が上がる。数字はその軒数'); if (au.some((q) => q.d < 0)) T(`▼${au.filter((q) => q.d < 0).length}`, 'ここに置くと、まわりの建物（赤い輪）の効率が下がる。数字はその軒数'); }
     else txt = whyText(c, tool);
     if (d.claim && (c.ok || c.why === 'cost')) { const e = network(s, [x, y]).edges.find((q) => q.to[0] === x && q.to[1] === y); if (e) { view.showNewRoad(e.pts); T('🛣️', 'ここに建てると、点線のように道が自動で通る。道の近くでは味方が 1.2 倍速く歩ける'); } }
-    if (c.ok && d.claim) { let land = 0, fert = 0; const ore = {}; for (let yy = y - d.claim; yy <= y + d.claim; yy++) for (let xx = x - d.claim; xx <= x + d.claim; xx++) { if (xx < 0 || yy < 0 || xx >= s.w || yy >= s.h || Math.hypot(xx - x, yy - y) > d.claim + 0.01 || S.inTerr(s, xx, yy)) continue; land++; const ft = s.feat[yy * s.w + xx]; if (ft === FEAT.FERTILE) fert++; else if (VEIN[ft]) ore[ft] = (ore[ft] || 0) + 1; } T(`🚩+${land}`, '新しく領土になるマスの数'); if (fert) T(`🌼${fert}`, '広がる領土にある、肥えた土地の数（畑・採集場 +20%）'); for (const f in ore) T(`${VEIN[f].icon}${ore[f]}`, `${VEIN[f].name}が領土に入る。${VEIN[f].tip}`); T('⚠️', '敵は開拓地と外の建物を先に襲う。壊されると、その先の領土と建物が止まる'); }
+    if (c.ok && d.claim) { let land = 0, fert = 0; const ore = {}; for (let yy = y - d.claim; yy <= y + d.claim; yy++) for (let xx = x - d.claim; xx <= x + d.claim; xx++) { if (xx < 0 || yy < 0 || xx >= s.w || yy >= s.h || Math.hypot(xx - x, yy - y) > d.claim + 0.01 || S.inTerr(s, xx, yy)) continue; land++; const ft = s.feat[yy * s.w + xx]; if (ft === FEAT.FERTILE) fert++; else if (VEIN[ft]) ore[ft] = (ore[ft] || 0) + 1; } T(`🚩+${land}`, '新しく領土になるマスの数'); if (fert) T(`🌼${fert}`, '広がる領土にある、肥えた土地の数（畑・採集場 +20%）'); for (const q of s.wonders || []) if (!S.inTerr(s, q.x, q.y) && Fog.seen(s, q.x, q.y) && Math.hypot(q.x - x, q.y - y) <= d.claim + 0.01) T(`${WONDERS[q.k].icon} 名所`, `${WONDERS[q.k].name}が領土に入る。${WONDERS[q.k].tip}`); for (const f in ore) T(`${VEIN[f].icon}${ore[f]}`, `${VEIN[f].name}が領土に入る。${VEIN[f].tip}`); T('⚠️', '敵は開拓地と外の建物を先に襲う。壊されると、その先の領土と建物が止まる'); }
     if (c.ok || c.why === 'cost') { const si = S.siteInfo(s, d, x, y); if (si.vein) T(`${VEIN[si.vein].icon}+20%`, si.iron ? '鉄の山のとなり。資材 +20%、さらに鉄がとれる：中世の兵舎・城・塔が元の値段になり、鉄の武器の攻撃 +20%' : `${VEIN[si.vein].name}のとなり。産出 +20%${si.dig ? '、さらに金も掘る' : ''}`); }
     if (c.ok) { const fr = Bt.fireRisk(s, d, x, y); if (fr) T(`🔥${fr}`, '火事の危うさ。となり合う建物の数で、多いほど火が燃え移りやすい'); else if (!d.well && !d.bridge && !d.wall && !d.tw && Bt.watered(s, x, y)) T('💧', '井戸のそば。火が燃え移らず、疫病もうつらない'); }
     /* 災害に弱い場所：水辺から2マスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
@@ -1460,6 +1477,7 @@ function onHover(x, y, px, py) {
     view.setHover(x, y, 'sel');
     if (!s.b[i]) T('🏺', '遺跡。航や兵がここまで歩くと調べて、資源や遺物が見つかる（領土の中なら、押すだけで調べる）');
     tip.className = 'ok';
+  } else if (s.feat[i] === FEAT.WONDER && Fog.seen(s, x, y)) { const w = s.wonders?.find((q) => q.x === x && q.y === y), W = w && WONDERS[w.k]; if (W) { view.setHover(x, y, 'sel'); T(`${W.icon} ${W.name}`, S.inTerr(s, x, y) ? `領土の名所。${W.tip}（領土から外れると止まる）` : `開拓地を伸ばして領土に入れると、ずっと ${W.tip}`); tip.className = 'ok'; }
   } else if (VEIN[s.feat[i]] && Fog.seen(s, x, y)) { const v = VEIN[s.feat[i]]; view.setHover(x, y, 'sel'); T(`${v.icon} ${v.name}`, v.tip); tip.className = 'ok'; }
   else view.setHover(null);
   txt = txt.trim(); tip.hidden = !txt;
@@ -1567,7 +1585,9 @@ document.addEventListener('click', (e) => {
   if (d.diff) { meta.diff = +d.diff; writeJSON(META, meta); sfx.click(); return renderTitle(); }
   if (d.tut) { meta.tut = d.tut === '1'; writeJSON(META, meta); sfx.click(); return renderTitle(); }
   if (t.id === 'btnStart') { sfx.begin(); /* タイトルでは何も選ばせない：指導者は最初の1人、難しさは普通。チュートリアルは初回だけ（スキップできる） */
-    const ns = S.newGame({ leader: 'chief', diff: 1 }); if (meta.tut) ns.tut = { i: 0 }; meta.tut = false; writeJSON(META, meta); ns.intro = 0; return launch(() => ns); }
+    const lands = Object.keys(LANDS), past = meta.lands || [];   /* 風土は毎回変わる。最近の土地は続けて出さない。はじめての人は、いちばん広げやすい平原から */
+    const land = meta.tut && !past.length ? 'plain' : ((L) => L[Math.floor(Math.random() * L.length)])(lands.filter((k) => !past.includes(k))); meta.lands = [land, ...past].slice(0, 4);
+    const ns = S.newGame({ leader: 'chief', diff: 1, land }); if (meta.tut) ns.tut = { i: 0 }; meta.tut = false; writeJSON(META, meta); ns.intro = 0; return launch(() => ns); }
   if (d.coach) { sfx.click(); if (d.coach === 'skip') s.tut = null; else tutNext(); renderCoach(); return save(); }
   if (t.id === 'btnContinue') { const sv = readJSON(SAVE); if (sv) { sfx.begin(0.55); launch(() => sv); } return; }
   if (t.id === 'btnFull' || t.id === 'btnFullT') { sfx.click(); return toggleFull(); }
@@ -1860,7 +1880,7 @@ function frame(now) {
       if (!s.pend.length) for (let rem = dt * speed; rem > 1e-6 && !s.over; rem -= 0.25) { const h = Math.min(0.25, rem); Bt.step(s, h); Dz.step(s, h); }
       disEvents(); if (fxTick !== s.tick) { fxTick = s.tick; districtFx(); canalFx(); }
       builtEvents();
-      foundEvents();
+      foundEvents(); claimEvents();
       warEvents(); lostStep(dt);
       labDone();
       if (!n && (s.foes.length || selU.length)) { renderRaid(); if (performance.now() % 300 < 20) renderArmy(); } else if (!n && selE && performance.now() % 300 < 20) renderArmy();

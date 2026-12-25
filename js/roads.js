@@ -19,7 +19,7 @@ function cost(s, i) {
   if (t === T.MOUNTAIN) return Infinity;
   if (b && !open(B[b.id]) && !(b.of && B[b.of].claim)) return 14;   /* 建物はよけて通る。囲まれて抜けられないときだけ、下をくぐる */
   if (t === T.WATER) return b ? 1.2 : 9;
-  let c = 0.75 + soft(x * 0.45 + 7, y * 0.45 + 3) * 1.1 + (t === T.FOREST ? 1 : 0) + (b && B[b.id].canal ? 2 : 0);
+  let c = 0.75 + soft(x * 0.45 + 7, y * 0.45 + 3) * 1.1 + (t === T.FOREST ? 1 : 0) + (b && B[b.id].canal ? 2 : 0) + (s.feat[i] === 8 /* FEAT.WONDER */ ? 12 : 0);   /* 名所はよけて通る */
   for (const g of s.gates || []) if (Math.hypot(g.x - x, g.y - y) < 3) c += 6;
   return c;
 }

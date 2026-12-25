@@ -426,6 +426,9 @@ export function makeModel(id, era) {
 /** 動かない模型を材質ごとに 1 つの面へまとめる。場所ごと（川に沿って CHUNK マス・両岸）の塊に分け、映らない塊は描かない。
     塊ごとに、近く用と、1画素に満たない凹凸をまとめた中・遠く用（js/rig.js の BAND）を1つの形に持ち、描く直前に選ぶ。同じ建物の軽い形は一度だけ作る */
 const CHUNK = 5.2;
+/** GPU へ送り終えたら、手もとの控えを捨てる（街の面だけで 1GB を超えるため）。あとから書き換えない形にだけ使う */
+const NONE = new Float32Array(0);
+function sent(g) { if (!g.boundingSphere) g.computeBoundingSphere(); g.computeBoundingBox(); g.userData.sent = true; for (const a of [...Object.values(g.attributes), g.index]) if (a) { const n = a.count; a.onUpload(function () { this.array = NONE; this.count = n; }); } }
 function* bake(objs, winMat, group) {
   const areas = new Map(); for (const g of objs) { g.updateMatrixWorld(true); const a = `${floor(g.position.x / CHUNK)},${g.position.z > riverZ(g.position.x) ? 1 : 0}`; if (!areas.has(a)) areas.set(a, []); areas.get(a).push(g); }
   for (const list of areas.values()) { const mid = V(), by = new Map(); for (const g of list) mid.add(g.position); mid.divideScalar(list.length);
@@ -433,7 +436,7 @@ function* bake(objs, winMat, group) {
       for (const m of M) { const det = m.matrixWorld.determinant(), q = slimOf(m.geometry, BAND[L][1] / (Math.cbrt(abs(det)) || 1)).clone(); q.clearGroups(); q.userData = {}; q.morphAttributes = {}; q.morphTargetsRelative = false; if (!q.index) q.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: q.attributes.position.count }, (_, n) => n), 1)); q.applyMatrix4(m.matrixWorld);
         if (det < 0) { const I = q.index; for (let n = 0; n < I.count; n += 3) { const t = I.getX(n); I.setX(n, I.getX(n + 2)); I.setX(n + 2, t); } }
         for (const n of Object.keys(q.attributes)) if (!['position', 'normal', 'color', 'dl', m.material.map ? 'uv' : ''].includes(n)) q.deleteAttribute(n); if (!q.attributes.normal) q.computeVertexNormals(); const key = m.material.uuid + (q.attributes.color ? q.attributes.color.itemSize : 0) + (q.attributes.dl ? 'd' : ''); if (!by.has(key)) by.set(key, { m: worldVariant(m.material), l: BAND.map(() => []) }); by.get(key).l[L].push(q); yield; } }
-    for (const { m, l } of by.values()) { const A = []; for (const w of l) { A.push(mergeGeometries(w)); yield; } const q = A.every(Boolean) && stack(A); if (!q) continue; const k = new THREE.Mesh(q, m === WINDOW_MAT ? winMat : m); k.castShadow = !m.transparent && !m.isMeshBasicMaterial; k.receiveShadow = true; group.add(banded(k, CHUNK * 0.6, BAND.length - 1, mid)); yield; } }
+    for (const { m, l } of by.values()) { const A = []; for (const w of l) { A.push(mergeGeometries(w)); yield; } const q = A.every(Boolean) && stack(A); if (!q) continue; const k = new THREE.Mesh(q, m === WINDOW_MAT ? winMat : m); k.castShadow = !m.transparent && !m.isMeshBasicMaterial; k.receiveShadow = true; sent(q); group.add(banded(k, CHUNK * 0.6, BAND.length - 1, mid)); yield; } }
 }
 /** 投光器に照らされた面：灯りは増やさず、下の四方から当たる光を面の向きと高さから塗り足す */
 function floodlit(g, top, k = 1) { const had = new Map(); g.updateMatrixWorld(true); g.traverse((m) => { if (!m.isMesh || !m.material?.isMeshStandardMaterial || m.material.transparent) return; const b = m.material; if (!had.has(b)) { const q = b.clone(), f0 = b.onBeforeCompile, k0 = b.customProgramCacheKey?.bind(b); q.userData = b.userData;
@@ -485,6 +488,8 @@ export function riverSet() {
   const pathZ = (x, s) => riverZ(x) + s * 2.35; for (const s of [-1, 1]) { const S = new Shape(), R = []; for (let i = 0; i <= 420; i++) { const x = lerp(-10, SPAN * 8 + 8, i / 420), z = pathZ(x, s); R.push([V(x, 0.022, z - 0.26), V(x, 0.022, z + 0.26)]); } S.loft(R, (u) => { const e = lerp(-10, SPAN * 8 + 8, u) / SPAN; return e < 1.6 ? '#b0905c' : e < 4 ? '#a09a8c' : e < 5 ? '#6c6963' : '#3f434c'; }, false); mesh(S.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 0, 0, 0, scene, false).receiveShadow = true; }
   /** 街を組み立てる。build は一度に、step は1コマに少しずつ（ms ミリ秒ぶん）。できたら街を返す */
   const making = []; o.eras = []; o.build = (e) => { if (o.eras[e] && !making[e]) return o.eras[e]; const it = (making[e] ||= steps(e)); while (!it.next().done); making[e] = null; return o.eras[e]; };
+  /** もう映さない時代の街を片付ける。また要るときは、いつもどおり少しずつ作り直される */
+  o.drop = (e) => { const E = o.eras[e]; making[e] = null; if (!E) return false; o.eras[e] = undefined; if (e === 7) o.rocket = o.rocketHome = undefined; E.g.traverse((m) => { if (m.isInstancedMesh) m.dispose(); if (m.geometry?.userData.sent) m.geometry.dispose(); }); scene.remove(E.g); return true; };
   o.step = (e, ms = 3) => { if (o.eras[e] && !making[e]) return o.eras[e]; const it = (making[e] ||= steps(e)), t0 = performance.now(); do { const r = it.next(); if (r.done) { making[e] = null; return o.eras[e]; } if (r.value) return null; } while (performance.now() - t0 < ms); return null; };
   function* steps(e) {
     const g = new THREE.Group(); const T0 = TOWN[e], win = glassify(WINDOW_MAT.clone()); win.emissiveIntensity = [0, 0.1, 0.2, 0.45, 0.6, 1.0, 1.25, 1.25][e]; const x0 = e * SPAN, objs = [], used = [], smoke = []; let k = e * 100 + 1; const free = (x, z, r) => used.every(([a, b, q]) => hypot(a - x, b - z) > r + q), dry = (x, z, r) => abs(z - riverZ(x)) > 2.75 + r, px = x0 + 7.5, pz = riverZ(px) + 8.2, onHill = (x, z, r) => hypot(x - px, z - pz) < r;   /* 航の立つ丘（perch）には、建物も木も置かない */

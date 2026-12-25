@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TERRAIN as T, FEAT } from './data.js';
+import { landOf } from './lands.js';
 import { HI, noiseTable } from './detail.js';
 import { rockGeo } from './nature.js';
 
@@ -18,11 +19,12 @@ const cell = (x, y, k) => { const X = floor(x), Y = floor(y); let a = 9, b = 9, 
 /** 山並みの種類：0 雪の峰 / 1 赤い台地 / 2 緑の丘 / 3 火山 / 4 白い石灰岩の柱 */
 export const RANGE = ['雪の峰', '赤い台地', '緑の丘', '火山', '石灰岩の柱'];
 const G = 5.2;
+let MAP = [0, 1, 2, 3, 4];   /* 風土ごとの、山の種類の出かた */
 function ranges(x, y) {
   const w = 0.7 * (fbm(x * 0.7, y * 0.7, 61) - 0.5), [, gap, id, cx, cy] = cell(x / G + w, y / G - w, 71); let id2 = id, best = 9;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = floor(cx) + i, Y = floor(cy) + j; if (!i && !j) continue; const px = X + 0.15 + 0.7 * hs(X, Y, 71), py = Y + 0.15 + 0.7 * hs(X, Y, 76), d = hypot(px - x / G - w, py - y / G + w); if (d < best) { best = d; id2 = hs(X, Y, 80); } }
   /* となりの核どうしが同じ種類に寄らないよう、核の位置からも種類をずらす */
-  return [floor(id * 5) % 5, floor(id2 * 5) % 5, 0.5 * (1 - ss(0, 0.14, gap))];
+  return [MAP[floor(id * 5) % 5], MAP[floor(id2 * 5) % 5], 0.5 * (1 - ss(0, 0.14, gap))];
 }
 export const rangeAt = (x, y) => ranges(x + 0.5, y + 0.5)[0];
 
@@ -83,6 +85,7 @@ function rockMat(o = {}) {
 let mats = null;
 /** 山と鉱脈を作る。terrify は領土の外を暗くする共通の処理 */
 export function buildMountains(s, ox, oz, terrify) {
+  { const L = landOf(s); MAP = L.mounts; P.grass.set(L.ground[0]); P.moss.set(L.ground[4]); P.grass2.set(L.ground[0]).lerp(P.moss, 0.5).multiplyScalar(0.72); }
   const { w, h } = s, isM = (x, y) => x >= 0 && y >= 0 && x < w && y < h && s.terrain[y * w + x] === T.MOUNTAIN, group = new THREE.Group();
   mats ||= { rock: terrify(rockMat()), bould: terrify(rockMat({ vertexColors: false, roughness: 0.92 })), [FEAT.ORE]: terrify(rockMat({ vertexColors: false, roughness: 0.8 })), [FEAT.IRON]: terrify(rockMat({ vertexColors: false, roughness: 0.42, metalness: 0.55 })), [FEAT.GOLD]: terrify(rockMat({ vertexColors: false, roughness: 0.3, metalness: 0.7, emissive: '#7a4a00', emissiveIntensity: 0.55 })), [FEAT.CRYSTAL]: terrify(new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.05, emissive: '#3a2a9a', emissiveIntensity: 0.5, flatShading: true })), [FEAT.COAL]: terrify(rockMat({ vertexColors: false, roughness: 0.28, metalness: 0.25 })) };
   /** ふもとからの距離。角を丸め、縁をゆらす（外へははみ出さない） */

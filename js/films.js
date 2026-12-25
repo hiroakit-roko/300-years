@@ -20,6 +20,8 @@ const { sin, cos, PI, max, min, abs } = Math, V = (x, y, z) => new THREE.Vector3
 /** 舞台は初めて映すときに作る（同じ映画の中では使い回す） */
 const once = (f) => { let o; return () => (o ||= f()); };
 let river = null; const theRiver = () => { if (!river) { river = Sets.riverSet(); river.shared = true; } return river; };
+/** 盤面へ移ったら、これから要る時代（いま〜2つ先）のほかの街を手放す。片付けた物があれば true */
+export function trimRiver(e) { let any = false; if (river) for (let i = 0; i < 8; i++) if (i < e || i > e + 2) any = river.drop(i) || any; return any; }
 /** 西暦の表示 */
 export const yearText = (y) => (y < 0 ? `紀元前 ${Math.round(-y)} 年` : `西暦 ${Math.round(y)} 年`);
 /** 両手で写真を持つ */
@@ -276,6 +278,6 @@ export function titleReady(ms = 8) { const o = theRiver(), t0 = performance.now(
 export function titleFilm(onYear) {
   const D = 150, set = () => { const o = theRiver(); o.heroes?.forEach((h) => h && (h.visible = false)); if (o.last) o.last.g.visible = false; if (!o.eras[0]) { o.build(0); o.build(1); } return o; }, xAt = (t) => 3 + (SPAN * 8 - 14) * Math.min(1, t / D);
   const shot = { sc: 'river', set, near: 0.05, far: 420, dur: D, fade: [2.2, 2.2], cam: (o, t) => { const x = xAt(t), z = riverZ(x), h = 2.7 + 0.8 * sin(t * 0.11), s = 6.2 + 1.3 * sin(t * 0.073 + 1), e = x / SPAN, up = sm(6.6, 7.4, e) * 1.4; return { p: [[x - 5.5, h + up, z + s]], l: [[x + 4, 0.9 + up * 1.4, riverZ(x + 3) - 2.2]], fov: [44], shake: 0.12 }; }, look: { bloom: 0.55, vignette: 0.38, aperture: 0.12, focus: 8.5, exposure: 1.18 },
-    act: (o, t, dt, k, c) => { const x = xAt(t), n = Math.floor(x / SPAN); if (n < 8 && !o.eras[n]) o.build(n); for (const q of [n + 1, n + 2]) if (q < 8 && !o.step(q)) break; o.moodAt(x + 4, x + 1, riverZ(x)); o.update(t, dt, x); const e = max(0, min(6.999, x / SPAN - 0.15)), a = Math.floor(e); onYear?.(Math.min(7, Math.floor(max(0, (x + 3) / SPAN))), yearText(lerp(ERAS[a].year, ERAS[a + 1].year, e - a))); } };
+    act: (o, t, dt, k, c) => { const x = xAt(t), n = Math.floor(x / SPAN); if (n < 8 && !o.eras[n]) o.build(n); for (let q = 2; q < n - 1; q++) o.drop(q);   /* 通り過ぎた街は片付ける（はじめの2つは、くり返しのために残す） */ for (const q of [n + 1, n + 2]) if (q < 8 && !o.step(q)) break; o.moodAt(x + 4, x + 1, riverZ(x)); o.update(t, dt, x); const e = max(0, min(6.999, x / SPAN - 0.15)), a = Math.floor(e); onYear?.(Math.min(7, Math.floor(max(0, (x + 3) / SPAN))), yearText(lerp(ERAS[a].year, ERAS[a + 1].year, e - a))); } };
   const L = []; L.push(shot, shot, shot, shot, shot, shot, shot, shot); return L;
 }

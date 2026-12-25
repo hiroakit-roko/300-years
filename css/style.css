@@ -922,3 +922,15 @@ body:not(.ready) #title::after { content: '読み込み中'; color: #fff8; font-
   #loreBox .lgot { margin-bottom: 8px; }
   #loreBox .lrow { position: sticky; bottom: 0; padding: 4px 0; pointer-events: none; } #loreBox .lrow .cta { pointer-events: auto; padding-top: 7px; padding-bottom: 7px; }
 }
+
+/* 土地や名所の名を掲げる */
+#land { position: fixed; left: 50%; top: 19%; width: max-content; max-width: 96vw; z-index: 12; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 110px; translate: -50% 0; pointer-events: none; opacity: 0; text-align: center; color: #fff8e6; background: radial-gradient(closest-side, #0009, #0005 55%, #0000); font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; text-shadow: 0 2px 12px #000c; }
+#land[hidden] { display: none; }
+#land.on { animation: landin 5.4s ease both; }
+#land small { font-size: 13px; letter-spacing: 0.4em; margin-right: -0.4em; opacity: 0.85; }
+#land b { font-size: clamp(30px, 4.6vw, 58px); font-weight: 600; letter-spacing: 0.22em; margin-right: -0.22em; line-height: 1.2; white-space: nowrap; }
+#land i { width: min(340px, 60vw); height: 1px; background: linear-gradient(90deg, #0000, #ffe3a0, #0000); }
+#land span { font-size: clamp(13px, 1.3vw, 17px); letter-spacing: 0.04em; }
+@keyframes landin { 0% { opacity: 0; transform: translateY(10px); } 14%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+body.cine #land { display: none; }
+@media (max-width: 720px) { #land { padding: 18px 24px; width: 92vw; top: 16%; } }

@@ -1,4 +1,5 @@
 // シミュレーション本体（DOM非依存）
+import { LANDS, WONDERS, landOf, carve, layWonders } from './lands.js';
 import { network, roads, isRoad, ROAD } from './roads.js';
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, eraTitle, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY,
@@ -34,7 +35,7 @@ function noiseField(r, w, h, step) {
   return out;
 }
 
-function genMap(seed) {
+function genMap(seed, land = 'plain') {
   const w = MAP_W, h = MAP_H, n = w * h, r = mulberry(seed);
   const n1 = noiseField(r, w, h, 8), n2 = noiseField(r, w, h, 3.5), m1 = noiseField(r, w, h, 6), m2 = noiseField(r, w, h, 2.5);
   const elev = new Array(n), moist = new Array(n);
@@ -46,12 +47,13 @@ function genMap(seed) {
     elev[i] = 0.65 * n1[i] + 0.35 * n2[i] + (d < 0.25 ? 0 : (n1[i] - 0.5) * d * 0.6);
     moist[i] = 0.6 * m1[i] + 0.4 * m2[i];
   }
+  const L = carve(land, seed, elev, moist, w, h, n2);   /* 風土の形（js/lands.js） */
   const se = [...elev].sort((a, b) => a - b);
-  const wl = se[Math.floor(n * 0.14)], ml = se[Math.floor(n * 0.88)];
-  const land = [];
-  for (let i = 0; i < n; i++) if (elev[i] > wl && elev[i] < ml) land.push(moist[i]);
-  land.sort((a, b) => a - b);
-  const fl = land[Math.floor(land.length * 0.68)];
+  const wl = se[Math.floor(n * L.water)], ml = se[Math.floor(n * L.peak)];
+  const dryland = [];
+  for (let i = 0; i < n; i++) if (elev[i] > wl && elev[i] < ml) dryland.push(moist[i]);
+  dryland.sort((a, b) => a - b);
+  const fl = dryland[Math.floor(dryland.length * L.wood)];
   const terrain = new Array(n), feat = new Array(n).fill(0), hgt = new Array(n);
   for (let i = 0; i < n; i++) {
     terrain[i] = elev[i] <= wl ? T.WATER : elev[i] >= ml ? T.MOUNTAIN : moist[i] >= fl ? T.FOREST : T.GRASS;
@@ -99,6 +101,9 @@ function genMap(seed) {
     const i = (cy + dy) * w + cx + dx;
     if (terrain[i] !== T.GRASS) { terrain[i] = T.GRASS; hgt[i] = clamp(hgt[i], 0.2, 0.8); }
   }
+  /* はじめの領土に、建てられる土地が足りなければ、近い水と山から順に草地へ戻す（水と山は少し残す） */
+  if (land !== 'plain') { const in6 = []; for (let i = 0; i < n; i++) { const d = Math.hypot(i % w - cx, ((i / w) | 0) - cy); if (d <= TERR_R) in6.push([d, i]); } in6.sort((a, b) => a[0] - b[0]);
+    for (const [cap, t] of [[24, T.WATER], [14, T.MOUNTAIN]]) { let k = in6.filter(([, i]) => terrain[i] === t).length; for (const [, i] of in6) { if (k <= cap) break; if (terrain[i] === t) { terrain[i] = T.GRASS; hgt[i] = 0.5; k--; } } } }
   // 4つの侵入口：集落の東西南北に敵の砦が建つ。砦から集落まで、軸の上は必ず歩いて通れるようにする
   const gates = [];
   for (const [k, dx, dy] of [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]]) {
@@ -145,7 +150,11 @@ function genMap(seed) {
     const i = Math.floor(r() * n), x = i % w, y = (i / w) | 0, d = Math.hypot(x - cx, y - cy);
     if (terrain[i] === T.GRASS && feat[i] === 0 && !atGate(x, y) && d > 5 + ruins * 1.6 && d < 9 + ruins * 2.2) { feat[i] = FEAT.RUINS; ruins++; }
   }
-  return { w, h, terrain, feat, hgt, cx, cy, gates };
+  /* 自然の名所：歩いて着ける草地に 3 つ */
+  const walk = new Uint8Array(n), wq = [cy * w + cx]; walk[wq[0]] = 1; for (let k = 0; k < wq.length; k++) { const x = wq[k] % w, y = (wq[k] / w) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * w + nx; if (nx < 0 || ny < 0 || nx >= w || ny >= h || walk[j] || terrain[j] === T.WATER || terrain[j] === T.MOUNTAIN) continue; walk[j] = 1; wq.push(j); } }
+  const wonders = layWonders({ w, h, cx, cy }, land, mulberry((seed ^ 0x3a11d) >>> 0), (x, y) => { const i = y * w + x; return walk[i] && terrain[i] === T.GRASS && (feat[i] === 0 || feat[i] === FEAT.FERTILE) && x !== cx && y !== cy && !gates.some((g) => [[g.x, g.y], ...(g.alts || [])].some(([a, b]) => Math.hypot(a - x, b - y) < 3.6)); });
+  for (const q of wonders) feat[q.y * w + q.x] = FEAT.WONDER;
+  return { w, h, terrain, feat, hgt, cx, cy, gates, wonders };
 }
 
 // ---------- 効果（fx）の合成 ----------
@@ -207,7 +216,7 @@ export function layVeins(o, seed) {
   const kinds = [FEAT.ORE, FEAT.GOLD, FEAT.CRYSTAL, FEAT.COAL], plot = new Map(), kindAt = (x, y) => { const k = Math.floor(x / 5) + ',' + Math.floor(y / 5); if (!plot.has(k)) { const v = r(); plot.set(k, dist(x, y) > 14 && v < 0.2 ? FEAT.IRON : kinds[Math.floor(r() * 4)]); } return plot.get(k); };
   for (let i = 0; i < n; i++) if (feat[i] === FEAT.ORE && terrain[i] === T.MOUNTAIN) feat[i] = kindAt(i % w, (i / w) | 0);
   const flood = () => { const seen = new Uint8Array(n), q = [cy * w + cx]; seen[q[0]] = 1; for (let k = 0; k < q.length; k++) { const x = q[k] % w, y = (q[k] / w) | 0; for (const [dx, dy] of D8.slice(0, 4)) { const nx = x + dx, ny = y + dy, j = ny * w + nx; if (nx < 0 || ny < 0 || nx >= w || ny >= h || seen[j] || terrain[j] === T.WATER || terrain[j] === T.MOUNTAIN) continue; seen[j] = 1; q.push(j); } } return seen; };
-  const land = (x, y) => inMap(x, y) && (terrain[y * w + x] === T.GRASS || terrain[y * w + x] === T.FOREST) && feat[y * w + x] !== FEAT.RUINS;
+  const land = (x, y) => inMap(x, y) && (terrain[y * w + x] === T.GRASS || terrain[y * w + x] === T.FOREST) && feat[y * w + x] !== FEAT.RUINS && feat[y * w + x] !== FEAT.WONDER;
   /* 開拓地を、はじめに建てられる範囲のどこかに置けば、鉱脈のとなりの空き地が領土に入るか */
   const inReach = (x, y, ok) => D8.some(([dx, dy]) => { const ax = x + dx, ay = y + dy; if (!land(ax, ay) || !ok[ay * w + ax] || !clearOf(ax, ay, 2.01)) return false; for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) { const px = ax + a, py = ay + b; if (Math.hypot(a, b) <= 4 && land(px, py) && ok[py * w + px] && dist(px, py) <= TERR_R + CLAIM_REACH && clearOf(px, py, 2.01)) return true; } return false; });
   const got = []; let ok = flood();
@@ -229,12 +238,12 @@ export function layVeins(o, seed) {
 // ---------- ゲーム開始 ----------
 export function newGame(opt = {}) {
   const seed = opt.seed ?? Math.floor(rnd() * 1e9);
-  const m = genMap(seed);
+  const land = LANDS[opt.land] ? opt.land : 'plain', m = genMap(seed, land);
   const leader = LEADERS[opt.leader] ? opt.leader : 'chief';
   let nw = 0, nm = 0; for (let i = 0; i < m.terrain.length; i++) { const d = Math.hypot((i % m.w) - m.cx, ((i / m.w) | 0) - m.cy); if (d > 11) continue; if (m.terrain[i] === T.WATER) nw++; else if (m.terrain[i] === T.MOUNTAIN) nm++; }
   const s = {
     focus: nw >= nm ? 'water' : 'mountain',
-    v: SAVE_V, seed, diff: opt.diff ?? 1, leader,
+    v: SAVE_V, seed, land, wonders: m.wonders, diff: opt.diff ?? 1, leader,
     w: m.w, h: m.h, terrain: m.terrain, feat: m.feat, hgt: m.hgt, cx: m.cx, cy: m.cy, gates: m.gates,
     b: new Array(m.w * m.h).fill(null), mapVer: 0,
     res: { food: 30, wood: 40, stone: 10, gold: 0, know: 20 },
@@ -674,6 +683,8 @@ export function wired(s, x, y) {
 export function recalc(s) {
   const fx = emptyFx();
   addFx(fx, LEADERS[s.leader].fx);
+  if (s.land) addFx(fx, landOf(s).fx);
+  s.claims = claimsOf(s); for (const q of s.wonders || []) if (inTerr(s, q.x, q.y)) addFx(fx, WONDERS[q.k].fx);   /* 領土の中の、自然の名所 */
   for (const id in s.techs) addFx(fx, TECHS[id].fx);
   for (const id of s.perks) addFx(fx, PERKS[id].fx);
   if (s.gov && GOVS[s.gov]) addFx(fx, GOVS[s.gov].fx);
@@ -686,7 +697,6 @@ export function recalc(s) {
     addFx(fx, B[b.id].fx);
   }
   s.fx = fx;
-  s.claims = claimsOf(s);
   roadMap(s);
   canalFlow(s);
   gridMap(s);
@@ -866,7 +876,7 @@ export function canPlace(s, id, x, y) {
   const i = y * s.w + x, t = s.terrain[i];
   if (!inTerr(s, x, y) && !(def.claim && nearTerr(s, x, y))) return { ok: false, why: 'terr' };
   if ((s.gates || []).some((g) => Math.hypot(g.x - x, g.y - y) <= 2.01)) return { ok: false, why: 'gate' };   /* 敵の砦のまわりには建てられない */
-  if (s.b[i] || (def.water ? t !== T.WATER : t === T.WATER) || t === T.MOUNTAIN || s.feat[i] === FEAT.RUINS) return { ok: false, why: 'tile' };
+  if (s.b[i] || (def.water ? t !== T.WATER : t === T.WATER) || t === T.MOUNTAIN || s.feat[i] === FEAT.RUINS || s.feat[i] === FEAT.WONDER) return { ok: false, why: 'tile' };
   if (def.claim && (s.st.counts[id] || 0) >= outpostCap(s)) return { ok: false, why: 'unique' };
   if (def.unique && s.st.counts[id]) return { ok: false, why: 'unique' };
   { const cp = capOf(s, id); if (cp && cp.n >= cp.cap) return { ok: false, why: 'cap', cap: cp }; }
@@ -957,7 +967,7 @@ export const PLANT_COST = { food: 15 };
 export function canPlant(s, x, y) {
   if (x < 0 || y < 0 || x >= s.w || y >= s.h) return false;
   const i = y * s.w + x;
-  return inTerr(s, x, y) && !s.b[i] && s.terrain[i] === T.GRASS && s.feat[i] !== FEAT.RUINS && canAfford(s, PLANT_COST);
+  return inTerr(s, x, y) && !s.b[i] && s.terrain[i] === T.GRASS && s.feat[i] !== FEAT.RUINS && s.feat[i] !== FEAT.WONDER && canAfford(s, PLANT_COST);
 }
 export function plant(s, x, y) {
   if (!canPlant(s, x, y)) return false;
@@ -1440,6 +1450,8 @@ export function tick(s) {
   if (s.over || s.pend.length) return;
   buildStep(s);
   const st = recalc(s), fx = s.fx;
+  /* 自然の名所を、はじめて領土に取り込んだ */
+  for (const q of s.wonders || []) if (!q.got && inTerr(s, q.x, q.y)) { q.got = 1; const W = WONDERS[q.k], a = 30 * (s.era + 1) * (s.era + 1); s.res.know += a; (s.claimed ||= []).push(q); log(s, W.icon, `${W.name}を領土に取り込んだ　${W.tip}　💡+${a}`, 'good'); }
   const before = { ...s.res };
   const hm = 0.85 + 0.3 * (st.happy / 100);   /* 幸福は産出を ±15% 動かす */
   // 収穫祭：秋の入りに食料が上限の7割以上あれば、秋のあいだ幸福+10。足りなければ冬の心配で-5

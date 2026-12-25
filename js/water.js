@@ -30,7 +30,7 @@ export function shoreMap(w, h, isWater) {
 }
 
 const GLSL = `
-  uniform float uWT; uniform sampler2D uWD; uniform vec4 uWB; uniform vec2 uWO; uniform vec3 uSky;
+  uniform float uWT; uniform sampler2D uWD; uniform vec4 uWB; uniform vec2 uWO; uniform vec3 uSky, uSea;
   float wH(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 17.0); }
   /* なめらかな乱数と、その傾き */
   vec3 wN(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
@@ -43,7 +43,7 @@ const GLSL = `
 `;
 /** 水の材質に描き方を足す。u は毎コマ更新する値 */
 export function waterize(mat, low) {
-  const u = { uWT: { value: 0 }, uWD: { value: null }, uWB: { value: new THREE.Vector4(0, 0, 1, 1) }, uWO: { value: new THREE.Vector2() }, uSky: { value: new THREE.Color('#9fc9ea') } };
+  const u = { uWT: { value: 0 }, uWD: { value: null }, uWB: { value: new THREE.Vector4(0, 0, 1, 1) }, uWO: { value: new THREE.Vector2() }, uSky: { value: new THREE.Color('#9fc9ea') }, uSea: { value: new THREE.Vector3(1, 1, 1) } };
   mat.userData.water = u;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -67,7 +67,7 @@ export function waterize(mat, low) {
           wNrm = normalize(vec3(-g.x, 1.0, -g.y));
           /* 深さの色：砂の透ける浅瀬 → 青緑 → 深い青 */
           float k1 = smoothstep(0.0, 0.55, d), k2 = smoothstep(0.35, 2.2, d + (b.x - 0.5) * 0.3);
-          vec3 c = mix(mix(vec3(0.24, 0.58, 0.53), vec3(0.045, 0.34, 0.41), k1), vec3(0.012, 0.135, 0.255), k2);
+          vec3 c = mix(mix(vec3(0.24, 0.58, 0.53), vec3(0.045, 0.34, 0.41), k1), vec3(0.012, 0.135, 0.255), k2) * uSea;
           float a = mix(0.18, 0.80, k1) + 0.14 * k2;
           float sh = (1.0 - k1 * 0.75) * (1.0 - k2) * smoothstep(0.02, 0.16, d) * (1.0 - smoothstep(0.08, 0.3, px));
           if (sh > 0.01) { float q = wCaus(P * 2.6 + g * 0.8, T); q = q * q * sh; c += vec3(0.50, 0.62, 0.46) * q * 0.5; a += q * 0.16; }

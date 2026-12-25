@@ -10,7 +10,7 @@ export const RES_KEYS = Object.keys(RES);
 
 export const TERRAIN = { GRASS: 0, FOREST: 1, WATER: 2, MOUNTAIN: 3 };
 export const TERRAIN_ICON = ['🌿', '🌲', '🌊', '⛰️'];
-export const FEAT = { NONE: 0, FERTILE: 1, ORE: 2, RUINS: 3, IRON: 4, GOLD: 5, CRYSTAL: 6, COAL: 7 };
+export const FEAT = { NONE: 0, FERTILE: 1, ORE: 2, RUINS: 3, IRON: 4, GOLD: 5, CRYSTAL: 6, COAL: 7, WONDER: 8 };
 /** 鉱脈：山のマスに眠る資源。となりの石切り場は産出 +20%。種類ごとに、となりに置くと +20% になる建物と、石切り場が掘り出すものが違う（重ならない） */
 export const VEIN = {
   [FEAT.ORE]: { name: '良石の山', icon: '🔶', for: ['quarry'], tip: 'となりの石切り場の産出 +20%' },

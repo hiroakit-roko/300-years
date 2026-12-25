@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { BUILDINGS as B, UNITS, VEIN } from './data.js';
 
 const TAU = Math.PI * 2, W = 168, H = 208, FONT = 'system-ui, -apple-system, "Hiragino Sans", sans-serif', OUT = (k) => 1 - (1 - k) ** 3, BACK = (k) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
-function sprite(w, h, order) {
+export function sprite(w, h, order) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); sp.renderOrder = order; sp.userData.g = c.getContext('2d'); return sp;
 }
 /** 距離に応じた大きさ：遠くで小さくなりすぎず、近くで大きくなりすぎない */
-const fit = (cam, p, k, lo, hi) => Math.max(lo, Math.min(hi, cam.position.distanceTo(p) * k));
+export const fit = (cam, p, k, lo, hi) => Math.max(lo, Math.min(hi, cam.position.distanceTo(p) * k));
 
 /** 残り時間の札。輪が満ちると戻る。兵の印は下から色づいていく */
 function paint(g, icon, k, sec, pulse) {
