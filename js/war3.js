@@ -927,7 +927,7 @@ function heroPoses(r,data) {
     return handle;
   }
   r.root.scale.setScalar(.00114);
-  r.root.parent.add(r.mark);
+  r.root.parent.add(r.mark); r.mark.userData.roll=true;   /* 頭上の印は時刻だけで回る。姿勢のつなぎに混ぜない */
   Object.assign(data,{walk:pose('walk'),pose:pose('idle'),mark:r.mark,
     keep:{photo:pose('photo'),sketch:pose('sketch'),wave:pose('wave')},
     still:0,dayPose:null,esc:[],escType:null});
@@ -1385,8 +1385,9 @@ function vehicle(part,id) {
   return (r,data)=>{
     data.animate=(t,state,a)=>{
       const hit=state==='attack'?(a?Math.max(load(a),pulse(a)):strike(t)):0, kick=state==='attack'&&a?kickOf(a):hit**6, moving=state==='walk';
-      if(tracked) r.tread.position.z=moving?29*((t*9)%1-.5):0;
-      else r.pair0.rotation.x=r.pair1.rotation.x=r.pair2.rotation.x=moving?6*t:0;
+      /* 履帯も車輪も、止まった所から続けて回す（止まるたびに巻き戻さない） */
+      if(tracked) { const u=(r.tread.userData.roll ||= {t,k:.5}), d=Math.max(0,Math.min(.1,t-u.t)); u.t=t; if(moving) u.k=(u.k+9*d)%1; r.tread.position.z=29*(u.k-.5); }
+      else for(const w of [r.pair0,r.pair1,r.pair2]) roll(w,t,6,moving);
       r.hull.rotation.x=moving ? .015*sin(16*t):-(a?.05:.016)*kick;
       if(missile) {
         const back=a?kick:hit**8;
