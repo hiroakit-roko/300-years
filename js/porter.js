@@ -497,7 +497,14 @@ function freight(p,kind,era) {
   if(era<4) {
     // Brass-bound travelling chest.
     p.box(plum,0,18,0,64,36,68);
-    p.barrel(violet,0,36,8,[[-34,35,15],[34,35,15]]);
+    if(HI) {   // かまぼこ形のふた。胴の面と重ならないよう、胴の上にだけのせる
+      const n=18, arc=(z,w,h)=>[...Array.from({length:n+1},(_,i)=>{ const a=PI*i/n; return [w*cos(a),36.4+h*sin(a),z]; })], c=(k,i)=>i>=n?plum:shade(violet,i%3===2?.8:1+.05*(i%2)), o=p.hard; p.hard=true;
+      p.loft(c,[arc(34.6,31.5,12.6),arc(34.6,33.4,14.6),arc(-34.6,33.4,14.6),arc(-34.6,31.5,12.6)].reverse());
+      p.box(shade(plum,.72),0,36,0,65.6,1.8,69.6);
+      for(const f of sides) for(let i=0;i<3;i++) p.box(shade(plum,.8),0,8+i*10,f*33.9,53,.9,.7);
+      for(const e of sides) for(let i=0;i<3;i++) p.box(shade(plum,.8),e*31.9,8+i*10,0,.7,.9,56);
+      p.hard=o;
+    } else p.barrel(violet,0,36,8,[[-34,35,15],[34,35,15]]);
     for(const s of sides) p.box(gold,s*21,25,0,5,51,70);
     p.box(bronze,0,33,35,13,16,3);
     p.patch(ink,0,33,37,4,8);
@@ -529,6 +536,16 @@ function freight(p,kind,era) {
   } else if(kind==='food') {
     if(hover) {
       p.box(0x448038,0,16,0,68,32,76);
+      if(HI) {   // 積み重ねできる収穫箱：風を通す縦穴、持ち手の口、角の当て
+        const o=p.hard; p.hard=true;
+        for(const f of sides) {
+          for(const y of [8,17]) for(let i=0;i<6;i++) { p.box(0x1f3d1b,(i-2.5)*9.4,y,f*38.1,6.2,4.6,.8); p.box(0x1f3d1b,f*34.1,y,(i-2.5)*10.6,.8,4.6,7); }
+          p.box(0x2c5a26,0,25.6,f*38.2,22,5.4,1); p.box(0x142a12,0,25.4,f*38.5,17,3.2,1);
+          p.box(0x2c5a26,f*34.2,25.6,0,1,5.4,24); p.box(0x142a12,f*34.5,25.4,0,1,3.2,19);
+          for(const e of sides) p.box(0x5e9c4a,e*33,15,f*37,5,28,5);
+        }
+        p.hard=o;
+      }
       for(const s of sides) p.box(0x95bf3e,0,32,s*37,70,7,5);
       for(let i=0;i<9;i++)
         fruit(p,21*(i%3-1),34+i%2*5,23*(Math.floor(i/3)-1),14,
@@ -539,8 +556,8 @@ function freight(p,kind,era) {
       for(const s of sides) {
         const x=s*16,z=s*13,h=s<0?49:59;
         if(HI) {   // 口をしぼった麻袋：ふくらみ、縫い目、ひだ、結び縄
-          const c=s<0?0xc99a55:0xe2cd9e, n=60, at=(y,w,d,f=0)=>Array.from({length:n},(_,i)=>{ const a=tau*i/n, k=1+f*(.03+.13*cos(a*15))+.02*sin(a*3+y*.2+s); return [x+w*k*sin(a),y+(f>1?1.5*sin(a*7+s):0),z+d*k*cos(a)]; });
-          p.hard=true; p.loft((k,i)=>shade(c,k>10?.42-.1*(k-11):.92+.1*hash(i>>2,k+s)),[at(0,14,18),at(3,19,24),at(12,22.5,28),at(24,22,27),at(h-16,16.5,20),at(h-8,9.5,11,.5),at(h-4,6,6.8,1),at(h,8.6,9.6,1.2),at(h+5,11.5,12.5,1.5),at(h+4.4,9.6,10.6,1.5),at(h-1,4,4.6,.8),at(h-5,2.6,3,.4),at(h-6,.1,.1)],false); p.hard=false;
+          const c=s<0?0xc99a55:0xe2cd9e, n=FULL?60:22, at0=p.positions.length/3, at=(y,w,d,f=0)=>Array.from({length:n},(_,i)=>{ const a=tau*i/n, k=1+f*(.03+.13*cos(a*(FULL?15:11)))+.02*sin(a*3+y*.2+s); return [x+w*k*sin(a),y+(f>1?1.5*sin(a*7+s):0),z+d*k*cos(a)]; });
+          p.hard=true; p.loft((k,i)=>shade(c,k>10?.42-.1*(k-11):.92+.1*hash(FULL?i>>2:i,k+s)),[at(0,14,18),at(3,19,24),at(12,22.5,28),at(24,22,27),at(h-16,16.5,20),at(h-8,9.5,11,.5),at(h-4,6,6.8,1),at(h,8.6,9.6,1.2),at(h+5,11.5,12.5,1.5),at(h+4.4,9.6,10.6,1.5),at(h-1,4,4.6,.8),at(h-5,2.6,3,.4),at(h-6,.1,.1)],false); p.hard=false; if(!FULL) (p.whole||=[]).push([at0,p.positions.length/3]);
           for(let k=0;k<3;k++) rope(p,k%2?0x7a5228:0x9a6a38,Array.from({length:21},(_,i)=>{ const a=tau*i/20; return [x+6.9*sin(a),h-6.2+k*1.9+.5*sin(a*2),z+7.7*cos(a)]; }),1.15,5);
           for(const e of sides) rope(p,0x9a6a38,[[x+e*1.5,h-4,z+8],[x+e*5,h-9,z+11.5],[x+e*6.5,h-17,z+15]],.9,5);
           for(let i=0;i<9;i++) rope(p,shade(c,.62),[[x+20.6*s,6+i*3.2,z-2],[x+21.8*s,7.5+i*3.2,z+2.4]],.6,4);
@@ -574,10 +591,10 @@ function freight(p,kind,era) {
         const d=shade(violet,.72); p.box(d,0,34.4,-19,63.8,1.4,38.8); for(const e of sides) { p.box(d,e*31.4,18,-19,1.4,26,27); p.box(shade(violet,1.12),e*31.9,18,-19,1,21,22); p.box(bronze,e*17,34,.3,5,7,1.6); rope(p,leather,[[e*32,23,-26],[e*35.4,20.5,-24],[e*35.8,20,-19],[e*35.4,20.5,-14],[e*32,23,-12]],1.3,7); }
         for(let i=0;i<9;i++) for(const e of sides) orb(p,gold,e*2.6,3.4+i*4.7,1.4,.7,.7,.5,7,4); rope(p,leather,[[-8,44.6,-19],[-7,49,-19],[0,50.4,-19],[7,49,-19],[8,44.6,-19]],1.6,7); }
       p.box(white,-17,20,.6,15,10,1); for(let i=0;i<3;i++) p.box(ink,-17,23-i*3,1.2,10,1,.5); p.hard=true;
-      const at=(y,r,g=.4)=>Array.from({length:72},(_,i)=>{ const a=tau*i/72, q=r-(i%6||!g?0:g); return [q*sin(a),y,20+q*cos(a)]; });   // 樽：ふくらんだ板と、鉄のたが
-      p.loft((k,i)=>shade([wood,0xb06a3a,0x8c4c2a,0xa35c32][Math.floor(i/6)%4],.94+.1*hash(Math.floor(i/6))),[at(0,17.4),at(8,20),at(16,21.6),at(25,22.2),at(34,21.6),at(42,20),at(49.6,17.6,.25),at(49.6,15.6,0)],false); p.loft(shade(honey,.8),[at(49.6,15.6,0),at(46.6,15.4,0),at(46.6,.1,0)],false);
+      const N=FULL?72:24, at0=p.positions.length/3, at=(y,r,g=.4)=>Array.from({length:N},(_,i)=>{ const a=tau*i/N, q=r-(i%6||!g||!FULL?0:g); return [q*sin(a),y,20+q*cos(a)]; });   // 樽：ふくらんだ板と、鉄のたが
+      p.loft((k,i)=>shade([wood,0xb06a3a,0x8c4c2a,0xa35c32][Math.floor(i/(N/12))%4],.94+.1*hash(Math.floor(i/(N/12)))),[at(0,17.4),at(8,20),at(16,21.6),at(25,22.2),at(34,21.6),at(42,20),at(49.6,17.6,.25),at(49.6,15.6,0)],false); p.loft(shade(honey,.8),[at(49.6,15.6,0),at(46.6,15.4,0),at(46.6,.1,0)],false);
       for(const [y,r] of [[6,19.8],[15,21.7],[35,21.8],[44,19.8]]) p.loft(iron,[at(y-1.7,r+.4,0),at(y-1.6,r+1.3,0),at(y+1.6,r+1.3,0),at(y+1.7,r+.4,0)],false);
-      for(let i=-2;i<=2;i++) p.beam(shade(honey,i%2?.7:.9),[i*6.2,46.8,20-Math.sqrt(230-i*i*38)],[i*6.2,46.8,20+Math.sqrt(230-i*i*38)],.35,.35,4,false); p.hard=false; }
+      for(let i=-2;i<=2;i++) p.beam(shade(honey,i%2?.7:.9),[i*6.2,46.8,20-Math.sqrt(230-i*i*38)],[i*6.2,46.8,20+Math.sqrt(230-i*i*38)],.35,.35,4,false); p.hard=false; if(!FULL) (p.whole||=[]).push([at0,p.positions.length/3]); }
     else p.profile([wood,iron,honey,iron,wood],0,20,6,
       [[0,17],[9,21],[14,21],[37,21],[42,21],[49,17]],'end');
   }

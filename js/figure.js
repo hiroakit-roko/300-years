@@ -115,9 +115,11 @@ export function figCoat(p, c, { hem = -13, w = 27, d = 26, z = 0, sit = false, l
 }
 /** 胴に沿う帯（たすき・肩ひも・前掛け）。pts=[[x,y]…]、w=幅。胴の丸みに合わせるので、布にめり込まない */
 export function figStrip(p, c, pts, w, off = 2.2, hem = 0xffffff) {
-  const h0 = p.hard; p.hard = true; const n = (pts.length - 1) * 7, P = (t) => { const q = t * (pts.length - 1), i = min(pts.length - 2, Math.floor(q)), k = q - i; return [lerp(pts[i][0], pts[i + 1][0], k), lerp(pts[i][1], pts[i + 1][1], k)]; };
+  const own = p.src || p, low = !HI && own.art && own.positions, at0 = low ? own.positions.length / 3 : 0;   /* スマホ：少ない面で作り、間引きから外す（帯が破れない） */
+  const h0 = p.hard; p.hard = true; const n = (pts.length - 1) * (low ? 3 : 7), P = (t) => { const q = t * (pts.length - 1), i = min(pts.length - 2, Math.floor(q)), k = q - i; return [lerp(pts[i][0], pts[i + 1][0], k), lerp(pts[i][1], pts[i + 1][1], k)]; };
   const row = (i, o) => { const a = P(max(0, i / n - 0.02)), b = P(min(1, i / n + 0.02)), q = P(i / n), l = Math.hypot(b[0] - a[0], b[1] - a[1]), W = Array.isArray(w) ? lerp(w[0], w[1], i / n) : w; return Array.from({ length: 5 }, (_, j) => { const e = (j / 4 - 0.5) * W, x = q[0] - (b[1] - a[1]) / l * e, y = q[1] + (b[0] - a[0]) / l * e; return [x, y, bz(x, y) + o - (j % 4 ? 0 : 0.5)]; }); };
-  const flip = pts.at(-1)[1] > pts[0][1]; for (let i = 0; i < n; i++) { const A = row(i, off), B = row(i + 1, off); for (let j = 0; j < 4; j++) { const q = [A[j], A[j + 1], B[j + 1], B[j]]; p.face(shade(c, j % 3 ? 1 : 0.88), ...q); p.face(shade(c, 0.7), ...q.slice().reverse()); } } void flip; void hem;
+  const flip = pts.at(-1)[1] > pts[0][1]; for (let i = 0; i < n; i++) { const A = row(i, off), B = row(i + 1, off); for (let j = 0; j < 4; j++) { const q = [A[j], A[j + 1], B[j + 1], B[j]]; p.face(shade(c, j % 3 ? 1 : 0.88), ...(low && !flip ? q.slice().reverse() : q)); if (!low) p.face(shade(c, 0.7), ...q.slice().reverse()); } } void hem;
+  if (low) { (own.whole ||= []).push([at0, own.positions.length / 3]); p.hard = h0; return; }
   for (const j of [0, 4]) rope(p, shade(c, 0.72), Array.from({ length: n + 1 }, (_, i) => row(i, off)[j]), 0.55, 4); p.hard = h0;
 }
 /** 原始の足元：毛皮の巻き靴と革ひも（甲が原点） */

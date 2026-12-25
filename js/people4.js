@@ -4,12 +4,13 @@ import { HI as FULL, gather, organic, creaseSteps, sole, detail, roundRings, rou
 import { bevelBox, rope, shade } from './fine.js';
 import { orb } from './season.js';
 import { floatBody, pennant, shako, hornwork, lacing, torso, sash } from './revel.js';
-import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figStrip } from './figure.js';
+import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figStrip, bz } from './figure.js';
+import { helmet } from './garb.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
 import { rest, variant } from './replay.js';
 const HI=true;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う（gather）
 
-const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
+const {sin,cos,PI,min,max} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
 const red=0xe23732, blue=0x2465cb, navy=0x233d6c;
 const oak=0x603a29, wood=0x9f5931, honey=0xd69a55, bone=0xffdfad;
@@ -801,6 +802,22 @@ function festivalFloat(r,v) {
 }
 
 // Travelling crew. As in construct.js, each trade has a fixed outfit and load.
+/** 前掛け。胴とすそのひだの丸みに沿わせ、上着が突き抜けないようにする */
+function workApron(p,c,strap,hem,belt) {
+  const surf=(x,y,o)=>{ if(y>=9) return bz(x,y)+o; const t=min(1,(9-y)/(9-hem)), w=20+7*t, d=16+10*t; return d*Math.sqrt(max(.05,1-(x/w)**2))+o; };
+  const at0=p.positions.length/3, M=FULL?16:8, N=FULL?12:6, Y=k=>37-60*k/M, half=y=>y>14?11.5+(37-y)*.12:15.5+(14-y)*.13;
+  const at=(k,i,o=2.8)=>{ const y=Y(k), u=i/N*2-1, x=u*half(y); return [x,y,surf(x,y,o)+(y<9?.5*sin(i*1.9+.4)*(9-y)/30:0)]; }, h=p.hard; p.hard=true;
+  for(let k=0;k<M;k++) for(let i=0;i<N;i++) { const q=[at(k+1,i),at(k+1,i+1),at(k,i+1),at(k,i)]; p.face(shade(c,.96+.05*sin(i*1.9)),...q); if(FULL||k>M*.6) p.face(shade(c,.55),...q.map(([x,y,z])=>[x,y,z-.7]).reverse()); }
+  const edge=[]; for(let k=0;k<=M;k++) edge.push(at(k,0,3)); for(let i=1;i<=N;i++) edge.push(at(M,i,3)); for(let k=M-1;k>=0;k--) edge.push(at(k,N,3)); for(let i=N-1;i>=0;i--) edge.push(at(0,i,3)); rope(p,shade(c,.7),edge,.75,FULL?5:3);
+  for(const s of sides) { figStrip(p,strap,[[s*15,51.5],[s*12.5,44],[s*10,35]],3.8,3.2); const z=surf(s*9.8,35,4); rope(p,gold,Array.from({length:11},(_,i)=>{ const a=tau*i/10; return [s*9.8+1.5*sin(a),35+1.5*cos(a),z]; }),.5,4); }
+  rope(p,belt,Array.from({length:13},(_,i)=>{ const x=(i/6-1)*17.4; return [x,11-.4*Math.abs(x)*.1,surf(x,11,3.6)]; }),1.5,FULL?7:4);   // 腰ひも。後ろは上着の革帯に続く
+  const pocket=(x0,x1,y0,y1)=>{ const q=(x,y)=>[x,y,surf(x,y,3.7)], n=6; for(let i=0;i<n;i++) { const a=x0+(x1-x0)*i/n, b=x0+(x1-x0)*(i+1)/n; p.face(shade(c,1.14),q(a,y0),q(b,y0),q(b,y1),q(a,y1)); } rope(p,shade(c,.66),[q(x0,y1),q(x0,y0),q((x0+x1)/2,y0-.6),q(x1,y0),q(x1,y1),q((x0+x1)/2,y1),q(x0,y1)],.5,FULL?4:3); };
+  pocket(-7,7,19,29); pocket(-14,-2,-10,1); pocket(2,14,-10,1);
+  rope(p,honey,[[4,25,surf(4,25,4.6)],[4.4,33.4,surf(4,33,4.6)]],1,6); rope(p,ink,[[4.4,33.4,surf(4,33,4.6)],[4.5,35,surf(4,35,4.4)]],t=>1-.8*t,6);   // 胸の鉛筆
+  if(!FULL) (p.whole||=[]).push([at0,p.positions.length/3]);   // 薄い布は間引くと破れる
+  p.hard=h;
+}
+
 function builder(r,era) {
   const shirt=[0xb37038,0xffedbd,teal,0x367ba5,orange,white][era];
   const skin=[0xd78456,0x995033,0xffba81,0xd78456,0x995033,iron][era];
@@ -819,6 +836,7 @@ function builder(r,era) {
       p.diamond(bone,0,41,19,7,13);
     } else if(era<=3) {
       const apron=era===1?0x955335:era===2?wood:navy;
+      if(HI) { workApron(p,apron,era===1?red:shade(apron,.8),era<2?-23:-13,era===3?iron:oak); return; }
       for(const s of sides) p.beam(era===1?red:apron,[s*15,50,11],[s*9,27,17],3.3,3.3,4,false);
       p.face(apron,[-19,-21,21],[19,-21,21],[12,36,17],[-12,36,17]);
       p.patch(era===3?iron:oak,0,10,20,32,6);
@@ -826,6 +844,11 @@ function builder(r,era) {
       p.patch(era===3?blue:honey,-4,24,19,12,3);
     } else if(era===4) {
       const lime=0xeaff80;
+      if(HI) {   // 反射材つきの安全ベスト
+        for(const s of sides) { figStrip(p,lime,[[s*14.5,51],[s*12,39],[s*11.6,16]],[9,12.4],2.6); figStrip(p,silver,[[s*13.2,45],[s*12,38],[s*11.6,18]],2.6,3.2); p.beam(lime,[s*13,50,-13],[s*12,14,-16.4],6,2.4,8,false); }
+        const loop=(y,r,c)=>rope(p,c,Array.from({length:41},(_,i)=>{ const a=tau*i/40; return [21.2*sin(a),y,17.4*cos(a)]; }),r,6);
+        p.hard=true; for(let i=0;i<4;i++) loop(15.6+i*2.5,1.7,i===1||i===2?silver:lime); p.hard=false; return;
+      }
       p.profile(lime,0,0,6,[[16,21,17],[23,22,18]],false);
       for(const s of sides) {
         p.beam(lime,[s*14,49,12],[s*9,13,15],4,4,4,false);
@@ -853,7 +876,8 @@ function builder(r,era) {
       p.profile([navy,iron,iron],0,0,7,[[15,15,17],[19,17,19],[25,20,22,2],[30,10,13,-5]]);
       p.barrel(ink,0,16,5,[[9,15,2],[29,11,1,-2]],'end');
     }
-    if(era===4) {
+    if(era===4 && HI) helmet(p,gold);
+    else if(era===4) {
       p.profile([orange,gold,gold],0,3,8,[[14,24,32],[18,25,33],[20,19,22,-3],[30,11,13,-4]]);
       p.beam(gold,[0,30,-11],[0,29,15],4);
     }
@@ -897,10 +921,11 @@ function woodwork(r,a,era) {
     } else {
       for(const [x,y,c] of [[-10,-6,oak],[10,-6,wood],[0,10,0x865031]]) {
         if(HI) {   // 樹皮のうね、年輪の見える切り口
-          p.hard=true; const n=22, at=(z,r)=>bore(x,y,z,r,n).map(([u,v,w],i)=>{ const q=1+(r>10?.035*sin(i*2.4+z*.05)+.03*(i%2):0); return [x+(u-x)*q,y+(v-y)*q,w]; });
-          p.loft((k,i)=>[c,0x6b3a24,c,0x7d4a2e,c,0x74422a,0x5f3422][(i*3)%7],[-81,-50,-18,14,48,81].map(z=>at(z,11)),false);
-          const end=z=>[[11,0],[10,.6],[7.4,.6],[6.8,.6],[4.4,.6],[3.8,.6],[.02,.6]].map(([r,o])=>at(z+Math.sign(z)*o,r));
-          const tone=[oak,honey,0xb5783f,0xe0ab68,0xb5783f,honey]; p.loft(tone,end(81),false); p.loft(k=>tone[5-k],end(-81).reverse(),false);
+          const at0=p.positions.length/3; p.hard=true; const n=FULL?22:10, at=(z,r)=>bore(x,y,z,r,n).map(([u,v,w],i)=>{ const q=1+(r>10?.035*sin(i*2.4+z*.05)+.03*(i%2):0); return [x+(u-x)*q,y+(v-y)*q,w]; });
+          p.loft((k,i)=>[c,0x6b3a24,c,0x7d4a2e,c,0x74422a,0x5f3422][(i*3)%7],(FULL?[-81,-50,-18,14,48,81]:[-81,81]).map(z=>at(z,11)),false);
+          const end=z=>(FULL?[[11,0],[10,.6],[7.4,.6],[6.8,.6],[4.4,.6],[3.8,.6],[.02,.6]]:[[11,0],[10,.6],[6,.6],[.02,.6]]).map(([r,o])=>at(z+Math.sign(z)*o,r));
+          const tone=[oak,honey,0xb5783f,0xe0ab68,0xb5783f,honey]; p.loft(tone,end(81),false); p.loft(k=>tone[(FULL?5:2)-k],end(-81).reverse(),false);
+          if(!FULL) (p.whole||=[]).push([at0,p.positions.length/3]);
           p.hard=false; continue;
         }
         const ring=z=>bore(x,y,z,11,5);
