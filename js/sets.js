@@ -560,7 +560,7 @@ function awe(a, t, dt, i) {
     if (m === 0) { const c = 0.045 + 0.05 * abs(sin(t * 5 + i)); for (const [n, q] of [['L', 1], ['R', -1]]) { blend(a, n, k, () => u.reach(n, at(q * c, 1.22, 0.3), V(q * 0.7, -1, -0.1), { f: wd(-q * 0.25, 0.8, 0.7), p: wd(-q, 0, 0.1) })); u.grip(n, 'flat', k); } }
     else if (m === 1) { blend(a, 'R', k, () => u.reach('R', at(-0.3, 1.5, 0.46), V(-0.6, -1, 0), { f: wd(0.05, 0.45, 1), p: wd(0.2, -1, 0.2) })); u.grip('R', 'point', k); }
     else if (m === 2) { const L = leap(t, { h: 0.16, seed: i + 1, start: 1.3 + i * 0.25, rest: 1.6 }); poseLeap(R, L, h); for (const n of ['L', 'R']) u.grip(n, 'open', max(0, min(1, -L.arm / 1.6))); }
-    else { u.reach('R', at(0.0, 1.2, 0.17), V(-1, -0.7, 0.1), { f: wd(1, 0.25, 0.1), p: wd(0.1, 0, -1) }); u.grip('R', 'flat'); } });
+    else { u.reach('R', at(-0.01, 1.17 + 0.004 * sin(t * 1.5), 0.24), V(-1, -0.7, 0.1), { f: wd(1, 0.22, -0.12), p: wd(0.1, 0, -1) }); /* 服の厚みのぶん前へ（近いと、手が服の中に埋まる） */ u.grip('R', 'flat'); } });
 }
 /** 腰かけた陽菜のスカート。帯から腿・座面・前の縁へ、布の長さぶんだけ沿わせて垂らす（立ち姿の形のままだと座面を突き抜ける） */
 export function lapSkirt(...a) { const g = lapSteps(...a); let r; do r = g.next(); while (!r.done); return r.value; }
