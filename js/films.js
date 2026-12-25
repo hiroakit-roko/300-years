@@ -97,10 +97,10 @@ function warmBy(i, p, R, t) {
   const u = p.userData, a = 0.95 + 0.12 * (hash1(i) - 0.5), T = -R.kneeL.position.y; R.root.position.y -= T * (1 - cos(a));
   for (const n of ['L', 'R']) { R['thigh' + n].rotation.x -= a; R['knee' + n].rotation.x += a * 0.97; }
   const br = sin(t * 0.9 + i * 1.7); R.spine.rotation.x = 0.16 + 0.05 * hash1(i + 9) + 0.012 * br; R.head.rotation.set(0.08 + 0.04 * sin(t * 0.5 + i), 0.22 * sin(t * 0.37 + i * 2.3), 0.05 * sin(t * 0.43 + i)); p.updateMatrixWorld(true);
-  const f = V(sin(p.rotation.y), 0, cos(p.rotation.y)), s = V(f.z, 0, -f.x), k = (u.height || 1.6) / 1.65, warm = i % 3 !== 1 && i !== 3;   /* 航の隣の子は、寄りの画面に手だけが入らないよう、ひざに置く */
+  const f = V(sin(p.rotation.y), 0, cos(p.rotation.y)), s = V(f.z, 0, -f.x), k = (u.height || 1.6) / 1.65, kid = k < 0.85, warm = i % 3 !== 1 && i !== 3;   /* 航の隣の子は、寄りの画面に手だけが入らないよう、ひざに置く */
   for (const [n, q] of [['L', 1], ['R', -1]]) { const w = sin(t * 1.1 + i * 2 + q);
     if (warm) hand(p, n, R.chest.getWorldPosition(V()).addScaledVector(s, q * (0.1 + 0.01 * w) * k).addScaledVector(f, 0.42 * k).add(V(0, (0.03 + 0.012 * w) * k, 0)), V(q, -1.2, 0), f.clone().add(V(0, 0.45, 0)).addScaledVector(s, q * 0.12), f.clone().multiplyScalar(0.55).add(V(0, -1, 0)), 'relax', 1);
-    else hand(p, n, R['knee' + n].getWorldPosition(V()).addScaledVector(f, -0.12 * k).add(V(0, 0.1 * k, 0)), V(q, -0.6, -0.3), f.clone().add(V(0, -0.25, 0)).addScaledVector(s, -q * 0.25), V(0, -1, 0), 'relax', 1); }
+    else hand(p, n, R.hips.getWorldPosition(V()).addScaledVector(s, q * 0.1 * k).addScaledVector(f, (kid ? 0.3 : 0.19) * k).add(V(0, ((kid ? 0.15 : 0.075) + 0.003 * br) * k, 0)), V(q, -0.6, -0.5), f.clone().add(V(0, -0.5, 0)).addScaledVector(s, -q * 0.25), V(0, -1, -0.2), LAP_REST, 1); }   /* 毛皮の厚みのぶん上に。低いと手がまるごと毛皮に埋まる */
 }
 const hash1 = (i) => { const q = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return q - Math.floor(q); };
 function night(o) {
@@ -126,6 +126,7 @@ const ROD_SLIP = rodPose([[0.16, 0.2], [0.16, 0.22], [0.18, 0.25], [0.22, 0.28]]
 const ROD_DRAW = rodPose([[0.5, 0.75], [0.45, 1.15], [0.68, 1.4], [0.95, 1.4]], [0.48, 0.15, 0.62, 0.3]);
 const ROD_ROLL = [[[[1, 1.42], [1.08, 1.45], [0.9, 1.45], [0.45, 1.4]], [0.86, 0.46, 0.3, 0.3]], [[[0.75, 1.45], [1.1, 1.45], [0.95, 1.45], [0.6, 1.4]], [0.86, 0.45, 0.3, 0.3]], [[[0.45, 1.45], [1.1, 1.45], [1, 1.45], [0.8, 1.4]], [0.85, 0.42, 0.3, 0.3]], [[[0.05, 1.45], [1.05, 1.45], [1.1, 1.45], [1.05, 1.4]], [0.85, 0.39, 0.29, 0.3]], [[[-0.05, 1.15], [1, 1.45], [1.2, 1.45], [1.2, 1.45]], [0.82, 0.38, 0.29, 0.3]], [[[-0.05, 0.9], [0.75, 1.45], [1.25, 1.45], [1.25, 1.45]], [0.79, 0.37, 0.29, 0.3]], [[[-0.02, 0.9], [0.2, 1.45], [1.25, 1.45], [1.25, 1.45]], [0.77, 0.32, 0.29, 0.3]], [[[0.08, 0.9], [0, 1.05], [1.2, 1.45], [1.2, 1.45]], [0.7, 0.32, 0.3, 0.3]], [[[0.14, 0.88], [0, 1.05], [0.95, 1.45], [1.15, 1.45]], [0.58, 0.25, 0.38, 0.3]], [[[0.25, 0.85], [0.1, 1.1], [0.6, 1.45], [1.05, 1.42]], [0.48, 0.15, 0.56, 0.3]]].map(([f, th]) => rodPose(f, th));
 const rodMix = (A, B, k) => ({ f: A.f.map((r, i) => r.map((v, j) => lerp(v, B.f[i][j], k))), sp: 0, th: A.th.map((v, i) => lerp(v, B.th[i], k)) });
+const LAP_REST = { f: [[0.16, 0.24, 0.13], [0.19, 0.27, 0.15], [0.23, 0.31, 0.17], [0.28, 0.35, 0.19]], sp: 0.05, th: [0.2, 0.08, 0.14, 0.12] };   /* 太ももに置いた手：指はゆるくそろえて伸ばす */
 const KNEE_REST = { f: [[0.4, 0.46, 0.22], [0.44, 0.5, 0.24], [0.48, 0.54, 0.26], [0.5, 0.56, 0.28]], sp: 0.035, th: [0.2, 0.08, 0.14, 0.12] };   /* 膝に置いた手：指はほぼそろい、小指へ向かって少しずつ深く、膝の丸みに沿う */
 const ROD_HOLD = { f: [[1.0, 1.42, 0.85], [1.08, 1.45, 0.87], [0.84, 1.45, 0.87], [0.35, 1.2, 0.72]], th: [0.86, 0.46, 0.3, 0.3] };   /* 構え終えた握り（human.js の wand と同じ） */
 const rodGrip = (roll, k) => { const q = min(8.999, max(0, roll / 0.2)), i = Math.floor(q), P = rodMix(ROD_ROLL[i], ROD_ROLL[i + 1], q - i); return k < 1 ? rodMix(ROD_DRAW, P, k) : P; };
