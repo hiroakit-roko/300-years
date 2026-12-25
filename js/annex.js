@@ -32,7 +32,7 @@ function ivy(b, at, ry, stems, n, size = 0.014) {
     for (let i = 0; i < n / stems; i++) { const v = top * Math.pow(b.rand(), 0.8), r = size * (0.6 + 0.55 * b.rand()) * (1.1 - 0.35 * v), [x, y, z] = at(sway(j, v) + (b.rand() - 0.5) * 1.1 / stems * (1.1 - 0.5 * v), v, 0.003 + 0.007 * b.rand()); b.add(ivyLeaf(), [0x3c7a2b, 0x568f35, 0x2d6124, 0x6ba23f][i % 4], x, y, z, { ry: ry + (b.rand() - 0.5) * 0.8, rx: -0.25 - 0.4 * b.rand(), rz: (b.rand() - 0.5) * 1.3, s: [r, r, r], k: 'blade' }); } }
 }
 /** 刈り込んだ生け垣 */
-export function hedge(b, w, h, d, x, y, z) { b.box(0x2c4a1e, w - 0.012, h - 0.008, d - 0.012, x, y, z, { raw: true }); b.add(shrubGeo(round(abs(x) * 90) % 9, round(260 * (w * d + (w + d) * h * 2) / 0.012), [w - 0.008, h - 0.004, d - 0.008]), 0x4f7f33, x, y, z, { k: 'leaves' }); }
+export function hedge(b, w, h, d, x, y, z) { b.box(0x2c4a1e, w - 0.012, h - 0.008, d - 0.012, x, y, z, { raw: true }); b.add(shrubGeo(round(abs(x) * 90) % 9, round((HI ? 260 : 120) * (w * d + (w + d) * h * 2) / 0.012), [w - 0.008, h - 0.004, d - 0.008]), 0x4f7f33, x, y, z, { k: 'leaves' }); }
 
 /* ---------- 部品 ---------- */
 class Soup { p = []; c = [];

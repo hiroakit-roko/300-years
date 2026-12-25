@@ -162,3 +162,26 @@ export function wheatGeo(seed = 0, n = 9) {
     const T0 = p(1), ex = lx * 0.35, ez = lz * 0.35; for (let j = 0; j < 7; j++) { const q = j / 6, y = T0[1] - 0.02 + q * 0.2, x = T0[0] + ex * q, z = T0[2] + ez * q, b = 0.028 * Math.sin(PI * min(0.95, 0.25 + q * 0.7)); for (let s = 0; s < 3; s++) { const g = s * 2.094 + j * 1.05, cx = cos(g) * b, cz = sin(g) * b, v0 = put(x, y - 0.012, z, k * 0.8), v1 = put(x + cx - cz * 0.45, y + 0.018, z + cz + cx * 0.45, k), v2 = put(x + cx + cz * 0.45, y + 0.018, z + cz - cx * 0.45, k), v3 = put(x + cx * 1.05, y + 0.052, z + cz * 1.05, k * 1.2), v4 = put(x + cx * 2.4, y + 0.16, z + cz * 2.4, k * 1.25); I.push(v0, v1, v3, v0, v3, v2, v1, v0, v2, v1, v2, v3, v3, v4, v1); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); const q = g.toNonIndexed(); q.computeVertexNormals(); const N = q.attributes.normal; for (let i = 0; i < N.count; i++) N.setXYZ(i, N.getX(i) * 0.6, abs(N.getY(i)) * 0.6 + 0.5, N.getZ(i) * 0.6); return q;
 }
+/** スマホ用の軽い麦と棕櫚の葉。どちらも数枚の面だけで、遠目の形と陰影を出す */
+function plain(P, K) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.computeVertexNormals();
+  const N = g.attributes.normal; for (let i = 0; i < N.count; i++) { const x = N.getX(i) * 0.5, y = Math.abs(N.getY(i)) * 0.5 + 0.7, z = N.getZ(i) * 0.5, l = Math.hypot(x, y, z); N.setXYZ(i, x / l, y / l, z / l); }
+  return g;
+}
+export function wheatLite(seed = 0, n = 9) {
+  const P = [], K = [], R = rng(seed * 31 + 7), tri = (a, b, c, k0, k1) => { P.push(...a, ...b, ...c); for (const k of [k0, k0, k1]) K.push(k, k * 0.96, k * 0.8); };
+  for (let i = 0; i < n; i++) {
+    const a = (i + R()) / n * TAU, r = 0.3 * Math.sqrt(R()), l = 0.12 + 0.18 * R(), h = 0.7 + 0.2 * R(), k = 0.8 + 0.35 * R(), c = cos(a), s = sin(a), ox = c * r, oz = s * r, X = ox + c * l, Z = oz + s * l;
+    tri([ox - s * 0.022, 0, oz + c * 0.022], [ox + s * 0.022, 0, oz - c * 0.022], [X, h, Z], k * 0.6, k * 0.9);
+    for (const t of [a, a + 1.57]) { const u = cos(t) * 0.056, v = sin(t) * 0.056, tip = [X + c * 0.05, h + 0.24, Z + s * 0.05]; tri([X - u, h + 0.06, Z - v], [X + u, h + 0.06, Z + v], tip, k, k * 1.15); tri([X + u, h + 0.06, Z + v], [X - u, h + 0.06, Z - v], [X, h - 0.05, Z], k, k * 0.8); }
+  }
+  return plain(P, K);
+}
+export function frondLite() {
+  const P = [], K = [], N = 5, at = (q) => [q * 0.95, 0.42 * Math.sin(q * 2.2) - 0.62 * q * q], w = [0.03, 0.15, 0.2, 0.17, 0.1, 0];
+  for (let i = 0; i < N; i++) for (const s of [-1, 1]) {
+    const [x, y] = at(i / N), [X, Y] = at((i + 1) / N), f = [X + w[i + 1] * 0.5, Y - w[i + 1] * 0.4, s * w[i + 1]], m = [x + w[i] * 0.2, y - w[i] * 0.2, s * w[i] * 0.45];
+    P.push(x, y, 0, X, Y, 0, ...f, x, y, 0, ...f, ...m); K.push(...[0.62, 0.62, 0.62, 0.68, 0.68, 0.68, 1.05, 1.05, 1.0, 0.62, 0.62, 0.62, 1.05, 1.05, 1.0, 0.8, 0.8, 0.8]);   // 段ごとに切れこみを入れ、葉が裂けて見えるように
+  }
+  return plain(P, K);
+}
