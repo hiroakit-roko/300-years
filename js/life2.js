@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { HI as FULL, organic, crease, detail, roundRings } from './detail.js';
 import { bevelBox } from './fine.js';
 import { groom } from './fauna.js';
+import { horseBody, horseLeg } from './cavalry.js';
 import { robot, plate } from './arms.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figWrap, shifted } from './figure.js';
 import { garb, hat as fineHat, gear } from './garb.js';
@@ -871,6 +872,8 @@ function animalLegs(part,id,coat,h,spread,base,r) {
       contacts.push({knee,heel:-26,toe:34});
       thigh.profile(coat,0,0,5,[[knee-h-6,25,27],[13,36,41]],false);
       foot.profile([oak,coat],0,0,5,[[-knee,28,33,7],[-knee+15,26,29,4],[7,25,27]],'start');
+    } else if(HI && id==='horse') {
+      contacts.push({knee,heel:-.55*r,toe:2.254*r}); horseLeg(thigh,foot,coat,front,knee,r);
     } else {
       const leg=id==='sheep'?coal:coat, toe=paw?coat:ink;
       const width=rabbit&&!front?2.25:front?1.45:1.8;
@@ -927,7 +930,8 @@ function mammoth(b,head,tail,c) {
 }
 
 function ungulate(b,head,tail,c,horse) {
-  if(horse) {
+  if(horse && HI) horseBody(b,head,tail,c);
+  else if(horse) {
     b.barrel(c,0,0,8,[[-72,10,16,5],[-55,31,32,4],[-20,31,32],
       [12,32,36,-4],[45,32,34],[66,17,23,6]]);
     head.profile(c,0,0,7,[[-16,23,24],[18,25,27,7],[47,15,19,28]]);
