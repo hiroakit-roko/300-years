@@ -258,7 +258,8 @@ function mergeParts(parts) {
         const qx = pos.getX(i) * sx, qy = pos.getY(i) * sy, qz = pos.getZ(i) * sz, w = (vo + i) * 4; D[w] = (ax === 0 ? qy : qx) + jit; D[w + 1] = (ax === 0 ? qx : ax === 1 ? qy : qz) + jit; D[w + 2] = (ax === 2 ? qy : qz) + jit; D[w + 3] = ty;
       }
       /* スマホの細部：小さすぎて見えない部品は省き、近い点どうしをまとめて、つぶれた面を間引く */
-      const thinned = !HI && p.fine; if (thinned) { if (Math.max(lx, ly, lz) < THIN * 1.4) { vo += pos.count; continue; } const M = new Map(); for (let i = 0; i < pos.count; i++) { const o = (vo + i) * 3, k = (Math.round(P[o] / THIN) + 2048) * 16777216 + (Math.round(P[o + 1] / THIN) + 2048) * 4096 + Math.round(P[o + 2] / THIN) + 2048, q = M.get(k); if (q === undefined) M.set(k, o); else { P[o] = P[q]; P[o + 1] = P[q + 1]; P[o + 2] = P[q + 2]; } } }
+      const thinned = !HI && p.fine && !p.keep;   /* keep：小さくても目立つ色ガラスなどは間引かない */
+      if (thinned) { if (Math.max(lx, ly, lz) < THIN * 1.4) { vo += pos.count; continue; } const M = new Map(); for (let i = 0; i < pos.count; i++) { const o = (vo + i) * 3, k = (Math.round(P[o] / THIN) + 2048) * 16777216 + (Math.round(P[o + 1] / THIN) + 2048) * 4096 + Math.round(P[o + 2] / THIN) + 2048, q = M.get(k); if (q === undefined) M.set(k, o); else { P[o] = P[q]; P[o + 1] = P[q + 1]; P[o + 2] = P[q + 2]; } } }
       const same = (a, b) => { a = (vo + a) * 3; b = (vo + b) * 3; return P[a] === P[b] && P[a + 1] === P[b + 1] && P[a + 2] === P[b + 2]; };
       const n = idx ? idx.count : pos.count;
       for (let t = 0; t < n; t += 3) {
@@ -324,7 +325,7 @@ class Builder {
   pop() { this.stack.pop(); return this; }
   addM(geo, c, m, o) {
     o = opt(o);
-    this.parts.push({ geo, color: c, m: this.M.clone().multiply(m), k: o.k || 'matte', flat: !!o.flat, t: o.ty, ax: o.ax });
+    this.parts.push({ geo, color: c, m: this.M.clone().multiply(m), k: o.k || 'matte', flat: !!o.flat, t: o.ty, ax: o.ax, keep: o.keep });
     return this;
   }
   add(geo, c, x, y, z, o) {

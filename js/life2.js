@@ -1,6 +1,6 @@
 // Town miniatures. As in war3.js, +Z is forward and a tile is 1000 model units.
 import * as THREE from 'three';
-import { HI, organic, crease, detail, roundRings } from './detail.js';
+import { HI as FULL, organic, crease, detail, roundRings } from './detail.js';
 import { bevelBox } from './fine.js';
 import { groom } from './fauna.js';
 import { robot, plate } from './arms.js';
@@ -12,6 +12,8 @@ import { figLoose, digits, skirt, swayHem, flex } from './soft.js';
 import { pick } from './spare.js';
 import { pacer, tread, runPhase, soleDepth } from './pace.js';
 
+/* スマホでも PC と同じ作りを使い、仕上げで小さな面を間引く（Part.finish） */
+const HI=true, GRID=5;
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, coal=0x383540, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
 const red=0xe23732, wine=0x892338, blue=0x2465cb, navy=0x233d6c, ice=0x97d8fb, cyan=0x52f6ff;
@@ -27,6 +29,7 @@ const cache = new Map(), tints = new Map();
 // Bake the cross sections into a single buffer for each independently moving piece.
 // Caps can be omitted where a cuff, joint or another section covers the opening.
 class Part {
+  art = true;
   positions = [];
   colors = [];
   color = new THREE.Color();
@@ -45,7 +48,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
-    if(!this.hard) [c,rings]=organic(c,rings,3,3);
+    if(!this.hard) [c,rings]=organic(c,rings,FULL?3:2,FULL?3:2,2,true);
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -111,8 +114,27 @@ class Part {
     this.face(c,[x,y-h/2,z],[x+w/2,y,z],[x,y+h/2,z],[x-w/2,y,z]);
   }
 
+  /** スマホ：升目（GRID）に入る同じ色の点を1つにまとめ、つぶれた面を捨てる */
+  sparse(grid=this.grid||GRID) {
+    const P=this.positions, C=this.colors, n=P.length/3, M=new Map(), id=new Int32Array(n), kind=new Uint8Array(n).fill(1);
+    for(const [a,b,t] of this.bare||[]) kind.fill(t,a,b);
+    for(let i=0;i<n;i++) {
+      const g=kind[i]===1?grid:2.4;   /* 目・蹄・鼻は細かいまま */
+      const k=(Math.round(P[3*i]/g)+2048)*16777216+(Math.round(P[3*i+1]/g)+2048)*4096+Math.round(P[3*i+2]/g)+2048+Math.round(C[3*i]*31+C[3*i+1]*577+C[3*i+2]*9001)%997*68719476736;
+      let q=M.get(k); if(q===undefined) M.set(k,q=i); id[i]=q;
+    }
+    const p=[], c=[], bare=[];
+    for(let i=0;i<n;i+=3) {
+      if(id[i]===id[i+1]||id[i+1]===id[i+2]||id[i]===id[i+2]) continue;
+      const at=p.length/3; if(this.bare&&kind[i]!==1) bare.push([at,at+3,kind[i]]);
+      for(let j=i;j<i+3;j++) { const q=3*id[j]; p.push(P[q],P[q+1],P[q+2]); c.push(C[3*j],C[3*j+1],C[3*j+2]); }
+    }
+    this.positions=p; this.colors=c; if(this.bare) this.bare=bare; this.digits=null;
+  }
+
   finish() {
     if(!this.positions.length) return null;
+    if(!FULL) this.sparse();
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
     crease(g,50);
@@ -163,6 +185,7 @@ function* steps(make,id,v) {
   const done=[];
   for(const {shape,...joint} of joints) {
     yield;
+    shape.grid=/^(leg|foot)/.test(joint.name) ? 4 : {sheep:11,chicken:6,mammoth:9}[id] || (joint.name==='head' ? 3.6 : GRID);
     const geo=shape.finish();
     if(geo) { digits(geo,shape); if(HI && shape.hem) skirt(geo,shape.hem); }
     done.push({...joint,geo});

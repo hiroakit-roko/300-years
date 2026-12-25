@@ -210,8 +210,8 @@ export function* creaseSteps(g, deg = 38, round = true) {   /* 途中で何度�
 }
 
 /** 角ばった輪の列を、なめらかな曲面に割り直す。c は輪ごとの色（値・配列・関数）。戻り値 [色, 輪] */
-export function organic(c, rings, mu = 3, mv = 3, cap = 2) {
-  const n = Math.max(...rings.map((r) => r.length)); if (!HI || n < 3 || rings.some((r) => r.length !== n && r.length !== 1)) return [c, rings];
+export function organic(c, rings, mu = 3, mv = 3, cap = 2, on = HI) {
+  const n = Math.max(...rings.map((r) => r.length)); if (!on || n < 3 || rings.some((r) => r.length !== n && r.length !== 1)) return [c, rings];
   const tint = (k, i) => (typeof c === 'function' ? c(k, i) : Array.isArray(c) ? c[k] : c), cr = (a, b, d, e, t, s) => { const o = [0, 0, 0], t2 = t * t, t3 = t2 * t; for (let q = 0; q < 3; q++) { const m1 = (d[q] - a[q]) * s, m2 = (e[q] - b[q]) * s; o[q] = (2 * t3 - 3 * t2 + 1) * b[q] + (t3 - 2 * t2 + t) * m1 + (3 * t2 - 2 * t3) * d[q] + (t3 - t2) * m2; } return o; };
   if (n > 8) mu = Math.min(mu, cap); const N = n * mu, fine = rings.map((r) => { if (r.length === 1) return Array.from({ length: N }, () => r[0]); const o = []; for (let i = 0; i < n; i++) for (let u = 0; u < mu; u++) o.push(cr(r[(i + n - 1) % n], r[i], r[(i + 1) % n], r[(i + 2) % n], u / mu, 0.55)); return o; });
   if (rings.length === 2) mv = 1; const out = []; for (let k = 0; k < fine.length - 1; k++) { const A = fine[Math.max(0, k - 1)], B = fine[k], C = fine[k + 1], D = fine[Math.min(fine.length - 1, k + 2)]; for (let v = 0; v < mv; v++) out.push(B.map((_, i) => cr(A[i], B[i], C[i], D[i], v / mv, 0.42))); } out.push(fine.at(-1));

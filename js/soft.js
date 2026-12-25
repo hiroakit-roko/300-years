@@ -48,7 +48,7 @@ const smooth = (q) => { const o = []; for (let i = 0; i < q.length - 1; i++) for
 function ball(p, c, [x, y, z], r, k, n = 8, ry = r, rz = r) { const m = 5, at = (i, j) => { const v = PI * (i / m - 0.5), a = j / n * 2 * PI, q = max(0.02, cos(v)); return [x * k + r * q * sin(a), y * k + ry * sin(v), z * k + rz * q * cos(a)]; }; for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) p.face(c, at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)); }
 /** 力を抜いた手。手首が上、指先が下、親指が前、手のひらが内。turn で指の順をずらすと、人ごとに違う動きになる */
 export function figLoose(p, skin, s = 1, k = 1, turn = 0) {
-  if (!HI) return false; const h0 = p.hard, own = p; p.hard = true;
+  if (!HI && !p.art) return false; const h0 = p.hard, own = p; p.hard = true;
   ball(p, skin, [0, 0.2, 0], 3.4 * k, k, 14, 4.6 * k, 4.2 * k); ball(p, skin, [0, -3, 0.1], 3 * k, k, 14, 5 * k, 5.3 * k); ball(p, mix(skin, 0.04), [-s * 1.2, -1.6, 2.7], 2.6 * k, k, 10, 3.9 * k, 2.6 * k);
   ball(p, skin, [0, 5.5, 0], 3.7 * k, k, 14, 5 * k, 4 * k); for (let i = 0; i < 14; i++) { const e = (j) => [5.7 * k * sin(j / 7 * PI), 6.4 * k, 5.7 * k * cos(j / 7 * PI)]; p.face(0x2a2024, e(i + 1), e(i), [0, 6.4 * k, 0]); }   /* 手首と、そで口の奥の影 */
   const list = own.digits ??= [];
