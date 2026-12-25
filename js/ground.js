@@ -1,6 +1,7 @@
 // 地面の質感：草の葉・小石・土の絵を1枚描いておき、大きさと向きを変えて重ねる。水ぎわは砂利に替え、草との境目をぎざぎざにする。
 import * as THREE from 'three';
-const { sin, cos, PI, floor, min, max } = Math, TAU = PI * 2, N = 1024;
+import { HI } from './detail.js';
+const { sin, cos, PI, floor, min, max } = Math, TAU = PI * 2, N = HI ? 1024 : 512, Z = N / 1024;   /* スマホは絵を半分の大きさで描く（同じ模様・同じ密度の範囲） */
 const rng = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 let tex;
 /** 赤=草の葉、緑=小石、青=大きなむら。端はつながる */
@@ -8,9 +9,9 @@ function groundTexture() {
   if (tex) return tex; const R = rng(7), sheet = (bg) => { const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = bg; g.fillRect(0, 0, N, N); g.lineCap = 'round'; return g; };
   const wrap = (x, y, r, f) => { for (const a of [0, N, -N]) for (const b of [0, N, -N]) if (x + a > -r && x + a < N + r && y + b > -r && y + b < N + r) f(x + a, y + b); };
   /* 草：暗い根元から順に、明るい葉を上へ重ねる */
-  const G = sheet('#3a3a3a'); for (let i = 0; i < 15000; i++) { const q = i / 15000, x = R() * N, y = R() * N, a = R() * TAU, L = 15 + R() * 22, k = (R() - 0.5) * 1.3, v = floor(58 + 105 * q + 66 * (R() - 0.4)); wrap(x, y, 44, (X, Y) => { G.strokeStyle = `rgb(${v},${v},${v})`; G.lineWidth = 2.2 + R() * 1.8; G.beginPath(); G.moveTo(X, Y); G.quadraticCurveTo(X + cos(a) * L * 0.5, Y + sin(a) * L * 0.5, X + cos(a + k) * L, Y + sin(a + k) * L); G.stroke(); }); }
+  const G = sheet('#3a3a3a'), nG = HI ? 15000 : 13000, fat = HI ? 1 : 1.08; for (let i = 0; i < nG; i++) { const q = i / nG, x = R() * N, y = R() * N, a = R() * TAU, L = (15 + R() * 22) * Z, k = (R() - 0.5) * 1.3, v = floor(58 + 105 * q + 66 * (R() - 0.4)); wrap(x, y, 44, (X, Y) => { G.strokeStyle = `rgb(${v},${v},${v})`; G.lineWidth = (2.2 + R() * 1.8) * Z * fat; G.beginPath(); G.moveTo(X, Y); G.quadraticCurveTo(X + cos(a) * L * 0.5, Y + sin(a) * L * 0.5, X + cos(a + k) * L, Y + sin(a + k) * L); G.stroke(); }); }
   /* 小石：丸い石を大きい順に、上を明るく下を暗く */
-  const S = sheet('#565656'); for (let i = 0; i < 5200; i++) { const r = 3 + 19 * (1 - i / 5200) ** 3 * (0.6 + 0.4 * R()) + 2 * R(), x = R() * N, y = R() * N, a = R() * PI, e = 0.65 + 0.3 * R(), v = floor(96 + 120 * R()); wrap(x, y, 30, (X, Y) => { S.save(); S.translate(X, Y); S.rotate(a); S.scale(1, e); S.fillStyle = 'rgba(20,20,20,.55)'; S.beginPath(); S.arc(1.5, 2, r + 1, 0, TAU); S.fill(); const d = S.createRadialGradient(-r * 0.3, -r * 0.4, 0, 0, 0, r); d.addColorStop(0, `rgb(${min(255, v + 34)},${min(255, v + 34)},${min(255, v + 34)})`); d.addColorStop(1, `rgb(${v - 34},${v - 34},${v - 34})`); S.fillStyle = d; S.beginPath(); S.arc(0, 0, r, 0, TAU); S.fill(); S.restore(); }); }
+  const S = sheet('#565656'), nS = HI ? 5200 : 4400; for (let i = 0; i < nS; i++) { const r = (3 + 19 * (1 - i / nS) ** 3 * (0.6 + 0.4 * R()) + 2 * R()) * Z * fat, x = R() * N, y = R() * N, a = R() * PI, e = 0.65 + 0.3 * R(), v = floor(96 + 120 * R()); wrap(x, y, 30, (X, Y) => { S.save(); S.translate(X, Y); S.rotate(a); S.scale(1, e); S.fillStyle = 'rgba(20,20,20,.55)'; S.beginPath(); S.arc(1.5, 2, r + 1, 0, TAU); S.fill(); const d = S.createRadialGradient(-r * 0.3, -r * 0.4, 0, 0, 0, r); d.addColorStop(0, `rgb(${min(255, v + 34)},${min(255, v + 34)},${min(255, v + 34)})`); d.addColorStop(1, `rgb(${v - 34},${v - 34},${v - 34})`); S.fillStyle = d; S.beginPath(); S.arc(0, 0, r, 0, TAU); S.fill(); S.restore(); }); }
   const lat = {}, vn = (x, y, m) => { const L = (lat[m] ||= Float32Array.from({ length: m * m }, R)), X = floor(x), Y = floor(y), u = x - X, v = y - Y, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), h = (i, j) => L[((j % m) + m) % m * m + ((i % m) + m) % m]; return (h(X, Y) * (1 - a) + h(X + 1, Y) * a) * (1 - b) + (h(X, Y + 1) * (1 - a) + h(X + 1, Y + 1) * a) * b; };
   const A = G.getImageData(0, 0, N, N).data, B = S.getImageData(0, 0, N, N).data, o = new Uint8Array(N * N * 4), mean = (D) => { let s = 0; for (let i = 0; i < D.length; i += 4) s += D[i]; return s / (N * N); }, ma = 127 / mean(A), mb = 127 / mean(B);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, u = x / N, v = y / N, n = vn(u * 5, v * 5, 5) * 0.5 + vn(u * 11, v * 11, 11) * 0.28 + vn(u * 29, v * 29, 29) * 0.22; o[i] = min(255, A[i] * ma); o[i + 1] = min(255, B[i] * mb); o[i + 2] = max(0, min(255, 127 + (n - 0.5) * 420)); o[i + 3] = 255; }
@@ -31,7 +32,7 @@ export function groundify(mat) {
         vec3 pb = mix(vec3(0.42, 0.35, 0.235), vec3(0.30, 0.29, 0.26), smoothstep(0.35, 0.65, b.b)) * mix(0.45, 1.6, st);
         pb = mix(pb, sd, smoothstep(-0.12, -0.34, vWPos.y)); pb *= mix(1.0, 0.52, smoothstep(-0.055, -0.085, y));                            /* ぬれた所は暗い */
         diffuseColor.rgb = mix(mix(sd, gr, gk), pb, sh); gdH = mix(bl * 0.009, st * 0.022, max(sh, 1.0 - gk)); }`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      .replace('#include <normal_fragment_maps>', !HI ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
       { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float fd = 1.0 - smoothstep(0.012, 0.045, length(fwidth(vWPos.xz))); float hx = dFdx(gdH) * fd, hy = dFdy(gdH) * fd; vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec3 gr = sign(dt) * (hx * r1 + hy * r2); float lm = abs(dt) * 0.8, gl = length(gr); if (gl > lm) gr *= lm / gl; normal = normalize(abs(dt) * normal - gr); }`);
   };
   return mat;
@@ -69,4 +70,13 @@ export function bowMat() {
       void main(){ float r = length(vP), x = (r - 3.74) / 0.72, y = (5.42 - r) / 0.74, e = smoothstep(-0.12, 0.14, x) * smoothstep(1.16, 0.88, x), f = smoothstep(-0.1, 0.2, y) * smoothstep(1.12, 0.8, y), a = vP.y / r;
         vec3 c = spec(x) * e * 0.42 + spec(y) * f * 0.07 + vec3(0.9, 0.95, 1.0) * 0.045 * smoothstep(3.3, 3.8, r) * smoothstep(3.95, 3.75, r);
         gl_FragColor = vec4(c, uK * smoothstep(0.02, 0.4, a) * (0.8 + 0.2 * sin(atan(vP.y, vP.x) * 5.0 + 1.0))); }` });
+}
+/** 目印の光の柱。ふちと上下をぼかし、平らな板に見えないようにする。r=足もとの半径 h=高さ */
+export function beamGlow(color, r, h, opacity) {
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 vBn, vBv; varying float vBy;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vBn = normalMatrix * normal; vBv = -mvPosition.xyz; vBy = uv.y;');
+    sh.fragmentShader = 'varying vec3 vBn, vBv; varying float vBy;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float bF = abs(dot(normalize(vBn), normalize(vBv))); diffuseColor.a *= bF * bF * 1.7 * smoothstep(0.08, 0.34, vBy) * (1.0 - smoothstep(0.6, 1.0, vBy));');
+  };
+  m.customProgramCacheKey = () => 'beamglow'; return new THREE.Mesh(new THREE.CylinderGeometry(r * 0.25, r, h, 20, 8, true).translate(0, h / 2, 0), m);
 }

@@ -2,6 +2,7 @@
 import { bounce } from './leap.js';
 import { mark, settle, heroStep } from './crossfade.js';
 import * as THREE from 'three';
+import { beamGlow } from './ground.js';
 import { createWar as createWar1 } from './war.js';
 import { WAR2, createWar2 } from './war2.js';
 /** 兵の模型：新しい兵（war2.js）と、もとからの兵・敵（war.js） */
@@ -42,14 +43,6 @@ const LEAD_R = 2.5;
 const LEAD_GEO = new THREE.RingGeometry(0.975, 1, 64).rotateX(-Math.PI / 2);
 BASE_MAT.led = new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.7, depthWrite: false });
 const CAMP_RING = new THREE.RingGeometry(0.78, 0.9, 40).rotateX(-Math.PI / 2);
-const CAMP_BEAM = new THREE.CylinderGeometry(0.06, 0.24, 3.2, 20, 8, true).translate(0, 1.6, 0);
-/* 光の柱は、ふちと上下をぼかす（平らな板に見えないように） */
-const CAMP_GLOW = new THREE.MeshBasicMaterial({ color: '#ff4a3a', transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending });
-CAMP_GLOW.onBeforeCompile = (sh) => {
-  sh.vertexShader = 'varying vec3 vBn, vBv; varying float vBy;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vBn = normalMatrix * normal; vBv = -mvPosition.xyz; vBy = position.y;');
-  sh.fragmentShader = 'varying vec3 vBn, vBv; varying float vBy;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float bF = abs(dot(normalize(vBn), normalize(vBv))); diffuseColor.a *= bF * bF * 1.7 * smoothstep(0.25, 1.1, vBy) * (1. - smoothstep(1.9, 3.2, vBy));');
-};
-CAMP_GLOW.customProgramCacheKey = () => 'campbeam';
 /** 空を飛ぶ兵（敵の無人機と、味方の無人機） */ const flies = (type) => type === 'skydrone' || !!FOES[type]?.fly;
 /** 棒や目印が頭に刺さらないよう、背の高い機械だけ上へ足す（体の大きさに対する割合） */ const TALL = { mech: 0.13, warmech: 0.18, missile: 0.07 };
 const BIG = { cannon: 1.1, artillery: 1.15, missile: 1.15, tank: 1.15, mech: 1.1, ram: 1.15, armored: 1.15, warmech: 1.1, horseman: 1.3 };
@@ -537,7 +530,7 @@ export class WarView {
     /* 大侵攻の入り口：予告のあいだ、赤い輪が脈打つ */
     { const r = s.raid, gs = (s.shipRaid && s.tick < s.shipRaid.until && s.shipRaid.gates) || [];   /* 予告のあいだ、出る砦は見せない（どの方角から来るかは、出てくるまで分からない） */   /* 次の波で出る砦：予告のあいだ、赤い輪が脈打つ */
       this.gateRings ||= [];
-      while (this.gateRings.length < gs.length) { const r = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.8, depthTest: false })); r.renderOrder = 4; const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.16, 5, 8, 1, true).translate(0, 2.5, 0), new THREE.MeshBasicMaterial({ color: '#ff4a3a', transparent: true, opacity: 0.55, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); beam.renderOrder = 4; r.userData.beam = beam; this.g.add(r, beam); this.gateRings.push(r); }
+      while (this.gateRings.length < gs.length) { const r = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.8, depthTest: false })); r.renderOrder = 4; const beam = beamGlow('#ff4a3a', 0.2, 5, 0.55); beam.material.depthTest = false; beam.renderOrder = 4; r.userData.beam = beam; this.g.add(r, beam); this.gateRings.push(r); }
       this.gateRings.forEach((r, k) => { const g = gs[k]; r.visible = !!g; if (g) { const p = (this.t * 0.9 + k * 0.5) % 1; r.position.set(g.x + 0.5 + ox, 0.06, g.y + 0.5 + oz); r.scale.setScalar(0.6 + p * 1.6); r.material.opacity = 0.9 * (1 - p); r.userData.beam.position.set(g.x + 0.5 + ox, 0, g.y + 0.5 + oz); r.userData.beam.material.opacity = 0.4 + 0.25 * Math.sin(this.t * 6 + k); } r.userData.beam.visible = !!g; }); }
     /* 選んだ敵・敵の拠点の赤い輪 */
     { const q = this.selFoe, f = q && q.foe != null ? s.foes.find((x) => x.uid === q.foe && !x.dead) : q && q.wild != null ? (s.wild || []).find((x) => x.uid === q.wild && !x.dead) : null, c = q && q.camp != null ? s.camps.find((x) => x.uid === q.camp && !x.dead) : null;
@@ -590,7 +583,7 @@ export class WarView {
         const obj = spend(() => createCamp(CAMP_ID[c.tier] || 'den')); obj.scale.setScalar(CAMP_SC); obj.rotation.y = Math.atan2(s.cx - c.x, s.cy - c.y);
         this.g.add(obj);
         const ring = new THREE.Mesh(CAMP_RING, new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.8, depthWrite: false }));
-        const beam = new THREE.Mesh(CAMP_BEAM, Object.assign(CAMP_GLOW.clone(), { onBeforeCompile: CAMP_GLOW.onBeforeCompile, customProgramCacheKey: CAMP_GLOW.customProgramCacheKey }));
+        const beam = beamGlow('#ff4a3a', 0.24, 3.2, 0.25);
         ring.renderOrder = 2; beam.renderOrder = 3; this.g.add(ring, beam);
         e = { obj, ring, beam, bar: new Bar(this.g, '#ff5a5a'), born: this.t };
         this.camps.set(c.uid, e);

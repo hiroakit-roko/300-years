@@ -41,12 +41,12 @@ import { createLandmark } from './landmark.js';   /* Astra 6.3 作：5 軒の街
 import { DisasterView } from './disasterview.js';
 import { createOutpost } from './outpost.js';
 import { shoreMap, waterize } from './water.js';
-import { groundify, driftMat, lampPools, bowMat } from './ground.js';
+import { groundify, driftMat, lampPools, bowMat, beamGlow } from './ground.js';
 import { Meadow } from './meadow.js';
 import { createMemento } from './memento.js';
 const createWar = (id) => createWar3(id) || createWar1(id);
 
-const SEG = HI ? 8 : 4;
+const SEG = HI ? 8 : 6;
 const WIND_SPEED = 1.15;   /* 煙が風下へ流れる速さ */
 const WATER_Y = -0.1;
 const h2 = (x, y) => {
@@ -244,14 +244,10 @@ export class View {
       return out;
     };
     const acc = new THREE.Color();
-    /* 岸の角を丸める：まわり1マス四方の陸の割合 L を見て、出っぱった角は陸へ、へこんだ角は水へ寄せる */
+    /* 岸の角を丸める：L はまわり1マス四方の陸の割合、LW はそれをゆらしたもの */
     const dry = (x, y) => (x < 0 || y < 0 || x >= w || y >= h || s.terrain[y * w + x] !== T.WATER ? 1 : 0);
-    const L = (x, y) => { const u = x - 0.5, v = y - 0.5, a = Math.floor(u), b = Math.floor(v), p0 = u - a, q0 = v - b, p = HI ? p0 * p0 * (3 - 2 * p0) : p0, q = HI ? q0 * q0 * (3 - 2 * q0) : q0;   /* なめらかにつなぐと、1マスの池もひし形でなく丸くなる */ return (dry(a, b) * (1 - p) + dry(a + 1, b) * p) * (1 - q) + (dry(a, b + 1) * (1 - p) + dry(a + 1, b + 1) * p) * q; };
-    const shore = (x, y) => {
-      if (x <= 0 || y <= 0 || x >= w || y >= h) return [0, 0]; const l = L(x, y); if (l <= 0.001 || l >= 0.999) return [0, 0];
-      let gx = L(x + 0.3, y) - L(x - 0.3, y), gy = L(x, y + 0.3) - L(x, y - 0.3); const m = Math.hypot(gx, gy); if (m < 1e-3) return [0, 0];
-      const e = (0.5 - l) * 0.72 * (1 - Math.abs(2 * l - 1)) * 2 + (h2(Math.round(x * 4) + 31, Math.round(y * 4) + 17) - 0.5) * 0.09 * (1 - Math.abs(2 * l - 1)); return [gx / m * e, gy / m * e];
-    };
+    const L = (x, y) => { const u = x - 0.5, v = y - 0.5, a = Math.floor(u), b = Math.floor(v), p0 = u - a, q0 = v - b, p = p0 * p0 * (3 - 2 * p0), q = q0 * q0 * (3 - 2 * q0);   /* なめらかにつなぐと、1マスの池もひし形でなく丸くなる */ return (dry(a, b) * (1 - p) + dry(a + 1, b) * p) * (1 - q) + (dry(a, b + 1) * (1 - p) + dry(a + 1, b + 1) * p) * q; };
+    const LW = (X, Y) => L(X + 0.07 * Math.sin(Y * 4.3 + X * 1.7) + 0.05 * Math.sin(Y * 7.9 - X * 3.1), Y + 0.07 * Math.sin(X * 4.7 - Y * 1.3) + 0.05 * Math.sin(X * 8.3 + Y * 2.9));
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const tx = Math.floor(i / SEG), ty = Math.floor(j / SEG), rx = i % SEG, ry = j % SEG;
       const xs = rx === 0 ? [tx - 1, tx] : [tx], ys = ry === 0 ? [ty - 1, ty] : [ty];
@@ -263,12 +259,14 @@ export class View {
         if (t === T.WATER) water = true; else land = true;
       }
       hh /= n;
-      if (HI) { /* 岸：まわりの陸の割合でなだらかに掘り下げる。角も丸くなる */ const X = i / SEG, Y = j / SEG, wx = 0.07 * Math.sin(Y * 4.3 + X * 1.7) + 0.05 * Math.sin(Y * 7.9 - X * 3.1), wy = 0.07 * Math.sin(X * 4.7 - Y * 1.3) + 0.05 * Math.sin(X * 8.3 + Y * 2.9), l = Math.max(0, L(X + wx, Y + wy) + (h2(i + 31, j + 17) - 0.5) * 0.03), k = Math.max(0, Math.min(1, (0.44 - l) / 0.44)); let dp = 0; for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) dp = Math.min(dp, TH(tx + r, ty + q)); hh = l < 0.44 ? dp * (1 - (1 - k) ** 2) : 0; }
+      let sx = 0, sz = 0;
+      { /* 岸：まわりの陸の割合でなだらかに掘り下げる。角も丸くなる */ const X = i / SEG, Y = j / SEG, l0 = LW(X, Y);
+        if (l0 > 0.02 && l0 < 0.98) { /* 岸の線に近い点は、線の上まで寄せる。マス目の段が消えて、岸がなめらかな曲線になる */ const gx = (LW(X + 0.04, Y) - LW(X - 0.04, Y)) / 0.08, gy = (LW(X, Y + 0.04) - LW(X, Y - 0.04)) / 0.08, g2 = gx * gx + gy * gy, e = (0.44 - l0) / Math.max(g2, 1e-6), a = gx * e, b = gy * e; if (g2 > 0.05 && Math.max(Math.abs(a), Math.abs(b)) < 0.5 / SEG) { sx = a; sz = b; } }
+        const l = sx || sz ? 0.44 : Math.max(0, l0 + (h2(i + 31, j + 17) - 0.5) * 0.03), k = Math.max(0, Math.min(1, (0.44 - l) / 0.44)); let dp = 0; for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) dp = Math.min(dp, TH(tx + r, ty + q)); hh = l < 0.44 ? dp * (1 - (1 - k) ** 2) : 0; }
       for (const yy of ys) for (const xx of xs) { tileCol(xx, yy, hh, tmp); acc.r += tmp.r / n; acc.g += tmp.g / n; acc.b += tmp.b / n; }
-      if (water && land) acc.lerp(cSand, HI ? 0.12 : 0.75);   /* PC は水ぎわの砂利を ground.js が画素ごとに描く */
+      if (water && land) acc.lerp(cSand, 0.12);   /* 水ぎわの砂利を ground.js が画素ごとに描く */
       const g = 0.93 + h2(i * 7 + 3, j * 5 + 1) * 0.14;
       const k = (j * nx + i) * 3;
-      const [sx, sz] = HI ? [0, 0] : shore(i / SEG, j / SEG);
       pos[k] = i / SEG + this.ox + sx; pos[k + 1] = hh; pos[k + 2] = j / SEG + this.oz + sz;
       col[k] = acc.r * g; col[k + 1] = acc.g * g; col[k + 2] = acc.b * g;
       uv[(j * nx + i) * 2] = i / SEG; uv[(j * nx + i) * 2 + 1] = j / SEG;
@@ -285,13 +283,13 @@ export class View {
     geo.setIndex(idx);
     geo.computeVertexNormals();
     if (!this.terrMat) {
-      const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map: HI ? null : grainTexture() }); this.terrMat = this.#terrify(HI ? groundify(tm) : tm);
+      const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }); this.terrMat = this.#terrify(groundify(tm));
     }
     if (this.terrain) { this.terrain.geometry.dispose(); }
     this.gpos = pos; this.gnx = nx; this.gnz = nz;
     this.terrain = new THREE.Mesh(geo, this.terrMat);
     this.terrain.receiveShadow = true;
-    this.terrain.castShadow = !HI;
+    this.terrain.castShadow = false;
     this.world.add(this.terrain);
   }
 
@@ -339,8 +337,7 @@ export class View {
         const g = createRuins();
         g.position.set(wx, 0, wz);
         g.rotation.y = h2(x, y) * 6.28;
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.34, 2.6, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-        beam.position.y = 1.3;
+        const beam = beamGlow('#ffd873', 0.34, 2.8, 0.35);
         g.add(beam);
         g.userData = { beam, x, y };
         d.add(g);
@@ -377,8 +374,7 @@ export class View {
       grown('pine', coni, this.treeMats.leaf, [0.36, 0.4, 0.25]);
       ['oak', 'tall', 'cherry'].forEach((kd, j) => grown(kd, leaf.filter((t) => Math.floor(t[3] * 997) % 3 === j), j < 2 ? this.treeMats.leaf2 : this.treeMats.leaf3, j < 2 ? [0.25, 0.5, 0.36] : [0.95, 0.3, 0.9]));
     }
-    if (HI) { /* 野生の麦：穂と葉のある株。1マスに多めに生やす */ const g = wheatGeo(1, 5), L = wheat.flatMap(([x, z], k) => [0, 1].map((j) => [x + (h2(k, j) - 0.5) * 0.3, z + (h2(j, k + 5) - 0.5) * 0.3, 0.15 + 0.07 * h2(k + j, 9), h2(k * 3 + j, 2)])); g.computeBoundingBox(); const top = 1 / Math.max(1e-3, g.boundingBox.max.y); mk(g, this.treeMats.ear ||= this.#terrify(new THREE.MeshStandardMaterial({ vertexColors: !!g.attributes.color, color: '#dcb24a', roughness: 0.85, side: THREE.DoubleSide })), L, (t, k, im) => { q.setFromAxisAngle(yAxis, t[3] * 6.28); const e = t[2] * top; m4.compose(v.set(t[0], 0, t[1]), q, sc.set(e, e, e)); im.setMatrixAt(k, m4); }); const w = d.children.at(-1); if (w?.material === this.treeMats.ear) w.castShadow = false; }
-    else mk(new THREE.ConeGeometry(0.025, 0.2, 4).translate(0, 0.1, 0), this.treeMats.wheat, wheat, (t, k, im) => { m4.makeTranslation(t[0], 0, t[1]); im.setMatrixAt(k, m4); });
+    { /* 野生の麦：穂と葉のある株。1マスに多めに生やす */ const g = wheatGeo(1, HI ? 5 : 3), L = wheat.flatMap(([x, z], k) => [0, 1].map((j) => [x + (h2(k, j) - 0.5) * 0.3, z + (h2(j, k + 5) - 0.5) * 0.3, 0.15 + 0.07 * h2(k + j, 9), h2(k * 3 + j, 2)])); g.computeBoundingBox(); const top = 1 / Math.max(1e-3, g.boundingBox.max.y); mk(g, this.treeMats.ear ||= this.#terrify(new THREE.MeshStandardMaterial({ vertexColors: !!g.attributes.color, color: '#dcb24a', roughness: 0.85, side: THREE.DoubleSide })), L, (t, k, im) => { q.setFromAxisAngle(yAxis, t[3] * 6.28); const e = t[2] * top; m4.compose(v.set(t[0], 0, t[1]), q, sc.set(e, e, e)); im.setMatrixAt(k, m4); }); const w = d.children.at(-1); if (w?.material === this.treeMats.ear) w.castShadow = false; }
   }
 
   #icon(emoji) {
@@ -442,7 +438,7 @@ export class View {
       this.#buildDecor(s);
     }
     if (this.road.sync(s, this.ox, this.oz, instant)) this.#buildDecor(s);
-    if (HI) (this.meadow ||= new Meadow(this.world, (m) => this.#terrify(m))).sync(s, this.ox, this.oz);
+    (this.meadow ||= new Meadow(this.world, (m) => this.#terrify(m))).sync(s, this.ox, this.oz);
     let walls = false;
     const r = terrR(s);
     if (this.terrTarget !== r) { this.terrTarget = r; if (instant) this.terrU.value.z = r; }
@@ -1515,18 +1511,3 @@ export class View {
 }
 
 
-function grainTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d'), img = g.createImageData(128, 128);
-  for (let i = 0; i < 128 * 128; i++) {
-    const v = 215 + Math.floor(Math.random() * 40);
-    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
-    img.data[i * 4 + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}

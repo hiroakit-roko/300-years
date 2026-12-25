@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import { TERRAIN as T } from './data.js';
 import { roads } from './roads.js';
 import { grassMat } from './nature.js';
+import { HI } from './detail.js';
 
-const PER = 13, C = 12, hs = (x, y, k) => { const s = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
+const PER = HI ? 13 : 7, BL = HI ? 11 : 5, FAT = HI ? 1 : 1.5, RIB = HI ? [[0, 1], [0.4, 0.95], [0.75, 0.6], [1, 0.06]] : [[0, 1], [0.55, 0.85], [1, 0.06]], C = 12, hs = (x, y, k) => { const s = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
 /** 盤面の大きさで見えるように、葉を太めにした株。高さ 1 */
 function tuft() {
-  const P = [], K = [], N = [], I = []; for (let b = 0; b < 11; b++) { const a = b * 2.4, r = 0.1 + 0.32 * hs(b, 1, 1), lean = 0.22 + 0.5 * hs(b, 2, 2), H = 0.55 + 0.45 * hs(b, 3, 3), w = 0.05 + 0.03 * hs(b, 4, 4), ca = Math.cos(a), sa = Math.sin(a), v0 = P.length / 3; [[0, 1], [0.4, 0.95], [0.75, 0.6], [1, 0.06]].forEach(([f, k], i) => { const q = r + lean * f * f, y = H * (f - 0.2 * lean * f * f); for (const s of [-1, 1]) { P.push(ca * q - sa * w * k * s, y, sa * q + ca * w * k * s); const c = 0.42 + 0.85 * f; K.push(c, c, c * 0.9); N.push(ca * 0.3 - sa * s * 0.35, 1, sa * 0.3 + ca * s * 0.35); } if (i < 3) { const v = v0 + i * 2; I.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); } }); }
+  const P = [], K = [], N = [], I = []; for (let b = 0; b < BL; b++) { const a = b * 2.4, r = 0.1 + 0.32 * hs(b, 1, 1), lean = 0.22 + 0.5 * hs(b, 2, 2), H = 0.55 + 0.45 * hs(b, 3, 3), w = (0.05 + 0.03 * hs(b, 4, 4)) * FAT, ca = Math.cos(a), sa = Math.sin(a), v0 = P.length / 3; RIB.forEach(([f, k], i) => { const q = r + lean * f * f, y = H * (f - 0.2 * lean * f * f); for (const s of [-1, 1]) { P.push(ca * q - sa * w * k * s, y, sa * q + ca * w * k * s); const c = 0.42 + 0.85 * f; K.push(c, c, c * 0.9); N.push(ca * 0.3 - sa * s * 0.35, 1, sa * 0.3 + ca * s * 0.35); } if (i < RIB.length - 1) { const v = v0 + i * 2; I.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); } }); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); return g;
 }
 export class Meadow {
@@ -29,5 +30,5 @@ export class Meadow {
     }
   }
   /** 遠い区画を消し、風を進める */
-  update(t, cam) { this.mat.userData.u.time.value = t % 3000; for (const { m } of this.chunks) m.visible = m.count > 0 && m.boundingSphere.center.distanceTo(cam.position) < 18; }
+  update(t, cam) { this.mat.userData.u.time.value = t % 3000; for (const { m } of this.chunks) m.visible = m.count > 0 && m.boundingSphere.center.distanceTo(cam.position) < (HI ? 18 : 15); }
 }
