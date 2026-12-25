@@ -10,6 +10,8 @@ export const CALAMITIES = {
   drought: { name:'干ばつ' }, blizzard: { name:'吹雪' },
 };
 
+/* スマホでも細かい形（分割は半分）で作るもの。何十マスも並ぶ洪水・干ばつは軽い形のまま */
+const LITE = new Set(['tornado','meteor','crater','fissure','miasma','blizzard']);
 const builders = { tornado, meteor, crater, fissure, miasma, flood, drought, blizzard };
 // Upper bounds across the animation, rounded up to the next hundredth.
 const heights = { tornado:4.5, meteor:5.3, crater:.84, fissure:.5, miasma:1.34,
@@ -179,7 +181,7 @@ export function createCalamity(id) {
       return shape;
     }
     model.bind = builders[id](part);
-    if (HI) {
+    if (HI || LITE.has(id)) {
       refineCalamity(id,name => parts.find(p => p.name===name).shape,clayCell);
       for (const p of parts) p.material = fineMaterial(id,p.name,p.material);
     } else for (const p of parts) if (p.name==='water' || p.name==='earth') p.material = fineMaterial(id,p.name,p.material);
@@ -665,7 +667,7 @@ function blizzard(part) {
     const snow = Array.from({length:bands},(_,i) => r['snow'+i]);
     for (const band of snow) fade(band);
     return (t,power=1) => {
-      ice.opacity = power; sky.opacity = power*(HI ? .1 : .4);   // the town stays readable beneath the cloud
+      ice.opacity = power; sky.opacity = power*.1;   // the town stays readable beneath the cloud
       r.cloud.rotation.y = -.12*t;
       r.cloud.position.y = .047*sin(t*1.6);
       r.drift.rotation.y = 1.74*t;
