@@ -1,13 +1,14 @@
 // Workers at a stopped workplace. As in porter.js, +Z faces out of the door
 // and 1000 model units make one tile.
 import * as THREE from 'three';
-import { HI, organic, crease, sole, detail, roundRings, roundSec } from './detail.js';
+import { HI as FULL, gather, organic, crease, sole, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, rope, shade } from './fine.js';
 import { orb } from './season.js';
 import { boulder } from './relics.js';
 import { hat as fineHat, straw, helmet } from './garb.js';
 import { torso, sash } from './revel.js';
 import { figFace, figHead, figHair, figBeard, figHand, figLimb, figShoe, figCoat, figCuff, figStrip, figWrap, figFringe, shifted } from './figure.js';
+const HI=true;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う（gather）
 
 export const IDLE_KINDS = ['sit', 'lean', 'squat'];
 
@@ -21,6 +22,7 @@ const cache=new Map();
 // Draw in joint-local coordinates. Each vertex belongs to exactly one joint,
 // including the stationary seat, tools and soles, so the town gets one draw.
 class Figure {
+  art=true;
   joints=[];
   positions=[];
   colors=[];
@@ -42,7 +44,7 @@ class Figure {
   }
 
   loft(c,rings,caps=true) {
-    if(!this.hard) [c,rings]=organic(c,rings,2,2);
+    if(!this.hard) [c,rings]=organic(c,rings,2,2,2,true);
     const tint=(k,i)=>typeof c==='function' ? c(k,i):Array.isArray(c) ? c[k]:c;
     const first=rings[0], last=rings.at(-1);
     for(let k=0;k<rings.length-1;k++) {
@@ -91,6 +93,7 @@ class Figure {
   }
 
   finish() {
+    if(!FULL) gather(this,4);
     sole(this,null,this.joints.at(-1)?.start??0);
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);

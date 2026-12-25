@@ -42,7 +42,8 @@ export function figHead(p, skin, brow = 0x33241e, { old = false, eye = 0x3a2418,
 
 /** 髪。横の分け目から、束がつむじへ流れる。色は束ごとに少しずつ変え、太い縞にしない。hat のときは帽子の下に出る所だけ */
 export function figHair(p, hair, { wild = false, hat = false, seed = 0 } = {}) {
-  const n = 54, m = hat ? 6 : 11, part = 0.55 * (seed % 2 ? 1 : -1), rnd = (i) => { const v = sin((i + seed * 7.3) * 127.1) * 43758.5; return v - Math.floor(v); };
+  const low = !HI && p.art && p.positions, at0 = low ? p.positions.length / 3 : 0;   /* スマホ：少ない束で作り、間引きから外す（穴をあけない） */
+  const n = low ? 26 : 54, m = low ? (hat ? 3 : 7) : hat ? 6 : 11, part = 0.55 * (seed % 2 ? 1 : -1), rnd = (i) => { const v = sin((i + seed * 7.3) * 127.1) * 43758.5; return v - Math.floor(v); };
   const wrap = (a) => Math.atan2(sin(a), cos(a)), line = (a) => { const c = cos(a), u = abs(wrap(a)), d = abs(wrap(a - part)); return (c > 0 ? lerp(18.4 + 1.5 * (1 - sm(0, 0.3, d)), wild ? 8 : 10.5, sm(0.75, 1.45, u)) : lerp(wild ? 4 : 8.5, wild ? -5 : 3, sm(1.75, 2.5, u))) + 0.55 * sin(a * 9 + seed) + 0.45 * sin(a * 14 + 1) + 0.35 * sin(a * 23); };
   const top = hat ? 19.5 : 26, flow = (a, t) => a + (wrap(a - part) > 0 ? 0.62 : -0.62) * t * t * (hat ? 0 : 1), lock = (a, t) => { const u = flow(a, t); return sin(u * 11 + seed) * 0.5 + sin(u * 19 + 2) * 0.35; };
   const rows = Array.from({ length: m + 1 }, (_, k) => Array.from({ length: n }, (_, i) => {
@@ -52,6 +53,7 @@ export function figHair(p, hair, { wild = false, hat = false, seed = 0 } = {}) {
   const col = Array.from({ length: 9 }, (_, i) => (i < 5 ? tint(hair, 0.2 - i * 0.05) : tint(hair, (i - 5) * 0.035, 0xffe8c8)));
   band(p, (k, i) => { const t = (k + 0.5) / m, u = flow((i + 0.5) / n * TAU, t); return col[max(0, min(8, Math.round(4 + 2 * lock(u, 0) + 1.6 * (rnd(Math.floor(u / TAU * n)) - 0.5) - (k ? 0 : 1.6))))]; }, rows);
   if (!hat) { const r = rows[m], c = [0, r[0][1] + 0.25, 0]; for (let i = 0; i < n; i++) p.face(hair, r[i], r[(i + 1) % n], c); }
+  if (low) (p.whole ||= []).push([at0, p.positions.length / 3]);
 }
 /** 声をあげて笑う口。上の歯と舌 */
 export function figSmile(p, wide = 1, tall = 1) {

@@ -13,6 +13,7 @@ import { createActor2, warm2, createHeroScene2, createHeroKeepsake2 } from './li
 import { fuse, fuseStep } from './rig.js';
 import { free } from './haul.js';
 import { createActor3, warm3 } from './life3.js';   /* Astra 6.3 作：乗り物・船・鳥・飛行機 */
+import { soon } from './replay.js';
 import { createParade2 } from './people4.js';   /* Astra 6.3 作：行列と職人 */
 const parade2 = (id) => createParade2(id) || createParade(id);
 import { createHeroWalk3, createHeroScene3 } from './hero3.js';
@@ -145,9 +146,9 @@ export class Ambient {
       const a = this.list[n];
       if (!a) return;
       a.slot = 'land';
-      free(this.g, a.obj);
-      a.obj = parade2(id); a.obj.scale.setScalar(0.01); this.g.add(a.obj);
-      a.parade = id; a.speed = 0.2; a.sc = 1.25; fuse(a.obj, a.sc);
+      const old = a.obj; old.visible = false;   /* 模型は、できしだい入れ替える */
+      a.parade = id; a.speed = 0.2; a.sc = 1.25;
+      soon(() => parade2(id), (o) => { free(this.g, old); a.obj = o; o.scale.setScalar(0.01); this.g.add(o); fuse(o, a.sc); }, () => a.obj === old && old.parent === this.g);
       a.road = true; a.rt = far; a.prev = null; a.off = 0; a.go = false; a.wait = k * 2.6; a.until = this.t + 40 + route.length * 6;   // 道の長さぶん歩ききれるだけ
       { const p = network(s).at.get(far); a.x = p.x; a.z = p.y; }
       if (!made) this.lastParade = a;

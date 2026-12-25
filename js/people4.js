@@ -1,11 +1,13 @@
 // Travelling work crews and festival processions. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
-import { HI, organic, crease, sole, detail, roundRings, roundSec } from './detail.js';
+import { HI as FULL, gather, organic, creaseSteps, sole, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, rope, shade } from './fine.js';
 import { orb } from './season.js';
 import { floatBody, pennant, shako, hornwork, lacing, torso, sash } from './revel.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff, figStrip } from './figure.js';
 import { figLoose, digits, flex, aimPalm, Hems } from './soft.js';
+import { rest, variant } from './replay.js';
+const HI=true;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う（gather）
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -14,7 +16,7 @@ const oak=0x603a29, wood=0x9f5931, honey=0xd69a55, bone=0xffdfad;
 const white=0xfff5dd, gold=0xf4b842, skin=0xefac79, orange=0xff6921;
 const leather=0x432e28, teal=0x168f87;
 const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
-const cache = new Map();
+const cache = new Map(), wips = new Map();
 
 const pink=0xe96383, lemon=0xffe878, jade=0x00ae89, mint=0x61fff2;
 const skins=[skin,0x955335,0xf6c59b], hairs=[oak,ink,leather];
@@ -28,6 +30,7 @@ function ring(x,y,z,w,d,n) {
 
 // Caps can be omitted where a cuff, joint or another section covers the opening.
 class Part {
+  art = true;
   positions = [];
   colors = [];
   color = new THREE.Color();
@@ -43,7 +46,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
-    if(!this.hard) [c,rings]=organic(c,rings,2,2);
+    if(!this.hard) [c,rings]=organic(c,rings,2,2,2,true);
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -114,10 +117,14 @@ class Part {
 
   finish() {
     if(!this.positions.length) return null;
+    if(!FULL) gather(this,3);
+    if(!this.positions.length) return null;
     sole(this);
-    const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
-    g.setAttribute('position',p);
-    crease(g,50);
+    let g=this.geo;
+    if(!g) { g=this.geo=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3)); }
+    const p=g.attributes.position;
+    this.soft||=creaseSteps(g,50);
+    while(!this.soft.next().done) if(this.keep) rest();   // 人の形は大きいので、陰影の計算も区切る
     g.computeBoundingBox();
     g.computeBoundingSphere();
     const {min,max}=g.boundingBox, norm=g.attributes.normal;
@@ -179,8 +186,11 @@ class Cast {
   constructor(key) {
     this.key=key;
     if(!cache.has(key)) {
-      this.shape=new Part();
-      this.indices=[];
+      if(!wips.has(key)) wips.set(key,{shape:new Part(),indices:[],done:0});   // 作りかけ（replay.js）
+      const w=this.wip=wips.get(key);
+      this.shape=w.shape;
+      this.indices=w.indices;
+      this.at=0;
     }
     this.root.scale.setScalar(.001);
   }
@@ -195,20 +205,22 @@ class Cast {
   }
 
   dress(joint,draw) {
-    if(!this.shape) return;
+    if(!this.shape || this.at++<this.wip.done) return;
     draw(this.shape);
     const index=this.bones.indexOf(joint);
     while(this.indices.length/4<this.shape.positions.length/3)
       this.indices.push(index,0,0,0);
+    this.wip.done++; rest();
   }
 
   finish(builder) {
     if(this.shape) {
-      const geo=digits((sole(this.shape,this.indices),this.shape.finish()),this.shape);
+      if(!this.wip.firm) { FULL||gather(this.shape,4,this.indices); sole(this.shape,this.indices); this.wip.firm=this.shape.keep=true; rest(); }
+      const geo=digits(this.shape.finish(),this.shape);
       const weights=this.hems.weigh(this.shape.positions,this.indices);
       geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(this.indices,4));
       geo.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));
-      cache.set(this.key,geo);
+      cache.set(this.key,geo); wips.delete(this.key);
     }
     const mesh=new THREE.SkinnedMesh(cache.get(this.key),cloth);
     const skeleton=new THREE.Skeleton(this.bones,this.bones.map(()=>new THREE.Matrix4()));
@@ -240,7 +252,7 @@ const builders=['builder_primitive','builder_classical','builder_medieval',
 
 export function createParade2(id) {
   if(typeof id!=='string'||!Object.hasOwn(parades,id)) return null;
-  const v=Math.floor(Math.random()*3), r=new Cast(id+v);
+  const v=variant(3,v=>wips.has(id+v)?'wip':cache.has(id+v)?'done':''), r=new Cast(id+v);
   parades[id](r,v);
   return r.finish(false);
 }
@@ -303,7 +315,7 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
   const bust=[from,r.shape?.positions.length ?? 0];
   if(!robot) r.dress(head,p=>face(p,skin,hair,wild,covered));
 
-  const solve=[], hands=[], feet=[], thighs=[], open=[], turn=HI && free ? r.loose++:0;
+  const solve=[], hands=[], feet=[], thighs=[], open=[], turn=FULL && free ? r.loose++:0;
   for(const s of sides) {
     const thigh=r.joint(base,'hip',s*10,hip), shin=r.joint(base,'knee');
     const foot=r.joint(base,'boot',s*13,10,-s*7);
@@ -318,7 +330,7 @@ function person(r,name,x,z,shirt,skin,hair,options={}) {
     const hand=r.joint(body,'hand',s*31,-10,12);
     r.dress(upper,p=>p.profile(sleeve,0,0,5,HI ? [[-33.4,6.2],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]]:[[-36,7],[-10,10],[6,8,8,0,-s*3]],'end'));
     r.dress(lower,p=>{ p.profile([cuff,sleeve],0,0,4,[[-31,5],[-20,7],[3,5.9]],'end'); if(robot) { if(HI) bellows(p,2,7,7); } else if(!wild) { if(HI) orb(p,sleeve,0,.2,0,6.5,6.5,6.5,18,11); figCuff(p,cuff,-31,5.2,1,1,3,[cuff,sleeve,sleeve]); } });
-    const limp=HI && free.includes(s<0?'L':'R');
+    const limp=FULL && free.includes(s<0?'L':'R');
     if(limp) open.push([hand,lower,s]);
     r.dress(hand,p=>limp?figLoose(p,gloves,s,1,turn+(s>0?2:0)):figHand(p,gloves,s) || p.profile(gloves,0,0,4,[[-7,5],[-1,8,9],[6,6,6]]));
     solve.push(limb(upper,lower,hand,33,s*.78,-1,-.68));

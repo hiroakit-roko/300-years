@@ -194,6 +194,32 @@ export function sole(o, idx = null, from = 0) {   /* idx：骨の番号の列。
     for (const [, a, b] of L) for (const i of [b, a, -1]) { for (let q = 0; q < 3; q++) P.push(i < 0 ? m[q] : P[i * 3 + q]); C.push(...col); if (w === 4) C.push(1); if (idx) for (let q = 0; q < 4; q++) idx.push(idx[(i < 0 ? a : i) * 4 + q]); } }
   return o;
 }
+/** スマホ：升目に入る同じ色の点を1つにまとめ、つぶれた面を捨てる */
+export function gather(o,grid,idx=null) {   /* idx：骨の番号の列（4つ組）。関節の違う点はまとめない */
+  if(o.gathered) return; o.gathered=true;
+  const P=o.positions, C=o.colors, n=P.length/3, M=new Map(), id=new Int32Array(n), kind=new Uint8Array(n), grain=new Map(), J=o.joints?new Uint8Array(n):null, from=o.joints?.map(q=>q.start);
+  from?.forEach((s,k)=>J.fill(k,s));
+  for(const [a,b,k] of o.kinds||[]) kind.fill(k,a,b);
+  for(const [i,x,y] of o.grain||[]) grain.set(i,[x,y]);
+  const whole=new Uint8Array(n); for(const [a,b] of o.whole||[]) whole.fill(1,a,b);
+  for(let i=0;i<n;i++) {
+    if(whole[i]) { id[i]=i; continue; }
+    const k=(Math.round(P[3*i]/grid)+2048)*16777216+(Math.round(P[3*i+1]/grid)+2048)*4096+Math.round(P[3*i+2]/grid)+2048+Math.round(C[3*i]*31+C[3*i+1]*577+C[3*i+2]*9001)%997*68719476736+(idx?idx[4*i]%120:J?J[i]:0)*68719476736*1024;
+    let q=M.get(k); if(q===undefined) M.set(k,q=i); id[i]=q;
+  }
+  const p=[], c=[], kinds=[], g=[], ix=[]; let jt=0;
+  for(let i=0;i<n;i+=3) {
+    if(from) while(jt<from.length && from[jt]<=i) o.joints[jt++].start=p.length/3;
+    if(id[i]===id[i+1]||id[i+1]===id[i+2]||id[i]===id[i+2]) continue;
+    const at=p.length/3, k=kind[i], last=kinds.at(-1);
+    if(k) { if(last && last[1]===at && last[2]===k) last[1]=at+3; else kinds.push([at,at+3,k]); }
+    for(let j=i;j<i+3;j++) { if(grain.has(j)) g.push([p.length/3,...grain.get(j)]); if(idx) ix.push(idx[4*j],idx[4*j+1],idx[4*j+2],idx[4*j+3]); const q=3*id[j]; p.push(P[q],P[q+1],P[q+2]); c.push(C[3*j],C[3*j+1],C[3*j+2]); }
+  }
+  if(from) while(jt<from.length) o.joints[jt++].start=p.length/3;
+  if(idx) { idx.length=0; for(const q of ix) idx.push(q); }
+  o.digits=null;   /* 指1本ずつの動きは PC だけ */
+  o.positions=p; o.colors=c; if(o.kinds) o.kinds=kinds; if(o.grain) o.grain=g;
+}
 /** なだらかな角だけ陰影をつなげる（index なしの面） */
 export function crease(...a) { const g = creaseSteps(...a); for (;;) { const r = g.next(); if (r.done) return r.value; } }
 export function* creaseSteps(g, deg = 38, round = true) {   /* 途中で何度か手を離す */
@@ -220,8 +246,8 @@ export function organic(c, rings, mu = 3, mv = 3, cap = 2, on = HI) {
 }
 
 /** organic の色を、帯ごと・辺ごとの配列で返す版 */
-export function organicBands(c, rings, mu = 2, mv = 2) {
-  const [f, out] = organic((k, i) => { const b = Array.isArray(c) ? c[k] : c; return Array.isArray(b) ? b[i % b.length] : b; }, rings, mu, mv); if (out === rings) return [c, rings];
+export function organicBands(c, rings, mu = 2, mv = 2, on = HI) {
+  const [f, out] = organic((k, i) => { const b = Array.isArray(c) ? c[k] : c; return Array.isArray(b) ? b[i % b.length] : b; }, rings, mu, mv, 2, on); if (out === rings) return [c, rings];
   const N = Math.max(...out.map((r) => r.length)); return [out.slice(1).map((_, k) => Array.from({ length: N }, (_, i) => f(k, i))), out];
 }
 

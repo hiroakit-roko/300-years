@@ -1,7 +1,7 @@
 // Town miniatures. As in war3.js, +Z is forward and a tile is 1000 model units.
 import * as THREE from 'three';
 import { curve } from './curve.js';
-import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
+import { HI as FULL, gather, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { skirt, swayHem } from './soft.js';
 import { tread, roll as rollWheel } from './pace.js';
@@ -22,11 +22,14 @@ const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness
 const metal = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.48,metalness:.38});
 // The wagon spokes are single quads, visible from either side of the axle.
 const wheelMetal = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.28,side:THREE.DoubleSide});
-const cache = new Map();
+import { rest } from './replay.js';
+const HI=true;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う
+const cache = new Map(), wips = new Map();
 
 // Bake the cross sections into a single buffer for each independently moving piece.
 // Caps can be omitted where a cuff, joint or another section covers the opening.
 class Part {
+  art = true;
   positions = [];
   colors = [];
   color = new THREE.Color();
@@ -42,7 +45,7 @@ class Part {
   }
 
   loft(c,rings,caps=true,capColor) {
-    if(!this.hard) [c,rings]=organic(c,rings,2,2);
+    if(!this.hard) [c,rings]=organic(c,rings,2,2,2,true);
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -108,6 +111,7 @@ class Part {
   }
 
   finish() {
+    if(!FULL) gather(this,this.grid||3);
     if(!this.positions.length) return null;
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
@@ -236,7 +240,7 @@ function clothes(p,id,c,shirt,c0=shirt) {
 
 // A single rigid skin keeps all ten life2 pivots at the cost of one draw.
 // Bake each part in the neutral pose, retaining its own colour gradient.
-function figure(id,v,palm=false) {
+function draft(id,v,palm=false) {
   const joints=[], offsets={root:new THREE.Vector3()};
   function part(name,x,y,z=0,parent='root') {
     offsets[name]=new THREE.Vector3(x,y,z).add(offsets[parent]);
@@ -269,9 +273,14 @@ function figure(id,v,palm=false) {
       figPalm({hard:true,face:(c,...v)=>f.call(q,c,...v.map(([a,b,d])=>[a*c0+b*s0,-d+4,b*c0-a*s0]))},hand,s,1.05); });
   }
 
+  return {joints,offsets,suit,long,done:[]};
+}
+
+function figure({joints,offsets,suit,long,done}) {
+  joints.forEach(({name,shape},i)=>{ if(done[i]) return; shape.grid=name==='head' ? 3.6 : 5; done[i]=shape.finish(); rest(); });
   const positions=[], normals=[], colors=[], indices=[], weights=[]; let bodice;
   const bones=joints.map(({shape,...joint},i)=>{
-    const piece=shape.finish(), {x,y,z}=offsets[joint.name];
+    const piece=done[i], {x,y,z}=offsets[joint.name];
     piece.translate(x,y,z);
     const {position,normal,color}=piece.attributes;
     if(joint.name==='body') bodice=[positions.length/3,position.count,x,y,z];
@@ -290,19 +299,20 @@ function figure(id,v,palm=false) {
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(indices,4));
   geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
-  if(HI && !suit) skirt(geo,long?-38:-13,bodice);
+  if(FULL && !suit) skirt(geo,long?-38:-13,bodice);
   return {geo,bones};
 }
 
 // The cut faces, fruit and coloured seals point up or out towards the town camera.
 function log(p,a,b,r,bark) {
   if(HI) {   // 樹皮のうねと、年輪の見える切り口
-    const A=new THREE.Vector3(...a), B=new THREE.Vector3(...b), q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize()), L=A.distanceTo(B), v=new THREE.Vector3(), n=40;
+    const A=new THREE.Vector3(...a), B=new THREE.Vector3(...b), q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize()), L=A.distanceTo(B), v=new THREE.Vector3(), n=FULL?40:16, at0=p.positions.length/3;
     const at=(y,R,rough=1)=>Array.from({length:n},(_,i)=>{ const w=tau*i/n, k=R*(1+rough*(.02*sin(w*3+y*.03)+.016*sin(w*11+y*.05))); v.set(k*sin(w),y,k*cos(w)).applyQuaternion(q).add(A); return v.toArray(); });
     const tone=[shade(bark,.8),bark,shade(bark,1.18),shade(bark,.92)], h0=p.hard; p.hard=true;
-    p.loft((k,i)=>shade(tone[Math.floor(4*hash(i,r+a[0]))%4],.96+.08*hash(i>>1,k)),[0,.012,.15,.3,.45,.6,.75,.9,.988,1].map(t=>at(t*L,r*(1-.08*t)*(t===0||t===1?.955:1))),false);
+    p.loft((k,i)=>shade(tone[Math.floor(4*hash(i,r+a[0]))%4],.96+.08*hash(i>>1,k)),(FULL?[0,.012,.15,.3,.45,.6,.75,.9,.988,1]:[0,.02,.35,.7,.98,1]).map(t=>at(t*L,r*(1-.08*t)*(t===0||t===1?.955:1))),false);
     const cut=[[1,0],[.92,.7],[.68,.7],[.61,.7],[.4,.7],[.33,.7],[.03,.7]], col=[shade(bark,.75),0xf2bc73,0xc98e4c,0xf2bc73,0xc98e4c,0xe6ab60];
     p.loft(col,cut.map(([k,o])=>at(L+o,r*.92*k)),false); p.loft(k=>col[5-k],cut.map(([k,o])=>at(-o,r*k)).reverse(),false);
+    if(!FULL) (p.whole||=[]).push([at0,p.positions.length/3]);
     p.hard=h0; return;
   }
   p.beam(bark,a,b,r,r*.92,6,true,0xf2bc73);
@@ -414,7 +424,7 @@ function axle(x,r,n=HI ? 28:8) {
   return Array.from({length:n},(_,i) => [x,r*cos(tau*i/n),r*sin(tau*i/n)]);
 }
 
-const round = p => { const g=p.finish(); return HI && g ? curve(g,46) : g; };
+const round = p => { const g=p.finish(); return FULL && g ? curve(g,46) : g; };
 function wheels(p,barrow,early) {
   if(barrow && HI) {   // 一輪車の車輪：溝のあるタイヤ、縁、輻、軸受け
     const R=radius, tire=early?wood:ink, rim=early?iron:steel, spoke=early?honey:silver; p.hard=true;
@@ -573,20 +583,19 @@ function freight(p,kind,era) {
   }
 }
 
-function build(kind,era) {
-  const person=figure(outfits[era],(PORTER_KINDS.indexOf(kind)+era)%4,HI && kind==='stone' && era<2);
+/** w：作りかけ（replay.js）。作り終えた段は飛ばす */
+function build(kind,era,w) {
+  if(!w.draft) { w.draft=draft(outfits[era],(PORTER_KINDS.indexOf(kind)+era)%4,HI && kind==='stone' && era<2); rest(); }
+  const person=w.person ||= figure(w.draft); rest();
   const load=new Part();
   if(era<2 || (era<4 && kind!=='goods')) {
     const pose=carry(load,kind,era);
     return {person,pose,load:round(load)};
   }
   const barrow=kind==='stone' && era<6;
-  const cart=new Part(), axle=new Part();
-  chassis(cart,barrow,era);
-  if(era<6) wheels(axle,barrow,era<4);
-  freight(load,kind,era);
-  return {person,pose:{lean:era>=6 ? .14 : .24},load:round(load),
-    cart:round(cart),wheels:round(axle),wheelZ:barrow?forkZ:0};
+  const once=(key,draw)=>{ if(!(key in w)) { const p=new Part(); draw(p); w[key]=round(p); rest(); } return w[key]; };
+  return {person,pose:{lean:era>=6 ? .14 : .24},load:once('load',p=>freight(p,kind,era)),
+    cart:once('cart',p=>chassis(p,barrow,era)),wheels:once('axle',p=>{ if(era<6) wheels(p,barrow,era<4); }),wheelZ:barrow?forkZ:0};
 }
 
 // The same outward elbow pole as life2's hand solver. The centre of the palm
@@ -690,7 +699,7 @@ export function createPorter(kind,era) {
   if(!PORTER_KINDS.includes(kind)) return null;
   era=Math.min(7,Math.max(0,Math.floor(era)||0));
   const key=kind+era;
-  if(!cache.has(key)) cache.set(key,build(kind,era));
+  if(!cache.has(key)) { if(!wips.has(key)) wips.set(key,{}); cache.set(key,build(kind,era,wips.get(key))); wips.delete(key); }
   const model=cache.get(key);
   const group=new THREE.Group(), root=new THREE.Group(), r={};
   const person=new THREE.SkinnedMesh(model.person.geo,cloth);

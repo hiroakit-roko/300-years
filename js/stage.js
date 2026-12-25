@@ -1,6 +1,7 @@
 // 街の情景：その場で演技する小さな場面（建設現場・踊り・祭り・露店など）を出し入れする（モデルは scenes.js）
 import * as THREE from 'three';
-import { room, spend } from './spare.js';
+import { room } from './spare.js';
+import { soon, work } from './replay.js';
 import { SCENES as BASE, createScene as baseScene } from './scenes.js';
 import { DISTRICT_SCENES, createDistrictScene } from './scenes4.js';   /* Astra 6.3 作：街の種類ごとの情景 */
 import { createRibbonChild } from './ribbon.js';   /* Astra 6.3 作：娘と同じ赤いリボンの子 */
@@ -61,11 +62,10 @@ export class Stage {
   }
   #add(id, x, z, opt = {}) {
     if (!SCENES[id]) return null;
-    const a = { id, x, z, born: this.t, until: this.t + (opt.life ?? 40 + rnd() * 40), tile: opt.tile, key: opt.key, sc: opt.sc ?? SC, obj: spend(() => createScene(id)), ph: rnd() * 10 };
-    a.obj.rotation.y = opt.rot ?? rnd() * 6.28;
-    a.obj.scale.setScalar(0.01);
-    this.g.add(a.obj);
-    this.list.push(a);
+    const a = { id, x, z, born: this.t, until: this.t + (opt.life ?? 40 + rnd() * 40), tile: opt.tile, key: opt.key, sc: opt.sc ?? SC, obj: new THREE.Group(), ph: rnd() * 10 }, ry = opt.rot ?? rnd() * 6.28;
+    this.g.add(a.obj); this.list.push(a);
+    /* 模型は、できしだい入れ替える（初めての情景は、数コマに分けて作る） */
+    soon(() => createScene(id), (o) => { o.rotation.y = ry; o.scale.setScalar(0.01); this.g.remove(a.obj); a.obj = o; this.g.add(o); a.until += this.t - a.born; a.born = this.t; }, () => !a.dead && a.obj.parent === this.g);
     return a;
   }
   /** 行列の見物人：通り道の縁（道が続いていない側）に、道の方を向いて立たせる。1マスおき・左右交互に最大 max 組 */
@@ -257,7 +257,7 @@ export class Stage {
     if (!s || !s.st) return;
     this.rain = rain;
     const mv = Math.min(sp, 3);
-    this.t += dt;
+    this.t += dt; work();
     this.acc += dt * Math.max(mv, 0.2);
     if (this.party > 0) this.party -= dt * Math.max(mv, 0.3);
     if (this.acc > 2.5) { this.acc = 0; this.#plan(s, night); }

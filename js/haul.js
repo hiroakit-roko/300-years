@@ -6,6 +6,7 @@ import { room, spend } from './spare.js';
 import { BUILDINGS as B, TERRAIN as T } from './data.js';
 import { decked, isRoad } from './roads.js';
 import { createPorter } from './porter.js';
+import { slice } from './replay.js';
 import { createStockpile } from './stockpile.js';
 import { createIdler, IDLE_KINDS } from './idle.js';   /* Astra 6.3 作：止まった職場の前で手持ちぶさたの働き手 */   /* Astra 6.3 作：蓄えに応じて高くなる積み荷 */
 
@@ -63,7 +64,7 @@ export class Haul {
       for (const j of dst) { const d = Math.hypot((j % s.w) + 0.5 - x, ((j / s.w) | 0) + 0.5 - z); if (d < bd) { bd = d; best = j; } }
       if (best < 0 || bd < 1.6) continue;
       const path = route(s, i, best); if (!path || path.length < 3) continue;
-      const obj = createPorter(KIND(B[s.b[i].id]), s.era || 0); if (!obj) return;
+      const obj = room() ? spend(() => slice(5, () => createPorter(KIND(B[s.b[i].id]), s.era || 0))) : undefined; if (obj === undefined) { this.acc = 9; return; } if (!obj) return;   /* 作りかけなら、次のコマで続き */
       obj.userData.setLoaded?.(true); obj.scale.setScalar(0.01); this.g.add(obj);
       /* 出発は職場の戸口（道筋の2マス目との境）、終点は倉庫の手前 */
       const pts = path.map((j) => [(j % s.w) + 0.5, ((j / s.w) | 0) + 0.5]); pts[0] = [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2]; const L = pts.length - 1; pts[L] = [(pts[L][0] + pts[L - 1][0]) / 2, (pts[L][1] + pts[L - 1][1]) / 2];

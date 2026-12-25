@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { roll } from './pace.js';
 import { curveSteps } from './curve.js';
-import { HI as FULL, organic, creaseSteps, sole, detail, roundRings, roundSec } from './detail.js';
+import { HI as FULL, gather, organic, creaseSteps, sole, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, shade, rope } from './fine.js';
 import { figHead, figHair, figHand, figShoe } from './figure.js';
 import { kindAttr } from './refine.js';
@@ -115,29 +115,10 @@ class Part {
     this.face(c,[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]);
   }
 
-  /** スマホ：升目に入る同じ色の点を1つにまとめ、つぶれた面を捨てる */
-  gather(grid) {
-    const P=this.positions, C=this.colors, n=P.length/3, M=new Map(), id=new Int32Array(n), kind=new Uint8Array(n), grain=new Map();
-    for(const [a,b,k] of this.kinds||[]) kind.fill(k,a,b);
-    for(const [i,x,y] of this.grain||[]) grain.set(i,[x,y]);
-    for(let i=0;i<n;i++) {
-      const k=(Math.round(P[3*i]/grid)+2048)*16777216+(Math.round(P[3*i+1]/grid)+2048)*4096+Math.round(P[3*i+2]/grid)+2048+Math.round(C[3*i]*31+C[3*i+1]*577+C[3*i+2]*9001)%997*68719476736;
-      let q=M.get(k); if(q===undefined) M.set(k,q=i); id[i]=q;
-    }
-    const p=[], c=[], kinds=[], g=[];
-    for(let i=0;i<n;i+=3) {
-      if(id[i]===id[i+1]||id[i+1]===id[i+2]||id[i]===id[i+2]) continue;
-      const at=p.length/3, k=kind[i], last=kinds.at(-1);
-      if(k) { if(last && last[1]===at && last[2]===k) last[1]=at+3; else kinds.push([at,at+3,k]); }
-      for(let j=i;j<i+3;j++) { if(grain.has(j)) g.push([p.length/3,...grain.get(j)]); const q=3*id[j]; p.push(P[q],P[q+1],P[q+2]); c.push(C[3*j],C[3*j+1],C[3*j+2]); }
-    }
-    this.positions=p; this.colors=c; if(this.kinds) this.kinds=kinds; if(this.grain) this.grain=g;
-  }
-
   /** 部品の仕上げ。重いので、途中で何度か手を離す */
   *finish() {
     if(!this.positions.length) return null;
-    if(!FULL) { this.gather(this.lean ? 3.2 : this.grid || GRID); yield; if(!this.positions.length) return null; }
+    if(!FULL) { gather(this,this.lean ? 3.2 : this.grid || GRID); yield; if(!this.positions.length) return null; }
     sole(this); yield;
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);

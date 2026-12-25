@@ -1,7 +1,7 @@
 // Stationary vignettes. Same model space as life2.js: a tile is 1000 units, +Z forward.
 import { kindAttr } from './refine.js';
 import * as THREE from 'three';
-import { HI, organic, organicBands, crease, sole, crafted, detail, roundRings, roundSec } from './detail.js';
+import { HI as FULL, gather, organic, organicBands, creaseSteps, sole, crafted, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figShoe, figCuff } from './figure.js';
 import { bun, awning, lantern, lanternCap, pennant, creel, hamper } from './kit.js';
@@ -12,6 +12,8 @@ import { figStrip } from './figure.js';
 import { quill } from './arms.js';
 import { orb } from './season.js';
 import { rope as cord } from './fine.js';
+import { rest, variant } from './replay.js';
+const HI=true;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う（gather）
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, iron=0x48566a, steel=0x91a8b9, silver=0xd9e6e9;
@@ -25,6 +27,7 @@ const cache = new Map();
 
 // Caps can be omitted where a cuff, joint or another section covers the opening.
 class Part {
+  art = true;
   positions = [];
   colors = [];
   color = new THREE.Color();
@@ -40,7 +43,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
-    if(!this.hard) [c,rings]=organic(c,rings,2,2);
+    if(!this.hard) [c,rings]=organic(c,rings,2,2,2,true);
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -107,11 +110,15 @@ class Part {
 
   finish() {
     if(!this.positions.length) return null;
+    if(!FULL) gather(this,3);
+    if(!this.positions.length) return null;
     sole(this);
-    const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
-    g.setAttribute('position',p);
+    let g=this.geo;
+    if(!g) { g=this.geo=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3)); }
+    const p=g.attributes.position;
     kindAttr(this,g);
-    crease(g,48);
+    this.soft||=creaseSteps(g,48);
+    while(!this.soft.next().done) if(this.keep) rest();   // 人の形は大きいので、陰影の計算も区切る
     g.computeBoundingBox();
     g.computeBoundingSphere();
     const {min,max}=g.boundingBox, norm=g.attributes.normal;
@@ -177,8 +184,10 @@ class Cast {
   constructor(buffers) {
     this.buffers=buffers;
     if(!buffers.cast) {
-      this.shape=new Part();
-      this.indices=[];
+      const w=this.wip=buffers.wip||={shape:new Part(),indices:[],done:0};   // 作りかけ（replay.js）
+      this.shape=w.shape;
+      this.indices=w.indices;
+      this.at=0;
     }
     this.root.scale.setScalar(.001);
   }
@@ -193,20 +202,21 @@ class Cast {
   }
 
   dress(joint,draw,kind=0) {   // kind：この部品だけの質感（9＝金属、17＝無地の塗装）
-    if(!this.shape) return;
+    if(!this.shape || this.at++<this.wip.done) return;
     const from=this.shape.positions.length/3;
     draw(this.shape);
     if(HI && kind) (this.shape.kinds ||= []).push([from,this.shape.positions.length/3,kind]);
     const index=this.bones.indexOf(joint);
     while(this.indices.length/4<this.shape.positions.length/3)
       this.indices.push(index,0,0,0);
+    this.wip.done++; rest();
   }
 
   prop(name,draw,parent=this.root,material=cloth) {
     if(!this.buffers[name]) {
       const p=new Part();
       draw(p);
-      this.buffers[name]=p.finish();
+      this.buffers[name]=p.finish(); rest();
     }
     const mesh=new THREE.Mesh(this.buffers[name],material);
     mesh.name=name;
@@ -217,11 +227,12 @@ class Cast {
 
   finish() {
     if(this.shape) {
-      const geo=digits((sole(this.shape,this.indices),this.shape.finish()),this.shape);
+      if(!this.wip.firm) { FULL||gather(this.shape,4,this.indices); sole(this.shape,this.indices); this.wip.firm=this.shape.keep=true; rest(); }
+      const geo=digits(this.shape.finish(),this.shape);
       const weights=this.hems.weigh(this.shape.positions,this.indices);
       geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(this.indices,4));
       geo.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));
-      this.buffers.cast=geo;
+      this.buffers.cast=geo; this.buffers.wip=null;
     }
     const mesh=new THREE.SkinnedMesh(this.buffers.cast,cloth);
     const skeleton=new THREE.Skeleton(this.bones,this.bones.map(()=>new THREE.Matrix4()));
@@ -249,11 +260,11 @@ class Cast {
 const OPEN=new Set(['storyteller','picnic','stargazer']);   // 身ぶりの大きい場面は、指を伸ばす
 export function createScene2(id) {
   if(typeof id!=='string'||!Object.hasOwn(scenes,id)) return null;
-  const v=Math.floor(Math.random()*3), key=id+v;
+  const v=variant(3,v=>{ const b=cache.get(id+v); return !b?'':b.whole?'done':'wip'; }), key=id+v;
   if(!cache.has(key)) cache.set(key,Object.create(null));
   const cast=new Cast(cache.get(key));
   cast.open=OPEN.has(id); scenes[id](cast,v);
-  return cast.finish();
+  const made=cast.finish(); cache.get(key).whole=true; return made;
 }
 
 // Equal-length two-bone solve, as for the hero's arms in life2. The pole
@@ -320,7 +331,7 @@ function person(r,name,x,z,yaw,i,options={}) {
       p.profile(hair,s*11,-2,5,[[-3,5,9],[10,6,12],[19,3,9]]);
   });
   if(sit) r.dress(base,p=>p.profile(navy,0,HI?2:0,6,HI?[[0,15,11],[6,19,15],[14,17,13]]:[[0,17,13],[7,22,18],[15,20,16]],'start'));
-  const solve=[], hands=[], feet=[], thighs=[], open=[], turn=HI && free ? r.loose++:0;
+  const solve=[], hands=[], feet=[], thighs=[], open=[], turn=FULL && free ? r.loose++:0;
   for(const s of sides) {
     const thigh=r.joint(base,'hip',s*10,hip), shin=r.joint(base,'knee');
     const foot=r.joint(base,'boot',s*(sit?24:13),10,sit?54-s*5:-s*7);
@@ -341,7 +352,7 @@ function person(r,name,x,z,yaw,i,options={}) {
     r.dress(upper,p=>p.profile(sleeve,0,0,5,[[HI?-33.4:-36,6.2],[-24,7],[-8,8.4],[1,8.5],[6.5,6.7,7,0,-s*2],[9.8,3,3.4,0,-s*4]],'end'));
     r.dress(lower,p=>{ p.profile([bare?oak:sleeve,sleeve],0,0,4,
       [[-31,5],[-20,7],[3,5.9]],'end'); figCuff(p,bare?oak:sleeve,-31,5.4,1,1,bare?0:3);  if(HI) orb(p,sleeve,0,.2,0,6.5,6.5,6.5,18,11);   /* ひじの丸み */ });
-    const limp=HI && free.includes(s<0?'L':'R');
+    const limp=FULL && free.includes(s<0?'L':'R');
     if(limp) open.push([hand,lower,s]);
     r.dress(hand,p=>limp?figLoose(p,skin,s,1,turn+(s>0?2:0)):figHand(p,skin,s) || p.profile(skin,0,0,crowd?5:4,crowd?
       [[-8,0],[-1,8,9],[8,0]]:[[-7,5],[-1,8,9],[6,6,6]]));
