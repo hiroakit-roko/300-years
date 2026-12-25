@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { glassy } from './pane.js';
 import { trim as finish } from './models.js';
 import { split, ripple } from './soft.js';
-import { HI } from './detail.js';
+import { HI as FULL, thin } from './detail.js';
 import { fineLoft, kindAttr, pool as wet } from './refine.js';
 import { rope as cord } from './fine.js';
 import { sweep, heights, DOME } from './curve.js';
@@ -23,6 +23,8 @@ const builders = {
   townhall_primitive:primitive, townhall_classical:classical, townhall_medieval:medieval,
   townhall_industrial:industrial, townhall_modern:modern, townhall_future:future,
 };
+/* 町役場は町に1つだけなので、スマホでも細かい作りを使う。スマホでは、小さすぎて見えない面を間引く */
+const HI = true;
 const cache = new Map();
 const {sin, cos, PI} = Math, signs = [-1,1];
 const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
@@ -118,6 +120,7 @@ class Part {
       g.morphAttributes.position = this.waves.map(a => new THREE.Float32BufferAttribute(a,3));
       if (this.tints) g.morphAttributes.color = this.tints.map(a => new THREE.Float32BufferAttribute(a,3));
     }
+    if (!FULL) thin(g,9);
     crease(g);
     g.computeBoundingBox();
     g.computeBoundingSphere();

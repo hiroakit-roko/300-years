@@ -203,7 +203,7 @@ function barkGeo(r0, r1, h, rand, seg = 14) {
   const g = new THREE.CylinderGeometry(r1, r0, h, seg, Math.max(3, Math.min(14, Math.round(h / 0.02))), false), p = g.attributes.position, o = rand() * 70, R = Math.max(r0, r1); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), l = Math.hypot(x, z); if (l < R * 0.05) continue; const k = 1 + 0.2 * (vn3(x / R * 1.3 + o, y / R * 0.5, z / R * 1.3) - 0.5) + 0.07 * (vn3(x / R * 4 + o, y / R * 1.1, z / R * 4) - 0.5); p.setXYZ(i, x * k, y, z * k); } g.computeVertexNormals(); return g;
 }
 /** 溝のある柱の胴 */
-function flutedGeo(r0, r1, h) { const n = 16, seg = n * 4, g = new THREE.CylinderGeometry(r1, r0, h, seg, 6, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), v = y / h + 0.5, k = (1 - 0.1 * Math.pow(Math.abs(Math.cos(a * n / 2)), 0.6)) * (1 + 0.035 * Math.sin(v * Math.PI)); p.setXYZ(i, x * k, y, z * k); } g.computeVertexNormals(); return g; }
+function flutedGeo(r0, r1, h) { const n = HI ? 16 : 10, seg = n * (HI ? 4 : 2), g = new THREE.CylinderGeometry(r1, r0, h, seg, HI ? 6 : 1, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), v = y / h + 0.5, k = (1 - 0.1 * Math.pow(Math.abs(Math.cos(a * n / 2)), 0.6)) * (1 + 0.035 * Math.sin(v * Math.PI)); p.setXYZ(i, x * k, y, z * k); } g.computeVertexNormals(); return g; }
 
 const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();
@@ -211,6 +211,7 @@ const _nm = new THREE.Matrix3();
 const _col = new THREE.Color();
 
 // Merge parts ({geo, color, m, k, flat}) into one BufferGeometry per material kind.
+const THIN = 0.009;   /* マス */
 function mergeParts(parts) {
   const byKind = new Map();
   for (const p of parts) {
@@ -233,8 +234,8 @@ function mergeParts(parts) {
       nv += g.attributes.position.count;
       ni += g.index ? g.index.count : g.attributes.position.count;
     }
-    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), K = new Float32Array(nv * 3), D = new Float32Array(nv * 4), UV = k === 'leaves' || k === 'needles' ? new Float32Array(nv * 2) : null;
-    const I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), K = new Float32Array(nv * 3), D = new Float32Array(nv * 4), UV = k === 'leaves' || k === 'needles' ? new Float32Array(nv * 2) : null;
+    let I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     let vo = 0, io = 0;
     for (const { g, p } of preps) {
       if (p.fine && lite < 0) lite = io;
@@ -255,12 +256,16 @@ function mergeParts(parts) {
         if (UV) { UV[(vo + i) * 2] = g.attributes.uv.getX(i); UV[(vo + i) * 2 + 1] = g.attributes.uv.getY(i); }
         const qx = pos.getX(i) * sx, qy = pos.getY(i) * sy, qz = pos.getZ(i) * sz, w = (vo + i) * 4; D[w] = (ax === 0 ? qy : qx) + jit; D[w + 1] = (ax === 0 ? qx : ax === 1 ? qy : qz) + jit; D[w + 2] = (ax === 2 ? qy : qz) + jit; D[w + 3] = ty;
       }
+      /* スマホの細部：小さすぎて見えない部品は省き、近い点どうしをまとめて、つぶれた面を間引く */
+      const thinned = !HI && p.fine; if (thinned) { if (Math.max(lx, ly, lz) < THIN * 1.4) { vo += pos.count; continue; } const M = new Map(); for (let i = 0; i < pos.count; i++) { const o = (vo + i) * 3, k = (Math.round(P[o] / THIN) + 2048) * 16777216 + (Math.round(P[o + 1] / THIN) + 2048) * 4096 + Math.round(P[o + 2] / THIN) + 2048, q = M.get(k); if (q === undefined) M.set(k, o); else { P[o] = P[q]; P[o + 1] = P[q + 1]; P[o + 2] = P[q + 2]; } } }
+      const same = (a, b) => { a = (vo + a) * 3; b = (vo + b) * 3; return P[a] === P[b] && P[a + 1] === P[b + 1] && P[a + 2] === P[b + 2]; };
       const n = idx ? idx.count : pos.count;
       for (let t = 0; t < n; t += 3) {
         let a = idx ? idx.getX(t) : t;
         let b = idx ? idx.getX(t + 1) : t + 1;
         let c = idx ? idx.getX(t + 2) : t + 2;
-        if (!idx && t % 2) { const q = t - 3, sm = (i, j) => { for (let k = 0; k < 3; k++) if (pos.array[i * 3 + k] !== pos.array[j * 3 + k] || nor.array[i * 3 + k] !== nor.array[j * 3 + k] || (gc && gc.array[i * 3 + k] !== gc.array[j * 3 + k])) return false; return true; }; if (sm(t, q)) a = q; if (sm(b, q + 2)) b = q + 2; }   /* 四角の2枚めは、1枚めの頂点を使い回す（頂点の計算が3分の2になる） */
+        if (thinned && (same(a, b) || same(b, c) || same(a, c))) continue;
+        if (!idx && t % 2 && !thinned) { const q = t - 3, sm = (i, j) => { for (let k = 0; k < 3; k++) if (pos.array[i * 3 + k] !== pos.array[j * 3 + k] || nor.array[i * 3 + k] !== nor.array[j * 3 + k] || (gc && gc.array[i * 3 + k] !== gc.array[j * 3 + k])) return false; return true; }; if (sm(t, q)) a = q; if (sm(b, q + 2)) b = q + 2; }   /* 四角の2枚めは、1枚めの頂点を使い回す（頂点の計算が3分の2になる） */
         if (flip) { const s = b; b = c; c = s; }
         I[io++] = vo + a; I[io++] = vo + b; I[io++] = vo + c;
       }
@@ -268,6 +273,11 @@ function mergeParts(parts) {
       g.dispose();
     }
     const geo = new THREE.BufferGeometry();
+    if (!HI && io < ni) {   /* 間引いたぶんの点を詰める */
+      const id = new Int32Array(nv).fill(-1); let m = 0; for (let i = 0; i < io; i++) if (id[I[i]] < 0) id[I[i]] = m++;
+      const sq = (a, z) => { const o = new Float32Array(m * z); for (let i = 0; i < nv; i++) if (id[i] >= 0) for (let q = 0; q < z; q++) o[id[i] * z + q] = a[i * z + q]; return o; };
+      P = sq(P, 3); N = sq(N, 3); K = sq(K, 3); D = sq(D, 4); if (UV) UV = sq(UV, 2); const J = m > 65535 ? new Uint32Array(io) : new Uint16Array(io); for (let i = 0; i < io; i++) J[i] = id[I[i]]; I = J; if (!m) continue;
+    }
     geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(K, 3));
@@ -497,8 +507,7 @@ class Builder {
 function palm(b, x, z, h, s = 1) { const R = b.rand; b.push(x, 0, z, R() * 6); const top = [0.05 * h, h, 0.01]; const n = 14; for (let i = 0; i < n; i++) { const q = i / n, r = 0.0125 * s * (1.25 - 0.45 * q); b.cyl(shade(C.log, 0.85 + 0.35 * R()), r * 1.16, r * 0.92, h / n * 1.06, top[0] * q * q, h * q, 0, 12, { rz: -0.1 * q, ty: T.thatch }); } for (let i = 0; i < 17; i++) { const a = i * 2.4, up = i % 3; b.add(frondGeo(i), [0x5f8a36, 0x4f7a30, 0x6f9840][i % 3], top[0], h * 0.995, 0, { ry: a, rz: [0.55, 0.15, -0.35][up] + (R() - 0.5) * 0.2, s: Array(3).fill(0.13 * s * (0.85 + 0.3 * R())), k: 'blade' }); } for (let i = 0; i < 6; i++) b.sph(0x8a5a2a, 0.0065 * s, top[0] + Math.cos(i) * 0.013 * s, h - 0.012 * s, Math.sin(i) * 0.013 * s); b.pop(); }
 /** 荒く割った一枚岩 */
 function slab(b, c, w, h, d, x, y, z, o = {}) {
-  if (!HI) return o.top ? b.taper(c, w * o.top, w, h, x, y, z, { ...o, s: [1, 1, d / w] }) : b.box(c, w, h, d, x, y, z, o);
-  const R = b.rand, S = 0.011, nx = Math.max(3, Math.min(26, Math.round(w / S))), ny = Math.max(3, Math.min(30, Math.round(h / S))), nz = Math.max(3, Math.min(26, Math.round(d / S))), g = new THREE.BoxGeometry(w, h, d, nx, ny, nz), p = g.attributes.position, q = R() * 90, k = o.rough ?? 1, col = [];
+  const R = b.rand, S = HI ? 0.011 : 0.032, nx = Math.max(3, Math.min(26, Math.round(w / S))), ny = Math.max(3, Math.min(30, Math.round(h / S))), nz = Math.max(3, Math.min(26, Math.round(d / S))), g = new THREE.BoxGeometry(w, h, d, nx, ny, nz), p = g.attributes.position, q = R() * 90, k = o.rough ?? 1, col = [];
   for (let i = 0; i < p.count; i++) { let X = p.getX(i), Y = p.getY(i), Z = p.getZ(i); const ex = Math.abs(X) / (w / 2), ey = Math.abs(Y) / (h / 2), ez = Math.abs(Z) / (d / 2), e = Math.sqrt(ex ** 8 + ey ** 8 + ez ** 8), rd = 1 - 0.05 * Math.max(0, e - 1) * 2.4, tp = o.top ? 1 + (o.top - 1) * (Y / h + 0.5) : 1, a = vn3(X * 22 + q, Y * 14, Z * 22) - 0.5, f = vn3(X * 70 + q, Y * 60, Z * 70) - 0.5; const m = Math.min(w, h, d) * 0.16 * k; const nX = ex > 0.99 ? Math.sign(X) : 0, nY = ey > 0.99 ? Math.sign(Y) : 0, nZ = ez > 0.99 ? Math.sign(Z) : 0, D = a * m + f * m * 0.3; p.setXYZ(i, (X * rd + nX * D) * tp, Y * rd + nY * D * 0.7, (Z * rd + nZ * D) * tp); const s = 0.82 + 0.36 * vn3(X * 9 + q, Y * 9, Z * 9); col.push(s, s, s); }
   g.translate(0, h / 2, 0); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.deleteAttribute('uv'); { /* 角の法線を続ける */ g.computeVertexNormals(); const N = g.attributes.normal, M = new Map(); for (let i = 0; i < p.count; i++) { const K = `${p.getX(i).toFixed(5)},${p.getY(i).toFixed(5)},${p.getZ(i).toFixed(5)}`, v = M.get(K); if (v) { v[0] += N.getX(i); v[1] += N.getY(i); v[2] += N.getZ(i); v[3].push(i); } else M.set(K, [N.getX(i), N.getY(i), N.getZ(i), [i]]); } for (const [a, e, c2, l] of M.values()) if (l.length > 1) { const L = Math.hypot(a, e, c2) || 1; for (const i of l) N.setXYZ(i, a / L, e / L, c2 / L); } }
   return b.add(g, c, x, y, z, { ...o, ty: T.rock });
@@ -512,7 +521,7 @@ function shade(hex, f) {
 /* Reusable props                                                      */
 /* ------------------------------------------------------------------ */
 function plot(b, c = C.dirt, k) {
-  if (HI && [C.grass, C.grassDark, C.grassDry].includes(c)) { b.lawn = { p: null, y: 0, w: 0.9, d: 0.9, c }; b.push(0, 0.002, 0); return; }   /* 草の土台は敷かず、本物の草地の上にじかに建てる。板を敷くと、そこだけ平らな緑の四角に見える */
+  if ([C.grass, C.grassDark, C.grassDry].includes(c)) { b.lawn = { p: null, y: 0, w: 0.9, d: 0.9, c }; b.push(0, 0.002, 0); return; }   /* 草の土台は敷かず、本物の草地の上にじかに建てる。板を敷くと、そこだけ平らな緑の四角に見える */
   b.box(c, 0.92, G, 0.92, 0, 0, 0, { k }); if ([C.grass, C.grassDark, C.grassDry].includes(c)) b.lawn = { p: b.parts[b.parts.length - 1], y: G, w: 0.9, d: 0.9, c };
   b.push(0, G, 0);
 }
@@ -698,6 +707,7 @@ function firePit(b, x, z, s = 1, lit = true) {
 function column(b, x, y, z, h, r, c = C.marble, k) {
   b.box(c, r * 2.6, 0.012, r * 2.6, x, y, z, { k });
   if (HI && (!k || k === 'smooth')) { b.add(new THREE.TorusGeometry(r * 1.02, r * 0.17, 8, 28).rotateX(HP), c, x, y + 0.012 + r * 0.15, z); b.add(flutedGeo(r, r * 0.85, h - 0.027).translate(0, (h - 0.027) / 2, 0), c, x, y + 0.012, z, { ty: T.plain }); b.lathe(c, [[r * 0.84, 0], [r * 0.9, r * 0.12], [r * 0.86, r * 0.2], [r * 1.02, r * 0.42], [r * 1.24, r * 0.6], [r * 1.24, r * 0.68], [0, r * 0.68]], x, y + h - 0.015 - r * 0.66, z, 28); }
+  else if (!k || k === 'smooth') b.add(flutedGeo(r, r * 0.85, h - 0.027).translate(0, (h - 0.027) / 2, 0), c, x, y + 0.012, z, { ty: T.plain });
   else b.cyl(c, r * 0.85, r, h - 0.027, x, y + 0.012, z, 8, { k });
   b.box(c, r * 2.7, 0.015, r * 2.7, x, y + h - 0.015, z, { k });
 }
@@ -3090,7 +3100,7 @@ function ruinGreens(b) {
 }
 
 function buildRuins(b) {
-  const r = b.rand, drum = (c, R, len, x, y, z, ry) => HI ? b.add(flutedGeo(R, R * 0.96, len).rotateZ(HP), c, x, y, z, { ry, ty: T.rock }).hcyl(shade(c, 0.8), R * 0.93, len * 0.99, x, y, z, ry, 24, { ty: T.rock }) : b.hcyl(c, R, len, x, y, z, ry, 8);
+  const r = b.rand, drum = (c, R, len, x, y, z, ry) => b.add(flutedGeo(R, R * 0.96, len).rotateZ(HP), c, x, y, z, { ry, ty: T.rock }).hcyl(shade(c, 0.8), R * 0.93, len * 0.99, x, y, z, ry, HI ? 24 : 10, { ty: T.rock });
   b.cyl(C.dirt, 0.4, 0.42, 0.01, 0, 0, 0, 12);
   b.push(0, 0.01, 0);
   slab(b, C.stoneDark, 0.6, 0.025, 0.46, 0, 0, -0.04, { ry: 0.12 });
@@ -3100,10 +3110,10 @@ function buildRuins(b) {
   const cols = [[-0.22, -0.18, 0.3, true], [-0.06, -0.2, 0.2, false], [0.12, -0.2, 0.34, true], [0.26, -0.14, 0.11, false], [-0.24, 0.06, 0.13, false], [0.24, 0.08, 0.24, false]];
   for (const [x, z, h, cap] of cols) {
     slab(b, C.stone, 0.085, 0.02, 0.085, x, 0.05, z, { ry: r() * 0.3 });
-    if (HI) {   /* 溝を彫った柱。輪切りの石を積み、角が欠けて少しずつずれている */
-      const n = Math.max(2, Math.round(h / 0.062)); b.torus(C.stone, 0.036, 0.0055, x, 0.075, z, { rx: HP, ts: 8, rs: 28 });
+    {   /* 溝を彫った柱。輪切りの石を積み、角が欠けて少しずつずれている */
+      const n = Math.max(2, Math.round(h / 0.062)); b.torus(C.stone, 0.036, 0.0055, x, 0.075, z, { rx: HP, ts: HI ? 8 : 5, rs: HI ? 28 : 14 });
       for (let i = 0; i < n; i++) { const g = flutedGeo(0.034 - 0.004 * i / n, 0.034 - 0.004 * (i + 1) / n, h / n * 0.975), p = g.attributes.position, q = r() * 50; for (let j = 0; j < p.count; j++) { const X = p.getX(j), Y = p.getY(j), Z = p.getZ(j), e = Math.abs(Y) / (h / n / 2), w = vn3(X * 60 + q, Y * 50, Z * 60), k = 1 - Math.max(0, w - 0.55) * (0.25 + 0.75 * e * e) * 0.9; p.setXYZ(j, X * k, Y, Z * k); } g.computeVertexNormals(); b.add(g.translate(0, h / n / 2, 0), shade(C.stoneLight, 0.86 + 0.22 * r()), x + (r() - 0.5) * 0.004, 0.07 + h * i / n, z + (r() - 0.5) * 0.004, { ry: r(), ty: T.rock }); b.cyl(C.stoneDark, 0.027, 0.027, h / n * 1.0, x, 0.07 + h * i / n, z, 20, { ty: T.rock }); }
-    } else b.cyl(C.stoneLight, 0.03, 0.034, h, x, 0.07, z, 8);
+    }
     if (cap) slab(b, C.stoneLight, 0.085, 0.022, 0.085, x, 0.07 + h, z, { ry: r() * 0.2 });
     else b.cyl(C.stone, 0.022, 0.03, 0.02, x, 0.07 + h, z, 5, { ry: r() * 3, rz: 0.2 });
     if (r() > 0.4) { const y = 0.07 + h + (cap ? 0.02 : 0.012); if (!HI) b.dome(C.moss, 0.03, x + 0.01, y, z, { ws: 6, hs: 3, s: [1.1, 0.4, 1] }); else b.add(mossGeo(cap ? 0.04 : 0.025, cap ? 0.036 : 0.024, r() * 50), C.moss, x, y - (cap ? 0.0005 : -0.004), z); }
@@ -3237,7 +3247,7 @@ function blueprint(key, fn) {
   let bp = CACHE.get(key);
   if (!bp) {
     const b = new Builder(hashStr(key));
-    fn(b); if (HI) { const n = b.parts.length; annex(key, b, C); for (let i = n; i < b.parts.length; i++) b.parts[i].fine = true; }
+    fn(b); { const n = !HI && key[0] === '+' ? 0 : b.parts.length; annex(key, b, C); for (let i = n; i < b.parts.length; i++) b.parts[i].fine = true; }
     bp = b.finish();
     CACHE.set(key, bp);
   }
@@ -3245,11 +3255,11 @@ function blueprint(key, fn) {
 }
 
 /** 1マスが画面で FINE_PX より小さく映るときは、細部（まとめた面の後ろの部分）を描かない */
-const FINE_PX = 46, _at = new THREE.Vector3(), _sz = new THREE.Vector2();
+const FINE_PX = HI ? 46 : 85, _at = new THREE.Vector3(), _sz = new THREE.Vector2();
 function fineRange(mesh, geo, lite) {
   const near = (r, cam) => { const e = mesh.matrixWorld.elements, h = r.getSize(_sz).y, d = _at.set(e[12], e[13], e[14]).distanceTo(cam.position), s = Math.hypot(e[0], e[1], e[2]); return cam.isPerspectiveCamera ? s * h / (2 * Math.tan(cam.fov * Math.PI / 360) * Math.max(0.01, d)) : Infinity; };
   mesh.onBeforeRender = (r, _s, cam) => { geo.setDrawRange(0, near(r, cam) < FINE_PX ? lite : Infinity); };
-  mesh.onBeforeShadow = (r, _o, cam) => { geo.setDrawRange(0, near(r, cam) < FINE_PX * 3 ? lite : Infinity); };   // 影は、寄ったときだけ細部まで
+  mesh.onBeforeShadow = (r, _o, cam) => { geo.setDrawRange(0, !HI || near(r, cam) < FINE_PX * 3 ? lite : Infinity); };   // 影は、寄ったときだけ細部まで
   mesh.onBeforeShadow.fine = true;   // 影用の軽い形（lod.js）があれば、そちらを使ってよい
 }
 function mkMesh(m) {
@@ -3300,7 +3310,7 @@ export function createBuildingModel(id) {
 }
 
 /** 別ファイルの模型に重ねる細部だけの組（annex.js）。スマホでは何も足さない */
-export function trim(id, g, scale = 1) { if (!HI) return g; const t = instantiate(blueprint('+' + id, (b) => annex(id, b, C)), 'trim'); t.scale.setScalar(scale); g.add(t); return g; }
+export function trim(id, g, scale = 1) { const t = instantiate(blueprint('+' + id, (b) => annex(id, b, C)), 'trim'); t.scale.setScalar(scale); g.add(t); return g; }
 
 export function createRuins() {
   return instantiate(blueprint('_ruins', buildRuins), 'ruins');

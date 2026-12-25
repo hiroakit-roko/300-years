@@ -210,3 +210,12 @@ export function organicBands(c, rings, mu = 2, mv = 2) {
   const [f, out] = organic((k, i) => { const b = Array.isArray(c) ? c[k] : c; return Array.isArray(b) ? b[i % b.length] : b; }, rings, mu, mv); if (out === rings) return [c, rings];
   const N = Math.max(...out.map((r) => r.length)); return [out.slice(1).map((_, k) => Array.from({ length: N }, (_, i) => f(k, i))), out];
 }
+
+/** 小さすぎて見えない面を、組み立てのときに間引く（スマホ用）。grid=この大きさより細かい形はまとめる */
+export function thin(g, GRID = 12) {
+  if (g.index || g.morphAttributes.position) return g; const at = g.attributes, P = at.position.array, n = at.position.count, M = new Map(), id = new Int32Array(n);
+  for (let i = 0; i < n; i++) { const k = (Math.round(P[i*3]/GRID)+2048)*16777216+(Math.round(P[i*3+1]/GRID)+2048)*4096+Math.round(P[i*3+2]/GRID)+2048; let q = M.get(k); if (q === undefined) M.set(k,q = i); id[i] = q; }
+  const keep = []; for (let i = 0; i < n; i += 3) if (id[i]!==id[i+1] && id[i+1]!==id[i+2] && id[i]!==id[i+2]) keep.push(i,i+1,i+2);
+  for (const [name,a] of Object.entries(at)) { const z = a.itemSize, o = new a.array.constructor(keep.length*z); keep.forEach((i,k) => { const f = name==='position' ? id[i] : i; for (let q=0; q<z; q++) o[k*z+q] = a.array[f*z+q]; }); g.setAttribute(name,new THREE.BufferAttribute(o,z,a.normalized)); }
+  return g;
+}

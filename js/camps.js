@@ -1,7 +1,7 @@
 // Hostile strongholds. Build in thousandths of a tile, with +Z forward.
 import * as THREE from 'three';
 import { trim } from './models.js';
-import { HI as FULL, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI as FULL, organic, organicBands, crease, crafted, detail, roundRings, thin } from './detail.js';
 import { bevelBox, skull, rope, shade } from './fine.js';
 import { dress, kindAttr } from './refine.js';
 import { sheet, hem, log } from './flag.js';
@@ -13,13 +13,7 @@ import { smokeBall, softMaterial } from './storm.js';
 import { flameify, createFlame } from './detail.js';
 const haze = softMaterial(false,1.2);
 /* 砦は盤面に4つだけなので、スマホでも細かい作りを使う。スマホでは、小さすぎて見えない面を組み立てのときに間引く（thin） */
-const HI = true, GRID = 12;
-function thin(g) {
-  const at = g.attributes, P = at.position.array, n = at.position.count, M = new Map(), id = new Int32Array(n);
-  for (let i = 0; i < n; i++) { const k = (Math.round(P[i*3]/GRID)+2048)*16777216+(Math.round(P[i*3+1]/GRID)+2048)*4096+Math.round(P[i*3+2]/GRID)+2048; let q = M.get(k); if (q === undefined) M.set(k,q = i); id[i] = q; }
-  const keep = []; for (let i = 0; i < n; i += 3) if (id[i]!==id[i+1] && id[i+1]!==id[i+2] && id[i]!==id[i+2]) keep.push(i,i+1,i+2);
-  for (const [name,a] of Object.entries(at)) { const z = a.itemSize, o = new a.array.constructor(keep.length*z); keep.forEach((i,k) => { const f = name==='position' ? id[i] : i; for (let q=0; q<z; q++) o[k*z+q] = a.array[f*z+q]; }); g.setAttribute(name,new THREE.BufferAttribute(o,z,a.normalized)); }
-}
+const HI = true;
 
 export const CAMPS = {
   den:     {name:'狼の巣', tier:0},

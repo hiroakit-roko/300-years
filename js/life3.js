@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { roll } from './pace.js';
 import { curveSteps } from './curve.js';
-import { HI, organic, creaseSteps, sole, detail, roundRings, roundSec } from './detail.js';
+import { HI, thin, organic, creaseSteps, sole, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, shade, rope } from './fine.js';
 import { figHead, figHair, figHand, figShoe } from './figure.js';
 import { kindAttr } from './refine.js';
@@ -116,6 +116,10 @@ class Part {
   /** 部品の仕上げ。重いので、途中で何度か手を離す */
   *finish() {
     if(!this.positions.length) return null;
+    if(this.lean && !HI) {   // スマホの御者：小さすぎて見えない面を間引く
+      const q=new THREE.BufferGeometry(); q.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3)); q.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
+      thin(q,3.2); this.positions=Array.from(q.attributes.position.array); this.colors=Array.from(q.attributes.color.array); this.kinds=null; yield;
+    }
     sole(this); yield;
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
@@ -320,7 +324,7 @@ function step(leg,phase,stride,moving) {
 function driver(part,id,v,p) {
   const coach=id==='carriage', ox=id==='oxcart', Y=coach?93:117, Z=coach?74:67, coat=coach?0x2b2d3a:ox?0xb7a27a:[0x5f7d4e,0x7a4a3a,0x4e6580,0x8a6a3c][v], pants=coach?0x3a3634:0x4b4a55, skin=skins[(v+1)%4];
   if(!coach) { p.box(honey,0,109,64,104,5,24); for(const s of sides) p.box(oak,s*40,103,64,7,8,20); p.box(oak,0,70,82,84,4,22); }
-  const b=part('driver',0,Y,Z,'wagon'), h=part('dhead',0,50,3,'driver'), k=.82;
+  const b=part('driver',0,Y,Z,'wagon'), h=part('dhead',0,50,3,'driver'), k=.82; b.lean=h.lean=true;
   b.profile([pants,coat,coat,coat],0,0,7,[[-8,16,13],[4,16,13],[18,16,12.6,1],[42,22.5,14,2],[51,10,9,2]]);
   for(const s of sides) {
     const q=new Part(), n0=b.positions.length/3, at=(...a)=>a.map(e=>e/k); bentLeg(q,pants,at(s*8,-1,3),at(s*14.5,1,25),at(s*17,coach?-24:-33,23),false,0);
@@ -400,7 +404,7 @@ function cart(part,id,v) {
       p.profile([wood,bronze,wood,bronze,wood],19,-23,7,[[63,23],[81,27],[87,28],[114,28],[120,27],[131,23]],'end');
     }
   }
-  if(HI) driver(part,id,v,p);
+  driver(part,id,v,p);
   wagonAxle(part,'wheels',coach?-119:-85,48);
   const speed=ox?500:coach?840:750;
   return (r,t,moving)=>{
