@@ -567,32 +567,14 @@ function house(b, o) {
 }
 
 function tree(b, x, z, s = 1, type = 'round') {
-  if (HI) {   /* 枝分かれした幹と、葉の房（nature.js） */
-    const R = b.rand, pine = type !== 'round', G = treeGeo(pine ? 'pine' : ['oak', 'tall', 'wide'][Math.floor(R() * 3)], false), k = (pine ? 0.056 : 0.057) * s, sq = type === 'cypress' ? 0.5 : 1, o = { ry: R() * 6, s: [k * sq, k, k * sq] }, w = G.wood.clone(); w.deleteAttribute('dl');
-    b.add(w, 0xb09a86, x, 0, z, { ...o, ty: T.bark, ax: 1 }); b.add(G.leaf.clone(), pine ? 0x3c6238 : [0x5f8a34, 0x6f9a3a, 0x557d30][Math.floor(R() * 3)], x, 0, z, { ...o, k: pine ? 'needles' : 'leaves' }); return;
-  }
-  b.cyl(C.log, 0.012 * s, 0.02 * s, 0.11 * s, x, 0, z, 6);
-  if (type === 'pine') {
-    b.cone(C.pineDark, 0.085 * s, 0.13 * s, x, 0.06 * s, z, 7);
-    b.cone(C.pine, 0.068 * s, 0.12 * s, x, 0.13 * s, z, 7);
-    b.cone(C.pine, 0.045 * s, 0.11 * s, x, 0.2 * s, z, 7);
-  } else if (type === 'cypress') {
-    b.cone(C.pineDark, 0.045 * s, 0.26 * s, x, 0.04 * s, z, 7);
-  } else {
-    b.sph(C.leaf, 0.075 * s, x, 0.16 * s, z, { ws: 8, hs: 6, s: [1, 0.9, 1] });
-    b.sph(C.leafLight, 0.05 * s, x + 0.03 * s, 0.21 * s, z + 0.02 * s, { ws: 7, hs: 5 });
-    b.sph(C.leafDark, 0.05 * s, x - 0.035 * s, 0.14 * s, z - 0.03 * s, { ws: 7, hs: 5 });
+  {   /* 枝分かれした幹と、葉の房（nature.js） */
+    const R = b.rand, pine = type !== 'round', G = treeGeo(pine ? 'pine' : ['oak', 'tall', 'wide'][Math.floor(R() * 3)], HI ? false : 3), k = (pine ? 0.056 : 0.057) * s, sq = type === 'cypress' ? 0.5 : 1, o = { ry: R() * 6, s: [k * sq, k, k * sq] }, w = G.wood.clone(); w.deleteAttribute('dl');
+    b.add(w, 0xb09a86, x, 0, z, { ...o, ty: T.bark, ax: 1 }); b.add(G.leaf.clone(), pine ? 0x3c6238 : [0x5f8a34, 0x6f9a3a, 0x557d30][Math.floor(R() * 3)], x, 0, z, { ...o, k: pine ? 'needles' : 'leaves' })
   }
 }
 
 function bush(b, x, z, s = 1, berries = 0, c = C.leafDark) {
-  if (HI) { const r = 0.056 * s; b.add(shrubGeo(Math.floor(b.rand() * 9)), 0x577f34, x, 0, z, { ry: b.rand() * 6, s: [r, r * 1.05, r], k: 'leaves' }); const n = berries * 6; for (let i = 0; i < n; i++) { const a = i * 2.4 + x * 10, y = 0.15 + 0.7 * b.rand(), q = Math.sqrt(1 - y * y * 0.8) * r * 1.12; b.sph(b.rand() < 0.3 ? shade(C.berry, 1.3) : C.berry, 0.0042 * s * (0.8 + 0.5 * b.rand()), x + Math.cos(a) * q, y * r * 1.05, z + Math.sin(a) * q, { ws: 8, hs: 6 }); } return; }
-  b.sph(c, 0.05 * s, x, 0.03 * s, z, { ws: 7, hs: 5, s: [1, 0.75, 1] });
-  b.sph(C.leaf, 0.035 * s, x + 0.03 * s, 0.035 * s, z + 0.02 * s, { ws: 6, hs: 4 });
-  for (let i = 0; i < berries; i++) {
-    const a = i * 2.4 + x * 10;
-    b.sph(C.berry, 0.009 * s, x + Math.cos(a) * 0.035 * s, 0.05 * s + (i % 2) * 0.012 * s, z + Math.sin(a) * 0.035 * s, { ws: 5, hs: 4 });
-  }
+  { const r = 0.056 * s; b.add(shrubGeo(Math.floor(b.rand() * 9), HI ? 90 : 60), HI ? 0x577f34 : 0x6b9740, x, 0, z, { ry: b.rand() * 6, s: [r, r * 1.05, r], k: 'leaves' }); const n = berries * (HI ? 6 : 3); for (let i = 0; i < n; i++) { const a = i * 2.4 + x * 10, y = 0.15 + 0.7 * b.rand(), q = Math.sqrt(1 - y * y * 0.8) * r * 1.12; b.sph(b.rand() < 0.3 ? shade(C.berry, 1.3) : C.berry, (HI ? 0.0042 : 0.0055) * s * (0.8 + 0.5 * b.rand()), x + Math.cos(a) * q, y * r * 1.05, z + Math.sin(a) * q, { ws: HI ? 8 : 5, hs: HI ? 6 : 4 }); } }
 }
 
 function barrel(b, x, z, s = 1, y = 0) {
@@ -3079,7 +3061,7 @@ const BUILDERS = {
 /* ------------------------------------------------------------------ */
 /** 縁のふぞろいな、もこもこした苔 */
 function mossGeo(w, d, q) {
-  const N = 30, M = 7, T3 = new Tris(), P = (i, j) => { const a = (i % N) / N * TAU, k = j / M, C0 = Math.cos(a), S0 = Math.sin(a), e = 0.55 + 0.6 * vn3(C0 * 2.2 + q, 5, S0 * 2.2 + q) + 0.14 * vn3(C0 * 7 + q, 9, S0 * 7), x = C0 * w * k * e, z = S0 * d * k * e; return [x, 0.0075 * (1 - Math.pow(k, 2.6)) * (0.45 + 1.1 * vn3(x * 90 + q, 2, z * 90)) - 0.0012 * k, z]; };
+  const N = HI ? 30 : 14, M = HI ? 7 : 4, T3 = new Tris(), P = (i, j) => { const a = (i % N) / N * TAU, k = j / M, C0 = Math.cos(a), S0 = Math.sin(a), e = 0.55 + 0.6 * vn3(C0 * 2.2 + q, 5, S0 * 2.2 + q) + 0.14 * vn3(C0 * 7 + q, 9, S0 * 7), x = C0 * w * k * e, z = S0 * d * k * e; return [x, 0.0075 * (1 - Math.pow(k, 2.6)) * (0.45 + 1.1 * vn3(x * 90 + q, 2, z * 90)) - 0.0012 * k, z]; };
   for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const A = P(i, j), B = P(i + 1, j), D = P(i + 1, j + 1), E = P(i, j + 1), c = 0.72 + 45 * A[1], e = 0.72 + 45 * E[1]; if (j) T3.quad(A, B, D, E, c, e); else T3.tri(A, D, E, c, e); }
   return T3.geo();
 }
@@ -3090,12 +3072,12 @@ function ruinGreens(b) {
   const moss = (x, y, z, w, d) => b.add(mossGeo(w, d, r() * 50), C.moss, x, y, z);
   moss(-0.1, 0.0495, 0, 0.105, 0.075); moss(0.2, 0.0495, -0.08, 0.07, 0.06); moss(-0.3, 0.0585, 0.27, 0.05, 0.034); moss(0.3, 0.001, 0.16, 0.085, 0.07); moss(0.02, 0.0495, -0.14, 0.07, 0.03); moss(-0.16, 0.0245, 0.15, 0.06, 0.022);
   bush(b, -0.34, -0.06, 0.8, 0, C.moss); bush(b, 0.1, 0.36, 0.7, 0, C.leafDark);
-  const tuft = (x, z, n, h) => { for (let i = 0; i < n; i++) { const a = r() * TAU, q = r() * 0.016, l = h * R(0.55, 1.1), t = R(0.1, 0.5), px = x + cos(a) * q, pz = z + sin(a) * q, c = shade(i % 3 ? C.grass : C.grassDark, R(0.75, 1.15)), m = [px + cos(a) * l * t * 0.35, l * 0.6, pz + sin(a) * l * t * 0.35]; b.beam(c, 0.0026, [px, 0, pz], m); b.add(new THREE.ConeGeometry(0.002, l * 0.5, 4).translate(0, l * 0.25, 0), c, m[0], m[1], m[2], { rx: sin(a) * t * 1.5, rz: -cos(a) * t * 1.5 }); } };
+  const tuft = !HI ? (x, z, n, h) => { for (let i = 0; i < 2; i++) b.add(tuftGeo(6), i ? 0x7cb548 : C.leaf, x + R(-0.012, 0.012), 0, z + R(-0.012, 0.012), { ry: r() * TAU, s: [h * 1.7, h * (1.1 - 0.3 * i), h * 1.7], k: 'blade' }); } : (x, z, n, h) => { for (let i = 0; i < n; i++) { const a = r() * TAU, q = r() * 0.016, l = h * R(0.55, 1.1), t = R(0.1, 0.5), px = x + cos(a) * q, pz = z + sin(a) * q, c = shade(i % 3 ? C.grass : C.grassDark, R(0.75, 1.15)), m = [px + cos(a) * l * t * 0.35, l * 0.6, pz + sin(a) * l * t * 0.35]; b.beam(c, 0.0026, [px, 0, pz], m); b.add(new THREE.ConeGeometry(0.002, l * 0.5, 4).translate(0, l * 0.25, 0), c, m[0], m[1], m[2], { rx: sin(a) * t * 1.5, rz: -cos(a) * t * 1.5 }); } };
   for (const [x, z, n, h] of [[-0.18, 0.34, 13, 0.055], [0.37, 0.02, 14, 0.06], [-0.34, -0.2, 12, 0.055], [0.2, -0.345, 13, 0.06], [-0.36, 0.13, 10, 0.045], [0.24, 0.3, 11, 0.05], [0.02, 0.345, 9, 0.04], [-0.05, -0.36, 10, 0.05]]) tuft(x, z, n, h);
-  const leaf = () => { const g = new THREE.SphereGeometry(1, 8, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setXYZ(i, p.getX(i) * (0.72 - 0.4 * z), p.getY(i) * 0.12 + 0.22 * Math.abs(p.getX(i)), z); } g.computeVertexNormals(); return g; };
+  const leaf = () => { const g = new THREE.SphereGeometry(1, HI ? 8 : 4, HI ? 4 : 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setXYZ(i, p.getX(i) * (0.72 - 0.4 * z), p.getY(i) * 0.12 + 0.22 * Math.abs(p.getX(i)), z); } g.computeVertexNormals(); return g; };
   const climb = (x, z, y0, y1, a0, turns, n) => { const at = (t) => { const a = a0 + turns * TAU * t + 0.35 * sin(t * 17 + a0), q = 0.0365 + 0.002 * sin(t * 23); return [x + sin(a) * q, y0 + (y1 - y0) * t, z + cos(a) * q, a]; };
-    for (let i = 0; i < 30; i++) b.beam(shade(C.wood, 0.72), 0.0032 * (1 - i / 42), at(i / 30).slice(0, 3), at((i + 1) / 30).slice(0, 3));
-    for (let i = 0; i < n; i++) { const [X, Y, Z, a] = at(Math.pow(r(), 0.85)), e = a + R(-0.45, 0.45), s = R(0.0075, 0.0135); b.add(leaf().scale(s, s, s), shade([C.leafDark, C.moss, C.grass][i % 3], R(0.7, 1.05)), X + (sin(e) - sin(a)) * 0.036 + sin(e) * 0.004, Y + R(-0.008, 0.008), Z + (cos(e) - cos(a)) * 0.036 + cos(e) * 0.004, { ry: e + R(-0.4, 0.4), rx: R(0.7, 1.35) }); } };
+    const M = HI ? 30 : 12; for (let i = 0; i < M; i++) b.beam(shade(C.wood, 0.72), 0.0032 * (1 - i / (M * 1.4)), at(i / M).slice(0, 3), at((i + 1) / M).slice(0, 3));
+    if (!HI) n = Math.round(n * 0.4); for (let i = 0; i < n; i++) { const [X, Y, Z, a] = at(Math.pow(r(), 0.85)), e = a + R(-0.45, 0.45), s = R(0.0075, 0.0135) * (HI ? 1 : 1.5); b.add(leaf().scale(s, s, s), shade([C.leafDark, C.moss, C.grass][i % 3], R(0.7, 1.05)), X + (sin(e) - sin(a)) * 0.036 + sin(e) * 0.004, Y + R(-0.008, 0.008), Z + (cos(e) - cos(a)) * 0.036 + cos(e) * 0.004, { ry: e + R(-0.4, 0.4), rx: R(0.7, 1.35) }); } };
   climb(0.12, -0.2, 0.075, 0.37, 0.4, 1.3, 85); climb(0.12, -0.2, 0.075, 0.27, 3.2, -0.9, 48); climb(-0.24, 0.06, 0.075, 0.17, 1.2, 0.7, 30);
 }
 
@@ -3133,22 +3115,7 @@ function buildRuins(b) {
   b.rock(C.stoneDark, 0.05, -0.02, 0, 0.36, [1, 0.7, 1]);
   b.rock(C.stone, 0.035, 0.26, 0, 0.36, [1, 0.7, 1]);
   b.rock(C.stoneDark, 0.04, -0.38, 0, 0.1, [1, 0.7, 1]);
-  if (HI) ruinGreens(b);
-  else {
-    // moss + vegetation
-    b.dome(C.moss, 0.07, -0.1, 0.05, 0.0, { ws: 7, hs: 3, s: [1.3, 0.2, 1] });
-    b.dome(C.moss, 0.05, 0.2, 0.05, -0.08, { ws: 7, hs: 3, s: [1.2, 0.25, 1] });
-    b.dome(C.moss, 0.04, -0.3, 0.06, 0.27, { ws: 6, hs: 3, s: [1.2, 0.3, 1] });
-    b.dome(C.grassDark, 0.06, 0.3, 0, 0.16, { ws: 6, hs: 3, s: [1, 0.4, 1] });
-    bush(b, -0.34, -0.06, 0.8, 0, C.moss);
-    bush(b, 0.1, 0.36, 0.7, 0, C.leafDark);
-    for (const [x, z] of [[-0.18, 0.34], [0.38, 0.02], [-0.4, -0.34], [0.2, -0.36]]) {
-      b.cone(C.grassDark, 0.012, 0.05, x, 0, z, 4);
-      b.cone(C.grass, 0.01, 0.04, x + 0.015, 0, z + 0.008, 4);
-    }
-    b.beam(C.leafDark, 0.008, [0.12, 0.07, -0.168], [0.13, 0.3, -0.17]);
-    b.beam(C.moss, 0.008, [0.105, 0.07, -0.168], [0.1, 0.2, -0.168]);
-  }
+  ruinGreens(b);
   b.pop();
 }
 

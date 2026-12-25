@@ -6,7 +6,7 @@ import { TERRAIN as T, FEAT } from './data.js';
 import { HI, noiseTable } from './detail.js';
 import { rockGeo } from './nature.js';
 
-const { min, max, abs, floor, hypot, sin, cos, sqrt } = Math, N = HI ? 20 : 12 /* 1 マスを何分割するか */;
+const { min, max, abs, floor, hypot, sin, cos, sqrt } = Math, N = HI ? 20 : 14 /* 1 マスを何分割するか */;
 const cl = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), ss = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 const hs = (x, y, k = 0) => { let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(k, 974711)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 const vn = (x, y, k = 0) => { const X = floor(x), Y = floor(y), u = x - X, v = y - Y, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return mix(mix(hs(X, Y, k), hs(X + 1, Y, k), a), mix(hs(X, Y + 1, k), hs(X + 1, Y + 1, k), a), b); };
@@ -73,8 +73,8 @@ function rockMat(o = {}) {
         float la = rkN(vec3(w.x * 1.6, w.y * 24.0, w.z * 1.6)), lb = rkN(vec3(w.x * 4.0, w.y * 71.0, w.z * 4.0)), cr = 1.0 - smoothstep(0.0, 0.09, abs(rkN(vec3(w.x * 9.0, w.y * 1.7, w.z * 9.0)) - 0.5)), g1 = rkN(vRk * 58.0), g2 = f2 > 0.0 ? rkN(vRk * 150.0) : 0.5, li = smoothstep(0.62, 0.74, rkN(vRk * 12.0 + 9.0) * 0.7 + g1 * 0.3);
         float ly = (la - 0.5) * 0.55 + (lb - 0.5) * 0.4 * f1; diffuseColor.rgb *= 1.0 + st * ly * f1; diffuseColor.rgb *= 1.0 - 0.42 * cr * st * f1; diffuseColor.rgb *= 1.0 + (g1 - 0.5) * 0.42 * f1 + (g2 - 0.5) * 0.4 * f2;
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.80, 0.86, 0.72) + vec3(0.014, 0.018, 0.006), li * 0.5 * f1);
-        rkv += st * f1 * ((la - 0.5) * 0.9 + (lb - 0.5) * 0.35 - cr * 0.7) + (g1 - 0.5) * 0.34 * f1 + (g2 - 0.5) * 0.16 * f2; }` : /* スマホ：地層の段と縦の割れ目だけ */ `{ vec3 gn = normalize(cross(dFdx(vRk), dFdy(vRk)) + 1e-9); float st = (1.0 - smoothstep(0.55, 0.88, abs(gn.y))) * (1.0 - smoothstep(0.012, 0.05, length(fwidth(vRk)))); vec3 w = vRk + 0.05 * (rkv - 0.5);
-        float la = rkN(vec3(w.x * 1.6, w.y * 24.0, w.z * 1.6)), cr = 1.0 - smoothstep(0.0, 0.09, abs(rkN(vec3(w.x * 9.0, w.y * 1.7, w.z * 9.0)) - 0.5)); diffuseColor.rgb *= (1.0 + st * (la - 0.5) * 0.7) * (1.0 - 0.42 * cr * st); rkv += st * ((la - 0.5) * 0.9 - cr * 0.7); }`}`)
+        rkv += st * f1 * ((la - 0.5) * 0.9 + (lb - 0.5) * 0.35 - cr * 0.7) + (g1 - 0.5) * 0.34 * f1 + (g2 - 0.5) * 0.16 * f2; }` : /* スマホ：地層の段、縦の割れ目、粒を1つ */ `{ vec3 gn = normalize(cross(dFdx(vRk), dFdy(vRk)) + 1e-9); float f1 = 1.0 - smoothstep(0.012, 0.05, length(fwidth(vRk))), st = (1.0 - smoothstep(0.55, 0.88, abs(gn.y))) * f1; if (f1 > 0.0) { vec3 w = vRk + 0.05 * (rkv - 0.5);
+        float la = rkN(vec3(w.x * 1.6, w.y * 24.0, w.z * 1.6)), lb = rkN(vec3(w.x * 4.0, w.y * 71.0, w.z * 4.0)), g1 = rkN(vRk * 58.0), cr = 1.0 - smoothstep(0.0, 0.07, abs(rkN(vec3(w.x * 9.0, w.y * 1.7, w.z * 9.0)) - 0.5)); diffuseColor.rgb *= (1.0 + st * ((la - 0.5) * 0.55 + (lb - 0.5) * 0.4)) * (1.0 - 0.36 * cr * st) * (1.0 + (g1 - 0.5) * 0.42 * f1); rkv += st * ((la - 0.5) * 0.9 + (lb - 0.5) * 0.35 - cr * 0.6) + (g1 - 0.5) * 0.34 * f1; } }`}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float hx = dFdx(rkv) * 0.028 * rkw, hy = dFdy(rkv) * 0.028 * rkw; vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec3 gr = sign(dt) * (hx * r1 + hy * r2); normal = normalize(abs(dt) * normal - clamp(gr, -0.9 * abs(dt), 0.9 * abs(dt))); }`);
   };

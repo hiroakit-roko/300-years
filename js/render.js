@@ -225,7 +225,7 @@ export class View {
 
   #buildTerrain(s) {
     const { w, h } = s, nx = w * SEG + 1, nz = h * SEG + 1;
-    const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
+    const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), moved = new Uint8Array(nx * nz);   /* moved：岸の線へ寄せた点 */
     const heights = new Float32Array(w * h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) heights[y * w + x] = this.tileH(s, x, y);
     this.heights = heights;
@@ -270,14 +270,21 @@ export class View {
       if (m) acc.lerp(cSand, 0.62 * Math.max(0, Math.min(1, (0.82 - near) / 0.36)) ** 1.5); else if (water && land) acc.lerp(cSand, 0.12);   /* 水ぎわの砂利は ground.js が画素ごとに描く */
       const g = 0.93 + h2(i * 7 + 3, j * 5 + 1) * 0.14;
       const k = (j * nx + i) * 3;
+      if (sx || sz) moved[j * nx + i] = 1;
       pos[k] = i / SEG + this.ox + sx; pos[k + 1] = hh; pos[k + 2] = j / SEG + this.oz + sz;
       col[k] = acc.r * g; col[k + 1] = acc.g * g; col[k + 2] = acc.b * g;
       uv[(j * nx + i) * 2] = i / SEG; uv[(j * nx + i) * 2 + 1] = j / SEG;
     }
+    /* 岸で寄せた点のまわり：つぶれた三角やとがった面が出ないよう、裏返りかけた点は少し戻し、四角は岸の線に沿う向きで割る */
+    const area = (a, b, c) => (pos[b * 3 + 2] - pos[a * 3 + 2]) * (pos[c * 3] - pos[a * 3]) - (pos[b * 3] - pos[a * 3]) * (pos[c * 3 + 2] - pos[a * 3 + 2]), thinA = 0.12 / (SEG * SEG);
+    const cut = (a, b, c, d) => [Math.min(area(a, c, b), area(b, c, d)), Math.min(area(a, c, d), area(a, d, b))];
+    const split = (a, b, c, d) => { const [o, e] = cut(a, b, c, d); if (Math.min(o, e) < thinA) return o > e; return Math.abs(pos[b * 3 + 1] - pos[c * 3 + 1]) < Math.abs(pos[a * 3 + 1] - pos[d * 3 + 1]); };
+    for (let n = 0; n < 4; n++) { let bad = 0; for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, Q = [a, a + 1, a + nx, a + nx + 1]; if (!Q.some((q) => moved[q]) || Math.max(...cut(...Q)) >= thinA) continue; bad++; for (const q of Q) if (moved[q]) { const gx = (q % nx) / SEG + this.ox, gz = Math.floor(q / nx) / SEG + this.oz; pos[q * 3] = gx + (pos[q * 3] - gx) * 0.7; pos[q * 3 + 2] = gz + (pos[q * 3 + 2] - gz) * 0.7; } } if (!bad) break; }
     const idx = [];
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
       const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-      if ((i + j) % 2) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b);
+      let odd = (i + j) % 2; if (moved[a] || moved[b] || moved[c] || moved[d]) odd = split(a, b, c, d);
+      if (odd) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
