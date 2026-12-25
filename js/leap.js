@@ -38,7 +38,7 @@ export function poseLeap(R, L, z = 1, { arms = ['L', 'R'], w = 1 } = {}) {
     for (const j of ['thigh', 'knee', 'foot']) if (L.busy) R[j + n].userData.fast = true;
   }
   R.spine.rotation.x += 0.3 * c - 0.07 * L.air; R.chest.rotation.x += 0.12 * c - 0.05 * L.air; R.neck.rotation.x -= 0.16 * c; R.head.rotation.x -= 0.2 * c + 0.1 * L.air;
-  for (const n of arms) { const s = n === 'L' ? 1 : -1, up = max(0, min(1, -L.arm / 2.6)); R['arm' + n].rotation.set(mix(R['arm' + n].rotation.x, L.arm - 0.02, w), 0, s * mix(0.12, 0.34, up) * (0.9 + 0.1 * w)); { const A = R['arm' + n], p0 = A.userData.p0, q = sm(0.3, 1, up) * w; if (p0) A.position.set(p0.x - s * 0.018 * z * q, p0.y + 0.055 * z * q, p0.z); }   /* 腕を高く上げると、肩が鎖骨ごと持ち上がる */ R['fore' + n].rotation.set(-(L.bend + 0.12), 0, 0); if (L.busy) for (const j of ['arm', 'fore', 'hand']) R[j + n].userData.fast = true; }
+  for (const n of arms) { const s = n === 'L' ? 1 : -1, up = max(0, min(1, -L.arm / 2.6)); R['arm' + n].rotation.set(mix(R['arm' + n].rotation.x, L.arm - 0.02, w), 0, s * mix(0.12, 0.34, up) * (0.9 + 0.1 * w)); { const A = R['arm' + n], p0 = A.userData.p0, q = sm(0.3, 1, up) * w; if (p0) A.position.set(p0.x - s * 0.024 * z * q, p0.y + 0.08 * z * q, p0.z - 0.008 * z * q); }   /* 腕を高く上げると、肩が鎖骨ごと持ち上がる */ R['fore' + n].rotation.set(-(L.bend + 0.12), 0, 0); if (L.busy) for (const j of ['arm', 'fore', 'hand']) R[j + n].userData.fast = true; }
 }
 /** 膝のない小さな盤面の人が、その場で跳ねる高さ（0 以上） */
 export const bounce = (t, h, seed) => max(0, leap(t, { h, d: 0.12, e: 0.0001, seed, rest: 0.5 }).y);
