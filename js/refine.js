@@ -24,7 +24,7 @@ const woodAxis = (P, i) => { let m = -1, v = 28; for (let e = 0; e < 3; e++) { c
 export function kindAttr(p, g) { if (!p.kinds && !p.grain) return; p.kinds ||= []; const n = g.attributes.position.count, d = new Float32Array(n * 4); for (const [a, b, k] of p.kinds) for (let i = a; i < b; i++) d[i * 4 + 3] = k === 1 ? woodAxis(p.positions, i - i % 3) : k; for (const [i, x, y] of p.grain || []) { d[i * 4] = x; d[i * 4 + 1] = y; d[i * 4 + 3] = 4; } g.setAttribute('dl', new g.attributes.position.constructor(d, 4)); }
 /** 色ごとに質感を決める（[[種類, 色…]…]）。塗った鉄に石の目地、コンテナに草の目が出るのを防ぐ。p.kinds で個別に決めた面はそのまま */
 export function tint(p, table) {
-  if (!HI) return p; const L = []; for (const [k, ...cs] of table) for (const c of cs) { const v = LIN(c); L.push([v[0], v[1], v[2], k]); }
+  if (!HI && !p.art) return p; const L = []; for (const [k, ...cs] of table) for (const c of cs) { const v = LIN(c); L.push([v[0], v[1], v[2], k]); }
   const out = [], K = p.colors; for (let i = 0, n = p.positions.length / 3; i < n; i += 3) { const r = K[i * 3], g = K[i * 3 + 1], b = K[i * 3 + 2], m = L.find((q) => abs(q[0] - r) + abs(q[1] - g) + abs(q[2] - b) < 0.004); if (!m) continue; const q = out.at(-1); if (q && q[1] === i && q[2] === m[3]) q[1] = i + 3; else out.push([i, i + 3, m[3]]); }
   if (out.length) p.kinds = [...out, ...(p.kinds || [])]; return p;
 }
@@ -41,7 +41,7 @@ let deep = 0;
 export function fineLoft(p, color, rings, ...rest) { const a = p.positions?.length, ok = loft(p, color, rings, ...rest); if (ok && a != null && !deep) { const c = Array.isArray(color) ? color[0] : color; if (METAL.has(c)) { let w = 1e9; for (const r of rings) { const m = mid(r); w = min(w, len(sub(r[0], m))); } if (w < 75) (p.kinds ||= []).push([a / 3, p.positions.length / 3, 9]); } } return ok; }
 /** 描けたら true。false のときは元の作り方のまま */
 function loft(p, color, rings, cap = null, base = null, put = (c, q) => p.face(c, q)) {
-  if (!HI || p.plain || typeof color === 'function' || rings.length < 2) return false; const n = rings[0].length; if (n < 4 || rings.some((r) => r.length !== n || r.some((v) => !v || v.length < 3 || v.some((x) => !isFinite(x))))) return false;
+  if ((!HI && !p.art) || p.plain || typeof color === 'function' || rings.length < 2) return false; const n = rings[0].length; if (n < 4 || rings.some((r) => r.length !== n || r.some((v) => !v || v.length < 3 || v.some((x) => !isFinite(x))))) return false;
   const tone = (k) => (Array.isArray(color) ? color[min(k, color.length - 1)] : color), c0 = tone(0), cs = mid(rings.map(mid)), seed = round(cs[0] * 3.1 + cs[1] * 5.7 + cs[2] * 7.3), edge = min(...rings.flatMap((r) => r.map((q, i) => len(sub(q, r[(i + 1) % n]))))), gap = min(...rings.slice(1).map((r, i) => len(sub(mid(r), mid(rings[i]))))); if (edge < 1.5) return false;
   /* 広い板は、木目の向きに割る */
   if (n === 4 && rings.length === 2 && isWood(c0) && !deep) {

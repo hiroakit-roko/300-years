@@ -1,11 +1,12 @@
 // Three visits to the square. +Z forward, 1000 units per tile as in life2.
 import * as THREE from 'three';
-import { HI, organic, crease, detail, roundRings, flameify } from './detail.js';
+import { HI as FULL, gather, organic, crease, detail, roundRings, flameify } from './detail.js';
 import { bevelBox } from './fine.js';
 import { torso, sash } from './revel.js';
 import { GIFTS, flameOf, plinth, pocketWatch, portrait as groupPhoto } from './gift.js';
 import { via, fan, rope as cord, orb as ball, blossom as bloom, shade as tone } from './relics.js';
 import { figFace, figHead, figHair, figBeard, figHand, figShoe, figWrap, figCuff, figPleats, shifted } from './figure.js';
+const HI=true;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う（gather）
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, navy=0x233d6c, leather=0x432e28, white=0xfff5dd, gold=0xf4b842;
@@ -14,11 +15,14 @@ const bronze=0xbb7639, brass=0xffcf63, iron=0x435065, sky=0x92d7e5, wine=0x902f4
 const cloth = detail(new THREE.MeshStandardMaterial({side:THREE.DoubleSide,vertexColors:true,roughness:.84,metalness:.03}),{scale:.004,type:13});
 const crystal=new THREE.MeshPhysicalMaterial({color:0xe8f7ff,transparent:true,opacity:.2,roughness:.04,metalness:0,clearcoat:1,depthWrite:false});
 const childScale=.72, spacing=94;
+import { rest } from './replay.js';
+const wips=new Map();
 const pairs=new Map(), gifts=new Map(), bouquets=new Map();
 const clampEra=era=>Math.max(0,Math.min(7,Math.trunc(era)||0));
 
 // Flat-shaded section helpers from life2. Each section is local to its joint.
 class Part {
+  art = true;
   positions = [];
   colors = [];
   color = new THREE.Color();
@@ -34,7 +38,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
-    if(!this.hard) [c,rings]=organic(c,rings,2,2);
+    if(!this.hard) [c,rings]=organic(c,rings,2,2,2,true);
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -86,6 +90,7 @@ class Part {
   }
 
   finish() {
+    if(!FULL && this.ranges.length) { this.joints=this.ranges; gather(this,4); this.ranges.forEach((r,i)=>{ r.end=this.ranges[i+1]?.start ?? this.positions.length/3; }); } else if(!FULL) gather(this,3);
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
     crease(g,50);
@@ -119,17 +124,19 @@ class Part {
     return g;
   }
 
-  ranges=[];
+  ranges=[]; n=0; done=0;
   draw(index,paint) {
+    if(++this.n<=this.done) return;   // 作りかけ（replay.js）の続き：済んだ関節は飛ばす
+    rest();
     const start=this.positions.length/3;
     paint(this);
-    this.ranges.push({index,start,end:this.positions.length/3});
+    this.ranges.push({index,start,end:this.positions.length/3}); this.done=this.n;
   }
 }
 
 function face(p,skin,child) {
   const hair=child ? 0x422936:snow;
-  if(HI) { p.hard=true; figHead(p,skin,hair,{old:!child}); p.hard=false; } else {
+  if(HI) { const at0=p.positions.length/3; p.hard=true; figHead(p,skin,hair,{old:!child}); p.hard=false; (p.fine||=[]).push([at0,p.positions.length/3]); } else {
   p.profile(skin,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
   for(const s of sides) {
     p.diamond(ink,5*s,11,13,4,4);
@@ -225,7 +232,8 @@ function cane(p,era) {
 
 // Each vertex is local to one joint. Cache the layout and buffer, never a pose.
 function buildPair(era) {
-  const model=new Part(), joints=[];
+  if(!wips.has(era)) wips.set(era,new Part());
+  const model=wips.get(era), joints=[]; model.n=0;
   function person(child) {
     function joint(name,paint,parent='root') {
       const index=joints.length;
@@ -262,6 +270,7 @@ function buildPair(era) {
   }
   const elder=person(false), child=person(true);
   // Keep the lower edge of the coat at the hips as the back folds.
+  rest(); wips.delete(era);
   const geo=model.finish(), {position,skinIndex}=geo.attributes;
   for(const {body,waist,hem} of [elder,child]) {
     for(let i=0;i<position.count;i++) {

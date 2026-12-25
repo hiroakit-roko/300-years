@@ -7,7 +7,7 @@ import { HI } from './detail.js';
 
 const { sin, cos, PI, min, max, abs, sqrt, floor, round, hypot, sign } = Math, TAU = PI * 2, sides = [-1, 1], lerp = (a, b, t) => a + (b - a) * t;
 /** face(c, a,b,c,d) の書き方で足せるようにする。f は点の置き直し */
-export const via = (p, f = (v) => v) => ({ hard: true, face: (c, ...q) => p.face(c, q.map(f)) });
+export const via = (p, f = (v) => v) => ({ hard: true, art: p.art, src: p.src || p, face: (c, ...q) => p.face(c, q.map(f)) });
 const place = (p, x, y, z, s = 1, ry = 0) => via(p, (v) => [x + s * (v[0] * cos(ry) + v[2] * sin(ry)), y + s * v[1], z + s * (v[2] * cos(ry) - v[0] * sin(ry))]);
 const skin = (q, n, m, f, c) => { for (let k = 0; k < m; k++) for (let i = 0; i < n; i++) q.face(typeof c === 'function' ? c(k, i) : c, f(i, k), f((i + 1) % n, k), f((i + 1) % n, k + 1), f(i, k + 1)); };
 const two = (q, c, ...v) => { q.face(c, ...v); q.face(shade(c, 0.85), ...v.slice().reverse()); };

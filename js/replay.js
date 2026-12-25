@@ -17,7 +17,11 @@ export function soon(make, done, live) {
 /** 毎コマ呼ぶ。空いた時間のぶんだけ進める */
 export function work() {
   while (jobs.length && room()) { const j = jobs[0]; if (!j.live()) { jobs.shift(); continue; } const o = spend(() => slice(4, j.make)); if (o !== undefined) { jobs.shift(); j.done(o); } }
+  while (!jobs.length && idle.length && room()) if (spend(() => slice(4, idle[0])) !== undefined) idle.shift();
 }
+/** 急がない下ごしらえ。soon の用が無いときだけ、少しずつ作って控えておく */
+const idle = [];
+export function later(make) { idle.push(make); }
 /** 色ちがいの番号。作りかけがあれば続きを、できた物があればたいていその中から */
 export function variant(n, state) {
   const have = []; for (let v = 0; v < n; v++) { const s = state(v); if (s === 'wip') return v; if (s === 'done') have.push(v); }

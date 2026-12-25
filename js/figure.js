@@ -24,6 +24,7 @@ export function figHead(p, skin, brow = 0x33241e, { old = false, eye = 0x3a2418,
   const flush = ([x, y, z]) => (z < 0 ? 0 : Math.exp(-(((abs(x) - 6.6) / 3.1) ** 2) - ((y - 7.6) / 2.4) ** 2));
   for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, q = [R[k][i], R[k][j], R[k + 1][j], R[k + 1][i]], C = p.colors, at = C?.length; p.face(skin, ...q); if (at === undefined || C.length !== at + 18) continue; [0, 1, 2, 0, 2, 3].forEach((e, m) => { const w = flush(q[e]); if (w > 0.02) for (let u = 0; u < 3; u++) C[at + m * 3 + u] = c0[u] + (c1[u] - c0[u]) * w; }); }
   p.face(sh, ...[[-4, 9.4], [4, 9.4], [4, 1], [-4, 1]].map(([x, z]) => [x, 0, z]));
+  const own = p.src || p, at0 = !HI && own.art && own.positions ? own.positions.length / 3 : -1;   /* スマホ：目鼻・眉・口は細かいまま残す（detail.js gather） */
   /* 鼻：鼻すじ、鼻先、小鼻 */
   { const r = [[13, 0.8, 12.9], [10.6, 1.05, 14], [8.6, 1.5, 15.7], [7.7, 1.9, 15.2]].map(([y, w, z]) => [[-w - 0.9, y, frontZ(1.8, y) - 0.2], [-w * 0.6, y, z - 0.5], [0, y + 0.1, z], [w * 0.6, y, z - 0.5], [w + 0.9, y, frontZ(1.8, y) - 0.2]]); for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) p.face(skin, r[k + 1][i], r[k + 1][i + 1], r[k][i + 1], r[k][i]); const b = r[3], q = frontZ(0, 6.9); for (let i = 0; i < 4; i++) p.face(sh, [b[i][0] * 0.8, 6.9, q], [b[i + 1][0] * 0.8, 6.9, q], b[i + 1], b[i]); for (const s of sides) blob(p, skin, s * 1.55, 8, 13.4, 0.95, 0.85, 1.1, 6, 4); }
   for (const s of sides) {
@@ -38,11 +39,12 @@ export function figHead(p, skin, brow = 0x33241e, { old = false, eye = 0x3a2418,
   }
   /* 唇 */
   const lip = tint(skin, 0.42, 0xa03034), e = stern ? 0 : 0.85, w = stern ? 3 : 3.4, T = [[-w, 5 + e], [-1.6, 5.45 + e * 0.12], [0, 5.25 - e * 0.1], [1.6, 5.45 + e * 0.12], [w, 5 + e]], M = [[-w, 5 + e], [-1.6, 4.75 + e * 0.1], [0, 4.7 - e * 0.2], [1.6, 4.75 + e * 0.1], [w, 5 + e]], D = [[-w, 5 + e], [-1.6, 3.95 + e * 0.1], [0, 3.7 - e * 0.1], [1.6, 3.95 + e * 0.1], [w, 5 + e]], z = ([x, y], o) => [x, y, frontZ(x, y) + o]; for (let i = 0; i < 4; i++) { p.face(tint(lip, 0.25, 0x401010), z(M[i], 0.25), z(M[i + 1], 0.25), z(T[i + 1], 0.45), z(T[i], 0.45)); p.face(lip, z(D[i], 0.3), z(D[i + 1], 0.3), z(M[i + 1], 0.6), z(M[i], 0.6)); }
+  if (at0 >= 0) (own.fine ||= []).push([at0, own.positions.length / 3]);
 }
 
 /** 髪。横の分け目から、束がつむじへ流れる。色は束ごとに少しずつ変え、太い縞にしない。hat のときは帽子の下に出る所だけ */
 export function figHair(p, hair, { wild = false, hat = false, seed = 0 } = {}) {
-  const low = !HI && p.art && p.positions, at0 = low ? p.positions.length / 3 : 0;   /* スマホ：少ない束で作り、間引きから外す（穴をあけない） */
+  const own = p.src || p, low = !HI && own.art && own.positions, at0 = low ? own.positions.length / 3 : 0;   /* スマホ：少ない束で作り、間引きから外す（穴をあけない） */
   const n = low ? 26 : 54, m = low ? (hat ? 3 : 7) : hat ? 6 : 11, part = 0.55 * (seed % 2 ? 1 : -1), rnd = (i) => { const v = sin((i + seed * 7.3) * 127.1) * 43758.5; return v - Math.floor(v); };
   const wrap = (a) => Math.atan2(sin(a), cos(a)), line = (a) => { const c = cos(a), u = abs(wrap(a)), d = abs(wrap(a - part)); return (c > 0 ? lerp(18.4 + 1.5 * (1 - sm(0, 0.3, d)), wild ? 8 : 10.5, sm(0.75, 1.45, u)) : lerp(wild ? 4 : 8.5, wild ? -5 : 3, sm(1.75, 2.5, u))) + 0.55 * sin(a * 9 + seed) + 0.45 * sin(a * 14 + 1) + 0.35 * sin(a * 23); };
   const top = hat ? 19.5 : 26, flow = (a, t) => a + (wrap(a - part) > 0 ? 0.62 : -0.62) * t * t * (hat ? 0 : 1), lock = (a, t) => { const u = flow(a, t); return sin(u * 11 + seed) * 0.5 + sin(u * 19 + 2) * 0.35; };
@@ -53,7 +55,7 @@ export function figHair(p, hair, { wild = false, hat = false, seed = 0 } = {}) {
   const col = Array.from({ length: 9 }, (_, i) => (i < 5 ? tint(hair, 0.2 - i * 0.05) : tint(hair, (i - 5) * 0.035, 0xffe8c8)));
   band(p, (k, i) => { const t = (k + 0.5) / m, u = flow((i + 0.5) / n * TAU, t); return col[max(0, min(8, Math.round(4 + 2 * lock(u, 0) + 1.6 * (rnd(Math.floor(u / TAU * n)) - 0.5) - (k ? 0 : 1.6))))]; }, rows);
   if (!hat) { const r = rows[m], c = [0, r[0][1] + 0.25, 0]; for (let i = 0; i < n; i++) p.face(hair, r[i], r[(i + 1) % n], c); }
-  if (low) (p.whole ||= []).push([at0, p.positions.length / 3]);
+  if (low) (own.whole ||= []).push([at0, own.positions.length / 3]);
 }
 /** 声をあげて笑う口。上の歯と舌 */
 export function figSmile(p, wide = 1, tall = 1) {

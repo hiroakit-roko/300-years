@@ -201,9 +201,10 @@ export function gather(o,grid,idx=null) {   /* idx：骨の番号の列（4つ�
   from?.forEach((s,k)=>J.fill(k,s));
   for(const [a,b,k] of o.kinds||[]) kind.fill(k,a,b);
   for(const [i,x,y] of o.grain||[]) grain.set(i,[x,y]);
-  const whole=new Uint8Array(n); for(const [a,b] of o.whole||[]) whole.fill(1,a,b);
+  const part=grid, whole=new Uint8Array(n); for(const [a,b] of o.fine||[]) whole.fill(2,a,b); for(const [a,b] of o.whole||[]) whole.fill(1,a,b);   /* fine：顔など、細かい升目でまとめる所 */
   for(let i=0;i<n;i++) {
-    if(whole[i]) { id[i]=i; continue; }
+    if(whole[i]===1) { id[i]=i; continue; }
+    const grid=whole[i]===2?1.3:part;
     const k=(Math.round(P[3*i]/grid)+2048)*16777216+(Math.round(P[3*i+1]/grid)+2048)*4096+Math.round(P[3*i+2]/grid)+2048+Math.round(C[3*i]*31+C[3*i+1]*577+C[3*i+2]*9001)%997*68719476736+(idx?idx[4*i]%120:J?J[i]:0)*68719476736*1024;
     let q=M.get(k); if(q===undefined) M.set(k,q=i); id[i]=q;
   }

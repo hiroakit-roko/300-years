@@ -1,9 +1,10 @@
 // Hina's ribbon on a town child. Same +Z forward, hip and scale as life2.
 import * as THREE from 'three';
-import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
+import { HI as FULL, gather, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { bevelBox, shade, rope } from './fine.js';
 import { figFace, figHead, figHair, figBeard, figHand, figShoe, figWrap, figStrip, figPleats, figFringe, shifted, bz } from './figure.js';
 import { figLoose, digits, flex } from './soft.js';
+const HI=true;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う（gather）
 
 const {sin,cos,PI} = Math, tau = 2*PI, sides = [-1,1];
 const ink=0x191d29, navy=0x233d6c, leather=0x432e28, white=0xfff5dd, gold=0xf4b842;
@@ -12,10 +13,13 @@ const cloth = detail(new THREE.MeshStandardMaterial({vertexColors:true,roughness
 const satin=new THREE.MeshStandardMaterial({
   vertexColors:true,roughness:.58,emissive:0xff1020,emissiveIntensity:.18,
 });
+import { rest } from './replay.js';
+const wips=new Map();
 const cache=new Map();
 
 // Flat-shaded section helpers from life2. Each section is local to its joint.
 class Part {
+  art = true;
   positions = [];
   colors = [];
   color = new THREE.Color();
@@ -31,7 +35,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
-    if(!this.hard) [c,rings]=organic(c,rings,2,2);
+    if(!this.hard) [c,rings]=organic(c,rings,2,2,2,true);
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -83,6 +87,7 @@ class Part {
   }
 
   finish() {
+    if(!FULL && this.ranges.length) { this.joints=this.ranges; gather(this,4); this.ranges.forEach((r,i)=>{ r.end=this.ranges[i+1]?.start ?? this.positions.length/3; }); } else if(!FULL) gather(this,3);
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
     crease(g,50);
@@ -109,16 +114,18 @@ class Part {
     return g;
   }
 
-  ranges=[];
+  ranges=[]; n=0; done=0;
   draw(index,paint) {
+    if(++this.n<=this.done) return;   // 作りかけ（replay.js）の続き：済んだ関節は飛ばす
+    rest();
     const start=this.positions.length/3;
     paint(this);
-    this.ranges.push({index,start,end:this.positions.length/3});
+    this.ranges.push({index,start,end:this.positions.length/3}); this.done=this.n;
   }
 }
 
 function face(p) {
-  if(HI) { p.hard=true; figHead(p,skin,hair); p.hard=false; } else {
+  if(HI) { const at0=p.positions.length/3; p.hard=true; figHead(p,skin,hair); p.hard=false; (p.fine||=[]).push([at0,p.positions.length/3]); } else {
   p.profile(skin,0,1,6,[[0,6,7,3],[6,10.5,11,2],[19,12,12]],'start');
   for(const s of sides) {
     p.diamond(ink,5*s,11,13,4,4);
@@ -134,7 +141,7 @@ function face(p) {
     return [w*sin(a),cos(a)>.5 ? Math.max(y,17):y,d*cos(a)-1];
   });
   if(HI) {   /* 毛束の流れるおかっぱ。前髪は眉の上でそろえ、毛先は少し内へ */
-    const n=56, H=[-2.5,1,5,10,15,19,22.5,25.4,27.2], W=[12.4,14.2,15,15.3,15.1,14.2,12.2,8.6,3.2], D=[13.2,15,16,16.4,16.2,15.2,13,9.2,3.4];
+    const n=FULL ? 56:28, at0=p.positions.length/3, H=[-2.5,1,5,10,15,19,22.5,25.4,27.2], W=[12.4,14.2,15,15.3,15.1,14.2,12.2,8.6,3.2], D=[13.2,15,16,16.4,16.2,15.2,13,9.2,3.4];
     const rows=H.map((y,k)=>Array.from({length:n},(_,i)=>{
       const a=tau*(i+.5)/n, f=cos(a), front=Math.max(0,Math.min(1,(f-.42)/.16)), cut=16.6+.7*sin(i*2.1)+.5*sin(i*.9), tipY=k?0:1.1*sin(i*1.7);
       const Y=Math.max(y+tipY,front*cut-(1-front)*9), t=Math.max(0,(Y-H[0])/29.7), r=1+.022*sin(i*tau*14/n+k*.35)*(1-t*t)+.008*sin(i*3.1);
@@ -146,6 +153,7 @@ function face(p) {
     // 髪の厚み。横から見ても、裏が抜けて細い線にならない
     const skinny=rows.slice(0,5).map(R=>R.map(([x,y,z])=>[x*.9,y+.2,(z+1)*.9-1]));
     for(let i=0;i<n;i++) { const j=(i+1)%n; p.face(0x241b2b,rows[0][j],rows[0][i],skinny[0][i],skinny[0][j]); for(let k=0;k<4;k++) p.face(0x241b2b,skinny[k][j],skinny[k][i],skinny[k+1][i],skinny[k+1][j]); }
+    if(!FULL) (p.whole||=[]).push([at0,p.positions.length/3]);   // 色ちがいの毛束のあいだに穴をあけない
     p.hard=false; return;
   }
   p.loft(hair,[ring(-1,13,15),ring(9,15,16),ring(20,14,16),ring(26,8,9)],'end');
@@ -305,7 +313,8 @@ function clothes(p,era,{dress,trim}) {
 // Rigid skinning keeps all the life2 pivots in two draws. Only the buffers
 // and joint layout are cached. Each child owns her pose and skeleton.
 function build(era) {
-  const figure=new Part(), ribbon=new Part(), joints=[];
+  if(!wips.has(era)) wips.set(era,[new Part(),new Part()]);
+  const [figure,ribbon]=wips.get(era), joints=[]; figure.n=ribbon.n=0;
   function joint(name,parent,x,y,z,draw,part=figure) {
     const index=joints.length;
     joints.push({name,parent,x,y,z});
@@ -350,6 +359,7 @@ function build(era) {
   }
   // Let the bottom rings and apron swing clear of the knees, keeping the
   // waist fixed. The hem and body share an origin.
+  rest(); wips.delete(era);
   const geo=digits(figure.finish(),figure), {position,skinIndex}=geo.attributes;
   for(let i=0;i<position.count;i++) {
     if(skinIndex.getX(i)===body && position.getY(i)<0) skinIndex.setX(i,hem);

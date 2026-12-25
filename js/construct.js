@@ -1,11 +1,13 @@
 // Dimensions in thousandths of a tile. Entrances and walking figures face +Z.
 import * as THREE from 'three';
-import { crafted, crease, HI, flameify } from './detail.js';
+import { crafted, creaseSteps, HI as FULL, gather, flameify } from './detail.js';
 import { fineLoft, kindAttr, dress, tint } from './refine.js';
-import { curve } from './curve.js';
+import { curveSteps } from './curve.js';
+import { rest } from './replay.js';
 import { softMaterial } from './storm.js';
 import { shade as tone } from './fine.js';
 import { crewBody, crewLeg, crewArm, boulder, thatch } from './relics.js';
+const HI=true;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う（gather）
 
 export const SITES = {
   site_primitive:  {name:'竪穴住居の建設現場'},
@@ -25,7 +27,7 @@ export const BUILDERS = {
   builder_future:    {name:'建設技師'},
 };
 
-const cache = new Map();
+const cache = new Map(), wips = new Map();   // wips：作りかけ（replay.js）
 const {sin, cos, PI} = Math, signs = [-1,1];
 const oak = 0x613823, bark = 0x865031, timber = 0xb4733d, pine = 0xe2a760;
 const rope = 0xffd58b, iron = 0x414958, steel = 0x8698a9, silver = 0xc2d1db;
@@ -38,7 +40,7 @@ const translucent = new THREE.MeshBasicMaterial({
   vertexColors:true, side:THREE.DoubleSide, transparent:true, depthWrite:false, toneMapped:false,
 });
 
-const mist = HI ? softMaterial(false,1.2) : null;
+const mist = FULL ? softMaterial(false,1.2) : null;
 function rect(x,y,z,w,d) {
   return [[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2]];
 }
@@ -51,6 +53,7 @@ function ring(x,y,z,r,n,offset=.5) {
 }
 
 class Part {
+  art = true;
   positions = [];
   colors = [];
   color = new THREE.Color();
@@ -110,14 +113,16 @@ class Part {
     this.colors.push(...p.colors);
   }
 
-  geometry() {
+  geometry() { const it = this.steps(); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+  *steps() {   // 途中で何度か手を離す（replay.js）
+    if (this.gray) dress(this,this.gray);
+    if (!FULL && !this.poses && !this.posed) gather(this,5);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
-    if (this.gray) dress(this,this.gray);
     kindAttr(this,g);
-    crease(g,44,false);
-    if (HI && !this.poses && !this.posed) curve(g,36);
+    yield* creaseSteps(g,44,false);
+    if (FULL && !this.poses && !this.posed) yield* curveSteps(g,36);
     if (this.poses) {
       const targets = this.poses.map(p => { p.posed = true; return p.geometry(); });
       g.morphAttributes.position = targets.map(t => t.attributes.position);
@@ -136,10 +141,11 @@ function fraction(p,a,b) {
 // 木・わら・皮・縄を、色の近さで見分けて質感を決める（茶色がすべて土壁のひび割れになるのを防ぐ）。個別に決めた面はそのまま
 const EARTHY=[[1,oak,bark,timber,pine,0xc69356],[4,0xeab950,0xdba037,0xf4c972],[13,rope],[7,0xcd8050,0xd9a369,0xe9ba78],[10,0xd0ab74,0xb58a54,0x9e7851],[14,0xd2b692,0xffe6b4,0xe5c692,0xf0d4a3,0xf9e2b8,0xe2c29c,0xaa855e,0xc68d55]].flatMap(([k,...cs]) => cs.map(c => [k,new THREE.Color().setHex(c).toArray()]));
 function earthy(p,name,key) {
-  const n=p.positions.length/3, C=p.colors, out=[], roof=name.startsWith('thatch');
+  const n=p.positions.length/3, C=p.colors, out=[], seen=new Map(), roof=name.startsWith('thatch');
   for (let i=0; i<n; i+=3) {
-    const c=[C[i*3],C[i*3+1],C[i*3+2]], l=Math.hypot(...c); let best=.1, kind=roof ? 4 : 0;
-    if (!roof) for (const [k,q] of EARTHY) { if (k===14 && key!=='site_classical' || k===7 && key!=='site_primitive') continue; const m=Math.hypot(...q), r=l/m; if (r<.6 || r>1.5) continue; const e=Math.hypot(...c.map((v,j) => v/l-q[j]/m))+.03*Math.abs(Math.log(r)); if (e<best) { best=e; kind=k; } }
+    const c=[C[i*3],C[i*3+1],C[i*3+2]], id=c.join(), l=Math.hypot(...c); let best=.1, kind=roof ? 4 : seen.get(id) || 0;   // 同じ色の答えは覚えておく
+    if (!roof && !seen.has(id)) for (const [k,q] of EARTHY) { if (k===14 && key!=='site_classical' || k===7 && key!=='site_primitive') continue; const m=Math.hypot(...q), r=l/m; if (r<.6 || r>1.5) continue; const e=Math.hypot(...c.map((v,j) => v/l-q[j]/m))+.03*Math.abs(Math.log(r)); if (e<best) { best=e; kind=k; } }
+    seen.set(id,kind);
     if (!kind) continue;
     const q=out.at(-1); if (q && q[1]===i && q[2]===kind) q[1]=i+3; else out.push([i,i+3,kind]);
   }
@@ -150,7 +156,9 @@ function earthy(p,name,key) {
 // of their parent, so a working hoist can be assembled along with its tower.
 function model(key,build,height) {
   if (!cache.has(key)) {
-    const joints = [];
+    let w = wips.get(key);
+    if (!w) wips.set(key,w = {joints:[]});
+    const {joints} = w;
     function part(name,options={}) {
       const shape = new Part();
       if (key==='site_modern') shape.gray = 11;       // 仮設小屋や基礎はコンクリートと鉄板
@@ -158,10 +166,14 @@ function model(key,build,height) {
       joints.push({name,shape,...options});
       return shape;
     }
-    build(part);
+    w.build ||= build(part) || [].values();
+    while (!w.build.next().done) rest();
+    if (!w.dyed) { w.dyed = true;
     if (/^site_(industrial|modern|future)$/.test(key)) for (const {shape,name} of joints) if (!name.startsWith('worker')) tint(shape,[[9,iron,steel,silver,gold,orange,0xffb51a,navy,blue,ink,0xdc8044,0x306459,0x658070,0x57748a,0x718da0],[11,0xcac9c2,0x716c6c,0xb6a798],[3,0xb8543a]]);
     if (HI && key.startsWith('site_')) for (const {shape,name} of joints) if (!name.startsWith('worker')) earthy(shape,name,key);
-    cache.set(key,joints.map(({shape,...joint}) => ({...joint,geometry:shape.geometry()})));
+    }
+    for (const j of joints) while (!j.geometry) { rest(); j.steps ||= j.shape.steps(); const r = j.steps.next(); if (r.done) j.geometry = r.value; }
+    cache.set(key,joints.map(({shape,steps,...joint}) => joint)); wips.delete(key);
   }
   const group = new THREE.Group(), root = new THREE.Group(), rig = {root};
   root.scale.setScalar(.001);
@@ -371,21 +383,25 @@ function rock(p,x,y,z,r,c) {
   p.loft(c,[ring(x,y,z,r,5),ring(x+3,y+r*.95,z,r*.69,5,.8)],c);
 }
 
-function primitive(part) {
+function* primitive(part) {
   const g = part('clearing'), straw = 0xeab950, hide = 0xcd8050;
   yard(g,0xb58a54,0x805431);
   const circle = (y,r) => ring(0,y,-80,r,10,-.5);
   g.face(0x95623e,circle(7,317));
   const stones = [0x72675f,0xafa08a,0x8a8178,0xd0b392];
-  ring(0,6,-80,314,27,0).forEach(([x,y,z],i) => {
+  for (const [i,[x,y,z]] of ring(0,6,-80,314,27,0).entries()) {
+    if (i%6===0) yield;
     if (i>1 && i<26) rock(g,x,y,z,24+6*sin(i*7),stones[i%4]);
-  });
+  }
   // Tied poles, folded hides and sheaves near the entrance.
+  yield;
   for (let i=0; i<5; i++) {
     const x = -419+i%3*29, y = i<3 ? 21 : 46;
     g.rod(i%2 ? timber : bark,[x,y,-174],[x+4,y,172+15*sin(i*2)],16,5,pine);
   }
+  yield;
   for (const z of [-99,94]) g.box(rope,-390,31,z,94,53,10);
+  yield;
   for (let i=0; i<3; i++) {
     g.block([oak,hide,0xe39f60][i],-331+6*i,6+i*12,357,148-i*10,12,104);
     const x = 259+i*49, z = 335+22*sin(i*3.8);
@@ -398,12 +414,15 @@ function primitive(part) {
   g.loft(iron,[rect(-213,71,266,41,10),rect(-219,108,266,28,21)],steel);
   const fx=81, fz=352;
   g.face(ink,ring(fx,7,fz,63,9));
+  yield;
   ring(fx,6,fz,59,9).forEach(([x,y,z],i) => rock(g,x,y,z,19,stones[i%4]));
+  yield;
   for (const s of signs) g.rod(oak,[fx-41,22,fz+29*s],[fx+41,22,fz-29*s],12,5,pine);
   const fire = part('flames',{x:fx,y:24,z:fz,material:glow,move(m,t) {
     m.scale.y = .91+.21*sin(12*t)+.14*cos(19*t);
     m.rotation.y = t;
   }});
+  yield;
   for (const s of [-1,0,1]) fire.loft(s ? orange : gold,
     [ring(s*21,0,0,20,5),ring(s*15,30,0,15,5),ring(s*26+5,s ? 56 : 83,3,2,5)]);
 
@@ -411,6 +430,7 @@ function primitive(part) {
   floor.loft(0x795036,[circle(7,291),circle(51,280)],0xdfac68);
   const frame = part('lashed poles',{from:.45,to:.76,base:51});
   const foot = circle(51,260), top = circle(337,226), peak = circle(602,36);
+  yield;
   for (let i=0; i<10; i++) {
     const [x,,z] = foot[i], [u,,v] = top[i];
     floor.loft(0xc69356,[ring(x,51,z,29,6),ring(x,58,z,24,6)],oak);
@@ -446,6 +466,7 @@ function primitive(part) {
   frame.front(0x4e3024,0,51,126,128,254);
   frame.rod(rope,[-68,292,132],[68,292,132],9);
   const poles = part('rafters',{from:.74,to:.88,base:337});
+  yield;
   for (let i=0; i<10; i++) {
     const [x,,z]=peak[i];
     poles.rod(timber,top[i],[x*.5,642,(z+80)*.5-80],13,5,pine);
@@ -453,6 +474,7 @@ function primitive(part) {
   poles.loft(rope,[circle(589,56),circle(610,46)]);
   frame.rod(bark,[0,51,-80],[0,337,-80],15,6,pine);
   poles.rod(bark,[0,337,-80],[0,650,-80],15,6,pine);
+  yield;
   for (let j=0; j<3; j++) {
     const roof = part('thatch '+j,{from:.8+j/15,to:.8+(j+1)/15,base:301+j*93});
     const y=301+j*93, r=311-j*94;
@@ -466,7 +488,9 @@ function primitive(part) {
       roof.face([0xd49133,straw,0xf4c972,0xe6a947][(i+3*j)%4],[lip[i],lip[k],ridge[k],ridge[i]]);
     }
   }
+  yield;
   worker(part,0,-324,219,.99,0);
+  yield;
   worker(part,0,210,232,.54,2);
 }
 
@@ -491,7 +515,7 @@ function hoist(part,parent,x,y,z,range,speed,load) {
   lift.poses = [length(new Part(),range)];
 }
 
-function classical(part) {
+function* classical(part) {
   const g = part('survey'), stone = 0xd2b692, chalk = 0xffe6b4, terra = 0xcc4c29;
   yard(g,0xd0ab74,0x9e7851);
   const stakes = rect(-44,61,-107,597,552);
@@ -500,6 +524,7 @@ function classical(part) {
     g.rod(rope,stakes[i],stakes[(i+1)%4],3);
   });
   // Roller beds and runners beneath the two sledges.
+  yield;
   for (const s of signs) {
     const x=s*283;
     for (let i=0; i<4; i++) g.rod(bark,[x-121,21,231+54*i],[x+121,21,231+54*i],16,6,pine);
@@ -518,10 +543,13 @@ function classical(part) {
   const floor = part('stylobate',{from:.15,to:.45,base:6});
   floor.block(0xaa855e,-44,6,-110,558,47,494,stone);
   floor.block(stone,-44,53,-110,529,51,463,chalk);
+  yield;
   for (let i=0; i<4; i++) floor.block(stone,-44,6,242-32*i,224,22+24*i,34,chalk);
+  yield;
   for (let i=0; i<6; i++) floor.face(stone,rect(-44,105,-287+i*68,525,4));
   floor.loft(0xb68b51,[rect(325,6,-218,235,156),rect(235,103,-218,55,114)],0xddad68);
   const rig = part('shear legs',{from:.22,to:.47});
+  yield;
   for (const s of signs) {
     rig.rod(bark,[337+s*93,6,-10],[326-s*16,539,22],16,6,pine);
     rig.rod(rope,[326,505,22],[412,29,-348*s],4);
@@ -529,9 +557,11 @@ function classical(part) {
   rig.box(rope,326,497,22,59,32,40);
   rig.rod(timber,[326,508,0],[326,508,110],17,5,pine);
   rig.rod(oak,[304,488,85],[348,488,85],24,7,timber);
+  yield;
   hoist(part,'shear legs',326,483,85,274,1.8,h => h.box(stone,0,-100,0,134,54,79));
 
   // Short drums and recessed joints keep each course legible at a distance.
+  yield;
   for (let j=0; j<4; j++) {
     const y=104+j*90;
     const wall = part('course '+j,{from:.45+j*.0825,to:.45+(j+1)*.0825,base:y});
@@ -547,13 +577,17 @@ function classical(part) {
   const lintel = part('pediment',{from:.78,to:.82,base:464});
   lintel.block(stone,-44,464,-110,531,60,465,chalk);
   lintel.block(chalk,-44,516,-110,560,22,482);
+  yield;
   for (let i=0; i<13; i++) lintel.front(i%2 ? blue : 0x98502f,-284+i*40,476,124,19,30);
+  yield;
   for (const z of [130,-350]) {
     lintel.face(chalk,[[-317,538,z],[230,538,z],[-44,665,z]]);
     lintel.face(0xc68d55,[[-260,549,z+1],[172,549,z+1],[-44,642,z+1]]);
   }
   pitchedRoof(part,-44,-110,538,680,288,506,[terra,0xe96935,0xbc4126],true);
+  yield;
   worker(part,1,-132,359,-1.52,0);
+  yield;
   worker(part,1,157,226,.97,2);
 }
 
@@ -626,27 +660,35 @@ function truss(p,x,z,y,peak,w,c) {
   p.rod(c,[x,y,z],[x,peak,z],12);
 }
 
-function medieval(part) {
+function* medieval(part) {
   const g=part('joinery'), plaster=0xffdda3;
   yard(g,0xad875a,0x815731);
+  yield;
   for (const x of [-178,286]) for (const z of [-354,144]) g.block(bark,x,6,z,19,60,19,pine);
+  yield;
   for (const s of signs) g.face(rope,rect(54,7,-105,464,5).map(([x,y,z]) => [x,y,z+s*249]));
   // Mortar trough, ashlar and wheelbarrow.
   g.loft(timber,[rect(-52,6,372,120,59),rect(-52,64,372,147,80),rect(-52,64,372,129,64)],silver);
   g.rod(bark,[-54,63,368],[-8,112,389],6);
+  yield;
   for (let i=0; i<5; i++) g.block(i%2 ? steel : 0xb1a797,-116+65*(i%3),6+41*Math.floor(i/3),265,61,40,75,silver);
   g.rod(iron,[157,37,329],[186,37,329],32,8,bark);
+  yield;
   for (const s of signs) {
     g.rod(bark,[165,41,329+s*21],[363,81,329+s*47],8);
     g.block(oak,289,6,329+s*34,11,64,11);
   }
   g.loft(timber,[rect(235,57,329,84,63),rect(235,114,329,138,99)],0x736054);
+  yield;
   for (const x of [212,259]) rock(g,x,102,329,26,steel);
   // Saw bench with splayed legs and a board overhanging at the front.
+  yield;
   for (const s of signs) for (const z of [10,161]) g.rod(bark,[342+s*42,6,z],[342,70,z],11);
   g.block(pine,342,65,89,56,16,234);
+  yield;
   for (const x of [-178,286]) g.face(rope,rect(x,7,-105,5,498));
   const crane=part('treadwheel crane',{from:.17,to:.45});
+  yield;
   for (const s of signs) {
     crane.rod(oak,[-317+s*104,6,2],[-302,669,2],20);
     crane.rod(timber,[-302,326,2],[-302,651,273*s],14);
@@ -662,17 +704,21 @@ function medieval(part) {
   }});
   const rim = (r,z) => ring(0,0,0,r,12).map(([u,,v]) => [u,-v,z]);
   wheel.loft([bark,pine,timber,pine],[rim(112,-43),rim(112,43),rim(91,43),rim(91,-43),rim(112,-43)]);
+  yield;
   for (const [x,y] of rim(100,0).filter((_,i) => i%2===0)) wheel.rod(timber,[0,0,0],[x,y,0],12);
+  yield;
   hoist(part,'treadwheel crane',-302,642,285,417,1.45,h => {
     h.box(bark,0,-94,0,239,39,44);
     for (const s of signs) h.box(rope,57*s,-94,0,9,42,47);
   });
   const floor=part('sill',{from:.15,to:.45,base:6});
   floor.block(0x887971,44,6,-129,442,64,399,silver);
+  yield;
   for (let i=0; i<9; i++) floor.block(i%2 ? pine : 0xd99956,-147+i*48,70,-129,46,15,385);
   scaffold(part('staging',{from:.32,to:.68}),50,132,408,322,false);
 
   const frame=part('oak frame',{from:.45,to:.72,base:85});
+  yield;
   for (const z of [-312,54]) {
     for (const x of [-156,-19,117,254]) frame.block(oak,x,85,z,22,401,24);
     for (const y of [95,290,477]) frame.box(bark,49,y,z,444,24,29);
@@ -681,10 +727,12 @@ function medieval(part) {
       frame.rod(oak,[49+s*192,464,z],[49+s*74,305,z],15);
     }
   }
+  yield;
   for (const x of [-156,254]) {
     frame.block(oak,x,85,-129,23,401,19);
     for (const y of [290,477]) frame.box(bark,x,y,-129,26,24,389);
   }
+  yield;
   for (let j=0; j<3; j++) {
     const wall=part('infill '+j,{from:.55+.08*j,to:.69+.08*j,base:85});
     const x=-87+j*137;
@@ -699,9 +747,12 @@ function medieval(part) {
     }
   }
   const gable=part('king posts',{from:.73,to:.82,base:477});
+  yield;
   for (const z of [-314,-129,56]) truss(gable,49,z,480,711,229,oak);
   pitchedRoof(part,49,-129,481,750,254,450,[0x354762,0x526b85,0x425675]);
+  yield;
   worker(part,2,-167,368,1.57,0);
+  yield;
   worker(part,2,405,149,-1.57,2,true);
 }
 
@@ -766,13 +817,16 @@ function lamp(part,x,y,z,c) {
   light.box(c,0,0,0,31,37,31);
 }
 
-function industrial(part) {
+function* industrial(part) {
   const g=part('rail siding'), brick=0xaa4831, copper=0xdc8044;
   yard(g,0x867667,0x544940);
   cabin(g,-353,-298,0x658070);
+  yield;
   for (let i=0; i<9; i++) g.block(oak,-80+i*58,6,356,24,12,133);
+  yield;
   for (const z of [316,396]) g.block(steel,146,18,z,565,11,10,silver);
   const cart=part('wagon',{z:356,move(m,t) { m.position.x=141+96*sin(t*1.17); }});
+  yield;
   for (const s of signs) for (const u of signs) {
     cart.rod(iron,[s*64,51,u*33],[s*64,51,u*49],24,7,steel);
   }
@@ -784,8 +838,11 @@ function industrial(part) {
   else for (let j=0; j<4; j++) for (let i=0; i<3; i++) {
     g.block((i+j)%2 ? brick : 0xd56440,-398+i*57+11*(j%2),6+j*27,354,54,25,117);
   }
+  yield;
   for (const z of [-359,56]) g.face(rope,rect(-16,7,z,471,6));
+  yield;
   for (const x of [-251,219]) g.face(rope,rect(x,7,-151,6,420));
+  yield;
   for (let i=0; i<3; i++) {
     const x=-414+i*54;
     g.face(iron,rect(x,8,-16,49,287));
@@ -802,20 +859,26 @@ function industrial(part) {
   crane.block(0x306459,338,79,-206,154,155,134);
   crane.block(ink,338,234,-206,170,19,152);
   crane.front(rope,338,143,-138,112,70);
+  yield;
   for (const s of signs) crane.front(glass,338+26*s,148,-137,45,60);
   crane.loft([iron,copper,iron,copper],[ [251,28],[303,21],[322,18],[405,18],[429,29] ]
     .map(([y,r]) => ring(344,y,-220,r,8)),ink);
   crane.rod(iron,[270,155,-56],[405,155,-56],69,10,copper);
+  yield;
   for (const x of [292,376]) crane.rod(copper,[x,155,-56],[x+13,155,-56],74,10);
+  yield;
   for (const s of signs) {
     crane.rod(iron,[338+66*s,79,-16],[338+11*s,523,236],18);
     crane.rod(steel,[338+67*s,235,-241],[338+11*s,523,236],5);
   }
+  yield;
   for (let i=0; i<5; i++) crane.box(copper,338,128+73*i,11+42*i,125-i*18,13,19);
   crane.rod(iron,[308,518,235],[368,518,235],33,8,gold);
+  yield;
   hoist(part,'steam winch',338,511,249,245,2,h => { if (!HI) return h.box(brick,0,-102,0,149,59,84); bricks(h,0,-126,0,5,3,2,28,14,42); as(h,1,() => { for (let i=0; i<3; i++) h.box(timber,0,-129,(i-1)*30,156,6,18); }); for (const s of signs) h.box(iron,s*57,-103,0,2.4,50,90); });
+  yield;
   for (let i=0; i<2; i++) {
-    const puff=part('steam '+i,{parent:'steam winch',material:HI?mist:translucent,move(m,t) {
+    const puff=part('steam '+i,{parent:'steam winch',material:FULL?mist:translucent,move(m,t) {
       const age = (t*.66+i/2)%1;
       m.position.set(344-99*age,428+205*age,-220+13*sin(5*t+i));
       m.scale.setScalar(12+53*age);
@@ -827,10 +890,12 @@ function industrial(part) {
 
   const floor=part('concrete',{from:.15,to:.45,base:6});
   floor.block(0x716c6c,-16,6,-149,476,63,435,0xb6a798);
+  yield;
   for (const z of [-308,-202,-96,10]) floor.face(iron,rect(-16,70,z,474,5));
   scaffold(part('pipe scaffold',{from:.27,to:.72}),-17,118,431,379,true);
   // Stagger the joints over a darker brick backing. Lintels pick out the
   // two high factory windows and the central loading door.
+  yield;
   for (let j=0; j<3; j++) {
     const y=69+j*144;
     const wall=part('brickwork '+j,{from:.45+j*.35/3,to:.45+(j+1)*.35/3,base:y});
@@ -862,9 +927,12 @@ function industrial(part) {
     if (j===2) wall.block(brick,-16,y,33,130,144,32);
   }
   const roof=part('iron trusses',{from:.8,to:.9,base:501});
+  yield;
   for (const z of [-343,-149,45]) truss(roof,-16,z,510,677,239,iron);
+  yield;
   for (const s of signs) roof.box(steel,-16+s*219,508,-149,39,22,429);
   const sheet=part('sheet metal',{from:.9,to:1,base:510});
+  yield;
   for (const s of signs) {
     for (let i=0; i<7; i++) {
       const z=-366+i*63;
@@ -875,11 +943,13 @@ function industrial(part) {
     }
   }
   sheet.box(iron,-16,690,-147,27,20,464);
+  yield;
   worker(part,3,-310,219,2.65,0);
+  yield;
   worker(part,3,-202,385,-1.66,2);
 }
 
-function modern(part) {
+function* modern(part) {
   const g=part('excavation'), yellow=0xffb51a, concrete=0xcac9c2;
   yard(g,0xb39270,0x79614f);
   g.loft([0x94613f,0xd9af72,0x674330],[rect(-62,6,-96,556,559),rect(-62,44,-96,522,532),
@@ -887,6 +957,7 @@ function modern(part) {
   cabin(g,339,-3,white);
   g.front(blue,339,121,89,148,16);
   // Orange mesh fencing, with a break for arrivals.
+  yield;
   for (const s of signs) {
     for (let i=0; i<=4; i++) {
       const x=s*(124+i*75);
@@ -898,13 +969,16 @@ function modern(part) {
   }
   g.block(iron,-399,6,-225,17,369,17);
   g.box(iron,-399,368,-225,90,52,30);
+  yield;
   for (const s of signs) g.front(white,-399+s*21,349,-209,35,39);
   lamp(part,-399,370,-210,cream);
+  yield;
   for (let i=0; i<3; i++) {
     const x=-391+i*34, z=90+i*108;
     g.block(ink,x,6,z,57,10,57);
     g.loft([orange,white,orange],[[16,26],[43,18],[59,13],[83,6]].map(([y,r]) => ring(x,y,z,r,6)),orange);
   }
+  yield;
   for (const s of signs) {
     g.rod(ink,[268+s*61,34,265],[268+s*81,34,265],31,8,steel);
     g.rod(steel,[268+s*61,33,265],[268+s*61,121,275],10);
@@ -916,14 +990,17 @@ function modern(part) {
   }});
   drum.loft([orange,yellow,orange,yellow,iron],[[ -71,32],[-34,63],[17,63],[68,39],[82,40],[82,32]]
     .map(([y,r]) => ring(0,y,0,r,8)),ink,iron);
+  yield;
   for (const s of signs) drum.box(white,s*60,-8,0,6,46,10);
 
   const foot=part('footings',{from:.15,to:.45,base:7});
   foot.block(concrete,-62,7,-96,424,60,425);
+  yield;
   for (const x of [-241,117]) for (const z of [-275,83]) {
     foot.block(steel,x,67,z,69,18,69);
     for (const s of signs) foot.block(iron,x+s*16,85,z,6,85,6);
   }
+  yield;
   for (let i=0; i<3; i++) {
     const y=82+i*184;
     const frame=part('storey '+i,{from:.45+i*.35/3,to:.45+(i+1)*.35/3,base:y});
@@ -958,7 +1035,9 @@ function modern(part) {
 
   const mast=part('tower',{from:.17,to:.72});
   mast.block(concrete,288,6,-220,188,63,175);
+  yield;
   for (const x of [242,334]) for (const z of [-266,-174]) mast.block(yellow,x,69,z,16,665,16);
+  yield;
   for (let j=0; j<6; j++) {
     const y=69+j*109;
     for (const s of signs) {
@@ -973,19 +1052,25 @@ function modern(part) {
   }});
   jib.box(yellow,0,768,200,58,32,764);
   jib.box(gold,0,811,200,16,14,760);
+  yield;
   for (let i=0; i<13; i++) jib.rod(orange,[0,778,-178+i*56],[0,811,-122+i*56],10);
   jib.box(steel,0,753,-133,104,81,79);
   jib.box(yellow,0,816,0,30,128,28);
+  yield;
   for (const z of [-168,443]) jib.rod(iron,[0,870,0],[0,810,z],5);
   jib.box(yellow,0,712,104,83,92,91);
   jib.box(glass,0,724,106,85,49,94);
   jib.box(iron,0,747,574,61,24,36);
+  yield;
   hoist(part,'slew',0,746,574,351,1.33,h => {
     h.box(orange,0,-102,0,142,55,83);
     for (const s of signs) h.box(cream,s*54,-102,0,11,57,85);
   });
+  yield;
   for (const x of [-155,-78]) g.block(concrete,x,6,194,71,52,58);
+  yield;
   worker(part,4,-155,261,2.91,0);
+  yield;
   worker(part,4,169,298,1.87,2);
 }
 
@@ -995,10 +1080,11 @@ function path(y,r) {
   return [[-b,r],[b,r],[r,b],[r,-b],[b,-r],[-b,-r],[-r,-b],[-r,b]].map(([x,z]) => [x,y,z-66]);
 }
 
-function future(part) {
+function* future(part) {
   const g=part('print bed');
   yard(g,0x445468,navy);
   g.loft([iron,teal],[path(6,288),path(22,288),path(28,274)],0x293956);
+  yield;
   for (const s of signs) {
     g.block(white,s*365,6,-77,109,26,675,silver);
     g.block(navy,s*365,32,-77,62,14,643,teal);
@@ -1014,6 +1100,7 @@ function future(part) {
   pad.loft([white,teal,white],[path(28,255),path(76,259),path(86,259),path(113,240)],silver);
   pad.face(white,path(114,195));
   pad.face(0x82b4c6,path(115,174));
+  yield;
   for (let i=0; i<4; i++) pad.block(white,0,6,353-i*34,167,26*(i+1),34,teal);
 
   const holo=part('projection',{from:.11,to:.24,material:translucent,move(m,t,p) {
@@ -1039,6 +1126,7 @@ function future(part) {
     // The carriage rolls forward clear of the roof as printing finishes.
     m.position.z = 65+z+(219-z)*fraction(p,.79,.82);
   }});
+  yield;
   for (const s of signs) {
     gantry.block(iron,s*365,46,-65,83,91,151,white);
     gantry.block(white,s*365,137,-65,44,466,48);
@@ -1065,6 +1153,7 @@ function future(part) {
   bead.loft(mint,[ring(0,2,0,36,6),ring(0,31,0,12,6)],white);
   bead.box(mint,0,102,0,86,8,81);
 
+  yield;
   for (let j=0; j<2; j++) {
     const y=113+j*231;
     const floor=part('printed shell '+j,{from:.45+.175*j,to:.625+.175*j,base:y});
@@ -1096,10 +1185,12 @@ function future(part) {
   const dome=part('canopy',{from:.8,to:1,base:575});
   dome.loft([white,teal,0x48abae,glass,white,navy],[path(575,218),path(608,237),path(622,237),
     path(668,181),path(698,114),path(720,94),path(729,94)],mint);
+  yield;
   for (const [i,a] of path(620,235).entries()) dome.rod(white,a,path(707,106)[i],9);
   const strips=part('light strips',{parent:'canopy',material:glow});
   strips.loft(mint,[path(609,239),path(617,239)]);
   strips.face(white,path(730,69));
+  yield;
   for (const s of signs) {
     const bot=part('courier '+s,{move(m,t,p) {
       const height=221+318*fraction(p,.18,.86);
@@ -1126,6 +1217,8 @@ function future(part) {
     bot.box(white,0,-69,0,149,16,86);
     bot.box(teal,0,-69,0,31,18,88);
   }
+  yield;
   worker(part,5,-299,344,1.61,0);
+  yield;
   worker(part,5,291,341,-1.49,2);
 }

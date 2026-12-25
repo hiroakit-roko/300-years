@@ -1,7 +1,9 @@
 // 街の情景：その場で演技する小さな場面（建設現場・踊り・祭り・露店など）を出し入れする（モデルは scenes.js）
 import * as THREE from 'three';
 import { room } from './spare.js';
-import { soon, work } from './replay.js';
+import { soon, later, work } from './replay.js';
+import { createSite } from './construct.js';
+import { eraKind } from './buildview.js';
 import { SCENES as BASE, createScene as baseScene } from './scenes.js';
 import { DISTRICT_SCENES, createDistrictScene } from './scenes4.js';   /* Astra 6.3 作：街の種類ごとの情景 */
 import { createRibbonChild } from './ribbon.js';   /* Astra 6.3 作：娘と同じ赤いリボンの子 */
@@ -257,6 +259,7 @@ export class Stage {
     if (!s || !s.st) return;
     this.rain = rain;
     const mv = Math.min(sp, 3);
+    if (this.kitEra !== s.era) { const e = this.kitEra = s.era; for (const f of [() => createSite('site_' + eraKind(e)), () => createRibbonChild(e || 0), () => createElderPair(e || 0), () => createElderGift(s.gifts?.length || 0, e || 0)]) later(() => f() || true); }   /* この時代に出てくる大きな模型を、合間に作っておく */
     this.t += dt; work();
     this.acc += dt * Math.max(mv, 0.2);
     if (this.party > 0) this.party -= dt * Math.max(mv, 0.3);

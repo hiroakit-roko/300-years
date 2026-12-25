@@ -1,13 +1,14 @@
 // The scientist, in life2's local coordinates. +Z forward, 1000 units per tile.
 import * as THREE from 'three';
 import { pacer, tread, runPhase, soleDepth } from './pace.js';
-import { HI, organic, crease, detail, roundRings, roundSec } from './detail.js';
+import { HI as FULL, gather, organic, crease, detail, roundRings, roundSec } from './detail.js';
 import { figCoat, figShoe, figCuff, shifted } from './figure.js';
 import { bevelBox } from './fine.js';
 import { headTriangles } from './cast.js';
 import { kindAttr } from './refine.js';
 import { carved } from './relics.js';
 import { coat as wearCoat, sling, mantle, cape, scarf, sleeve as wearSleeve, restHand, fist, waveHand, sandal, crook, watch, girdle, glow, satchel, brace, spine, bentLeg, stump, bow, as } from './herowear.js';
+const HI=true;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う（gather）
 
 export const HERO_STAGES = 8;
 
@@ -50,6 +51,7 @@ const stages = [
 // Bake the cross sections into a single buffer for each independently moving piece.
 // Caps can be omitted where a cuff, joint or another section covers the opening.
 class Part {
+  art = true;
   positions = [];
   colors = [];
   color = new THREE.Color();
@@ -65,7 +67,7 @@ class Part {
   }
 
   loft(c,rings,caps=true) {
-    if(!this.hard) [c,rings]=organic(c,rings,2,2);
+    if(!this.hard) [c,rings]=organic(c,rings,2,2,2,true);
     const first=rings[0], last=rings.at(-1);
     const tint=(k,i)=>typeof c==='function' ? c(k,i) : Array.isArray(c) ? c[k] : c;
     for(let k=0;k<rings.length-1;k++) {
@@ -143,6 +145,7 @@ class Part {
 
   finish() {
     if(!this.positions.length) return null;
+    if(!FULL) { const cut=this.trimStart!==undefined; if(cut) this.joints=[{start:0},{start:this.trimStart}]; gather(this,this.grid||1.8); if(cut) this.trimStart=this.joints[1].start; }
     const g=new THREE.BufferGeometry(), p=new THREE.Float32BufferAttribute(this.positions,3);
     g.setAttribute('position',p);
     if(this.trimStart!==undefined) {
@@ -171,16 +174,21 @@ function bore(x,y,z,r,n) {
   });
 }
 
+import { rest } from './replay.js';
+const wips=new Map();
 function build(make,id,era) {
-  const joints=[];
+  const key=id+era; let w=wips.get(key);
+  if(!w) { const joints=[];
   function part(name,x=0,y=0,z=0,parent='root',material=cloth) {
     const shape=new Part();
     joints.push({name,x,y,z,parent,material,shape});
     return shape;
   }
-  const bind=make(part,id,era);
-  return {bind,joints:joints.map(({shape,material,...joint})=>({
-    ...joint,geo:shape.finish(),material:shape.trimStart===undefined?material:[material,trim],
+  w={joints,bind:make(part,id,era)}; wips.set(key,w); }
+  for(const j of w.joints) if(j.geo===undefined) { rest(); j.geo=j.shape.finish(); }
+  wips.delete(key);
+  return {bind:w.bind,joints:w.joints.map(({shape,material,geo,...joint})=>({
+    ...joint,geo,material:shape.trimStart===undefined?material:[material,trim],
   }))};
 }
 
@@ -235,12 +243,13 @@ function pulse(t, start,end, ramp) {
 
 // 顔・髪・眼鏡・ひげは、物語の場面と同じ造形（js/cast.js）を軽くしたもの。
 function spectacles(p,era) {
-  const {pos,col,ends}=headTriangles(era,HI ? .55:.3,HI ? 1:.3), k=33.5;
+  const {pos,col,ends}=headTriangles(era,FULL ? .55:.3,FULL ? 1:.3), k=33.5, at0=p.positions.length/3;
   if(HI) p.kinds=[[0,ends[0],15],[ends[0],ends[1],16],[ends[1],ends[3],17]];
   for(let i=0;i<pos.length;i+=3) {
     p.positions.push(pos[i]*k,pos[i+1]*k-1.5,pos[i+2]*k+2);
     p.colors.push(col[i],col[i+1],col[i+2]);
   }
+  if(!FULL) (p.whole||=[]).push([at0,p.positions.length/3]);
 }
 
 function fieldKit(p,era,bent) {
@@ -261,12 +270,14 @@ function fieldKit(p,era,bent) {
     p.box(oak,8,18,-34,6,19,4);
     p.box(gold,8,14,-37,8,6,2);
   } else if(era===1 && HI) {
-    mantle(p,0x7c4c2a,true);
+    mantle(p,0x7c4c2a,true); p.grid=3.2;   // スマホ：毛束の数はそのままに、1本を軽く
     p.patch(wood,-14,-4,20,10,9);
     for(let i=-1;i<=1;i++) p.patch(bone,-14+3*i,0,20.6,1.1,3);
   } else if(era===2 && HI) {
     cape(p,accent,bent?-8:-35);
+    const at0=p.positions.length/3;
     mantle(p,accent,false);
+    if(!FULL) (p.whole||=[]).push([at0,p.positions.length/3]);   // 薄い布が白衣の中へ沈まないように
     p.patch(oak,13,-8,21,8,8);
   } else if(era===1) {
     p.profile(HI ? [oak,0xa66b39,0xb67943]:[oak,0xb67943],0,0,7,HI ? [[35,38,22],[44,40.5,24.5],[52.5,33,20.5],[57.5,14,13]]:[[36,31,20],[47,35,23],[55,15,14]],false);

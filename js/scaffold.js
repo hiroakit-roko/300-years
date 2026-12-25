@@ -1,9 +1,10 @@
 // Dimensions in thousandths of a tile. The ladder faces +Z.
 import * as THREE from 'three';
 import { fineLoft, kindAttr, dress } from './refine.js';
-import { HI, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
+import { HI as FULL, gather, organic, organicBands, crease, crafted, detail, roundRings } from './detail.js';
 import { bevelBox, rope as cord } from './fine.js';
 import { figFace, figHand, figCoat, figShoe, shifted } from './figure.js';
+const HI=true;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う（gather）
 
 export const SCAFFOLDS = {
   scaffold_wood:   {name:'丸太の足場'},
@@ -38,6 +39,7 @@ function axle(x,y,z,r,n) {
 }
 
 class Part {
+  art = true;
   positions = [];
   colors = [];
   color = new THREE.Color();
@@ -53,7 +55,7 @@ class Part {
   // Wind each section counterclockwise as seen from the last section.
   loft(color, rings, cap=null, base=null) {
     if (fineLoft(this,color,rings,cap,base)) return;
-    { const R=roundRings(rings,4); if(R) { rings=R; if(typeof color==='function') { const f=color; color=(k,i)=>f(k,Math.floor(i/4)); } } }
+    { const R=roundRings(rings,4,true); if(R) { rings=R; if(typeof color==='function') { const f=color; color=(k,i)=>f(k,Math.floor(i/4)); } } }
     if (base != null) this.face(base,rings[0].slice().reverse());
     for (let i=1; i<rings.length; i++) {
       const a = rings[i-1], b = rings[i];
@@ -72,6 +74,7 @@ class Part {
   }
 
   geometry() {
+    if (!FULL) gather(this,5);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.colors,3));
@@ -85,7 +88,8 @@ class Part {
 
 // Build each side facing +Z and bake the turn into the static mesh.
 function place(p,part,x,y,z,angle) {
-  const a = cos(angle), b = sin(angle), v = part.positions;
+  const a = cos(angle), b = sin(angle), v = part.positions, at0 = p.positions.length/3;
+  for (const [i,j] of part.whole||[]) (p.whole ||= []).push([at0+i,at0+j]);
   for (let i=0; i<v.length; i+=3) {
     p.positions.push(x+a*v[i]+b*v[i+2],y+v[i+1],z-b*v[i]+a*v[i+2]);
   }
@@ -258,7 +262,7 @@ function worker(p,arms,x,z,angle,second,wood,metal) {
   const shirt = wood ? (second ? 0x75432a : 0xb96c38) : (second ? 0xc14743 : 0x288e8a);
   const coat = metal ? (second ? orange : 0xe5ff38) : shirt;
   if (HI) {
-    const wrap = b => ({hard:false,face:(c,...v)=>b.face(c,v),box(...a){ bevelBox(this,...a); }}), q = wrap(body), pants = wood ? skin : navy, shoes = wood ? oak : 0x4a342a;
+    const wrap = b => ({art:true,src:b,hard:false,face:(c,...v)=>b.face(c,v),box(...a){ bevelBox(this,...a); }}), q = wrap(body), pants = wood ? skin : navy, shoes = wood ? oak : 0x4a342a;
     const T = [[-13,27,26],[-4,24,20.5],[9,20,16],[15,19,15],[39,24,18],[48,26,15],[54,12,10]].map(([y,w,d]) => Array.from({length:22},(_,i) => { const a = i/22*2*PI; return [w*sin(a),78+y,d*cos(a)]; }));
     for (let i=1; i<T.length; i++) for (let j=0; j<22; j++) q.face(i===3 ? oak : coat,T[i-1][j],T[i-1][(j+1)%22],T[i][(j+1)%22],T[i][j]);
     for (const s of signs) {

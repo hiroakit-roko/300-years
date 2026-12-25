@@ -118,10 +118,10 @@ class Part {
   sparse(grid=this.grid||GRID) {
     const P=this.positions, C=this.colors, n=P.length/3, M=new Map(), id=new Int32Array(n), kind=new Uint8Array(n).fill(1);
     for(const [a,b,t] of this.bare||[]) kind.fill(t,a,b);
-    const whole=new Uint8Array(n); for(const [a,b] of this.whole||[]) whole.fill(1,a,b);
+    const whole=new Uint8Array(n); for(const [a,b] of this.fine||[]) whole.fill(2,a,b); for(const [a,b] of this.whole||[]) whole.fill(1,a,b);
     for(let i=0;i<n;i++) {
-      if(whole[i]) { id[i]=i; continue; }
-      const g=kind[i]===1?grid:2.4;   /* 目・蹄・鼻は細かいまま */
+      if(whole[i]===1) { id[i]=i; continue; }
+      const g=whole[i]===2?1.3:kind[i]===1?grid:2.4;   /* 目・蹄・鼻は細かいまま */
       const k=(Math.round(P[3*i]/g)+2048)*16777216+(Math.round(P[3*i+1]/g)+2048)*4096+Math.round(P[3*i+2]/g)+2048+Math.round(C[3*i]*31+C[3*i+1]*577+C[3*i+2]*9001)%997*68719476736;
       let q=M.get(k); if(q===undefined) M.set(k,q=i); id[i]=q;
     }
