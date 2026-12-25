@@ -1,7 +1,7 @@
 // 3D描画（three.js）
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
-import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASONS, SEASON_TICKS } from './data.js';
+import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASON_TICKS } from './data.js';
 import { glassify, HI, noiseTable } from './detail.js';
 /** 季節ごとの葉の色：広葉樹、桜（春だけ花、夏は葉桜） */
 const LEAF_TINT = [[1.1, 1.15, 0.8], [1, 1, 1], [2.3, 0.85, 0.4], [1.35, 1.15, 1.2]], BLOOM_TINT = [[1, 0.8, 0.87], [0.3, 0.46, 0.2], [0.85, 0.3, 0.12], [0.55, 0.46, 0.42]];
@@ -174,14 +174,15 @@ export class View {
       sh.uniforms.uSnow = this.snowU; sh.uniforms.uSnN = { value: noiseTable() };
       sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\nvec4 wp4 = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwp4 = instanceMatrix * wp4;\n#endif\nvWPos = (modelMatrix * wp4).xyz;');
-      sh.fragmentShader = 'uniform vec3 uTerr;\nuniform vec3 uClaim[10];\nuniform float uSnow;\nvarying vec3 vWPos;\n' + View.SNOW + sh.fragmentShader.replace('#include <lights_physical_fragment>', 'snowOn(diffuseColor.rgb, vWPos, smoothstep(-0.03, 0.01, vWPos.y) * ' + (rock ? 'smoothstep(0.38, 0.72, dot(normal, viewMatrix[1].xyz)), 0.12);' : 'smoothstep(0.1, 0.7, dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.38);') + '\n#include <lights_physical_fragment>').replace('#include <dithering_fragment>',
+      const lit = mat.isMeshLambertMaterial ? '#include <lights_lambert_fragment>' : '#include <lights_physical_fragment>';   /* 光の計算の直前。軽い質感（スマホの木）は名前が違う */
+      sh.fragmentShader = 'uniform vec3 uTerr;\nuniform vec3 uClaim[10];\nuniform float uSnow;\nvarying vec3 vWPos;\n' + View.SNOW + sh.fragmentShader.replace(lit, 'snowOn(diffuseColor.rgb, vWPos, smoothstep(-0.03, 0.01, vWPos.y) * ' + (rock ? 'smoothstep(0.38, 0.72, dot(normal, viewMatrix[1].xyz)), 0.12);' : 'smoothstep(0.1, 0.7, dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.38);') + '\n' + lit).replace('#include <dithering_fragment>',
         `#include <dithering_fragment>
         float dT = distance(vWPos.xz, uTerr.xy) - uTerr.z;
         for (int ci = 0; ci < 10; ci++) if (uClaim[ci].z > -1.0) dT = min(dT, distance(vWPos.xz, uClaim[ci].xy) - uClaim[ci].z);
         float kT = smoothstep(0.35, 1.4, dT);
         vec3 gT = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.5, 0.2)));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, gT * vec3(0.62, 0.68, 0.78), kT * 0.3);
-        float rT = smoothstep(0.07, 0.0, abs(dT - 0.5));
+        float rT = ${mat.isMeshLambertMaterial ? '0.0' : 'smoothstep(0.07, 0.0, abs(dT - 0.5))'};   /* 境の線は地面だけ。木は黄色く染めない */
         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.88, 0.45), rT * 0.75);`);
     };
     return mat;
@@ -351,17 +352,8 @@ export class View {
     for (const t of mt.pines) trees.push(t);   /* 山の斜面の松（5 番目は高さ） */
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
     const yAxis = new THREE.Vector3(0, 1, 0);
-    // 針葉樹と広葉樹
-    const trunkG = new THREE.CylinderGeometry(0.035, 0.05, 0.3, 5).translate(0, 0.15, 0);
-    const coniG = mergeSimple([new THREE.ConeGeometry(0.2, 0.42, 7).translate(0, 0.42, 0), new THREE.ConeGeometry(0.15, 0.36, 7).translate(0, 0.66, 0), new THREE.ConeGeometry(0.09, 0.26, 7).translate(0, 0.86, 0)]);
-    const leafG = mergeSimple([new THREE.IcosahedronGeometry(0.2, 1).translate(0, 0.46, 0), new THREE.IcosahedronGeometry(0.14, 1).translate(0.1, 0.62, 0.04), new THREE.IcosahedronGeometry(0.13, 1).translate(-0.09, 0.6, -0.06)]);
-    this.treeMats ||= {
-      trunk: this.#terrify(new THREE.MeshStandardMaterial({ color: '#5d432c', roughness: 1 })),
-      leaf: this.#terrify(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true })),
-      leaf2: this.#terrify(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true })),
-      wheat: this.#terrify(new THREE.MeshStandardMaterial({ color: '#e3c95a', roughness: 0.9 })),
-    };
-    if (HI && !this.treeMats.bark) { const M = this.treeMats; M.bark = this.#terrify(barkMat()); M.leaf = this.#terrify(leafMat('needle', 0.8)); M.leaf2 = this.#terrify(leafMat('broad', 0.8)); M.leaf3 = this.#terrify(leafMat('bloom', 0.8)); M.leaf3.color.setRGB(1, 0.8, 0.87); }
+    this.treeMats ||= { wheat: this.#terrify(new THREE.MeshStandardMaterial({ color: '#e3c95a', roughness: 0.9 })) };
+    if (!this.treeMats.bark) { const M = this.treeMats; M.bark = this.#terrify(HI ? barkMat() : new THREE.MeshLambertMaterial({ vertexColors: true })); M.leaf = this.#terrify(leafMat('needle', 0.8, !HI)); M.leaf2 = this.#terrify(leafMat('broad', 0.8, !HI)); M.leaf3 = this.#terrify(leafMat('bloom', 0.8, !HI)); M.leaf3.color.setRGB(1, 0.8, 0.87); }
     const coni = trees.filter((t) => t[4] != null || t[3] < 0.55), leaf = trees.filter((t) => t[4] == null && t[3] >= 0.55);
     const mk = (geo, mat, list, fn) => {
       if (!list.length) return null;
@@ -379,15 +371,11 @@ export class View {
       im.setMatrixAt(k, m4);
       if (tint) im.setColorAt(k, col.setHSL(tint[0] + (t[3] - 0.5) * 0.05, tint[1], tint[2] + (h2(k, 3) - 0.5) * 0.08));
     };
-    if (HI) {
+    {
       // 幹から枝を伸ばし、葉の房を付けた木。樹形を混ぜて並べる
-      const KS = 0.158, grown = (kind, list, mat, tint) => { const G = treeGeo(kind, 2), put = (t, k, im, c) => { place([t[0], t[1], t[2] * KS, t[3], t[4]], k, im, c); }; for (const [g, m, c] of [[G.wood, this.treeMats.bark, null], [G.leaf, mat, tint]]) { const im = mk(g, m, list, (t, k, i) => put(t, k, i, c)); if (im) im.onBeforeRender = () => { WIND.value = (performance.now() / 1000) % 3000; }; } };
+      const KS = 0.158, grown = (kind, list, mat, tint) => { const G = treeGeo(kind, HI ? 2 : 3), put = (t, k, im, c) => { place([t[0], t[1], t[2] * KS, t[3], t[4]], k, im, c); }; for (const [g, m, c] of [[G.wood, this.treeMats.bark, null], [G.leaf, mat, tint]]) { const im = mk(g, m, list, (t, k, i) => put(t, k, i, c)); if (im && !HI) { im.userData.near = true; im.renderOrder = -1; } if (im) im.onBeforeRender = () => { WIND.value = (performance.now() / 1000) % 3000; }; } };
       grown('pine', coni, this.treeMats.leaf, [0.36, 0.4, 0.25]);
       ['oak', 'tall', 'cherry'].forEach((kd, j) => grown(kd, leaf.filter((t) => Math.floor(t[3] * 997) % 3 === j), j < 2 ? this.treeMats.leaf2 : this.treeMats.leaf3, j < 2 ? [0.25, 0.5, 0.36] : [0.95, 0.3, 0.9]));
-    } else {
-    mk(trunkG, this.treeMats.trunk, trees, (t, k, im) => place(t, k, im));
-    mk(coniG, this.treeMats.leaf, coni, (t, k, im) => place(t, k, im, [0.36, 0.42, 0.26]));
-    mk(leafG, this.treeMats.leaf2, leaf, (t, k, im) => place(t, k, im, [0.27, 0.5, 0.33]));
     }
     if (HI) { /* 野生の麦：穂と葉のある株。1マスに多めに生やす */ const g = wheatGeo(1, 5), L = wheat.flatMap(([x, z], k) => [0, 1].map((j) => [x + (h2(k, j) - 0.5) * 0.3, z + (h2(j, k + 5) - 0.5) * 0.3, 0.15 + 0.07 * h2(k + j, 9), h2(k * 3 + j, 2)])); g.computeBoundingBox(); const top = 1 / Math.max(1e-3, g.boundingBox.max.y); mk(g, this.treeMats.ear ||= this.#terrify(new THREE.MeshStandardMaterial({ vertexColors: !!g.attributes.color, color: '#dcb24a', roughness: 0.85, side: THREE.DoubleSide })), L, (t, k, im) => { q.setFromAxisAngle(yAxis, t[3] * 6.28); const e = t[2] * top; m4.compose(v.set(t[0], 0, t[1]), q, sc.set(e, e, e)); im.setMatrixAt(k, m4); }); const w = d.children.at(-1); if (w?.material === this.treeMats.ear) w.castShadow = false; }
     else mk(new THREE.ConeGeometry(0.025, 0.2, 4).translate(0, 0.1, 0), this.treeMats.wheat, wheat, (t, k, im) => { m4.makeTranslation(t[0], 0, t[1]); im.setMatrixAt(k, m4); });
@@ -1195,7 +1183,7 @@ export class View {
   }
   /** 盤面を描く。post があれば、灯りのにじみ・色の調子・周辺の落ちを付ける（眺めるモードでは、映しているもの以外をぼかす） */
   #draw() {
-    if (this.decor && HI) (this.cull ||= new Cull()).update([this.decor], this.camera, this.sun);   /* 画面に映らない木や岩は描かない */
+    if (this.decor) (this.cull ||= new Cull()).update([this.decor], this.camera, this.sun);   /* 画面に映らない木や岩は描かない */
     if (!this.post) return this.renderer.render(this.scene, this.camera);
     const n = this.night || 0, c = !!this.cine;
     this.post.render(this.scene, this.camera, { bloom: this.lite ? 0 : 0.3 + 0.5 * n, bloomT: 1 - 0.1 * n, vignette: 0.2 + 0.14 * n + (c ? 0.12 : 0), grain: 0, saturation: 0.95 - 0.1 * n, contrast: 1.03, exposure: 1.22 - 0.2 * n, tint: [1.035 - 0.17 * n, 1 - 0.05 * n, 0.955 + 0.2 * n], aperture: c ? 0.4 : 0, focus: this.camera.position.distanceTo(this.controls.target) }, this.time);
@@ -1345,10 +1333,10 @@ export class View {
       p.material.opacity = (1 - k) * (0.75 + Math.sin(t * 40 + i) * 0.25);
     }
     // 季節：広葉樹の色がゆっくり移る。冬は雪
-    if (s && this.treeMats) {
-      const se = Math.floor(s.tick / SEASON_TICKS) % 4, tg = this.treeMats.leaf3 ? LEAF_TINT[se] : SEASONS[se].tint, c = this.treeMats.leaf2.color, k = Math.min(1, dt * 0.5);
+    if (s && this.treeMats?.leaf3) {
+      const se = Math.floor(s.tick / SEASON_TICKS) % 4, tg = LEAF_TINT[se], c = this.treeMats.leaf2.color, k = Math.min(1, dt * 0.5);
       c.r += (tg[0] - c.r) * k; c.g += (tg[1] - c.g) * k; c.b += (tg[2] - c.b) * k;
-      if (this.treeMats.leaf3) { const b = this.treeMats.leaf3.color, g = BLOOM_TINT[se]; b.r += (g[0] - b.r) * k; b.g += (g[1] - b.g) * k; b.b += (g[2] - b.b) * k; }
+      { const b = this.treeMats.leaf3.color, g = BLOOM_TINT[se]; b.r += (g[0] - b.r) * k; b.g += (g[1] - b.g) * k; b.b += (g[2] - b.b) * k; }
       this.winter = se === 3;
       // 冬と夜は、家の煙突から白い煙がのぼる（電気のある時代より前）
       this.chimIn = (this.chimIn ?? 0) - dt;
@@ -1526,24 +1514,6 @@ export class View {
   }
 }
 
-function mergeSimple(geos) {
-  let n = 0, ni = 0;
-  for (const g of geos) { n += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = [];
-  let o = 0;
-  for (const g of geos) {
-    pos.set(g.attributes.position.array, o * 3);
-    nor.set(g.attributes.normal.array, o * 3);
-    if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(g.index.array[i] + o);
-    else for (let i = 0; i < g.attributes.position.count; i++) idx.push(i + o);
-    o += g.attributes.position.count;
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  out.setIndex(idx);
-  return out;
-}
 
 function grainTexture() {
   const c = document.createElement('canvas');

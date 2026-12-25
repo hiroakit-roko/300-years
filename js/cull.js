@@ -21,7 +21,7 @@ export class Cull {
     camera.updateMatrixWorld(); PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     D.copy(sun.target.position).sub(sun.position); const fall = 1 / Math.max(0.05, -D.y), sx = D.x * fall, sz = D.z * fall, w = this.was, e = PV.elements;
     let same = Math.abs(w[16] - sx) + Math.abs(w[17] - sz) < 0.02; for (let i = 0; same && i < 16; i++) if (w[i] !== Math.fround(e[i])) same = false; if (same) return; w.set(e); w[16] = sx; w[17] = sz;
-    F.setFromProjectionMatrix(PV); const P = F.planes;
+    F.setFromProjectionMatrix(PV); const P = F.planes, cw = camera.matrixWorld.elements;
     for (const k of this.list) {
       const { m, n, ball, on } = k, cast = m.castShadow; let c = 0, diff = false;
       for (let i = 0; i < n; i++) {
@@ -29,9 +29,11 @@ export class Cull {
         for (let p = 0; p < 6; p++) { const q = P[p], nn = q.normal; if (nn.x * X + nn.y * Y + nn.z * Z + q.constant < -R) { v = 0; break; } }
         if (on[i] !== v) { on[i] = v; diff = true; } c += v;
       }
-      if (!diff) continue;
+      /* near=true の束（スマホの木）は、手前から順に並べる。奥の葉は塗る前に省かれる */
+      let order = null; if (m.userData.near && c) { const d = k.dist ||= new Float32Array(n), L = k.order ||= new Uint16Array(n); let q = 0; for (let i = 0; i < n; i++) if (on[i]) { const o = i * 4; d[i] = (ball[o] - cw[12]) ** 2 + (ball[o + 1] - cw[13]) ** 2 + (ball[o + 2] - cw[14]) ** 2; L[q++] = i; } order = L.subarray(0, c).sort((a, b) => d[a] - d[b]); }
+      if (!diff && !order) continue;
       const A = m.instanceMatrix.array, B = m.instanceColor?.array; let j = 0;
-      for (let i = 0; i < n; i++) if (on[i]) { for (let a = 0; a < 16; a++) A[j * 16 + a] = k.mat[i * 16 + a]; if (B) for (let a = 0; a < 3; a++) B[j * 3 + a] = k.col[i * 3 + a]; j++; }
+      for (let z = 0; z < (order ? c : n); z++) { const i = order ? order[z] : z; if (!on[i]) continue; for (let a = 0; a < 16; a++) A[j * 16 + a] = k.mat[i * 16 + a]; if (B) for (let a = 0; a < 3; a++) B[j * 3 + a] = k.col[i * 3 + a]; j++; }
       m.count = c; m.visible = c > 0; if (!c) continue;
       m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, c * 16); m.instanceMatrix.needsUpdate = true; if (B) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, c * 3); m.instanceColor.needsUpdate = true; }
     }
