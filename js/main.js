@@ -407,7 +407,18 @@ function tell(key) {
   if (s.told[key]) return;
   s.told[key] = 1;
   S.log(s, '🧑‍🔬', STORY.first[key], 'story');
-  voice.tell('story_first_' + key);   /* 声のある一言だけ鳴る（voice/story_first_*.m4a） */
+}
+/** 航の独白は、字と声をひと組にして1つずつ出す。重なると盤面をふさぎ、前の声が途中で切れるため。前の一言は、声が終わるまで（最低4.2秒）待つ */
+const storyQ = []; let storyOn = null, storyTick = 0;
+const storyVoice = (l) => { const T = l.icon === '💭' ? STORY.years : STORY.first, k = Object.keys(T).find((q) => T[q] === l.msg); return k ? (l.icon === '💭' ? 'story_year_' : 'story_first_') + k : ''; };
+function storyNext() {
+  clearTimeout(storyTick); if (!storyQ.length) return;
+  const now = performance.now(), age = storyOn ? now - storyOn.at : 1e9;
+  if (cin.active || !$('#lore').hidden || eraFlow === s || age < 4200 || (voice.line && age < 9000)) { storyTick = setTimeout(storyNext, 300); return; }
+  const q = storyQ.shift(), fade = (d, a, b) => { setTimeout(() => d.classList.add('out'), a); setTimeout(() => d.remove(), b); };
+  if (storyOn?.d.isConnected) { const o = storyOn.d; o.classList.add('out'); setTimeout(() => o.remove(), 450); }
+  storyOn = { d: q.d, at: now }; sfx.story(); if (q.name) voice.tell(q.name); $('#toasts').prepend(q.d); fade(q.d, 7600, 8200);
+  if (storyQ.length) storyTick = setTimeout(storyNext, 300);
 }
 /** battle.js の出来事を、画面と音に反映する */
 /* 建設現場の音：時代ごとの道具（音がまだ無い鍵は金づちで代える） */
@@ -940,7 +951,7 @@ function toasts() {
     if (l.icon === '🌾' && s.feast === l.t) { if (!parade()) { view.direct({ x: s.cx + 0.5, z: s.cy + 0.5 }, 8, 12, 1); setTimeout(() => sfx.festival(), 600); } view.stage.celebrate(30); view.fireworks(3); }
     if (l.icon === '🌾' && s.feast === l.t) tell('feast');
     if (l.icon === '🐫' && s.caravan) { tell('caravan'); sfx.caravan?.(); view.ambient.caravan(s); view.direct(view.ambient.lastCaravan, 5.5, 14, 1); s.caravan.at.forEach((i, k) => setTimeout(() => view.burst(i % s.w, (i / s.w) | 0, 5, '#ffd166'), k * 140)); }
-    if (l.kind === 'story') { sfx.story(); if (l.icon === '💭') { const yr = Object.keys(STORY.years).find((k) => STORY.years[k] === l.msg); if (yr) voice.tell('story_year_' + yr); } $('#toasts').prepend(d); setTimeout(() => d.classList.add('out'), 7600); setTimeout(() => d.remove(), 8200); continue; }
+    if (l.kind === 'story') { storyQ.push({ d, name: storyVoice(l) }); if (storyQ.length > 4) storyQ.shift(); storyNext(); continue; }
     $('#toasts').prepend(d);
     setTimeout(() => d.classList.add('out'), l.kind === 'era' ? 4200 : 3600);
     setTimeout(() => d.remove(), 4800);
@@ -1251,7 +1262,7 @@ function startGame(state, built) {
   S.migrate(s);
   S.recalc(s);
   Bt.init(s); Bt.events.length = 0; selU = []; selE = null;
-  lost = []; renderLost(); lastSeq = s.seq; tool = null; sel = null; acc = 0; speed = 1; ending = false;
+  storyQ.length = 0; storyOn = null; lost = []; renderLost(); lastSeq = s.seq; tool = null; sel = null; acc = 0; speed = 1; ending = false;
   if (!built) view.setState(s);
   view.setGhost(null); view.showSites([]); view.setHover(null); view.setShip(S.shipFrac(s));
   $('#title').hidden = true; $('#hud').hidden = false;
