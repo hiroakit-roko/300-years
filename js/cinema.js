@@ -2,7 +2,7 @@
 // 画面いっぱいの 3D をその場で描くので、画質は画面に合い、時代で変わる主人公の姿もそのまま出る。
 import { Ease } from './ease.js';
 import { reveal } from './reveal.js';
-import { Ahead } from './ahead.js';
+import { Ahead, rehearse } from './ahead.js';
 import * as THREE from 'three';
 import { Post, LOOK } from './post.js';
 import { disposeSet, quality, lerp } from './sets.js';
@@ -31,9 +31,10 @@ export class Cinema {
   }
   /** 最初の場面を、映す前に用意する（舞台を作る → シェーダーを裏で組み立てる → 黒いまま1回描く）。on(進み 0〜1) */
   async warm(film, on = () => {}) {
-    const S = film[0], o = S.set(), r = this.r, C = this.cam, T = this.post.a, t = r.getRenderTarget(), ch = new MessageChannel(), rest = () => new Promise((q) => { ch.port1.onmessage = q; ch.port2.postMessage(0); }); await on(0.5);   /* setTimeout は区切りごとに 4ms 以上待たされる */
+    const S = film[0], o = S.set(), r = this.r, C = this.cam, T = this.post.ready(), t = r.getRenderTarget(), ch = new MessageChannel(), rest = () => new Promise((q) => { ch.port1.onmessage = q; ch.port2.postMessage(0); }); await on(0.5);   /* setTimeout は区切りごとに 4ms 以上待たされる */
     C.position.set(0, 2, 6); C.lookAt(0, 1.4, 0); C.updateMatrixWorld();
     await on(0.6); await reveal(r, o.scene, C, T, rest);   /* 少しずつ現して、何コマかに分けて送る */
+    { let t0 = performance.now(); for (const q of rehearse(r, o.scene, T, C)) if (q === 'rest' || performance.now() - t0 > 10) { await rest(); t0 = performance.now(); } }   /* いまは隠してある物（これから現れる人など）も送っておく。映り始めの1コマに集中すると、画面が止まる */
     await on(0.9); this.post.render(o.scene, C, { ...LOOK, fade: 1, focus: 6 }, 0); ch.port1.close(); await on(1);
   }
   #cut(i) {
@@ -53,6 +54,15 @@ export class Cinema {
   title(big, small = '', cls = '') { if (document.body.classList.contains('filmhold')) return;   /* 結果の札が出たあとは重ねない */ this.card.innerHTML = `${small ? `<small>${small}</small>` : ''}<b>${big}</b>`; this.card.className = 'fcard'; void this.card.offsetWidth; this.card.className = 'fcard on ' + cls; }
   untitle() { this.card.classList.remove('on'); }
   year(txt) { if (this.count.textContent !== txt) this.count.textContent = txt; }
+  /** 影を落とす灯りが2つ以上あるときは、影の絵を1コマおきに交代で描く（ランプやたき火は、1つにつき6方向ぶん描くので重い）。1/60 秒の遅れは、ぼけた影では見えない */
+  #lamps(o) {
+    if (this.lampO !== o) { this.lampO = o; this.lampN = 0; this.lampL = []; o.scene.traverse((l) => { if (l.isLight && l.castShadow && (l.shadow.autoUpdate || 'burn' in l.userData)) this.lampL.push(l); }); }
+    const L = this.lampL.filter((l) => l.visible && l.userData.burn !== false), n = this.lampN++, P = L.filter((l) => l.isPointLight), k = Math.max(2, P.length); if (!P.length || L.length < 2) { for (const l of L) l.shadow.autoUpdate = true; return; }
+    for (const l of L) { l.shadow.autoUpdate = n < 4; const i = P.indexOf(l); if (i >= 0 ? n % k === i : n % 2 === P.length % 2) l.shadow.needsUpdate = true; }
+  }
+  /** 人の服や髪は骨で動くので、three.js の見積もりでは「見えているか」を判定できず、画面の外でも、灯りの影の6方向すべてでも描いていた。腰を中心にした球を毎コマ渡して、見えない向きでは描かない */
+  #bounds(o) { if (this.manO !== o || !(this.manN-- > 0)) { this.manO = o; this.manN = 20; this.men = []; o.scene.traverse((p) => { const r = p.userData.rig; if (!r?.hips || !p.userData.height) return; const b = (p.userData.ball ||= new THREE.Sphere()); this.men.push([p, r.hips, b]); p.traverse((m) => { if (m.isSkinnedMesh && m.boundingSphere !== b) { m.boundingSphere = b; m.frustumCulled = true; } }); }); }
+    for (const [p, h, b] of this.men) { p.worldToLocal(h.getWorldPosition(b.center)); b.radius = 1.02 * p.userData.height; } }
   #talking(S) { return !!S.say && (this.sayK < S.say.length || !!this.talk && !this.talk.done); }
   /** 台詞：声の再生位置に字幕を合わせる（映像が重くて遅れても、ずれない）。言い終えてから REST 秒は字幕を残す */
   #speak(S, dt) {
@@ -82,7 +92,7 @@ export class Cinema {
     const L = { ...LOOK, bloom: 0.5, vignette: 0.45, grain: 0.035, focus: 0, ...(typeof S.look === 'function' ? S.look(t, k, p, l, o) : S.look) }; if (!L.focus) L.focus = p.distanceTo(l);
     const [fi = 0, fo = 0] = S.fade || []; let fd = 0; if (fi && t < fi) fd = 1 - t / fi; if (fo && !S.hold && t > S.dur - fo) fd = Math.max(fd, (t - S.dur + fo) / fo); L.fade = Math.max(L.fade || 0, io(fd)); L.fadeColor = t < fi ? S.fadeIn || L.fadeColor : S.fadeOut || L.fadeColor;
     this.bars += ((asp < 1.3 ? 0.06 : this.barsTo) - this.bars) * Math.min(1, dt * 3); L.bars = this.bars;
-    o.preDraw?.(C); const all = []; if (this.fresh) { this.fresh = false; o.scene.traverseVisible((m) => { if (m.frustumCulled && m.geometry) { m.frustumCulled = false; all.push(m); } }); }   /* 切り替わりの 1 コマだけは、画面の外の物も描いて支度を終える */ this.post.render(o.scene, C, L, this.time); for (const m of all) m.frustumCulled = true;
+    this.#lamps(o); this.#bounds(o); o.preDraw?.(C); const all = []; if (this.fresh) { this.fresh = false; o.scene.traverseVisible((m) => { if (m.frustumCulled && m.geometry) { m.frustumCulled = false; all.push(m); } }); }   /* 切り替わりの 1 コマだけは、画面の外の物も描いて支度を終える */ this.post.render(o.scene, C, L, this.time); for (const m of all) m.frustumCulled = true;
     if (this.t > 0.3) this.ahead?.step(o, dt > 0.034 ? 8 : Math.min(3.5, 9 - (performance.now() - t0)));   /* 残りの時間で、先の舞台を少しずつ用意する */
   }
 }

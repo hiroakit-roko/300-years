@@ -6,26 +6,40 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
-// ピント：奥行きから錯乱円を求め、渦巻き状に集めてぼかす
-const DOF = {
-  uniforms: { tColor: { value: null }, tDepth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, focus: { value: 5 }, aperture: { value: 0 }, texel: { value: new THREE.Vector2() }, maxR: { value: 14 } },
-  vertexShader: VERT,
-  fragmentShader: `
+// ピント：奥行きから錯乱円を求め、渦巻き状に集めてぼかす。
+// 集めるのは縦横半分の細かさで行い（ぼけた所は細かさが要らない）、ピントの合った所と物の輪郭は、元の細かさのまま合わせる
+const COC = `
     varying vec2 vUv; uniform sampler2D tColor, tDepth; uniform float near, far, focus, aperture, maxR; uniform vec2 texel;
     float dist(vec2 u){ float z = texture2D(tDepth, u).x * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
-    float coc(float d){ return clamp(aperture * abs(d - focus) / max(d, 0.001), 0.0, 1.0) * maxR; }
+    float coc(float d){ return clamp(aperture * abs(d - focus) / max(d, 0.001), 0.0, 1.0) * maxR; }`;
+const LENS = () => ({ tColor: { value: null }, tDepth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, focus: { value: 5 }, aperture: { value: 0 }, texel: { value: new THREE.Vector2() }, maxR: { value: 14 } });
+/* 集める前に、半分の細かさの絵へ「色＋奥行き」をまとめておく。1点につき1回読むだけで済み、読む範囲もせまいので速い */
+const PACK = { uniforms: LENS(), vertexShader: VERT, fragmentShader: COC + `
+    void main(){ vec2 o = (floor(vUv / texel) + 0.5) * texel; gl_FragColor = vec4(min(texture2D(tColor, o).rgb, vec3(12.0)), dist(o)); }` };
+const DOF = {   /* 出すのは、集めた色の合計（rgb）と重みの合計（a）。どちらも 1/8 にして渡す */
+  uniforms: { ...LENS(), tPack: { value: null } }, vertexShader: VERT,
+  fragmentShader: 'uniform sampler2D tPack;' + COC + `
     void main(){
-      float dc = dist(vUv), rc = coc(dc);
-      vec3 acc = texture2D(tColor, vUv).rgb; float w = 1.0;
+      float dc = texture2D(tPack, vUv).a, rc = coc(dc); vec4 acc = vec4(0.0);
       for (int i = 1; i < 44; i++) {
         float k = float(i), r = sqrt(k / 44.0) * maxR, a = k * 2.399963;
-        vec2 u = vUv + vec2(cos(a), sin(a)) * r * texel;
-        float d = dist(u), c = coc(d);
-        if (d > dc) c = min(c, rc * 2.0);            /* 奥のぼけが、手前のくっきりした物に乗らないように */
-        float q = smoothstep(r - 1.5, r + 1.5, c);
-        acc += min(texture2D(tColor, u).rgb, vec3(12.0)) * q; w += q;
+        vec4 s = texture2D(tPack, vUv + vec2(cos(a), sin(a)) * r * texel); float c = coc(s.a);
+        if (s.a > dc) c = min(c, rc * 2.0);            /* 奥のぼけが、手前のくっきりした物に乗らないように */
+        acc += vec4(s.rgb, 1.0) * smoothstep(r - 1.5, r + 1.5, c);
       }
-      gl_FragColor = vec4(acc / w, 1.0);
+      gl_FragColor = acc / 8.0;
+    }`,
+};
+const MEET = {   /* 半分の細かさのぼけを、奥行きの近い隣だけから読んで、元の絵に合わせる。輪郭の外へにじまない */
+  uniforms: { ...LENS(), tPack: { value: null }, tSoft: { value: null }, half2: { value: new THREE.Vector2() } }, vertexShader: VERT,
+  fragmentShader: `uniform sampler2D tSoft, tPack; uniform vec2 half2;` + COC + `
+    void main(){
+      float dc = dist(vUv), rc = coc(dc); vec2 p = vUv * half2 - 0.5, b = floor(p), f = p - b; vec4 s = vec4(0.0); float w = 0.0;
+      for (int i = 0; i < 4; i++) {
+        vec2 g = vec2(float(i - i / 2 * 2), float(i / 2)), h = (clamp(b + g, vec2(0.0), half2 - 1.0) + 0.5) / half2; float d = texture2D(tPack, h).a;
+        float k = mix(1.0 - f.x, f.x, g.x) * mix(1.0 - f.y, f.y, g.y) + 0.001; k *= 1.0 / (1e-3 + abs(d - dc) / dc + 0.15 * abs(coc(d) - rc)); s += texture2D(tSoft, h) * k; w += k;
+      }
+      s *= 8.0 / w; gl_FragColor = vec4((texture2D(tColor, vUv).rgb + s.rgb) / (1.0 + s.a), 1.0);
     }`,
 };
 
@@ -96,24 +110,26 @@ export const LOOK = { bloom: 0.35, bloomR: 0.6, bloomT: 1.0, bloomMax: 1e4, aper
 export class Post {
   constructor(renderer, samples = 4, fine = 2) {   /* fine：画素の細かい画面での、輪郭の処理の倍数 */
     this.r = renderer; this.samples = samples; this.fine = fine;
-    this.dof = mat(DOF); this.fin = mat(FINAL);
-    this.qDof = new FullScreenQuad(this.dof); this.qFin = new FullScreenQuad(this.fin);
+    this.pack = mat(PACK); this.dof = mat(DOF); this.meet = mat(MEET); this.lens = [this.pack, this.dof, this.meet]; this.fin = mat(FINAL);
+    this.qPack = new FullScreenQuad(this.pack); this.qDof = new FullScreenQuad(this.dof); this.qMeet = new FullScreenQuad(this.meet); this.qFin = new FullScreenQuad(this.fin);
     this.size = new THREE.Vector2();
   }
   #fit() {
     const s = this.r.getDrawingBufferSize(new THREE.Vector2());
     if (this.a && s.equals(this.size) && this.was === this.samples) return;
     this.size.copy(s); this.was = this.samples;
-    this.a?.depthTexture.dispose(); this.a?.dispose(); this.b?.dispose();
+    this.a?.depthTexture.dispose(); this.a?.dispose(); this.b?.dispose(); this.c?.dispose(); this.e?.dispose();
     const w = Math.max(2, s.x), h = Math.max(2, s.y), o = { type: THREE.HalfFloatType, depthBuffer: false };
     /* 画素の細かい画面では、輪郭の処理は2倍で足りる */
     this.a = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.r.getPixelRatio() >= 1.4 ? Math.min(this.fine, this.samples) : this.samples, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
-    this.b = new THREE.WebGLRenderTarget(w, h, o);
+    this.b = new THREE.WebGLRenderTarget(w, h, o); const w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2); const oh = { ...o, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }; this.e = new THREE.WebGLRenderTarget(w2, h2, oh); this.c = new THREE.WebGLRenderTarget(w2, h2, oh);   /* 半分の細かさ。e：色と奥行き、c：ぼけ */
     if (!this.bloom) this.bloom = new Glow(new THREE.Vector2(w, h), 0.4, 0.6, 1);
     this.bloom.setSize(w >> 1, h >> 1);   /* にじみは半分の細かさで足りる */
-    this.dof.uniforms.texel.value.set(1 / w, 1 / h); this.dof.uniforms.maxR.value = Math.max(6, h / 64);
+    for (const { uniforms: u } of this.lens) { u.texel.value.set(1 / w, 1 / h); u.maxR.value = Math.max(6, h / 64); } this.meet.uniforms.half2.value.set(w2, h2);
     this.fin.uniforms.aspect.value = w / h; this.fin.uniforms.texel.value.set(1 / w, 1 / h); this.fin.uniforms.sharp.value = Math.min(0.9, 0.12 + 1.1 * Math.max(0, 1 - this.r.getPixelRatio() / Math.min(2, devicePixelRatio)));
   }
+  /** 描く先を用意して返す。まだ一度も描いていなくても、材質の準備（描く先ごとに違う）を先に済ませられる */
+  ready() { this.#fit(); return this.a; }
   render(scene, camera, look = LOOK, time = 0) {
     this.#fit();
     const r = this.r, L = { ...LOOK, ...look };
@@ -121,9 +137,8 @@ export class Post {
     r.setRenderTarget(this.a); if (!r.autoClear) r.clear(); r.render(scene, camera);   /* 消すのは render の中の1度だけ */
     let src = this.a, glow = null;
     if (L.aperture > 0.001) {
-      const u = this.dof.uniforms; u.tColor.value = this.a.texture; u.tDepth.value = this.a.depthTexture;
-      u.near.value = camera.near; u.far.value = camera.far; u.focus.value = L.focus; u.aperture.value = L.aperture;
-      r.setRenderTarget(this.b); this.qDof.render(r); src = this.b;
+      for (const { uniforms: u } of this.lens) { u.tColor.value = this.a.texture; u.tDepth.value = this.a.depthTexture; u.near.value = camera.near; u.far.value = camera.far; u.focus.value = L.focus; u.aperture.value = L.aperture; }
+      r.setRenderTarget(this.e); this.qPack.render(r); this.dof.uniforms.tPack.value = this.meet.uniforms.tPack.value = this.e.texture; r.setRenderTarget(this.c); this.qDof.render(r); this.meet.uniforms.tSoft.value = this.c.texture; r.setRenderTarget(this.b); this.qMeet.render(r); src = this.b;
     }
     if (L.bloom > 0.001) { this.bloom.strength = L.bloom * 0.5; this.bloom.radius = L.bloomR; this.bloom.threshold = L.bloomT; this.bloom.limit(L.bloomMax ?? 1e4);
       glow = this.bloom.make(r, src.texture); }
