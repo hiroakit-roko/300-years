@@ -69,11 +69,11 @@ const FINAL = {
   uniforms: {
     tColor: { value: null }, tGlow: { value: null }, glow: { value: 0 }, time: { value: 0 }, exposure: { value: 1 }, vignette: { value: 0.3 }, grain: { value: 0.03 }, aberration: { value: 0 },
     saturation: { value: 1 }, contrast: { value: 1 }, lift: { value: new THREE.Color(0, 0, 0) }, tint: { value: new THREE.Color(1, 1, 1) },
-    fade: { value: 0 }, fadeColor: { value: new THREE.Color(0, 0, 0) }, bars: { value: 0 }, aspect: { value: 1.78 }, radial: { value: 0 }, texel: { value: new THREE.Vector2() }, sharp: { value: 0 },
+    fade: { value: 0 }, fadeColor: { value: new THREE.Color(0, 0, 0) }, bars: { value: 0 }, aspect: { value: 1.78 }, radial: { value: 0 }, texel: { value: new THREE.Vector2() }, sharp: { value: 0 }, tPrev: { value: null }, mixK: { value: 0 },
   },
   vertexShader: VERT,
   fragmentShader: `
-    varying vec2 vUv; uniform sampler2D tColor, tGlow; uniform float glow, time, exposure, vignette, grain, aberration, saturation, contrast, fade, bars, aspect, radial, sharp; uniform vec2 texel; uniform vec3 lift, tint, fadeColor;
+    varying vec2 vUv; uniform sampler2D tColor, tGlow, tPrev; uniform float mixK, glow, time, exposure, vignette, grain, aberration, saturation, contrast, fade, bars, aspect, radial, sharp; uniform vec2 texel; uniform vec3 lift, tint, fadeColor;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     vec3 aces(vec3 v){   /* three.js の ACESFilmicToneMapping と同じ式 */
       const mat3 A = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
@@ -97,6 +97,7 @@ const FINAL = {
       c *= 1.0 - vignette * smoothstep(0.25, 0.95, length(q * vec2(min(aspect, 1.9) / 1.35, 1.1)) * 1.25);
       c += (hash(vUv * 917.0 + fract(time) * 13.0) - 0.5) * grain;
       c = mix(c, fadeColor, fade);
+      if (mixK > 0.001) c = mix(c, texture2D(tPrev, vUv).rgb, mixK);   /* 前の場面の最後の絵から、溶けるように移る */
       if (bars > 0.0005) c *= step(bars, vUv.y) * step(bars, 1.0 - vUv.y);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
@@ -105,7 +106,7 @@ const FINAL = {
 const mat = (d) => new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(d.uniforms), vertexShader: d.vertexShader, fragmentShader: d.fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
 
 /** 仕上げの既定値。シーンごとに必要な所だけ上書きする */
-export const LOOK = { bloom: 0.35, bloomR: 0.6, bloomT: 1.0, bloomMax: 1e4, aperture: 0, focus: 6, exposure: 1, vignette: 0.3, grain: 0.025, aberration: 0, saturation: 1.05, contrast: 1.03, lift: [0, 0, 0], tint: [1, 1, 1], fade: 0, fadeColor: [0, 0, 0], bars: 0, radial: 0 };
+export const LOOK = { bloom: 0.35, bloomR: 0.6, bloomT: 1.0, bloomMax: 1e4, aperture: 0, focus: 6, exposure: 1, vignette: 0.3, grain: 0.025, aberration: 0, saturation: 1.05, contrast: 1.03, lift: [0, 0, 0], tint: [1, 1, 1], fade: 0, fadeColor: [0, 0, 0], bars: 0, radial: 0, mix: 0 };
 
 export class Post {
   constructor(renderer, samples = 4, fine = 2) {   /* fine：画素の細かい画面での、輪郭の処理の倍数 */
@@ -130,6 +131,14 @@ export class Post {
   }
   /** 描く先を用意して返す。まだ一度も描いていなくても、材質の準備（描く先ごとに違う）を先に済ませられる */
   ready() { this.#fit(); return this.a; }
+  /** いま映っている絵を取っておく（場面が溶けて替わるときの、前の絵）。最後に描いた色とにじみが残っているので、仕上げだけをもう一度かければ済む */
+  hold() {
+    if (!this.a) return false; const r = this.r, f = this.fin.uniforms, { x: w, y: h } = this.size, t = r.getRenderTarget(), g = f.grain.value; if (!f.tColor.value) return false;
+    if (!this.p || this.p.width !== w || this.p.height !== h) { this.p?.dispose(); this.p = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); }
+    f.tPrev.value = null; f.mixK.value = 0; f.grain.value = 0; r.setRenderTarget(this.p); this.qFin.render(r); r.setRenderTarget(t); f.grain.value = g; f.tPrev.value = this.p.texture; return true;
+  }
+  /** 取っておいた絵を手放す */
+  letGo() { this.fin.uniforms.tPrev.value = null; this.fin.uniforms.mixK.value = 0; this.p?.dispose(); this.p = null; }
   render(scene, camera, look = LOOK, time = 0) {
     this.#fit();
     const r = this.r, L = { ...LOOK, ...look };
@@ -144,7 +153,7 @@ export class Post {
       glow = this.bloom.make(r, src.texture); }
     const f = this.fin.uniforms; f.tColor.value = src.texture; f.tGlow.value = glow; f.glow.value = glow ? 1 : 0; f.time.value = time;
     for (const k of ['exposure', 'vignette', 'grain', 'aberration', 'saturation', 'contrast', 'fade', 'bars', 'radial']) f[k].value = L[k];
-    f.lift.value.fromArray(L.lift); f.tint.value.fromArray(L.tint); f.fadeColor.value.fromArray(L.fadeColor);
+    f.mixK.value = f.tPrev.value ? L.mix : 0; f.lift.value.fromArray(L.lift); f.tint.value.fromArray(L.tint); f.fadeColor.value.fromArray(L.fadeColor);
     r.setRenderTarget(null); this.qFin.render(r);
   }
 }

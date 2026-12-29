@@ -688,8 +688,8 @@ body.cine #alerts { opacity: 0; pointer-events: none; }
 /* ================= 映画（カットシーン） ================= */
 #film { position: fixed; inset: 0; z-index: 60; cursor: pointer; color: #fff; font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; overflow: hidden; }
 body.filming #hud, body.filming #title, body.filming #tech, body.filming #modal, body.filming #lore { visibility: hidden; }
-#film .fsub { position: absolute; left: 6%; right: 6%; bottom: calc(11% + 18px); text-align: center; font-size: clamp(17px, 2.1vw, 32px); line-height: 1.7; letter-spacing: 0.08em; text-shadow: 0 0 14px #000c, 0 2px 5px #000d, 0 0 2px #000; opacity: 0; }
-#film .fsub.on { animation: fsub 0.7s ease-out both; }
+#film .fsub { position: absolute; left: 6%; right: 6%; bottom: calc(11% + 18px); text-align: center; font-size: clamp(17px, 2.1vw, 32px); line-height: 1.7; letter-spacing: 0.08em; text-shadow: 0 0 14px #000c, 0 2px 5px #000d, 0 0 2px #000; opacity: 0; transition: opacity 0.45s; }
+#film .fsub.on { opacity: 1; animation: fsub 0.7s ease-out both; }
 #film .fcount { position: absolute; left: 0; right: 0; top: 68%; text-align: center; font-size: clamp(28px, 4.6vw, 76px); letter-spacing: 0.06em; font-variant-numeric: tabular-nums; text-shadow: 0 0 34px #6fd0ffcc, 0 2px 14px #000b; }
 #film .fcount:empty { display: none; }
 #film .fcard { position: absolute; left: 0; right: 0; top: 40%; text-align: center; opacity: 0; transition: opacity 0.9s; pointer-events: none; text-shadow: 0 2px 20px #000c, 0 0 5px #0009; }

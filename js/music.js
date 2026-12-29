@@ -13,22 +13,23 @@ function el(id) {
   a.addEventListener('error', () => { a.dataset.bad = '1'; });
   return (els[id] = a);
 }
-function fade(a, to, done) {
-  clearInterval(a._iv);
+function fade(a, to, done, sec = 1.1) {   /* sec：いちばん大きい音量まで上がるのにかける秒数 */
+  clearInterval(a._iv); const st = VOL * 0.06 / sec;
   a._iv = setInterval(() => {
-    const v = a.volume + Math.sign(to - a.volume) * 0.02;
-    if (Math.abs(to - v) < 0.021) { a.volume = to; clearInterval(a._iv); done && done(); } else a.volume = Math.max(0, Math.min(1, v));
+    const v = a.volume + Math.sign(to - a.volume) * st;
+    if (Math.abs(to - v) < st * 1.05) { a.volume = to; clearInterval(a._iv); done && done(); } else a.volume = Math.max(0, Math.min(1, v));
   }, 60);
 }
-function apply() {
+function apply(sec, top) {
   const id = on ? want : null;
   if (id === cur) return;
-  if (cur) { const o = els[cur]; fade(o, 0, () => o.pause()); }
+  if (cur) { const o = els[cur]; fade(o, 0, () => o.pause(), sec); }
   cur = id;
   if (!id) return;
   const a = el(id);
   if (a.dataset.bad) return;
-  a.play().then(() => { if (cur === id) fade(a, war && !film ? 0 : music.low?.voice ? VOL * 0.4 : VOL); else { clearInterval(a._iv); a.volume = 0; a.pause(); } }).catch((e) => {
+  if (top && a.paused) try { a.currentTime = 0; } catch { /* まだ読み込んでいない */ }
+  a.play().then(() => { if (cur === id) fade(a, war && !film ? 0 : music.low?.voice ? VOL * 0.4 : VOL, null, sec); else { clearInterval(a._iv); a.volume = 0; a.pause(); } }).catch((e) => {
     /* ブラウザに自動再生を断られた：次の操作で鳴らし直せるように、鳴っていないことにしておく */
     if (e.name !== 'NotAllowedError' || cur !== id) return;
     cur = null; if (!blocked) { blocked = true; music.onblock?.(); }
@@ -54,8 +55,8 @@ export const music = {
   /** 自動再生を断られたときに呼ばれる */
   onblock: null,
   setOn(v) { on = v; apply(); if (!v) warStop(0.3); else if (warOn) warStart(); },
-  /** 映画の場面で曲を指定する（null で無音） */
-  cue(id) { film = true; want = id; apply(); warSet(); },
+  /** 映画の場面で曲を指定する（null で無音）。sec：移り変わりにかける秒数、top：曲の頭から */
+  cue(id, sec, top) { film = true; want = id; apply(sec, top); warSet(); },
   title() { film = false; warOn = false; warStop(0.5); want = 'title'; apply(); },
   era(i) { film = false; warEra = i; want = ERA_TRACK[i] || 'dawn'; apply(); warSet(); },
   /** 侵攻中は戦いの曲へ替える。終わっても4秒は続け、すぐ次が来たら途切れさせない。朗読中（why='voice'）は小さくする */

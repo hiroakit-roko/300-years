@@ -4,18 +4,22 @@
 # ///
 """導入の声を、台詞ごとのファイル（voice/story_in_*.m4a）と字幕の時刻（js/lines.js）にする。リポジトリの一番上で動かす。
   uv run tools/voice/intro.py
-航の声は、全部の台詞を1回の生成で通しで録った1本（tools/voice/intro_take.m4a、gemini-3.8-flash-tts の Charon）から切り出す。1本なので声の質と調子がそろう。録り直すときは、台詞も必ず通しで1本に録り、L の秒数を直す"""
+航の声は、全部の台詞を1回の生成で通しで録った1本（tools/voice/intro_take.m4a、gemini-3.8-flash-tts の Charon）から切り出す。「虫眼鏡」と「火がついた」だけは、声の高さが浮いたので、同じ原稿を通しで録った別の1本から取り、終わり（80秒から先）に足してある。1本なので声の質と調子がそろう。録り直すときは、台詞も必ず通しで1本に録り、L の秒数を直す"""
 import numpy as np,subprocess,sys,json,re,os,tempfile,warnings;warnings.filterwarnings('ignore')
 from scipy.io import wavfile
 from scipy.signal import resample_poly,firwin2,fftconvolve
 SR=24000;T=tempfile.mkdtemp()
 # 名前, 字幕（読点ごとに切り替える）, 通しの録音の中の位置（始まり, 終わり。秒）
-L=[('wake',['……ここは、どこだ。'],(0.15,1.92)),('who',['2031年、研究所の事故――。','私は物理学者の朝比奈 航（わたる）。'],(3.81,11.55)),('plain',['気がつくと、','一万年前の草原に立っていた。'],(13.54,17.2)),
-('nail',['時空の裂け目を抜けた影響で、','細胞の時計が遅れている。'],(18.83,23.07)),('calc',['計算したところ、','いまの老化の速さなら、','あと300年は生きられる。'],(23.88,29.56)),
-('ship',['二人のいる時代へ帰るには、','時を越える船が要る。'],(31.15,34.7)),
-('around',['朝。気がつくと、囲まれていた。','……言葉は、通じない。'],(36.27,40.6)),('hand',['胸に手を当てて、','名乗ってみる。'],(41.95,44.43)),('wataru',['「ワ、タ、ル」'],(46.02,47.5)),
-('ember',['彼らの火は、絶えていた。','自分たちでは、おこせないらしい。'],(49.07,53.1)),('lens',['ポケットに、虫眼鏡があった。','太陽の光を、一点に集める。'],(54.6,59.57)),('fire',['……火が、ついた。'],(60.26,61.67)),('awe',['彼らには、不思議な力に見えたらしい。'],(62.85,65.67)),
-('know',['私の知識を使って、','文明を加速することができれば、','あるいは……。'],(67.22,71.5)),('wait',['待っていてくれ。','必ず、帰る。'],(73.38,76.2))]
+L=[('who',['2031年、研究所の事故――。','私は物理学者の朝比奈 航（わたる）。'],(0.1,6.4)),('wake',['……ここは、どこだ。'],(7.6,9.8)),
+('plain',['マンモスの群れ。','どうやら、一万年前の世界に来てしまったらしい。'],(11.4,16.6)),('walk',['人を探して、歩いた。','煙ひとつ、見えない。'],(17.1,20.75)),
+('ash',['焚き火の跡だ。','だが、灰は冷えきっている。'],(20.95,24.75)),('around',['……囲まれていた。','言葉は、通じない。'],(25.6,28.95)),
+('hand',['胸に手を当てて、','名乗ってみる。'],(29.2,31.1)),('wataru',['「ワ、タ、ル」'],(31.4,33.5)),
+('ember',['彼らは、火を失っていた。','自分たちでは、おこせないらしい。'],(33.8,38.05)),('lens',['ポケットに、虫眼鏡があった。','太陽の光を、一点に集める。'],(80.2,84.8)),('fire',['……火が、ついた。'],(85.9,87.0)),
+('awe',['彼らには、不思議な力に見えたらしい。'],(45.4,48.45)),('join',['その日から、','私は、彼らの輪に加わった。'],(48.7,51.95)),
+('nail',['ひと月たっても、','爪が、ほとんど伸びていない。'],(52.25,55.7)),('clock',['時空の裂け目を抜けた影響で、','細胞の時計が遅れている。'],(56.0,60.35)),('calc',['計算では、','あと300年は生きられる。'],(60.6,63.8)),
+('far',['……それでも、','二人のいる時代には、届かない。'],(64.9,68.2)),('ship',['帰るには、','時を越える船が要る。'],(68.45,71.45)),
+('know',['私の知識を使って、','文明を加速することができれば、','あるいは……。'],(71.7,76.5)),('wait',['待っていてくれ。','必ず、帰る。'],(76.8,79.6))]
+CUT={}   # 字幕の切り替えを、自動では当てられない台詞だけ手で決める（秒）
 CHILD=('child',['「……ワ、タ、ル？」'],('meet_3',0,None))
 def rd(n):
     f=f'{T}/{n}.wav'
@@ -43,7 +47,7 @@ for (n,sub,s),x in [*zip(L,X),(CHILD,rd(CHILD[2][0]))]:
     ln=[len(alpha.sub('',q))+3 for q in sub];cut=[]
     for i in range(1,len(sub)):
         z=r[0][0]+(r[-1][1]-r[0][0])*sum(ln[:i])/sum(ln);G=[(b[0]-a[1],b[0]) for a,b in zip(r,r[1:]) if not cut or b[0]>cut[-1]+.3];cut.append(round(min(G,key=lambda q:abs(q[1]-z)-1.1*min(q[0],.9))[1] if G else z,2))
-    f=f'{T}/o.wav';wavfile.write(f,SR,(np.r_[x,np.zeros(int(.12*SR))]*32767).astype(np.int16));subprocess.run(['afconvert','-f','m4af','-d','aac','-b','64000',f,f'voice/story_in_{n}.m4a'],check=True)
+    cut=CUT.get(n,cut);f=f'{T}/o.wav';wavfile.write(f,SR,(np.r_[x,np.zeros(int(.12*SR))]*32767).astype(np.int16));subprocess.run(['afconvert','-f','m4af','-d','aac','-b','64000',f,f'voice/story_in_{n}.m4a'],check=True)
     out[n]=[round(D,2),[[t,q] for t,q in zip([0]+cut,sub)]];w=''.join(q.text for q in W.transcribe(resample_poly(x,2,3).astype(np.float32),language='ja')[0]);print(f'{n:7s}{D:5.2f}s',cut,' '.join(f'{a:.2f}-{b:.2f}' for a,b in r),'|',w,flush=True)
 open('js/lines.js','w').write('// 導入の声と字幕（tools/voice/intro.py が書き出す。手で直さない）。名前: [長さ（秒）, [[字幕の出る時刻, 文], …]]\nexport const LINES = '+json.dumps(out,ensure_ascii=False).replace('], "','],\n  "').replace('{"','{\n  "')+';\n')
 m=json.load(open('voice/manifest.json'));m['files']=sorted(set(q for q in m['files'] if not re.match('story_(intro|meet|in)_',q))|{'story_in_'+n for n in out});open('voice/manifest.json','w').write(json.dumps(m,ensure_ascii=False,separators=(',',':')))
