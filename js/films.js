@@ -206,7 +206,7 @@ export function eraFilm(e, year) {
 
 // ---------- 発明 ----------
 export function inventPlan(id) {
-  const era = TECHS[id].era; let ids = Object.entries(B).filter(([, d]) => d.tech === id && !d.part && !d.bridge && !d.levee && !d.canal && !d.claim).sort(([, a], [, b]) => (b.cat === 'wonder') - (a.cat === 'wonder') || (a.cat === 'army') - (b.cat === 'army')).map(([k]) => k); if (!ids.length) ids = id === 'lifesupport' ? ['rocket'] : ['lab'];
+  const era = TECHS[id].era; let ids = Object.entries(B).filter(([, d]) => d.tech === id && !d.part && !d.bridge && !d.levee && !d.canal && !d.claim).sort(([, a], [, b]) => (b.cat === 'wonder') - (a.cat === 'wonder') || (a.cat === 'army') - (b.cat === 'army')).map(([k]) => k); if (!ids.length) ids = [{ lifesupport: 'rocket', computer: 'factory' }[id] || 'lab'];
   return { ids, era };
 }
 /** 縦長の画面で、説明の枠の上端が画面の上から何割にあるか。説明の長さで変わるので、実物を測る */

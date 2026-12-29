@@ -15,6 +15,7 @@ import { orb } from './season.js';
 import { brimmed, steelHat, pack, endGrain, powerCell } from './kit.js';
 import { direWolf, skin as surface } from './fauna.js';
 import { cavalry } from './cavalry.js';
+import { plane } from './plane.js';
 import { sheet, hem, closed } from './flag.js';
 import { figFace, figHead, figHair, figBeard, figHand, figCoat, figLimb, figShoe } from './figure.js';
 const HI=true;   // スマホも同じ作りから、小さすぎて見えない面を間引いて使う（gather）
@@ -23,7 +24,7 @@ export const WAR3 = {
   hero:{name:'航'}, warrior:{name:'戦士'}, spearman:{name:'槍兵'}, knight:{name:'騎士'},
   musketeer:{name:'銃兵'}, rifleman:{name:'小銃兵'}, tank:{name:'戦車'}, mech:{name:'機動兵'},
   archer:{name:'弓兵'}, swordsman:{name:'剣士'}, crossbow:{name:'弩兵'}, cannon:{name:'野戦砲'},
-  medic:{name:'衛生兵'}, artillery:{name:'榴弾砲'}, skydrone:{name:'戦闘ドローン'}, missile:{name:'ミサイル発射車'},
+  medic:{name:'衛生兵'}, artillery:{name:'榴弾砲'}, skydrone:{name:'戦闘ドローン'}, fighter:{name:'戦闘機'}, missile:{name:'ミサイル発射車'},
   wolf:{name:'狼'}, raider:{name:'蛮族'}, raider_spear:{name:'襲撃兵'}, horseman:{name:'騎馬賊'},
   ram:{name:'破城槌'}, brigand:{name:'山賊'}, rebel:{name:'武装兵'}, armored:{name:'装甲車'},
   drone:{name:'ドローン'}, warmech:{name:'機動兵器'},
@@ -195,8 +196,9 @@ function bore(x,y,z,r,n) {
   });
 }
 
+const fighter=part=>plane(part,{metal,light});
 const builders = {
-  wolf:beast,horseman:beast,ram,tank:vehicle,armored:vehicle,missile:vehicle,
+  fighter, wolf:beast,horseman:beast,ram,tank:vehicle,armored:vehicle,missile:vehicle,
   mech:walker,warmech:walker,drone,skydrone:drone,cannon:fieldGun,artillery:fieldGun,
   watchtower:tower,stonetower:tower,cannontower:tower,turret:tower,lasertower:tower,
   palisade:wall,stonewall:wall,arrow:shot,bolt:shot,ball:shot,bullet:shot,laser:shot,rocket:shot,
@@ -218,7 +220,7 @@ function minus(geo) {
 }
 
 const FINER={rhead:1.8,rider:3.6,swordArm:3.4,sabre:2.8,edge:2,back:6.5,tail:5};   // 獣と騎手の、こまかい部品
-const GRID={vehicle:6,fieldGun:6,drone:5.5,tower:9,ram:8,walker:5.5,wall:8,prop:7,beast:5.5,infantry:3.5,shot:2.5};   // スマホの升目
+const GRID={vehicle:6,fieldGun:6,drone:5.5,fighter:5.5,tower:9,ram:8,walker:5.5,wall:8,prop:7,beast:5.5,infantry:3.5,shot:2.5};   // スマホの升目
 const wips=new Map();   // 作りかけ：部品の形まで出来ていて、仕上げの途中のもの（コマをまたいで進める）
 function build(id) {
   let w=wips.get(id); if(!w) { wips.set(id,w=model(id)); rest(); }
@@ -235,7 +237,7 @@ function model(id) {
     return shape;
   }
   const make=builders[id] || infantry;
-  dense=HI && [vehicle,fieldGun,drone,tower,ram,walker].includes(make);
+  dense=HI && [vehicle,fieldGun,drone,fighter,tower,ram,walker].includes(make);
   const bind=make(part,id);
   const get=name=>joints.find(j=>j.name===name)?.shape;
   if(HI && id==='wolf') direWolf(get); else if(HI) Fine.refine(id,get);

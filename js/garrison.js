@@ -23,6 +23,7 @@ const roles = {
   mounted: {name:'機動兵', build:mounted},
   siege:   {name:'攻城兵', build:siege},
   support: {name:'支援兵', build:support},
+  air:     {name:'飛行兵', build:air},
 };
 
 export const GARRISONS = {};
@@ -803,6 +804,47 @@ function mounted(p,paved) {
     if (HI) basin(p,-195,95,302,232,80);
     else p.face(glass,rect(-195,94,302,229,78));
     if (!HI) for (const x of [-271,-119]) p.face(ice,rect(x,95,304,47,10));
+  }
+}
+
+// 飛行場（現代は駐機した戦闘機、未来は無人機の発着台）。吹き流し、滑走路の印、誘導灯、燃料
+function air(p,paved,tech) {
+  const n=HI ? 28:12, X=-150;
+  p.loft(0x3a4450,[rect(-70,8,212,590,306),rect(-70,13,212,584,300)],0x4a5562);
+  for (const s of signs) p.face(white,rect(-70+s*283,13.8,212,7,286));
+  if (tech<2) {
+    for (let i=0; i<4; i++) p.face(white,rect(X,13.8,100+i*76,12,40));
+    for (let i=0; i<5; i++) p.face(gold,rect(66+i*26,13.8,322,13,60));
+  } else {
+    const band=(r0,r1,c) => { for (let i=0; i<n*2; i++) { const a=i*PI/n, b=(i+1)*PI/n, q=(r,t) => [X+r*sin(t),13.9,212+r*cos(t)]; p.face(c,[q(r0,a),q(r1,a),q(r1,b),q(r0,b)]); } };
+    band(112,124,cyan); band(84,90,white);
+    for (const s of signs) p.face(white,rect(X+s*30,14,212,13,86)); p.face(white,rect(X,14.1,212,48,13));
+  }
+  for (const s of signs) for (let i=0; i<4; i++) { const x=-70+s*270, z=88+i*84; p.loft(iron,[ring(x,13,z,9,n/2),ring(x,20,z,8,n/2)],iron); p.loft(i%2 ? cyan:gold,[ring(x,20,z,6,n/2),ring(x,28,z,4,n/2)],i%2 ? cyan:gold); }
+  // 吹き流し
+  p.rod(silver,[176,8,96],[176,330,96],7,HI ? 14:6,gold);
+  for (let i=0; i<5; i++) { const a=i/5, b=(i+1)/5, at=(t) => ring(0,0,0,40-21*t,n).map(([u,,v]) => [180+150*t,316-34*t*t+u,96+v]); p.loft(i%2 ? white:0xf4511e,[at(b),at(a)],0x8f3114,0x8f3114); }
+  // 燃料の缶と、車輪止めの箱
+  for (const [x,z,c] of [[92,96,blue],[124,132,gold],[74,140,blue]]) p.loft([c,steel,c,steel,c],[[8,22],[28,22],[31,23.5],[56,23.5],[59,22],[82,22]].map(([y,q]) => ring(x,y,z,q,n)),silver);
+  crate(p,176,250,true);
+  if (tech<2) {   // 駐機した戦闘機
+    const Y=66, Z=214, foil=(x,y,z,c,h) => Array.from({length:14},(_,i) => { const a=(i+.5)*2*PI/14; return [x,y+h*cos(a),z+c*sin(a)]; });
+    p.loft([navy,blue,white,blue,blue,gold],[[-128,4,12],[-84,15,6],[-46,24,2],[-22,27,0],[18,29,0],[62,28,0],[82,24,0]].map(([z,q,y]) => disc(X,Y+y,Z+z,q,n)),navy,iron);
+    p.loft([white,blue,blue,white],[[-168,30,3],[-136,34,5],[0,58,10],[136,34,5],[168,30,3]].map(([x,c,h]) => foil(X+x,Y-10+Math.abs(x)*.07,Z+18,c*.72,h)),navy,navy);
+    p.loft(blue,[[-62,17,3],[0,25,4],[62,17,3]].map(([x,c,h]) => foil(X+x,Y+14,Z-104,c,h)),white,white);
+    p.loft([blue,gold],[[12,26],[48,20],[70,10]].map(([y,c]) => ring(0,0,0,1,14).map(([u,,v]) => [X+4*u,Y+y,Z-106+c*v-y*.12])),white);
+    p.loft(glass,[[24,16,26],[36,14,21],[44,7,12]].map(([y,w,c]) => ring(0,0,0,1,n).map(([u,,v]) => [X+w*u,Y+y,Z-4+c*v])),ice);
+    p.loft([gold,0xe23732],[[82,13],[96,10],[108,2]].map(([z,q]) => disc(X,Y,Z+z,q,n)),gold,0xe23732);
+    for (let i=0; i<3; i++) { const a=i*2*PI/3+.5; p.rod(shade,[X+10*sin(a),Y+10*cos(a),Z+92],[X+58*sin(a),Y+58*cos(a),Z+92],5,8,gold); }
+    for (const s of signs) { p.rod(steel,[X+s*46,Y-14,Z+30],[X+s*50,24,Z+34],4,8); p.loft(shade,[X+s*50-6,X+s*50+6].map(x => ring(0,0,0,13,n).map(([u,,v]) => [x,26+v,Z+34+u])),iron,iron); }
+    p.rod(steel,[X,Y,Z-112],[X,19,Z-118],3.4,8);
+  } else {   // 発着台で待つ無人機
+    const Y=74, Z=212;
+    p.loft([navy,white,blue],[[Y-20,30],[Y-8,48],[Y+8,46],[Y+22,20]].map(([y,q]) => ring(X,y,Z,q,n)),blue,navy);
+    p.loft(cyan,[disc(X,Y-4,Z+40,15,n),disc(X,Y-4,Z+54,11,n)],cyan,iron);
+    for (const a of signs) for (const b of signs) { const x=X+a*76, z=Z+b*76; p.rod(steel,[X+a*30,Y,Z+b*30],[x,Y+6,z],7,8); p.loft(navy,[ring(x,Y-8,z,13,n),ring(x,Y+16,z,10,n)],gold,navy); p.box(iron,x,Y+18,z,76,2.4,7); p.box(iron,x,Y+18,z,7,2.4,76);
+      const q=(r,y) => ring(x,y,z,r,n); for (const [r0,y0,r1,y1] of [[45,Y,45,Y+18],[45,Y+18,39,Y+18],[39,Y+18,39,Y],[39,Y,45,Y]]) p.loft(blue,[q(r0,y0),q(r1,y1)]); }
+    for (const s of signs) { p.rod(iron,[X+s*24,Y-16,Z-10],[X+s*38,18,Z-10],4,8); p.rod(iron,[X+s*38,18,Z-50],[X+s*38,18,Z+40],4.5,8); }
   }
 }
 

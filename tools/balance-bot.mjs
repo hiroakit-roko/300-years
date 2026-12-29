@@ -8,10 +8,11 @@ const B = D.BUILDINGS, T = D.TECHS;
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(k + '=')); return a ? a.slice(k.length + 1) : d; };
 const seeds = arg('seeds', '1,2,3').split(',').map(Number), diff = +arg('diff', 1), style = arg('style', 'def'), verbose = arg('v', '0') === '1';
 const ORDER = {
-  def: 'tools fire hunting building writing bronze farming currency castle iron printing navigation feudal banking sanitation steam electricity massprod science computer medicine rocketry lifesupport republic market_eco internet welfare fusion',
-  eco: 'tools fire building writing farming currency republic printing hunting banking sanitation electricity science medicine bronze steam computer massprod rocketry lifesupport castle iron navigation feudal market_eco internet welfare fusion',
+  def: 'tools fire hunting building writing bronze farming currency castle iron crossbow printing gunpowder navigation artillery feudal banking sanitation steam electricity rifling massprod science machinegun computer medicine aviation armor rocketry lifesupport laser uav republic market_eco internet welfare fusion mecha',
+  eco: 'tools fire building writing farming currency republic printing hunting banking sanitation electricity science medicine bronze steam computer massprod rocketry lifesupport castle iron navigation crossbow gunpowder artillery rifling machinegun feudal market_eco internet welfare fusion aviation armor laser uav mecha',
 }[style].split(' ');
 const BST = arg('boost', ''), BRATE = +arg('brate', 0.35), SPARE = +arg('spare', 0);   // spare=0.6：蔵の6割を超えて余っている資源だけで強化する
+if (arg('pts', '')) D.ERA_PTS.splice(0, 8, ...arg('pts', '').split(',').map(Number)); if (arg('tpy', '')) D.LIFE.ticksPerYear = +arg('tpy', 7); if (arg('mil', '')) for (const k in T) if (T[k].war) T[k].cost *= +arg('mil', 1);   /* 試し：時代の点・1年の長さ・軍備の費用 */
 if (arg('hp', '')) for (const df of D.DIFFS) df.foeHp *= +arg('hp', 1);
 globalThis.LOG = arg('log', '0') === '1';
 const count = (s, id) => s.st.counts[id] || 0;
@@ -26,7 +27,7 @@ function wants(s) {
   add('outpost', Math.min(S.outpostCap(s), eco ? 1 : arg('flags', 3) | 0)); add('watchtower', eco ? 2 : 4);
   add('stonetower', eco ? 2 : 4); add('hut_sword', 2); add('castle', 1); add('university', 3); add('bank', 3); add('hut_crossbow', 1);
   add('cannontower', 2); add('hut_musket', 2); add('factory', 3); add('port', 1); add('hut_cannon', 1); add('depot', 1); add('coalplant', 1); add('hut_rifle', 2);
-  add('turret', eco ? 2 : 4); add('lab', 2); add('coalplant', 2); add('lab', 3); add('stonetower', 6); add('hut_tank', 1); add('hut_drone', 2); add('lasertower', 3);
+  add('turret', eco ? 2 : 4); add('lab', 2); add('coalplant', 2); add('lab', 3); add('stonetower', 6); add('hut_tank', 1); add('hut_plane', 1); add('hut_drone', 2); add('lasertower', 3);
   add('coalplant', 3); add('spacecenter', 1); add('turret', 6); add('hut_mech', 1); add('factory', 4); add('bank', 4);
   return w;
 }
@@ -82,7 +83,7 @@ function run(seed) {
   const s = S.newGame({ seed, diff }); s.tut = null; s.intro = null; Bt.init(s);
   const stat = { boost: 0, tech: [], launch: [], razed: 0, lines: [], per: [], last: 0 };
   const hero = s.units.find((u) => u.type === 'hero');
-  for (let t = 0; t < 2100 && !s.over; t++) {
+  for (let t = 0; t < 2200 && !s.over; t++) {
     act(s, stat);
     S.tick(s);
     for (let k = 0; k < 4; k++) { Bt.step(s, 0.25); for (const e of Bt.events.splice(0)) if (e.t === 'raze') { stat.razed++; if (globalThis.LOG && s.tick < 420) console.log('  t' + s.tick + ' RAZED ' + e.id); } }

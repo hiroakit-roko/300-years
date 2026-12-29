@@ -1,7 +1,7 @@
 // 3D描画（three.js）
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
-import { TERRAIN as T, FEAT, BUILDINGS as B, TERRAIN_ICON, SEASON_TICKS } from './data.js';
+import { TERRAIN as T, FEAT, BUILDINGS as B, UNITS, TERRAIN_ICON, SEASON_TICKS } from './data.js';
 import { glassify, HI, noiseTable } from './detail.js';
 /** 季節ごとの葉の色：広葉樹、桜（春だけ花、夏は葉桜） */
 const LEAF_TINT = [[1.1, 1.15, 0.8], [1, 1, 1], [2.3, 0.85, 0.4], [1.35, 1.15, 1.2]], BLOOM_TINT = [[1, 0.8, 0.87], [0.3, 0.46, 0.2], [0.85, 0.3, 0.12], [0.55, 0.46, 0.42]];
@@ -65,7 +65,7 @@ export const modelKey = (id, era) => (id === 'center' ? 'townhall_' + eraKind(er
 /** 建物1つの模型。盤面の建物と、建てる場所を選ぶときの見本の両方が使う */
 export function buildModel(id, key, i = 0) {
   const def0 = B[id];
-  let g = id === 'farm' ? createFarm2((i * 7) % 4) : def0.part ? new THREE.Group() : id === 'center' ? createTownhall(key) : def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.canal ? createCanal(key, false) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.store || def0.gate ? createExtra(id) : def0.tw || def0.wall ? createWar(id) : createBuildingModel(id);
+  let g = id === 'farm' ? createFarm2((i * 7) % 4) : def0.part ? new THREE.Group() : id === 'center' ? createTownhall(key) : def0.site ? createSite(key) : def0.hut ? createGarrison(eraKind(def0.era), UNITS[def0.gar]?.fly ? 'air' : def0.role) : def0.lodge ? createLodge(key) : def0.shelter ? createShelter(key) : def0.levee ? createLevee(key) : def0.canal ? createCanal(key, false) : def0.claim ? createOutpost(key) : def0.well ? createWell(key) : def0.bridge ? createBridge(key) : def0.store || def0.gate ? createExtra(id) : def0.tw || def0.wall ? createWar(id) : createBuildingModel(id);
   if (def0.tw) { const inner = g; inner.scale.setScalar(0.72); g = new THREE.Group(); g.add(inner); g.userData = inner.userData; }
   return g;
 }

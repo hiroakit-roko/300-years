@@ -248,7 +248,7 @@ export function newGame(opt = {}) {
     b: new Array(m.w * m.h).fill(null), mapVer: 0,
     res: { food: 30, wood: 40, stone: 10, gold: 0, know: 20 },
     rate: { food: 0, wood: 0, stone: 0, gold: 0, know: 0 },
-    pop: 4, growth: 0, era: 0, techs: {}, perks: [], year: ERAS[0].year, tick: 0,
+    pop: 4, growth: 0, era: 0, arms: 1, techs: {}, perks: [], year: ERAS[0].year, tick: 0,
     mods: [], nextEvent: 70, crises: [{ i: 0, at: CRISES[0].delay }], crisesWon: 0, crisesLost: 0,
     pend: [], log: [], seq: 0, over: null, peak: 4, ruins: 0, quest: null, questAt: 25, questsDone: 0,
   };
@@ -931,8 +931,11 @@ export function rushSite(s, x, y) {
   } else delete b.wait;
   return true;
 }
+/** 兵と塔の研究が、ほかの研究のおまけだったころのセーブ：もう使えていた兵と塔は、そのまま使えるようにする（値 2＝時代ポイントは付かない） */
+const OLD_ARMS = { crossbow: 'printing', gunpowder: 'banking', artillery: 'steam', rifling: 'electricity', machinegun: 'massprod', armor: 'science', aviation: 'computer', uav: 'computer', laser: 'internet', mecha: 'fusion' };
 /** 古いセーブ：手で敷いた道をなくし、木を返す（道は開拓地どうしを自動で結ぶようになった） */
 export function migrate(s) {
+  if (!s.arms) { for (const k in OLD_ARMS) if (s.techs[OLD_ARMS[k]] && !s.techs[k]) s.techs[k] = 2; s.arms = 1; }
   if (!s.feat.includes(FEAT.IRON)) { layVeins(s, s.seed || 1); s.mapVer = (s.mapVer || 0) + 1; if (s.techs.bronze) spotIron(s); }   /* 鉄の山がなかったころのセーブ */
   let n = 0;
   for (let i = 0; i < s.b.length; i++) if (s.b[i] && (s.b[i].id === 'road' || s.b[i].of === 'road')) { s.b[i] = null; n++; }
@@ -1138,7 +1141,7 @@ export function techRes(s, id) {
   return out;
 }
 export const techPts = (id) => TECHS[id].pts;
-export const eraPts = (s) => Object.keys(s.techs).reduce((a, id) => a + techPts(id), 0);
+export const eraPts = (s) => Object.keys(s.techs).reduce((a, id) => a + (s.techs[id] === 2 ? 0 : techPts(id)), 0);
 export const eraTechCount = (s, era) => Object.keys(s.techs).filter((id) => TECHS[id].era === era).length;
 
 // ---------- 時代 ----------

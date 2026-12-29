@@ -17,7 +17,7 @@ import { detail, worldVariant, createFlame, glassify, HI, T } from './detail.js'
 import { createActor2, warm2 } from './life2.js';
 import { createActor3, warm3 } from './life3.js';
 import { eraKind } from './buildview.js';
-import { BUILDINGS as B } from './data.js';
+import { BUILDINGS as B, UNITS } from './data.js';
 import { forest, flowers, hearth, hearthSteps, tree, tuftGeo, grassMat, rockGeo, rockMat } from './nature.js';
 import * as Pr from './props.js';
 import { Shape, createPerson, wataruArgs, photoHands } from './cast.js';
@@ -421,7 +421,7 @@ const TOWN = [
 export const ERA_MOOD = ['dawn', 'day', 'day', 'gold', 'smog', 'dusk', 'night', 'space'];
 const GROUND = ['#7c9a48', '#a8a458', '#7d9a4c', '#90985a', '#7f7a62', '#6f7a6a', '#55616a', '#4c4f6c'];
 export function makeModel(id, era) {
-  const d = B[id]; let g; if (id === 'center') { g = createTownhall('townhall_' + eraKind(era)); } else if (d?.hut) g = createGarrison(eraKind(d.era), d.role); else if (d?.store || d?.gate) g = createExtra(id); else if (d?.tw || d?.wall) { const q = createWar(id); q.scale.setScalar(0.72); g = new THREE.Group(); g.add(q); g.userData = q.userData; } else if (d?.well) g = createWell(era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant'); else if (d?.shelter) g = createShelter(era < 2 ? 'shelter_cave' : era < 4 ? 'shelter_cellar' : 'shelter_bunker'); else if (d?.lodge) g = createLodge('lodge_' + eraKind(era)); else g = createBuildingModel(id); return g;
+  const d = B[id]; let g; if (id === 'center') { g = createTownhall('townhall_' + eraKind(era)); } else if (d?.hut) g = createGarrison(eraKind(d.era), UNITS[d.gar]?.fly ? 'air' : d.role); else if (d?.store || d?.gate) g = createExtra(id); else if (d?.tw || d?.wall) { const q = createWar(id); q.scale.setScalar(0.72); g = new THREE.Group(); g.add(q); g.userData = q.userData; } else if (d?.well) g = createWell(era < 2 ? 'well_wood' : era < 4 ? 'well_stone' : 'well_hydrant'); else if (d?.shelter) g = createShelter(era < 2 ? 'shelter_cave' : era < 4 ? 'shelter_cellar' : 'shelter_bunker'); else if (d?.lodge) g = createLodge('lodge_' + eraKind(era)); else g = createBuildingModel(id); return g;
 }
 /** 動かない模型を材質ごとに 1 つの面へまとめる。場所ごと（川に沿って CHUNK マス・両岸）の塊に分け、映らない塊は描かない。
     塊ごとに、近く用と、1画素に満たない凹凸をまとめた中・遠く用（js/rig.js の BAND）を1つの形に持ち、描く直前に選ぶ。同じ建物の軽い形は一度だけ作る */

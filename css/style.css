@@ -658,6 +658,16 @@ body.cine #alerts { opacity: 0; pointer-events: none; }
 .tn .row.cost .burn.go { margin-left: auto; font-size: 11px; font-weight: 800; color: #fff; background: #c2412f; border-radius: 6px; padding: 1px 5px; animation: burnPulse 0.7s ease-in-out infinite alternate; }
 .tn .row.fx { padding: 0 2px; font-size: 14px; }
 .tn .row.fx .k { font-size: 10px; padding: 1px 5px; }
+/* 軍備の段と札 */
+.wz { position: absolute; left: 6px; right: 6px; border-radius: 16px; background: linear-gradient(90deg, #5a231f66, #3a1c2233); box-shadow: inset 0 0 0 1px #c2564a55; }
+.wl { position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 0 6px 0 14px; color: #f3d9cf; line-height: 1.6; }
+.wl b { font-size: 24px; letter-spacing: 0.08em; color: #ffc9a8; }
+.wl span { font-size: 13px; }
+.wl small { font-size: 11px; color: #c9a59b; }
+.tn.war { background: linear-gradient(180deg, #43252a, #2b222d 60%); }
+.tn.war:not(.ok):not(.done):not(.run):not(.wait) { border-color: #7d4a48; }
+.tn.war.done { background: linear-gradient(180deg, #3f2f2a, #1f3a2b 60%); }
+.tn .arm { flex: none; font-size: 11px; font-weight: 700; color: #ffd9b8; background: #6b2f2a; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
 .tn .row.fx .k.pt { color: #9fd0ff; }
 .tn .row.fx .w { filter: drop-shadow(0 0 3px var(--gold)); }
 .tn.can .row.cost { box-shadow: 0 0 0 1px #4da3ff88 inset; }

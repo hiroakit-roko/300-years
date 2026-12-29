@@ -57,7 +57,7 @@ let centerHp = 900;   /* 集落の耐久は難しさで変わる（init と step
 export const bldMaxHp = (def) => (def.fixed && !def.part ? centerHp : def.hp || 150);
 const passable = (s, x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.terrain[y * s.w + x] !== T.MOUNTAIN && (s.terrain[y * s.w + x] !== T.WATER || !!(s.b[y * s.w + x] && B[s.b[y * s.w + x].id].bridge) || decked(s, y * s.w + x));
 /** 道の近く（1.5 マス以内）では、味方だけが速く歩ける。敵は速くならない */
-const onRoad = (s, o) => !FOES[o.type] && byRoad(s, o.x, o.y);
+const onRoad = (s, o) => !FOES[o.type] && !o.fly && byRoad(s, o.x, o.y);
 /** 上を歩けて、敵が壊しにこない敷きもの（橋・水路） */
 const walkOn = (d) => !!(d.bridge || d.canal);
 
@@ -271,13 +271,16 @@ function findPath(s, x0, y0, x1, y1, near) {
   }
   return out;
 }
+/** 兵の道のり。飛ぶ兵（戦闘機・無人機）は、山も川も壁も越えてまっすぐ行く */
+const flyer = (u) => !!UNITS[u.type]?.fly;
+const route = (s, u, x, y, near) => (flyer(u) ? [[Math.max(0.2, Math.min(s.w - 0.2, x)), Math.max(0.2, Math.min(s.h - 0.2, y))]] : findPath(s, u.x, u.y, x, y, near));
 /** 選んだ兵に移動を命じる（複数なら少しずつ散らして並べる） */
 export function order(s, uids, x, y) {
   const list = s.units.filter((u) => uids.includes(u.uid) && !u.down);
   list.forEach((u, k) => {
     const ring = Math.ceil(Math.sqrt(k + 1)) - 1, a = k * 2.4;
     const tx = x + Math.cos(a) * ring * 0.32, ty = y + Math.sin(a) * ring * 0.32;
-    u.path = findPath(s, u.x, u.y, passable(s, Math.floor(tx), Math.floor(ty)) ? tx : x, passable(s, Math.floor(tx), Math.floor(ty)) ? ty : y, true);
+    const ok = flyer(u) || passable(s, Math.floor(tx), Math.floor(ty)); u.path = route(s, u, ok ? tx : x, ok ? ty : y, true);
     u.hold = false; u.post = null; u.pat = null; u.idle = 0; u.tgt = null; u.explore = false; u.drill = 0; u.back = false;
   });
   return list.filter((u) => u.path && u.path.length).length;   /* 1体も動けないなら 0（行けない場所） */
@@ -776,7 +779,7 @@ export function step(s, dt) {
     if (u.sore > 0) u.sore -= dt; else if (calm && u.hp < max) u.hp = Math.min(max, u.hp + max * 0.03 * dt);
     /* 衛生兵：まわりの傷ついた味方を治す */
     if (def.heal) for (const o of s.units) { if (o === u || o.down || o.dead) continue; const om = unitMaxHp(s, o); if (o.hp < om && Math.hypot(o.x - u.x, o.y - u.y) <= 1.8) o.hp = Math.min(om, o.hp + def.heal * dt); }
-    u.cd = Math.max(0, (u.cd || 0) - dt);
+    u.cd = Math.max(0, (u.cd || 0) - dt); u.fly = flyer(u);
     u.act = 'idle'; const hot = u.hot; u.hot = false;
     // 指示された的：届くまで道をたどって追い、届いたらそれだけを攻める
     let tf = null, tc = null, tw = null;
@@ -784,22 +787,22 @@ export function step(s, dt) {
       if (u.tgt.f != null) tf = s.foes.find((q) => q.uid === u.tgt.f && !q.dead) || null; else if (u.tgt.w != null) tw = s.wild.find((q) => q.uid === u.tgt.w && !q.dead) || null; else { tc = s.camps.find((c) => c.x === u.tgt.cx && c.y === u.tgt.cy) || null; if (!fortOpen(s, tc)) tc = null; }
       /* 逃げだした敵は深追いしない。獲物も、遠くへ逃げたらあきらめて戻る */
       if (tf && tf.rout) tf = null;
-      if (tw && u.from && Math.hypot(tw.x - u.from[0], tw.y - u.from[1]) > HUNT_R) { tw = null; u.tgt = null; u.path = findPath(s, u.x, u.y, u.from[0], u.from[1], true); u.post = null; }
+      if (tw && u.from && Math.hypot(tw.x - u.from[0], tw.y - u.from[1]) > HUNT_R) { tw = null; u.tgt = null; u.path = route(s, u, u.from[0], u.from[1], true); u.post = null; }
       else if (!tf && !tc && !tw) { u.tgt = null; u.path = null; u.post = [u.x, u.y]; }
       else {
         const o = tf || tw, gx = o ? o.x : tc.x + 0.5, gy = o ? o.y : tc.y + 0.5;
         if (Math.hypot(gx - u.x, gy - u.y) <= def.r + (covered(s, u) || highGround(s, u) ? ROLE.ranged.reach : 0) + (tc ? 0.45 : tw ? WILD[tw.type].size * 0.2 : 0)) u.path = null;
-        else { u.rp = (u.rp || 0) - dt; if (u.rp <= 0) { u.rp = 0.7; u.path = findPath(s, u.x, u.y, gx, gy, !tc); } }
+        else { u.rp = (u.rp || 0) - dt; if (u.rp <= 0) { u.rp = 0.7; u.path = route(s, u, gx, gy, !tc); } }
       }
     }
     // 自動探索：道がなく、近くに敵もいなければ、次の未踏の場所へ
     if (u.explore && !u.tgt) {
       u.post = null;
-      if (u.hp < max * 0.5) { u.explore = false; u.path = findPath(s, u.x, u.y, s.cx + 0.5, s.cy + 1.5); events.push({ t: 'exploreEnd', why: 'hurt' }); }
+      if (u.hp < max * 0.5) { u.explore = false; u.path = route(s, u, s.cx + 0.5, s.cy + 1.5); events.push({ t: 'exploreEnd', why: 'hurt' }); }
       else if (!(u.path && u.path.length) && !nearest(s.foes, u.x, u.y, 3)) {
         const g = nearestUnseen(s, u.x, u.y);
-        if (g) u.path = findPath(s, u.x, u.y, g[0], g[1]);
-        else { u.explore = false; u.path = findPath(s, u.x, u.y, s.cx + 0.5, s.cy + 1.5); events.push({ t: 'exploreEnd', why: 'done' }); }
+        if (g) u.path = route(s, u, g[0], g[1]);
+        else { u.explore = false; u.path = route(s, u, s.cx + 0.5, s.cy + 1.5); events.push({ t: 'exploreEnd', why: 'done' }); }
       }
       /* 歩いている途中でも、敵が近づいたら立ち止まって戦う */
       if (u.path && u.path.length && nearest(s.foes, u.x, u.y, Math.max(2, def.r + 0.5))) u.path = null;
@@ -819,7 +822,7 @@ export function step(s, dt) {
     let camp = tc;
     if (camp) f = { x: camp.x + 0.5, y: camp.y + 0.5 };
     if (!f) {
-      if (u.back) { u.back = false; if (u.post && Math.hypot(u.post[0] - u.x, u.post[1] - u.y) > 0.6) { u.pat = null; u.path = findPath(s, u.x, u.y, u.post[0], u.post[1], true); continue; } }   /* 追い払ったら、持ち場へ戻る */
+      if (u.back) { u.back = false; if (u.post && Math.hypot(u.post[0] - u.x, u.post[1] - u.y) > 0.6) { u.pat = null; u.path = route(s, u, u.post[0], u.post[1], true); continue; } }   /* 追い払ったら、持ち場へ戻る */
       // 平時の見回り：兵は持ち場（最後に止まった場所）のまわりを、ときどき歩いて回る
       if (!calm || u.type === 'hero') { u.pat = null; continue; }
       u.post ||= [u.x, u.y];
@@ -829,7 +832,7 @@ export function step(s, dt) {
       u.idle = (u.idle || 0) + dt;
       if (u.idle > (u.wait ?? 3 + rnd() * 6)) {
         const a = rnd() * 6.283, r = 0.6 + rnd() * 1.1, tx = u.post[0] + Math.cos(a) * r, ty = u.post[1] + Math.sin(a) * r;
-        const free = (x, y) => passable(s, Math.floor(x), Math.floor(y)) && !(s.b[Math.floor(y) * s.w + Math.floor(x)] && !walkOn(B[s.b[Math.floor(y) * s.w + Math.floor(x)].id]));
+        const free = (x, y) => u.fly || passable(s, Math.floor(x), Math.floor(y)) && !(s.b[Math.floor(y) * s.w + Math.floor(x)] && !walkOn(B[s.b[Math.floor(y) * s.w + Math.floor(x)].id]));
         if (free(tx, ty) && free((tx + u.x) / 2, (ty + u.y) / 2)) u.pat = [tx, ty]; else u.idle = 0;
       }
       continue;

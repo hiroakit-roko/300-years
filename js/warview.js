@@ -44,15 +44,15 @@ const LEAD_R = 2.5;
 const LEAD_GEO = new THREE.RingGeometry(0.975, 1, 64).rotateX(-Math.PI / 2);
 BASE_MAT.led = new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.7, depthWrite: false });
 const CAMP_RING = new THREE.RingGeometry(0.78, 0.9, 40).rotateX(-Math.PI / 2);
-/** 空を飛ぶ兵（敵の無人機と、味方の無人機） */ const flies = (type) => type === 'skydrone' || !!FOES[type]?.fly;
+/** 空を飛ぶ兵（敵の無人機と、味方の戦闘機・無人機） */ const flies = (type) => !!(UNITS[type] || FOES[type])?.fly;
 /** 棒や目印が頭に刺さらないよう、背の高い機械だけ上へ足す（体の大きさに対する割合） */ const TALL = { mech: 0.13, warmech: 0.18, missile: 0.07 };
 const BIG = { cannon: 1.1, artillery: 1.15, missile: 1.15, tank: 1.15, mech: 1.1, ram: 1.15, armored: 1.15, warmech: 1.1, horseman: 1.3 };
 BASE_MAT.wild = new THREE.MeshBasicMaterial({ color: '#fff3d0', transparent: true, opacity: 0.3, depthWrite: false });
 /* 足もとの印は、べた塗りの円でなく、縁の光る輪と、内へ薄れる色にする（足もとの草が透けて見える） */
 for (const m of Object.values(BASE_MAT)) { m.onBeforeCompile = (sh) => { sh.vertexShader = 'varying vec2 vBq;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBq = position.xz / 0.2;'); sh.fragmentShader = 'varying vec2 vBq;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n { float r = length(vBq), w = fwidth(r); diffuseColor.a *= (1.0 - smoothstep(1.0 - 1.5 * w, 1.0, r)) * (0.2 + 0.45 * r * r * r + 1.0 * smoothstep(0.84 - w, 0.88, r)); }'); }; }
 /* 機械は倒れずに爆発する。四つ足は横に倒れる */
-const MACHINE = new Set(['tank', 'armored', 'missile', 'mech', 'warmech', 'drone', 'skydrone', 'cannon', 'artillery', 'ram']), BEAST = new Set(['wolf', 'horseman', ...Object.keys(WILD)]);
-const METAL = new Set(['tank', 'armored', 'missile', 'mech', 'warmech', 'drone', 'skydrone', 'knight', 'swordsman', 'spearman', 'raider_spear', 'ram', 'cannon']);
+const MACHINE = new Set(['fighter', 'tank', 'armored', 'missile', 'mech', 'warmech', 'drone', 'skydrone', 'cannon', 'artillery', 'ram']), BEAST = new Set(['wolf', 'horseman', ...Object.keys(WILD)]);
+const METAL = new Set(['fighter', 'tank', 'armored', 'missile', 'mech', 'warmech', 'drone', 'skydrone', 'knight', 'swordsman', 'spearman', 'raider_spear', 'ram', 'cannon']);
 const WILD_SC = { rabbit: 2.2, deer: 1.95, boar: 2.1, mammoth: 1.75 }, WILD_TOP = { rabbit: 0.09, deer: 0.21, boar: 0.12, mammoth: 0.33 };
 /* 打たれた瞬間に白く光る／壊れた機械は黒く焦げる */
 const FLASH = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.7, 2.5, 2.3), toneMapped: false }), CHAR = new THREE.MeshStandardMaterial({ vertexColors: true, color: '#4a4440', roughness: 1 });
