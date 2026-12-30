@@ -1133,8 +1133,6 @@ function showPending() {
   let h = '';
   if (v.type === 'perk') {
     h = `<div class="mh"><span class="big">${v.icon}</span>${v.gov ? `<b>${v.title}</b><small class="sub">${ERAS[GOVS[s.pend[0].opts[0]].era].icon} ${ERAS[GOVS[s.pend[0].opts[0]].era].name}の国のかたちを、1つ選ぶ</small>` : ''}</div><div class="opts">` + v.options.map((o, i) => `<button class="perkcard r${o.r}" data-opt="${i}"><span class="big">${o.icon}</span><b>${o.label}</b>${v.gov ? '' : `<span class="rar">${RARITY[o.r].name}</span>`}<div class="ks">${chipsHTML(o.chips)}</div>${o.fx && fxWords(o.fx).length ? `<small class="fxw">${fxWords(o.fx).join('<br>')}</small>` : ''}</button>`).join('') + '</div>';
-  } else if (v.type === 'event') {
-    h = `<div class="mh${v.bad ? ' bad' : ''}"><span class="big">${v.icon}</span><b>${v.title}</b></div>${v.desc ? `<p class="mdesc">${v.desc}</p>` : ''}<div class="opts">` + v.options.map((o, i) => `<button class="opt${o.can ? '' : ' na'}" data-opt="${i}"><span class="big">${o.icon}</span>${o.label ? `<b>${o.label}</b>` : ''}${o.can ? '' : '<small class="ng">足りない</small>'}${o.give ? `<span class="give">${o.give}</span>` : ''}${o.get ? `<span class="get">${o.get}</span>` : ''}</button>`).join('') + '</div>';
   } else {
     h = `<div class="mh ${v.ok ? 'good' : 'bad'}"><span class="big">${v.icon}</span><b>${v.title}</b></div><p class="mdesc">${v.desc || ''} ${v.ok ? '乗り切った。' : '足りなかった。下の分を失う。'}</p><div class="res ${v.ok ? 'ok' : 'ng'}"><span class="big">${v.ok ? '✔' : '✖'}</span><span>${v.stat} ${fmt(v.val)} / ${fmt(v.need)}</span></div><div class="ks ctr">${chipsHTML(v.loss, v.ok ? 'plus' : 'minus')}</div><div class="opts"><button class="opt" data-opt="0">OK</button></div>`;
   }

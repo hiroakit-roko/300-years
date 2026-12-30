@@ -25,8 +25,7 @@ import { createKeepsake } from './keepsake.js';
 import { BUILDINGS as B, UNITS, FOES, UNIT_OF_ERA, WILD } from './data.js';
 import { visible as fogVis, seen as fogSeen } from './fog.js';
 import { unitMaxHp, bldMaxHp, WIND } from './battle.js';
-import { SKILL } from './skills.js';
-import { sprite } from './badges.js';
+import { SkillFx, pose, MOVE, CHARGE } from './skillfx.js';
 import { Fray } from './fray.js';   /* 火花・残光・爆発・傷の数字 */
 import { createBlaze } from './detail.js';
 import { KIND, ARC, moveOf } from './swing.js';   /* 打ち合いの型 */
@@ -46,6 +45,7 @@ const LEAD_R = 2.5;
 const LEAD_GEO = new THREE.RingGeometry(0.975, 1, 64).rotateX(-Math.PI / 2);
 BASE_MAT.led = new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.7, depthWrite: false });
 const CAMP_RING = new THREE.RingGeometry(0.78, 0.9, 40).rotateX(-Math.PI / 2);
+const V = new THREE.Vector3();
 /** 空を飛ぶ兵（敵の無人機と、味方の戦闘機・無人機） */ const flies = (type) => !!(UNITS[type] || FOES[type])?.fly;
 /** 棒や目印が頭に刺さらないよう、背の高い機械だけ上へ足す（体の大きさに対する割合） */ const TALL = { mech: 0.13, warmech: 0.18, missile: 0.07 };
 const BIG = { cannon: 1.1, artillery: 1.15, missile: 1.15, tank: 1.15, mech: 1.1, ram: 1.15, armored: 1.15, warmech: 1.1, horseman: 1.3 };
@@ -127,14 +127,14 @@ export class WarView {
     this.burn = new Map(); this.blaze = createBlaze(); this.g.add(this.blaze);   /* 燃えている建物の炎 */
     this.t = 0; this.acc = 0;
     this.warn = null; this.banner = null;
-    this.fx = new Fray(this.g); this.stuck = []; this.jolts = new Map();
+    this.fx = new Fray(this.g); this.sk = new SkillFx(this.g, this.fx, (x, z, v) => this.#quake(x, z, v)); this.stuck = []; this.jolts = new Map();
   }
   reset() {
     for (const e of this.ents.values()) { this.g.remove(e.obj, e.base); e.bar.dispose(this.g); }
     for (const r of this.pinRings || []) r.visible = false;
     this.ents.clear();
     for (const c of this.corpses || []) { this.g.remove(c.obj); c.bar?.dispose(this.g); } this.corpses = [];
-    this.critAt = 0; this.fx.reset(); for (const q of this.stuck) q.obj.removeFromParent(); this.stuck.length = 0; this.jolts.clear();
+    this.critAt = 0; this.fx.reset(); this.sk.reset(); for (const q of this.stuck) q.obj.removeFromParent(); this.stuck.length = 0; this.jolts.clear();
     for (const sh of this.shots) this.g.remove(sh.obj);
     this.shots.length = 0;
     for (const p of this.props) this.g.remove(p.obj);
@@ -228,12 +228,14 @@ export class WarView {
   #swap(obj, mat) { const was = []; obj.traverse((m) => { if (m.isMesh && m.geometry?.attributes.color && !m.material.transparent) { was.push([m, m.material]); m.material = mat; } }); return was; }
   /** 見ているところの近くだけ、画面を小さく揺らす */
   #quake(x, z, v) { if (calmEye) return; const T = this.view.controls.target; if (Math.hypot(T.x - x, T.z - z) < 9) this.view.shake(v); }
+  /** いまの一撃は技か。溜めに入ったら、振り終わるまで技のまま */
+  #skill(e, o, cd, C) { if (e.foe) return false; if (cd > (e.skCd ?? cd) + 0.1) { e.skHit = e.skOn; e.skOn = false; } e.skCd = cd; if (o.skGo && cd < C * 0.75) { e.skOn = true; e.skHit = false; } if (e.skHit && C - cd >= Math.min(0.62, C * 0.62)) e.skHit = false; return !!(e.skOn || e.skHit); }
   /** 打つ相手と自分の間合い。次の一撃までの残り時間から、振りかぶり・命中・戻りのどこかを求める（傷が入る瞬間と必ず合う） */
   #blow(e, o, cd, C, off = 0) {
     if (o.drill > 0 || cd == null) { const T = this.t * 0.9 + e.uid * 0.37 + off, c = T % 1.15; return { p: c < 0.5 ? c / 0.5 - 1 : Math.min(1, (c - 0.5) / 0.55), v: Math.floor(T / 1.15) + e.uid, kneel: false }; }
-    const W = e.first ? Math.min(WIND, C * 0.6) : Math.min(0.42, C * 0.5), rec = Math.min(0.5, C * 0.5), since = C - cd;
+    const sk = off === 0 && this.#skill(e, o, cd, C), W = sk && e.skHit ? 0 : sk && !e.first ? Math.min(CHARGE, C * 0.7) : e.first ? Math.min(WIND, C * 0.6) : Math.min(0.42, C * 0.5), rec = Math.min(sk ? 0.62 : 0.5, C * (sk ? 0.62 : 0.5)), since = C - cd;
     const p = cd <= W ? -cd / Math.max(0.01, W) : e.first ? -1 : since < rec ? since / rec : 1;
-    return { p, v: e.uid * 5 + off + e.n + (e.lag || 0) - (p >= 0 ? 1 : 0), kneel: e.uid % 3 === 0 };
+    return { p, v: sk && MOVE[o.type] ? MOVE[o.type] : e.uid * 5 + off + e.n + (e.lag || 0) - (p >= 0 ? 1 : 0), sk: sk ? o.type : null, kneel: e.uid % 3 === 0 };
   }
   /** 当たった瞬間：白く光り、のけぞり、火花と数字が出て、ゲージが減る */
   #impact(e, dmg, hx, hz, kind, crit) {
@@ -318,7 +320,11 @@ export class WarView {
       } else if (foe === 'wild') {
         e.ph += dt; mark(obj, act === 'walk', e.ph); obj.userData.animate?.(e.ph, act === 'walk'); settle(obj, dt);
         if (act === 'attack') { const a = this.#blow(e, o, o.cd, WILD[o.type].cd), f = a.p < 0 ? -0.09 * Math.min(1, (1 + a.p) * 2) * (a.p < -0.18 ? 1 : -a.p / 0.18) + (a.p > -0.18 ? 0.2 * (1 + a.p / 0.18) : 0) : 0.2 * (1 - a.p) ** 2; obj.position.x += Math.sin(e.rot) * f * e.sc * 0.6; obj.position.z += Math.cos(e.rot) * f * e.sc * 0.6; obj.rotation.x += f * 0.9; }   /* 突き上げ */
-      } else { mark(obj, act, this.t + (o.uid % 7) * 0.13); obj.userData.animate?.(this.t + (o.uid % 7) * 0.13, act, act === 'attack' ? this.#blow(e, o, o.cd, (foe ? FOES : UNITS)[o.type].cd) : undefined); settle(obj, dt, act === 'attack' ? 0.12 : 0.22); }
+      } else { mark(obj, act, this.t + (o.uid % 7) * 0.13); const a = act === 'attack' ? this.#blow(e, o, o.cd, (foe ? FOES : UNITS)[o.type].cd) : undefined; obj.userData.animate?.(this.t + (o.uid % 7) * 0.13, act, a); settle(obj, dt, act === 'attack' ? 0.12 : 0.22);
+        /* 技：溜めて、跳ぶ・回る・突っこむ */
+        if (a && a.sk) { const q = pose(a.sk, a.p, this.t), z1 = zf; obj.position.x += Math.sin(e.rot) * q.f * z1; obj.position.z += Math.cos(e.rot) * q.f * z1; obj.position.y += q.y * z1; obj.rotation.y += q.spin; obj.rotation.x += q.pitch; obj.rotation.z += q.roll; obj.scale.y *= q.q;
+          if (e.fly && (q.roll || q.pitch)) { const up = 0.62 * zf; V.set(0, up, 0).applyEuler(obj.rotation); obj.position.x -= V.x; obj.position.y += up - V.y; obj.position.z -= V.z; }   /* 飛ぶ兵は、足もとではなく機体の真ん中で回る */
+          if (a.p < -0.02 && obj.visible && (this.sp || 1) < 5) this.sk.charge(a.sk, obj.position.x, (e.fly ? 0.62 : 0.34) * zf + obj.position.y, obj.position.z, 1 + a.p, dt, zf, e); else e.chOn = false; } }
       // 撃退の直後、兵は跳ねて喜ぶ
       if (foe === true && o.hop) obj.position.y = bounce(this.t, 0.3, o.uid) * 0.45;   /* 鬨の声 */
       if (foe === true && o.rush > 0) e.base.scale.multiplyScalar(1.3 + 0.2 * Math.sin(this.t * 14 + o.uid));   /* 突撃中：足もとの赤い輪が脈打つ */
@@ -412,6 +418,8 @@ export class WarView {
         else one(by.type, mv, ax, az, k);
         if (by.type === 'ram') { fx.ring(bx - hx * 0.4, bz - hz * 0.4, 0.6, '#ffe9c0', 0.3); this.#quake(bx, bz, 0.12); } else if (by.boss || by.type === 'mammoth') this.#quake(bx, bz, 0.1);
       }
+      if (e.sk && by && seen) this.#cast(e, by, to, ax, az, bx, bz, hx, hz);
+      for (const [uid, dmg] of e.sp || []) { const m = this.ents.get(uid); if (!m) continue; const px = m.obj.position.x - ax, pz = m.obj.position.z - az, l = Math.hypot(px, pz) || 1; this.#impact(m, dmg, px / l, pz / l, 'melee'); }
       if (to) this.#impact(to, e.dmg, hx, hz, 'melee', e.crit);
       else if (seen && e.crit) { this.#crack(bx - hx * 0.42, bz - hz * 0.42, e.tile, 2); this.#crit(bx, 0.7 * zf, bz, e.dmg); }
       else if (seen) this.#crack(bx - hx * 0.42, bz - hz * 0.42, e.tile, by?.type === 'ram' ? 2 : 1);
@@ -423,6 +431,7 @@ export class WarView {
     const sx = ax + hx * reach, sz = az + hz * reach;
     if (gun) { const k = e.kind === 'bullet' ? 0.4 : 0.85; fx.flash(sx, up, sz, k * zf, '#ffd98a', 0.09); fx.puff(sx, up, sz, 0.13 * (k + 0.6), '#e6e2da', 0.6, 0.3, 0.5); if (k > 0.5) { fx.puff(sx - hx * 0.1, up, sz - hz * 0.1, 0.32, '#cfc9c0', 0.9, 0.35, 0.6); this.#quake(sx, sz, 0.06); } }
     else if (e.kind === 'laser') fx.flash(sx, up, sz, 0.5 * zf, '#8af6ff', 0.14);
+    if (e.sk && by && seen) this.#cast(e, by, to, ax, az, bx, bz, hx, hz);
     const laser = e.kind === 'laser', shaft = e.kind === 'arrow' || e.kind === 'bolt', n = e.kind === 'arrow' && (e.tower != null || e.gun || e.by == null) ? 3 : by?.type === 'hero' ? 3 : 1;   /* 塔の矢は三本まとめて飛ぶ（傷は一本ぶん） */
     const ty = to ? (WILD_TOP[to.type] ? WILD_TOP[to.type] * to.sc * 0.55 : to.fly ? 0.68 : TALL[to.type] ? 0.44 : BIG[to.type] ? 0.3 : 0.24) * zf : 0.3, S = (shaft ? 2.3 : e.kind === 'ball' ? 2 : 2.1) * Math.min(1.35, zf);
     let life = 0;
@@ -444,6 +453,7 @@ export class WarView {
     const give = (m, dmg, crit) => { if (!m) return; m.pend = Math.max(0, m.pend - (dmg || 0)); if (m.pend < 0.01) { m.pend = 0; m.land = 0; } if (!sh.mute) { const px = bang ? m.obj.position.x - x : sh.hx, pz = bang ? m.obj.position.z - z : sh.hz, q = Math.hypot(px, pz) || 1; this.#impact(m, dmg, bang && q > 0.12 ? px / q : sh.hx, bang && q > 0.12 ? pz / q : sh.hz, sh.kind, crit); } };
     if (e) { if (sh.mute) { if (to) this.#impact(to, e.dmg, sh.hx, sh.hz, sh.kind, e.crit); } else { give(to, e.dmg, e.crit); if (!to && e.crit) this.#crit(x, y + 0.5, z, e.dmg); for (const [uid, dmg] of e.sp || []) give(this.ents.get(uid), dmg); } }
     if (sh.mute) return false;
+    if (e?.sk) this.sk.land(e.sk, x, y, z, sh.hx, sh.hz, this.zf ?? 1, (e.sp || []).map(([uid]) => this.ents.get(uid)).filter(Boolean).map((m) => [m.obj.position.x, y, m.obj.position.z]));
     if (bang) { fx.boom(x, z, sh.kind === 'ball' ? 0.85 : 1, y); this.#quake(x, z, 0.13); if (e?.tile != null) this.#crack(x, z, e.tile, 1.6); }
     else if (e && !to) this.#crack(x - sh.hx * 0.35, z - sh.hz * 0.35, e.tile, 0.8);
     else if (sh.kind === 'bullet') fx.spark(x, y, z, -sh.hx, -sh.hz, 3, '#ffe08a', 0.8);
@@ -455,15 +465,19 @@ export class WarView {
   }
   #gone(e) { return this.ents.get(e.uid) !== e; }
   #unstick(q) { q.obj.removeFromParent(); (this.pool[q.kind] ||= []).push(q.obj); }
-  /** 技の効き目の印：気絶💫・足止め🐌・燃える🔥（敵）、構え🛡️（味方）。頭の上に小さく出す */
+  /** 技の効き目の印：気絶は回る星、足止めは氷の輪、燃えていれば体から炎 */
   #ails(s, ox, oz) {
-    const L = []; for (const f of s.foes || []) { if (f.dead) continue; const k = f.stun > 0 ? '💫' : f.burn > 0 ? '🔥' : f.slow > 0 ? '🐌' : null; if (k && L.length < 24 && fogVis(s, f.x, f.y)) L.push([f, k]); }
-    for (const u of s.units || []) if (u.brace > 0 && !u.dead && L.length < 28) L.push([u, '🛡️']);
-    this.ailMat ||= {}; this.ailSp ||= [];
-    const mat = (k) => (this.ailMat[k] ||= (() => { const sp = sprite(64, 64, 9), g = sp.userData.g; g.font = '46px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 5; g.fillText(k, 32, 35); sp.material.map.needsUpdate = true; return sp.material; })());
-    while (this.ailSp.length < L.length) { const q = new THREE.Sprite(mat('💫')); q.renderOrder = 9; this.g.add(q); this.ailSp.push(q); }
-    const zf = this.zf ?? 1;
-    this.ailSp.forEach((q, i) => { const a = L[i]; q.visible = !!a; if (!a) return; const [f, k] = a, e = this.ents.get(f.uid), p = e ? e.obj.position : null; q.material = mat(k); const w = k === '💫' ? this.t * 6 + i : 0; q.position.set((p ? p.x : f.x + ox) + Math.cos(w) * (k === '💫' ? 0.07 : 0), (p ? p.y : 0) + 0.62 * (BIG[f.type] || 1) * zf + 0.03 * Math.sin(this.t * 5 + i), (p ? p.z : f.y + oz) + Math.sin(w) * (k === '💫' ? 0.07 : 0)); q.scale.setScalar(0.3 * zf); });
+    const zf = this.zf ?? 1; let n = 0;
+    for (const f of s.foes || []) { if (f.dead || !(f.stun > 0 || f.slow > 0 || f.burn > 0) || n > 20 || !fogVis(s, f.x, f.y)) continue; const e = this.ents.get(f.uid); if (!e || e.land > this.t) continue; n++;   /* 弾が着くまでは出さない */ const p = e.obj.position, big = BIG[f.type] ? 1.35 : 1;
+      if (f.stun > 0) this.sk.dizzy(p.x, p.y + (e.top || 0.6) - 0.06, p.z, f.uid, zf * big);
+      if (f.slow > 0) this.sk.chill(p.x, p.z, f.uid, zf * big, f.slow);
+      if (f.burn > 0) for (let i = 0; i < 3; i++) { const a = i * 2.1 + f.uid; this.blaze.put(p.x + Math.cos(a) * 0.09 * zf * big, 0.03 + i * 0.05, p.z + Math.sin(a) * 0.09 * zf * big, 0.26 * zf * big, 0.5 * zf * big, (f.uid * 0.37 + i * 0.6) % 3, Math.min(1, f.burn * 2)); } }
+  }
+  /** 技の一撃：打ち手・的・巻き込んだ敵の場所をそろえて、演出に渡す */
+  #cast(e, by, to, ax, az, bx, bz, hx, hz) {
+    const zf = this.zf ?? 1, y = (m) => (m.fly ? 0.68 : TALL[m.type] ? 0.44 : 0.28) * zf, sp = (e.sp || []).map(([uid]) => this.ents.get(uid)).filter(Boolean).map((m) => [m.obj.position.x, y(m), m.obj.position.z]);
+    this.sk.strike(e.sk, { x: ax, z: az, tx: bx, tz: bz, ty: to ? y(to) : 0.28 * zf, hx, hz, rot: Math.atan2(hx, hz), up: (by.fly ? 0.62 : BIG[by.type] ? 0.36 : 0.32) * zf, zf, sp, uid: e.by });
+    this.sk.title(e.sk, ax, (by.top || 0.7) + 0.5 * zf, az, 0.36 * Math.min(1.5, zf));
   }
   /** battle.js の出来事を画面に反映する */
   event(e, s, ox, oz) {
@@ -474,7 +488,6 @@ export class WarView {
     }
     if (e.t === 'shot') this.#shot(e, ox, oz);
     else if (e.t === 'gone') { const q = this.ents.get(e.uid); if (q) q.gone = true; }   /* 荷を持ったまま去った：倒れずに消える */
-    else if (e.t === 'skill') { if (fogVis(s, e.x, e.y)) this.fx.num(e.x + ox, 1.55 * Math.max(1, this.zf ?? 1), e.y + oz, SKILL[e.k].name, 'skill', 1.05); }
     else if (e.t === 'scorch') { const q = this.ents.get(e.uid); if (q && fogVis(s, e.x, e.y)) { this.fx.num(e.x + ox, 0.55 * (this.zf ?? 1), e.y + oz, numTxt(e.dmg), 'hit', 0.85); v.burst(e.x - 0.5, e.y - 0.5, 4, '#ff9a3a'); } }
     else if (e.t === 'regain') this.fx.num(e.x + ox, 0.85 * (this.zf ?? 1), e.y + oz, `取り返した +${e.n}`, 'gain', 1.2);
     else if (e.t === 'hunt') { this.fx.num(e.x + ox, 0.85 * (this.zf ?? 1), e.y + oz, `🍖+${e.n}`, 'gain', 1.25); v.burst(e.x - 0.5, e.y - 0.5, 5, '#e8d2a0'); }
@@ -502,7 +515,7 @@ export class WarView {
     this.#corpses(dt);
     this.era = s.era || 0;
     this.hero = s.units.find((u) => u.type === 'hero' && !u.down) || null;
-    this.#puffStep(dt); this.fx.update(dt, Math.min(1.5, this.zf));
+    this.#puffStep(dt); this.fx.update(dt, Math.min(1.5, this.zf)); if (!this.sk.on && s.b.some((b) => b && b.sk)) this.sk.warm();
     for (let i = this.stuck.length - 1; i >= 0; i--) if (this.t > this.stuck[i].until) this.#unstick(this.stuck.splice(i, 1)[0]);
     for (const [i, j] of this.jolts) { j.t += dt; const k = 1 - j.t / 0.32; if (k <= 0 || this.view.models.get(i)?.g !== j.g) { j.g.position.x = j.x; j.g.position.z = j.z; this.jolts.delete(i); continue; } j.g.position.x = j.x + Math.sin(j.t * 62) * 0.028 * k * Math.min(1.6, j.k); j.g.position.z = j.z + Math.cos(j.t * 51) * 0.018 * k; }   /* 叩かれた建物の揺れ */
     // 選んだ兵が狙っている的に、赤い輪を出す
@@ -546,7 +559,7 @@ export class WarView {
     { const pin = (s.foes || []).filter((f) => f.pin > 0 && !f.dead && fogVis(s, f.x, f.y)); this.pinRings ||= [];
       while (this.pinRings.length < Math.min(24, pin.length)) { const r = new THREE.Mesh(this.ringGeo, (this.pinMat ||= new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.95, depthTest: false }))); r.renderOrder = 4; this.g.add(r); this.pinRings.push(r); }
       this.pinRings.forEach((r, k) => { const f = pin[k]; r.visible = !!f; if (f) { r.position.set(f.x + ox, 0.035, f.y + oz); r.scale.setScalar((BIG[f.type] || 1) * (1.25 + Math.sin(this.t * 14 + k) * 0.22)); } }); }
-    this.#ails(s, ox, oz);
+    this.sk.update(dt, this.zf ?? 1, (uid) => { const q = this.ents.get(uid), u = s.units.find((v) => v.uid === uid); return q && u && u.brace > 0 ? q.obj.position : null; }, this.blaze); this.#ails(s, ox, oz);
     /* 大侵攻の入り口：予告のあいだ、赤い輪が脈打つ */
     { const r = s.raid, gs = (s.shipRaid && s.tick < s.shipRaid.until && s.shipRaid.gates) || [];   /* 予告のあいだ、出る砦は見せない（どの方角から来るかは、出てくるまで分からない） */   /* 次の波で出る砦：予告のあいだ、赤い輪が脈打つ */
       this.gateRings ||= [];

@@ -855,7 +855,7 @@ export function step(s, dt) {
     const d = Math.hypot(f.x - u.x, f.y - u.y);
     u.a = Math.atan2(f.x - u.x, f.y - u.y);
     if (d > def.r + cov + (camp ? 0.45 : tw ? WILD[tw.type].size * 0.2 : 0)) { u.act = 'walk'; if (!u.tgt) u.back = true; walk(s, u, f.x, f.y, def.sp, dt); continue; }
-    u.act = 'attack'; u.hot = true; if (!hot) u.cd = Math.max(u.cd, Math.min(WIND, def.cd * 0.6));
+    u.act = 'attack'; u.hot = true; u.skGo = !tw && !camp && !(u.skT > 0) && skillOf(s, u);   /* 次の一撃は技（画面が溜めを見せる） */ if (!hot) u.cd = Math.max(u.cd, Math.min(WIND, def.cd * 0.6));
     if (u.cd <= 0) {
       u.cd = def.cd; let done = 0, sp = null, sk = null;
       const [hit, crit] = blow(), dmg = (u.type === 'hero' ? def.dmg : def.dmg * drilled(s, u) * lead(u.x, u.y)) * weak * hit;   /* 主人公の部隊は、率いている部族が戦う */
@@ -866,7 +866,7 @@ export function step(s, dt) {
         const K = !(u.skT > 0) && skillOf(s, u) ? SKILL[u.type] : null, reach = def.r + cov;
         done = hurtFoe(s, f, dmg * (K ? K.k : 1) * (role === 'mounted' && FOES[f.type].kind === 'siege' ? ROLE.mounted.vs : 1), def.shot);
         if (role === 'siege') { let hit = 0; for (const o of splashOf(s, f, ROLE.siege.blast, ROLE.siege.max)) { (sp ||= []).push([o.uid, hurtFoe(s, o, dmg * ROLE.siege.splash, def.shot)]); hit++; } if (hit) events.push({ t: 'blast', x: f.x, y: f.y }); }
-        if (K) { const more = cast(s, u, f, dmg, { reach, hurt: (o, n) => hurtFoe(s, o, n, def.shot), open: (x, y) => standAt(s, x, y) }); if (more.length) (sp ||= []).push(...more); u.skT = K.cd; sk = u.type; }
+        if (K) { const more = cast(s, u, f, dmg, { reach, hurt: (o, n) => hurtFoe(s, o, n, def.shot), open: (x, y) => standAt(s, x, y) }); if (more.length) (sp ||= []).push(...more); u.skT = K.cd; u.skGo = false; sk = u.type; }
       }
       events.push({ t: 'shot', kind: (u.type === 'hero' ? tribeOf(s).shot : def.shot) || 'melee', x: u.x, y: u.y, tx: f.x, ty: f.y, h: 0.12, camp: !!camp, by: u.uid, to: camp ? null : f.uid, dmg: done, crit, sp, sk, fly: f.fly });
       if (sk) events.push({ t: 'skill', k: sk, uid: u.uid, x: u.x, y: u.y, tx: f.x, ty: f.y });

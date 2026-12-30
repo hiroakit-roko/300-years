@@ -32,7 +32,7 @@ export const MOVES = { blade: ['chop', 'slash', 'rise', 'slash', 'thrust', 'leap
 /** 剣の軌跡の向き（warview が残光を描くのに使う）：[傾き, 右から左なら 1・左から右なら -1、弧の広さ] */
 export const ARC = { chop: [1.45, 1, 2.2], leap: [1.5, 1, 2.6], slash: [0.12, 1, 2.7], rise: [0.75, -1, 2.4], sweep: [0.05, 1, 2.5], thrust: null, poke: null, stab: null };
 export const KIND = (id) => (['raider', 'warrior'].includes(id) ? 'club' : ['spearman', 'raider_spear'].includes(id) ? 'spear' : ['swordsman', 'knight'].includes(id) ? 'blade' : null);
-export const moveOf = (kind, v) => MOVES[kind][((v % MOVES[kind].length) + MOVES[kind].length) % MOVES[kind].length];
+export const moveOf = (kind, v) => typeof v === 'string' ? v : MOVES[kind][((v % MOVES[kind].length) + MOVES[kind].length) % MOVES[kind].length];
 
 const buf = new Float32Array(14);
 /** いまの姿勢（14 個の値）。返り値は使い回しなので、すぐ読むこと */
