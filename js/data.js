@@ -317,8 +317,8 @@ export const WAVES = [
   ['WNES', 'adbbr/auddhbb/aauhbbr/auhhbbd'], ['NESW', 'auddhhbb/aauhbbr/auubbd/aabbbrrh'], ['ESWN', 'Xdbbr/aauhbbr/auddhhbb/auddhbb'], ['SWNE', 'Xdbbr/aauhbbr/auddhhbb/auubbd'],
 ];
 export const GATE = { N: { name: '北', arrow: '↑', dx: 0, dy: -1 }, E: { name: '東', arrow: '→', dx: 1, dy: 0 }, S: { name: '南', arrow: '↓', dx: 0, dy: 1 }, W: { name: '西', arrow: '←', dx: -1, dy: 0 } };
-/** 敵の砦（基準時代ごと）。hp・dmg は基礎値。r 射程 / cd 間隔。壊すと、その方角の次の sup 波が半分になり、そのあと建て直される */
-export const FORT = { hp: [180, 240, 320, 400, 500, 620, 760, 900], dmg: [6, 7, 9, 10, 12, 14, 16, 18], r: 4.5, cd: 1.5, sup: 2 };
+/** 敵の砦（基準時代ごと）。hp・dmg は基礎値。r 射程 / cd 間隔。壊すと、その方角の次の sup 波が半分になり、そのあと別の場所に建て直される。near：領土の縁までこのマス数より近いと、次の襲撃で移る / far：移り先が領土から離れるマス数 */
+export const FORT = { hp: [180, 240, 320, 400, 500, 620, 760, 900], dmg: [6, 7, 9, 10, 12, 14, 16, 18], r: 4.5, cd: 1.5, sup: 2, near: 4, far: 6 };
 /** 集落の自動射撃：集落は最初から、近づいた地上の敵を自分で撃つ。時代が進むと弾と威力が変わる（dmg は基礎値） */
 export const CENTER_GUN = { r: 3, cd: 1.25, dmg: [5, 6, 7, 8, 9, 10, 11, 13], shot: ['arrow', 'arrow', 'bolt', 'bolt', 'bullet', 'bullet', 'laser', 'laser'] };
 /** 相性表：縦は敵の種別、横は守りの手段。3 得意 / 2 有効 / 1 補助向き / 0 攻撃できない。説明文（カーソルを合わせたときの言葉）はここから作る */
@@ -510,12 +510,12 @@ export const TECHS = {
 // 特性（時代が進むたびに3択）  r: 0=並 1=希少 2=伝説 3=呪い
 // 置き方の決まり（特性）：短い表記
 export const RULES = {
-  hermit: '🌲のとなり＋集落と🛣️から離れる ×1.3',
-  terrace: '🌾 ⛰️のとなり ×1.5',
-  hearth: '🔥から2マス ×1.15',
-  waterfront: '🏠 💧（水辺・水の流れる水路）のとなり ×1.3',
+  hermit: '森のとなりで、集落と道から離れると ×1.3',
+  terrace: '🌾畑が山のとなりなら ×1.5',
+  hearth: '🔥焚き火から2マス以内 ×1.15',
+  waterfront: '🏠家が水辺や水路のとなりなら ×1.3',
   compact: 'となり4軒〜 ×1.2／0軒 ×0.9',
-  caravan: '🛣️の効き目2倍／集落と🛣️から離れる ×0.85',
+  caravan: '🛣️道の効き目2倍／集落と道から離れると ×0.85',
 };
 export const PERKS = {
   bounty: { name: '豊穣', icon: '🌽', r: 0, fx: { mult: { 'cat:food': 1.2 } } },
@@ -587,9 +587,9 @@ export const LEADERS = {
 };
 
 export const DIFFS = [
-  { name: '易', icon: '🌤️', crisis: 0.7, tech: 1, score: 0.85, foeHp: 0.7, centerHp: 1400 },
-  { name: '普', icon: '⛅', crisis: 1, tech: 1, score: 1, foeHp: 0.85, centerHp: 1200 },
-  { name: '難', icon: '🌩️', crisis: 1.35, tech: 1, score: 1.15, foeHp: 1, centerHp: 1000 },
+  { name: 'やさしい', icon: '🌤️', crisis: 0.7, tech: 1, score: 0.85, foeHp: 0.7, centerHp: 1400 },
+  { name: 'ふつう', icon: '⛅', crisis: 1, tech: 1, score: 1, foeHp: 0.85, centerHp: 1200 },
+  { name: 'むずかしい', icon: '🌩️', crisis: 1.35, tech: 1, score: 1.15, foeHp: 1, centerHp: 1000 },
 ];
 
 // 時代ごとの大災厄  stat: 判定に使う値 / need: 必要量（pop倍率はper）

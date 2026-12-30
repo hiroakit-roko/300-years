@@ -173,33 +173,33 @@ function addFx(a, f) {
   }
 }
 const pct = (m) => (m >= 1 ? '+' : '') + Math.round((m - 1) * 100) + '%';
-/** 効果をアイコン付きの短い表記にする */
+/** 効果を、絵と名前のついた短い表記にする */
 export function fxChips(f) {
   const out = [];
   if (!f) return out;
   for (const k in f.mult || {}) {
-    const ic = k.startsWith('cat:') ? CATS[k.slice(4)].icon : B[k].icon;
-    out.push(ic + pct(f.mult[k]));
+    const d = k.startsWith('cat:') ? CATS[k.slice(4)] : B[k];
+    out.push(`${d.icon}${d.name} ${pct(f.mult[k])}`);
   }
   for (const k in f.rule || {}) out.push(RULES[k]);
-  for (const k in f.res || {}) out.push(RES[k].icon + pct(f.res[k]));
-  if (f.all) out.push('📦' + pct(f.all));
-  if (f.happy) out.push('😊' + (f.happy > 0 ? '+' : '') + f.happy);
-  if (f.housing) out.push('🏠' + pct(f.housing));
-  if (f.defense) out.push('🛡️' + pct(f.defense));
-  if (f.defAdd) out.push('🛡️+' + f.defAdd);
-  if (f.growth) out.push('👶' + pct(f.growth));
-  if (f.cost) out.push('🔨' + pct(f.cost));
-  if (f.tech) out.push('🔬' + pct(f.tech));
-  for (const k in f.techOff || {}) out.push(TECHS[k].icon + '💡' + pct(f.techOff[k]));
-  if (f.wonder) out.push('🏆' + pct(f.wonder));
-  if (f.terr) out.push('🚩+' + f.terr);
-  if (f.poll) out.push('☁️' + pct(f.poll));
-  if (f.pollAdd) out.push('☁️+' + f.pollAdd);
-  if (f.power) out.push('⚡' + pct(f.power));
-  if (f.adj) out.push('📐' + pct(f.adj));
-  if (f.guard) out.push('💀' + pct(f.guard));
-  if (f.tax) out.push('👥→💰');
+  for (const k in f.res || {}) out.push(`${RES[k].icon}${RES[k].name} ${pct(f.res[k])}`);
+  if (f.all) out.push('📦全産出 ' + pct(f.all));
+  if (f.happy) out.push('😊幸福 ' + (f.happy > 0 ? '+' : '') + f.happy);
+  if (f.housing) out.push('🏠住める人数 ' + pct(f.housing));
+  if (f.defense) out.push('🛡️防御 ' + pct(f.defense));
+  if (f.defAdd) out.push('🛡️防御 +' + f.defAdd);
+  if (f.growth) out.push('👶人口増 ' + pct(f.growth));
+  if (f.cost) out.push('🔨建設費 ' + pct(f.cost));
+  if (f.tech) out.push('🔬研究費 ' + pct(f.tech));
+  for (const k in f.techOff || {}) out.push(TECHS[k].icon + TECHS[k].name + 'の研究費 ' + pct(f.techOff[k]));
+  if (f.wonder) out.push('🏆遺産の費用 ' + pct(f.wonder));
+  if (f.terr) out.push('🚩領土 +' + f.terr);
+  if (f.poll) out.push('☁️汚染 ' + pct(f.poll));
+  if (f.pollAdd) out.push('☁️汚染 +' + f.pollAdd);
+  if (f.power) out.push('⚡発電 ' + pct(f.power));
+  if (f.adj) out.push('📐となり効果 ' + pct(f.adj));
+  if (f.guard) out.push('⛑️災厄の被害 ' + pct(f.guard));
+  if (f.tax) out.push('💰人口に応じた税');
   return out;
 }
 export function costChips(cost) {
@@ -1313,17 +1313,17 @@ function resolveCrisis(s) {
   if (ci.ok) {
     s.crisesWon++;
     const a = 30 * (s.era + 1) * (s.era + 1);
-    s.res.know += a; res.loss.push(`💡+${a}`);
-    if (res.i >= 2) res.loss.push('🎁');
+    s.res.know += a; res.loss.push(`💡知識 +${a}`);
+    if (res.i >= 2) res.loss.push('🎁特性を1つ選べる');
     log(s, def.icon, `${def.name}を乗り切った`, 'good');
   } else {
     s.crisesLost++;
     const f = def.fail;
-    if (f.pop) res.loss.push(`👥-${losePop(s, f.pop)}`);
-    if (f.loot) for (const k of ['food', 'wood', 'stone', 'gold']) { const a = Math.floor(s.res[k] * f.loot * s.fx.guard); s.res[k] -= a; if (a) res.loss.push(`${RES[k].icon}-${a}`); }
-    if (f.goldLoss) { const a = Math.floor(s.res.gold * f.goldLoss * s.fx.guard); s.res.gold -= a; res.loss.push(`💰-${a}`); }
-    if (f.sad) { addMod(s, { k: 'happy', add: -f.sad, icon: def.icon }, 90); res.loss.push(`😊-${f.sad}`); }
-    if (f.famine) { addMod(s, { k: 'food', m: 0.5, icon: def.icon }, 120); res.loss.push('🍖-50%'); }
+    if (f.pop) res.loss.push(`👥人口 −${losePop(s, f.pop)}`);
+    if (f.loot) for (const k of ['food', 'wood', 'stone', 'gold']) { const a = Math.floor(s.res[k] * f.loot * s.fx.guard); s.res[k] -= a; if (a) res.loss.push(`${RES[k].icon}${RES[k].name} −${a}`); }
+    if (f.goldLoss) { const a = Math.floor(s.res.gold * f.goldLoss * s.fx.guard); s.res.gold -= a; res.loss.push(`💰金 −${a}`); }
+    if (f.sad) { addMod(s, { k: 'happy', add: -f.sad, icon: def.icon }, 90); res.loss.push(`😊幸福 −${f.sad}`); }
+    if (f.famine) { addMod(s, { k: 'food', m: 0.5, icon: def.icon }, 120); res.loss.push('🍖食料の産出 −50%'); }
     log(s, def.icon, `${def.name}を乗り切れなかった（しばらく幸福が下がる）`, 'bad');
   }
   s.pend.push(res);
@@ -1334,10 +1334,10 @@ function resolveCrisis(s) {
 // 選択肢を出して手を止めるイベントは廃止した。ここに残るのは、記録に一行出るだけの恵み
 const k2 = (s) => (s.era + 1) * (s.era + 1);
 const EVENTS = [
-  { id: 'harvest', icon: '🌞', name: '豊作', run(s) { const a = Math.round(20 + s.pop * 1.5); s.res.food += a; return `🍖+${a}`; } },
-  { id: 'idea', icon: '💡', name: 'ひらめき', run(s) { const a = 36 * k2(s); s.res.know += a; return `💡+${a}`; } },
-  { id: 'vein', icon: '💎', name: '鉱脈', run(s) { const a = 15 * k2(s); s.res.stone += a * 2; return `🪨+${a * 2}`; } },
-  { id: 'caravan', icon: '🐫', name: '隊商の土産', run(s) { const a = Math.round(s.pop * 1.2 * s.era); s.res.gold += a; return `💰+${a}`; } },
+  { id: 'harvest', icon: '🌞', name: '豊作', run(s) { const a = Math.round(20 + s.pop * 1.5); s.res.food += a; return `🍖食料+${a}`; } },
+  { id: 'idea', icon: '💡', name: 'ひらめき', run(s) { const a = 36 * k2(s); s.res.know += a; return `💡知識+${a}`; } },
+  { id: 'vein', icon: '💎', name: '鉱脈', run(s) { const a = 15 * k2(s); s.res.stone += a * 2; return `🪨資材+${a * 2}`; } },
+  { id: 'caravan', icon: '🐫', name: '隊商の土産', run(s) { const a = Math.round(s.pop * 1.2 * s.era); s.res.gold += a; return `💰金+${a}`; } },
 ];
 
 function fireEvent(s) {
@@ -1410,7 +1410,8 @@ export function questInfo(s) {
   if (!q) return null;
   const have = q.type === 'build' ? s.st.counts[q.id] || 0 : q.type === 'pop' ? s.pop : q.type === 'stock' ? Math.floor(s.res[q.id]) : q.type === 'happy' ? s.st.happy : s.st.defense;
   const icon = q.type === 'build' ? B[q.id].icon : q.type === 'pop' ? '👥' : q.type === 'stock' ? RES[q.id].icon : q.type === 'happy' ? '😊' : '🛡️';
-  return { icon, have, need: q.need, reward: Object.keys(q.reward).map((k) => `${RES[k].icon}+${q.reward[k]}`), tool: q.type === 'build' ? q.id : null };
+  const name = q.type === 'build' ? `${B[q.id].name}を建てる` : q.type === 'pop' ? '人口を増やす' : q.type === 'stock' ? `${RES[q.id].name}をためる` : q.type === 'happy' ? '幸福を上げる' : '防御を上げる';
+  return { icon, name, have, need: q.need, reward: Object.keys(q.reward).map((k) => `${RES[k].icon}${RES[k].name}+${q.reward[k]}`), tool: q.type === 'build' ? q.id : null };
 }
 function tickQuest(s) {
   if (!s.quest) { if (s.tick >= (s.questAt || 0)) s.quest = newQuest(s); return; }
@@ -1527,15 +1528,15 @@ export function tick(s) {
 export function score(s) {
   const wonders = Object.keys(s.st.counts).filter((id) => B[id].cat === 'wonder').length;
   const parts = [
-    { icon: '👥', v: s.peak * 2 },
-    { icon: '🔬', v: Object.keys(s.techs).length * 30 },
-    { icon: ERAS[s.era].icon, v: s.era * 200 },
-    { icon: '🏆', v: wonders * 150 },
-    { icon: '⚔️', v: s.crisesWon * 120 },
-    { icon: '🛡️', v: (s.raidsWon || 0) * 60 },
-    { icon: '📜', v: (s.questsDone || 0) * 40 },
+    { icon: '👥', name: '最大の人口', v: s.peak * 2 },
+    { icon: '🔬', name: '技術', v: Object.keys(s.techs).length * 30 },
+    { icon: ERAS[s.era].icon, name: '時代', v: s.era * 200 },
+    { icon: '🏆', name: '遺産', v: wonders * 150 },
+    { icon: '⛑️', name: '乗り切った災厄', v: s.crisesWon * 120 },
+    { icon: '⚔️', name: '壊した砦', v: (s.raidsWon || 0) * 60 },
+    { icon: '📜', name: '依頼', v: (s.questsDone || 0) * 40 },
   ];
-  if (s.over === 'win') parts.push({ icon: '🚀', v: 2000 }, { icon: '⏳', v: yearsLeft(s) * 20 });
+  if (s.over === 'win') parts.push({ icon: '🚀', name: '帰還', v: 2000 }, { icon: '⏳', name: '残した寿命', v: yearsLeft(s) * 20 });
   const sum = parts.reduce((a, p) => a + p.v, 0);
   const total = Math.round(sum * DIFFS[s.diff].score);
   return { parts, total, lp: Math.floor(total / 150) };

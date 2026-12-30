@@ -1,5 +1,5 @@
 // 侵攻と防衛：主人公・兵の移動、敵の進軍、塔の射撃（DOM 非依存。状態は s.units / s.foes / s.raid に持つ）
-import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, RAID, WAVES, WAVE_KEY, BOSS, FORT, GATE, BOUNTY, MEND, CENTER_GUN, FOE_AIM, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP, WILD, LUCK } from './data.js';
+import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CAMP, RAID, WAVES, WAVE_KEY, BOSS, FORT, GATE, BOUNTY, MEND, CENTER_GUN, FOE_AIM, DIFFS, RES_KEYS, GAR_RESPAWN, ROLE, ROLE_OF, CRISES, SHIP, WILD, LUCK, FEAT } from './data.js';
 import { byRoad, decked, ROAD } from './roads.js';
 import { SKILL, cast, ail, slowed } from './skills.js';
 import { skillOf, recalc, log, terrR, inTerr, canAfford, season, windOf, ironHit, boostBy, explore as exploreRuin } from './sim.js';
@@ -79,6 +79,7 @@ export function init(s) {
   s.raid.w ??= 0; s.raid.at ??= (s.tick || 0) + RAID.first; s.raid.q ||= [];
   /* 敵の砦：4つの侵入口に1つずつ。壊しても建て直される（s.camps に常に4件） */
   if (!s.camps || !s.camps.some((c) => c.fort)) s.camps = (s.gates || []).map((g) => ({ uid: s.uid++, x: g.x, y: g.y, gate: g.k, fort: true, spot: 1, tier: 0, era: 0, hp: FORT.hp[0], max: FORT.hp[0], born: s.tick || 0, gcd: 0 }));
+  if (s.raid.sup) { const c = s.camps.find((q) => q.gate === s.raid.sup.gate); if (c && c.ruin) c.cut = [s.raid.w + 1, s.raid.w + 1 + Math.max(0, s.raid.sup.left)]; delete s.raid.sup; }   /* 1か所ずつしか壊せなかったころのセーブ */
   if (!s.raid.plan) s.raid.plan = planWave(s, s.raid.w + 1);
   if (!s.units.some((u) => u.type === 'hero')) {
     const h = { uid: s.uid++, type: 'hero', x: s.cx + 0.5, y: s.cy + 1.45, hp: 1 }; s.units.push(h); h.hp = unitMaxHp(s, h);
@@ -369,18 +370,21 @@ function mkFoe(s, id, x, y, b, o = {}) {
   s.foes.push(f);
   return f;
 }
+/** 方角 g の列を半分にする。減った数を返す */
+const halve = (cols, g) => { const l = cols[g]; if (!l) return 0; cols[g] = l.slice(0, Math.ceil(l.length / 2)); return l.length - cols[g].length; };
 /** n 番目（1始まり）の波の中身を決める。砦を壊された方角は、列が半分になる */
 function planWave(s, n) {
   /* 組み立てを始めたあとは、最後の 3 編成（宇宙の敵）が順に来る。半分の方角は宇宙センターを狙う */
   const fin = s.ship && s.ship.building ? ((s.ship.fk = (s.ship.fk ?? -1) + 1), s.ship.fk % SHIP.final.rows.length) : -1;
   const row = WAVES[(fin >= 0 ? SHIP.final.rows[fin] : Math.min(n, WAVES.length)) - 1], b = fin >= 0 ? 7 : waveEra(n), lists = row[1].split('/'), cols = {}, boss = BOSS[fin >= 0 ? SHIP.final.rows[fin] : Math.min(n, WAVES.length)];
   [...row[0]].forEach((g, i) => { cols[g] = [...lists[i]].map((ch) => (ch === 'B' ? (boss ? { id: boss.id, boss: 1 } : { id: 'raider' }) : { id: WAVE_KEY[ch] })); });
-  const sup = s.raid.sup; let cut = 0;
-  if (sup && sup.left > 0) { sup.left--; const c = cols[sup.gate]; if (c) { const keep = Math.ceil(c.length / 2); cut = c.length - keep; cols[sup.gate] = c.slice(0, keep); } }
+  /* 壊された砦の方角は、決まった番号の波まで半分（何か所でも同時に効く。同じ波を何度決め直しても数は減らない） */
+  let cut = 0;
+  for (const c of s.camps || []) if (c.cut && n >= c.cut[0] && n <= c.cut[1]) cut += halve(cols, c.gate);
   /* 砦の強さも、その波の基準時代に合わせる（残りの体力の割合は保つ） */
   for (const c of s.camps || []) if (c.fort && c.era !== b) { const k = c.max ? c.hp / c.max : 1; c.era = b; c.max = fortMaxHp(b); c.hp = c.ruin ? 0 : c.max * k; if (c.tier !== CAMP.tier[b]) { c.tier = CAMP.tier[b]; c.uid = s.uid++; } }
   const toShip = fin >= 0 ? Object.keys(cols).filter((g, i) => (i + s.ship.fk) % 2 === 0) : [];
-  return { n, b, cols, cut, cutGate: cut ? sup.gate : null, toShip, k: fin >= 0 ? SHIP.final.hp[fin] : 1, fin: fin >= 0 };
+  return { n, b, cols, cut, toShip, k: fin >= 0 ? SHIP.final.hp[fin] : 1, fin: fin >= 0 };
 }
 /** 砦と波を進める */
 function waves(s, dt) {
@@ -402,6 +406,12 @@ function waves(s, dt) {
     const bs = q.boss ? BOSS[Math.min(q.n, WAVES.length)] : null;
     mkFoe(s, q.id, g.x + 0.5 + (rnd() - 0.5) * 0.9, g.y + 0.5 + (rnd() - 0.5) * 0.9, q.b, bs ? { hp: bs.hp, dmg: bs.dmg, bd: bs.bd, boss: true, gate: q.g, ship: q.ship, k: q.k } : { gate: q.g, ship: q.ship, k: q.k }).sq = q.sq;
   }
+  /* 半分の波が出おわったら、壊された砦は同じ方角の別の場所に建て直される */
+  for (const c of s.camps) if (c.ruin && r.w >= (c.cut?.[1] ?? 0) && !r.q.some((q) => q.g === c.gate)) {
+    const to = fortSite(s, c, true); if (to) shiftFort(s, c, to);
+    c.ruin = false; c.cut = null; c.hp = c.max; c.gcd = FORT.cd; events.push({ t: 'fortUp', x: c.x, y: c.y, gate: c.gate });
+    log(s, '🏴', `${GATE[c.gate].name}の砦が${to ? '、別の場所に' : ''}建て直された。${GATE[c.gate].name}からの敵が元の数に戻る`, 'bad');
+  }
   /* 波を退けた：出おわって、敵が残っていない。報酬（資材）と修復は 1 波につき 1 回 */
   if (r.w > 0 && (r.done || 0) < r.w && !r.q.length && !s.foes.some((f) => !f.dead)) {
     r.done = r.w; r.paid = 0;
@@ -414,25 +424,47 @@ function waves(s, dt) {
   /* 組み立てを予約したら、まだ予告していない次の波から最終編成に切り替える */
   if (s.ship && s.ship.building && r.plan && !r.plan.fin && s.tick < r.at - RAID.warn) r.plan = planWave(s, r.w + 1);
   if (s.tick < r.at) return;
+  /* 領土が近づきすぎた砦は、襲撃の始まりに、離れた場所へ移る（味方がそばで攻めているあいだは移らない） */
+  for (const c of s.camps) if (!c.ruin && fortNear(s, c) && !s.units.some((u) => !u.down && Math.hypot(u.x - c.x - 0.5, u.y - c.y - 0.5) < FORT.r + 1.5)) {
+    const to = fortSite(s, c, false); if (!to) continue;
+    const x = c.x, y = c.y; shiftFort(s, c, to); events.push({ t: 'fortMove', x: c.x, y: c.y, fx: x, fy: y, gate: c.gate });
+    log(s, '🏴', `${GATE[c.gate].name}の砦が、こちらの領土から離れた場所へ移った`, '');
+  }
   /* 出撃：予定した砦すべてから、同時に */
   const p = r.plan || planWave(s, r.w + 1), sq = muster(s, p); let n = 0;   /* 列ごとの作戦は、出るときに決まる（tactics.js） */
   for (const g in p.cols) p.cols[g].forEach((e, k) => { r.q.push({ g, id: e.id, boss: e.boss, b: p.b, n: p.n, w: k * RAID.gap, ship: (p.toShip || []).includes(g), k: p.k || 1, sq: sq[g] }); n++; });
   r.w = p.n; r.at += RAID.every;
   log(s, '⚔️', `第${p.n}波：${Object.keys(p.cols).map((g) => GATE[g].name).join('・')}の砦から敵が出た（${n}体）`, 'bad');
   events.push({ t: 'wave', n, wave: p.n, gates: Object.keys(p.cols).map((g) => s.camps.find((c) => c.gate === g)).filter(Boolean).map((c) => ({ x: c.x, y: c.y })), boss: Object.values(p.cols).some((c) => c.some((e) => e.boss)) });
-  /* 抑えていた波が出おわったら、砦は建て直される */
-  if (r.sup && r.sup.left <= 0) { const c = s.camps.find((q) => q.gate === r.sup.gate); if (c) {
-      /* 建て直しは、同じ方角の別の場所になることがある（候補地から無作為に。領土や建物に近い場所は選ばない） */
-      const g = (s.gates || []).find((q) => q.k === c.gate), opts = g && g.alts ? g.alts.filter(([x, y]) => !(x === c.x && y === c.y) && siteFree(s, x, y)) : [];
-      let moved = false;
-      if (opts.length) { const [x, y] = opts[Math.floor(rnd() * opts.length)]; c.x = g.x = x; c.y = g.y = y; c.uid = s.uid++; s.mapVer = (s.mapVer || 0) + 1; moved = true; }
-      c.ruin = false; c.hp = c.max; c.gcd = FORT.cd; events.push({ t: 'fortUp', x: c.x, y: c.y, gate: c.gate });
-      log(s, '🏴', `${GATE[c.gate].name}の砦が${moved ? '、別の場所に' : ''}建て直された。${GATE[c.gate].name}からの敵が元の数に戻る`, 'bad');
-    } r.sup = null; }
   r.plan = planWave(s, r.w + 1);
 }
-/** 砦を攻められるか。壊れている砦と、ほかの砦を抑えているあいだの砦は攻められない */
-export const fortOpen = (s, c) => !!c && !c.ruin && !s.raid.sup;
+/** 砦を攻められるか。壊れている砦のほかは、いつでも、何か所でも攻められる */
+export const fortOpen = (s, c) => !!c && !c.ruin;
+/** (x,y) から領土の縁までのマス数（領土の中なら負） */
+const terrGap = (s, x, y) => { let d = Math.hypot(x - s.cx, y - s.cy) - terrR(s); for (const c of s.claims || []) d = Math.min(d, Math.hypot(x - c[0], y - c[1]) - c[2]); return d; };
+/** 砦が領土に近すぎるか（砦の矢が領土の中まで届く近さ） */
+export const fortNear = (s, c) => terrGap(s, c.x, c.y) < FORT.near;
+/** 砦 c の移り先：同じ方角で、領土からほどよく離れ、集落まで歩いて届く草地。away：いまの場所のすぐそばは選ばない。無ければ null */
+export function fortSite(s, c, away) {
+  const d = field(s), now = terrGap(s, c.x, c.y), g = GATE[c.gate], good = []; let best = null, bv = away ? 2.5 : now + 1.5;
+  const ok = (x, y) => {
+    for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) { const i = (y + yy) * s.w + x + xx, in3 = Math.abs(xx) < 2 && Math.abs(yy) < 2; if (s.b[i] || s.feat[i] === FEAT.WONDER || (in3 && (s.terrain[i] !== T.GRASS || s.feat[i] === FEAT.RUINS || d[i] >= 1e9))) return false; }
+    return s.camps.every((o) => Math.hypot(o.x - x, o.y - y) >= (o === c ? (away ? 4 : 1) : 6)) && !s.units.some((u) => !u.down && Math.hypot(u.x - x, u.y - y) < 5) && !(s.caches || []).some((q) => Math.hypot(q.x - x, q.y - y) < 2);
+  };
+  for (const wide of [false, true]) {   /* まず同じ方角の扇の中。無ければ、その側の半分まで広げる */
+    for (let y = 2; y < s.h - 2; y++) for (let x = 2; x < s.w - 2; x++) {
+      const dx = x - s.cx, dy = y - s.cy, on = dx * g.dx + dy * g.dy, off = Math.abs(dx * g.dy) + Math.abs(dy * g.dx); if (on <= 0 || (!wide && on < off)) continue;
+      const gap = terrGap(s, x, y); if (gap <= bv && gap < FORT.far) continue; if (!ok(x, y)) continue;
+      if (gap >= FORT.far && gap <= FORT.far + 5) good.push([x, y]); if (gap > bv) { bv = gap; best = [x, y]; }
+    }
+    if (good.length) return good[Math.floor(rnd() * good.length)]; if (best) return best;
+  }
+  return null;
+}
+function shiftFort(s, c, [x, y]) {
+  const g = (s.gates || []).find((q) => q.k === c.gate); c.x = x; c.y = y; if (g) { g.x = x; g.y = y; }
+  c.uid = s.uid++; c.alert = false; s.mapVer = (s.mapVer || 0) + 1; recalc(s);   /* 砦のまわりは領土にならないので、領土も数え直す */
+}
 function hurtCamp(s, c, dmg) {
   if (!fortOpen(s, c)) return;
   c.hp -= dmg; c.hit = s.tick;
@@ -442,8 +474,7 @@ function hurtCamp(s, c, dmg) {
   s.res.gold += gold;
   s.raid.n++; s.raidsWon = (s.raidsWon || 0) + 1;
   /* その方角の次の2波は、出てくる敵が半分になる。予告の前なら、次の波から */
-  s.raid.sup = { gate: c.gate, left: FORT.sup };
-  if (s.tick < s.raid.at - RAID.warn) s.raid.plan = planWave(s, s.raid.w + 1);
+  { const soon = s.tick < s.raid.at - RAID.warn, n = s.raid.w + (soon ? 1 : 2); c.cut = [n, n + FORT.sup - 1]; if (soon && s.raid.plan) s.raid.plan.cut += halve(s.raid.plan.cols, c.gate); }
   log(s, '🛡️', `${GATE[c.gate].name}の砦を壊した 💰金+${gold}。${GATE[c.gate].name}から来る敵は、次の${FORT.sup}波のあいだ半分になる`, 'good');
   events.push({ t: 'campDown', x: c.x, y: c.y, tier: c.tier, gold, gate: c.gate });
 }
@@ -475,7 +506,7 @@ export function raidInfo(s) {
   const r = s.raid; if (!r || !r.plan) return null;
   const p = r.plan, left = Math.max(0, Math.ceil(r.at - s.tick));
   const main = (s.camps || []).find((c) => c.gate === Object.keys(p.cols)[0]) || { x: s.cx, y: s.cy };
-  return { n: p.n, b: p.b, left, warn: left <= RAID.warn, x: main.x, y: main.y, cols: p.cols, cut: p.cut, cutGate: p.cutGate, toShip: p.toShip || [], fin: !!p.fin, sup: r.sup || null, camps: s.camps || [], foes: s.foes.length + r.q.length, live: s.foes.length > 0 };
+  return { n: p.n, b: p.b, left, warn: left <= RAID.warn, x: main.x, y: main.y, cols: p.cols, cut: p.cut, toShip: p.toShip || [], fin: !!p.fin, camps: s.camps || [], foes: s.foes.length + r.q.length, live: s.foes.length > 0 };
 }
 
 // ---------- 戦い ----------
@@ -650,11 +681,6 @@ function alarm(s, i) {
   const d = B[q.id].part ? B.center : B[q.id];
   log(s, '🚨', `敵に攻撃されている！ ${d.icon}${d.name}が襲われている`, 'bad');
   events.push({ t: 'alarm', i, x: i % s.w, y: (i / s.w) | 0 });
-}
-/** 砦を置ける場所か：まわり2マスに建物がなく、まわり3マスが領土でない */
-function siteFree(s, x, y) {
-  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) continue; if (inTerr(s, nx, ny)) return false; if (Math.abs(dx) <= 2 && Math.abs(dy) <= 2 && s.b[ny * s.w + nx]) return false; }
-  return true;
 }
 export function hurtBld(s, i, dmg, burn) {
   if (s.b[i] && B[s.b[i].id].part) i = s.cy * s.w + s.cx;   /* 集落の端を叩かれたら、集落そのものが傷む */

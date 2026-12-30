@@ -1029,3 +1029,51 @@ body.cine .fsay, body.cine .fbag { opacity: 1; }
 /* 兵の技の札 */
 #info .bst button.sk { border-color: #8fd0ff66; background: linear-gradient(180deg, #8fd0ff24, #8fd0ff0a); } #info .bst button.sk:hover { background: #8fd0ff38; border-color: #8fd0ffbb; }
 #info .bst .sk small { white-space: normal; } #info .bst .sk .bc { overflow: visible; } #info .bst .sk.na .bc { color: #ffcf8a; } #info .bst .sk.full .bc { color: #9fe0ff; } #info .bst .ore { color: #9bf08a; }
+
+/* ---- 絵だけの表示をなくす：絵の横か下に、かならず言葉を添える ---- */
+#top .chip:not(.era) { height: 36px; border-radius: 12px; gap: 6px; padding: 0 10px 0 8px; }
+.chip .cl { display: flex; flex-direction: column; line-height: 1.15; } .chip .cl > em { font-style: normal; font-size: 10px; color: #b9c4d4; } .chip .cl > span { display: inline-flex; align-items: baseline; gap: 4px; }
+.chip > em { font-style: normal; font-size: 11.5px; color: #b9c4d4; }
+#eraChip small[data-tip] { font-size: 12px; color: #f0e6d8; }
+#ctl { align-items: flex-start; gap: 5px; }
+#ctl .seg { border-radius: 12px; } #ctl .seg button { height: 36px; padding: 0 10px; font-size: 12.5px; font-weight: 650; color: #dbe3ee; } #ctl .seg button.on { color: #10141c; }
+#ctl .ibtn, #btnSoundT { width: auto; min-width: 46px; height: 36px; padding: 2px 6px 0; border-radius: 12px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 15px; line-height: 1.1; } #ctl .ibtn[hidden] { display: none; }
+#ctl .ibtn small, #btnSoundT small { font-size: 10px; line-height: 1.2; white-space: nowrap; color: #dbe3ee; } #ctl .ibtn .fs { width: 13px; height: 13px; margin: 2px 0; }
+.ibtn.sm.x, .ohead .ibtn { width: auto; min-width: 54px; padding: 0 11px; font-size: 12px; white-space: nowrap; } .ohead .ibtn { height: 36px; padding: 0 18px; font-size: 14px; font-weight: 650; }
+#lost .lh button { width: auto; padding: 0 8px; font-size: 11px; white-space: nowrap; }
+.cost em { font-style: normal; font-size: 0.92em; margin: 0 1px; } .tn .cost em { font-weight: 500; font-size: 10px; }
+.b { width: 92px; } .b .nm { font-size: 11.5px; } .b .cost { font-size: 10.5px; line-height: 1.3; }
+#work { grid-template-columns: repeat(3, 38px); } #work button { height: 30px; font-size: 12px; font-weight: 650; } #work small { font-size: 11px; color: #cfd8e4; }
+#homes { text-align: center; line-height: 1.4; }
+#cats button i { right: 2px; padding: 0 4px; border-radius: 6px; background: #c2412f; color: #fff; font-size: 9px; }
+.ub { height: 50px; gap: 2px; } .ub small { font-size: 11px; color: #e4eaf3; font-weight: 650; }
+#tally .tabs #tallyShut { flex: 0 0 auto; padding: 0 6px; font-size: 10.5px; }
+#perks { max-width: 236px; } .perk { width: auto; height: 26px; padding: 0 9px 0 6px; display: flex; align-items: center; gap: 5px; } .perk em { font-style: normal; font-size: 11.5px; white-space: nowrap; }
+#quest .qn { font-size: 11px; color: #dbe3ee; }
+#raidArrow { flex-direction: column; width: 46px; height: 46px; } #raidArrow i { font-style: normal; font-size: 19px; line-height: 1; transform: rotate(var(--a, 0rad)); } #raidArrow small { font-size: 10.5px; line-height: 1.1; font-weight: 700; }
+.uarrow { flex-direction: column; width: 48px; height: 48px; font-size: 20px; } .uarrow small { font-size: 10px; line-height: 1.1; font-weight: 750; color: #3a2408; } .uarrow::before { transform: rotate(var(--a, 0rad)) translateX(31px); }
+#unit .uc { width: 46px; height: 50px; font-size: 19px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-bottom: 7px; overflow: hidden; } #unit .uc small { font-size: 9.5px; line-height: 1.1; white-space: nowrap; }
+.pips { align-items: center; } .pips small { font-size: 11px; }
+.eb .es em { font-style: normal; font-size: 11.5px; } .tn .gn i { font-size: 10.5px; font-weight: 700; color: #cfd8e4; }
+.tn .u { font-size: 10.5px; white-space: nowrap; }
+.mstat { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 2px 0 12px; font-size: 12.5px; color: var(--dim); } .mstat b { color: #fff; font-weight: 650; }
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 5px; } .keys span { display: flex; justify-content: space-between; gap: 10px; padding: 5px 10px; color: #cfd8e4; } .keys b { color: #ffe6a8; font-weight: 650; }
+#modalBox .opt[data-menu] { justify-content: center; font-weight: 700; } #modalBox .opt[data-menu] small { font-size: 10.5px; font-weight: 400; opacity: 0.8; } #modalBox .opt.go { font-size: 15px; } #modalBox .opt.sure { background: #a5281f; border-color: #ff9080; color: #fff; }
+.score em { display: block; font-style: normal; font-size: 13px; font-weight: 400; color: var(--dim); } .lp small { font-size: 12px; color: var(--dim); }
+@media (min-width: 721px) { #top { right: var(--ctlW, 450px); } }
+#top .row { display: contents; } #top .chip { pointer-events: auto; } body.cine #top .chip:not(.era) { opacity: 0; pointer-events: none; }
+#alerts #crisis { position: relative !important; inset: auto !important; }
+#ctl #btnNarr small { position: static; font-size: 10px; filter: none; }
+#ctl #btnNarr { width: auto; min-width: 58px; border-radius: 12px; overflow: visible; }
+#card .hd { flex-wrap: wrap; } #card .hd b { white-space: nowrap; }
+.mdesc { margin-inline: auto; }
+#loreBox .cta { font-size: 17px; letter-spacing: 0.12em; }
+@media (max-width: 720px) {
+  #top .chip:not(.era) { height: 32px; gap: 4px; padding: 0 7px 0 5px; font-size: 12.5px; } .chip .cl > em { font-size: 9.5px; } #top { gap: 4px; }
+  #ctl { left: 6px; right: 6px; gap: 3px; justify-content: space-between; } #ctl .seg button { padding: 0 7px; font-size: 11.5px; } #ctl .ibtn { min-width: 34px; padding: 2px 3px 0; } #ctl .ibtn small { font-size: 9px; }
+  body.coaching #army { top: auto; bottom: var(--labT, 400px); }   /* 案内の札で研究ボタンが上がったとき、その裏に隠れない */
+  #perks { max-width: 200px; gap: 3px; } .perk { height: 22px; padding: 0 6px 0 4px; font-size: 12px; } .perk em { font-size: 10.5px; }
+  .b { width: 84px; } .ub { height: 44px; gap: 1px; font-size: 19px; } #army { gap: 4px; }
+  #modalBox .opt[data-menu] { flex: 1 1 100%; max-width: none; padding: 9px 10px; gap: 2px; }
+  .keys { grid-template-columns: 1fr; }
+}
