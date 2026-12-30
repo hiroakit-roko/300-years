@@ -356,6 +356,8 @@ function around(s, x, y) {
   { const ws = windSmoke(s, x, y); smoke += ws; bad += ws; }
   return { good: good.size, bad, smoke, wonder };
 }
+/** まわりの施設の内訳（建てる前の案内用） */
+export const auraAt = (s, def, x, y) => around(s, x, y);
 /** 立地による倍率（住居は収容力、それ以外は産出） */
 function auraMult(s, def, x, y) {
   const a = around(s, x, y);
@@ -1511,9 +1513,11 @@ export function tick(s) {
   s.res.food -= s.pop * 0.15;
   s.starving = s.res.food < 0;
   if (s.starving) {
-    s.res.food = 0;
-    if (rnd() < 0.35) s.pop -= Math.max(1, Math.ceil(s.pop * 0.01));
+    s.res.food = 0; s.hungry = (s.hungry || 0) + 1;
+    if (s.hungry === 1) { s.starved = 0; log(s, '🍖', '食料が尽きた。人が去りはじめる', 'bad'); }
+    if (rnd() < 0.35) { const n = Math.max(1, Math.ceil(s.pop * 0.01)); s.pop -= n; s.starved = (s.starved || 0) + n; }
   }
+  if (!s.starving && s.hungry) { if (s.hungry > 3) log(s, '🍖', `食べものが行きわたった${s.starved ? `（去った人 ${s.starved}人）` : ''}`, 'good'); s.hungry = 0; }
   s.full = {};
   for (const r of RES_KEYS) {
     if (s.res[r] < 0) s.res[r] = 0;

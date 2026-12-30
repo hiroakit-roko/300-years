@@ -318,9 +318,11 @@ export class WarView {
         if (act === 'attack') { const a = this.#blow(e, o, o.cd, WILD[o.type].cd), f = a.p < 0 ? -0.09 * Math.min(1, (1 + a.p) * 2) * (a.p < -0.18 ? 1 : -a.p / 0.18) + (a.p > -0.18 ? 0.2 * (1 + a.p / 0.18) : 0) : 0.2 * (1 - a.p) ** 2; obj.position.x += Math.sin(e.rot) * f * e.sc * 0.6; obj.position.z += Math.cos(e.rot) * f * e.sc * 0.6; obj.rotation.x += f * 0.9; }   /* 突き上げ */
       } else { mark(obj, act, this.t + (o.uid % 7) * 0.13); obj.userData.animate?.(this.t + (o.uid % 7) * 0.13, act, act === 'attack' ? this.#blow(e, o, o.cd, (foe ? FOES : UNITS)[o.type].cd) : undefined); settle(obj, dt, act === 'attack' ? 0.12 : 0.22); }
       // 撃退の直後、兵は跳ねて喜ぶ
+      if (foe === true && o.hop) obj.position.y = bounce(this.t, 0.3, o.uid) * 0.45;   /* 鬨の声 */
+      if (foe === true && o.rush > 0) e.base.scale.multiplyScalar(1.3 + 0.2 * Math.sin(this.t * 14 + o.uid));   /* 突撃中：足もとの赤い輪が脈打つ */
       if (this.t < (this.cheerUntil || 0) && !o.down && !foe) obj.position.y = bounce(this.t, 0.24, o.uid) * 0.6;
       e.boss = !!o.boss; const inView = !foe || fogVis(s, o.x, o.y);   /* 視界の外の敵は見えない */
-      if (inView && act === 'walk' && !e.fly && dt > 0) { e.dustIn = (e.dustIn ?? Math.random() * 0.3) - dt; if (e.dustIn <= 0) { e.dustIn = 0.16; this.#puff(x - Math.sin(e.rot) * 0.1, z - Math.cos(e.rot) * 0.1, BIG[o.type] ? 1.7 : 1); } }
+      if (inView && act === 'walk' && !e.fly && dt > 0) { e.dustIn = (e.dustIn ?? Math.random() * 0.3) - dt; if (e.dustIn <= 0) { e.dustIn = foe === true && o.rush > 0 ? 0.06 : 0.16; this.#puff(x - Math.sin(e.rot) * 0.1, z - Math.cos(e.rot) * 0.1, BIG[o.type] ? 1.7 : 1); } }
       obj.visible = inView; if (!inView) e.base.visible = false;
       const max = foe ? o.max : unitMaxHp(s, o), k = (Math.max(0, o.hp) + e.pend) / max;   /* 飛んでいる弾のぶんは、着くまで減らさない */
       const top = foe === 'wild' ? (WILD_TOP[o.type] * e.sc + 0.12) * zf : ((e.fly ? 0.5 : foe || o.type === 'hero' ? 0.3 : 0.25) * e.sc + (TALL[o.type] || 0) * e.sc + (BIG[o.type] ? 0.25 : 0)) * zf;
@@ -459,6 +461,8 @@ export class WarView {
       v.burst(e.x, e.y, 30, '#6d6258');
     }
     if (e.t === 'shot') this.#shot(e, ox, oz);
+    else if (e.t === 'gone') { const q = this.ents.get(e.uid); if (q) q.gone = true; }   /* 荷を持ったまま去った：倒れずに消える */
+    else if (e.t === 'regain') this.fx.num(e.x + ox, 0.85 * (this.zf ?? 1), e.y + oz, `取り返した +${e.n}`, 'gain', 1.2);
     else if (e.t === 'hunt') { this.fx.num(e.x + ox, 0.85 * (this.zf ?? 1), e.y + oz, `🍖+${e.n}`, 'gain', 1.25); v.burst(e.x - 0.5, e.y - 0.5, 5, '#e8d2a0'); }
     else if (e.t === 'raze') {
       v.burst(e.x, e.y, 22, '#6d6258');
@@ -509,7 +513,7 @@ export class WarView {
     for (const [uid, e] of this.ents) if (!seen.has(uid)) {
       if (e.land > this.t) { mark(e.obj, 'idle'); e.obj.userData.animate?.(this.t, e.foe === 'wild' ? false : 'idle'); settle(e.obj, dt, 0.22); if (e.glow > 0) { e.glow -= dt; if (e.glow <= 0) this.#unglow(e); } e.bar.set(e.bar.x, e.bar.y, e.bar.z, e.pend / Math.max(1, e.max || 1), e.bar.on, e.bar.w); e.bar.step(dt); continue; }   /* とどめの弾がまだ飛んでいる：着いてから倒れる */
       this.g.remove(e.base); if (e.pin) this.g.remove(e.pin); this.ents.delete(uid); this.#unglow(e);
-      if (e.obj.visible && this.t > 1) {
+      if (e.obj.visible && this.t > 1 && !e.gone) {
         const o = e.obj, fw = Math.sin(e.rot) * e.hx + Math.cos(e.rot) * e.hz, mach = MACHINE.has(e.type), push = mach ? 0.05 : BEAST.has(e.type) ? 0.16 : 0.34; if (e.bar.on) e.bar.set(e.bar.x, e.bar.y, e.bar.z, 0, true, e.bar.w); o.rotation.set(0, e.rot, 0);
         mark(o, 'dead'); (this.corpses ||= []).push({ obj: o, idle: e.foe === 'wild' ? false : 'idle', bar: e.bar, t: 0, x: o.position.x, z: o.position.z, hx: e.hx * push, hz: e.hz * push, dir: fw > 0.3 ? 1 : -1, sc: o.scale.x, side: uid % 2 ? 1 : -1, fly: e.fly, zf: this.zf ?? 1, big: !!BIG[e.type], kind: mach ? 'machine' : BEAST.has(e.type) ? 'beast' : 'man' });
         if (e.boss) { this.fx.ring(o.position.x, o.position.z, 1.7, '#ffd166', 0.7); this.fx.flash(o.position.x, 0.4, o.position.z, 1.8, '#ffe6a0', 0.3); this.fx.spark(o.position.x, 0.4, o.position.z, 1, 0, 14, '#ffd166', 1.5); this.fx.spark(o.position.x, 0.4, o.position.z, -1, 0, 14, '#ffd166', 1.5); this.#quake(o.position.x, o.position.z, 0.3); }

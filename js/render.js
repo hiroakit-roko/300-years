@@ -70,6 +70,8 @@ export function buildModel(id, key, i = 0) {
   return g;
 }
 
+/** 建てる場所の段ごとの色と大きさ（site.js の LV と同じ順） */
+export const SITE_COL = ['#ff5a4a', '#b9c6d6', '#4fe07a', '#ffc21f'], SITE_SIZE = [0.42, 0.42, 0.98, 1.16];
 export class View {
   constructor(canvas) {
     this.canvas = canvas;
@@ -1100,6 +1102,10 @@ export class View {
     let max = 1;
     for (const t of list) max = Math.max(max, t.m);
     list.slice(0, 1400).forEach((t, k) => {
+      if (t.lv != null) {   /* 段つき：良いほど大きく、色も変わる（赤 よくない / 灰 ふつう / 緑 よい / 金 とてもよい） */
+        const z = SITE_SIZE[t.lv]; m4.makeScale(z, 1, z).setPosition(t.x + 0.5 + this.ox, 0, t.y + 0.5 + this.oz);
+        this.sites.setMatrixAt(k, m4); this.sites.setColorAt(k, col.set(SITE_COL[t.lv])); return;
+      }
       m4.makeTranslation(t.x + 0.5 + this.ox, 0, t.y + 0.5 + this.oz);
       this.sites.setMatrixAt(k, m4);
       const q = max > 1 ? (t.m - 1) / (max - 1) : 0.4;
@@ -1492,7 +1498,7 @@ export class View {
       p.material.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
     }
     for (const g of this.ruinObjs || []) g.userData.beam.material.opacity = 0.22 + Math.sin(t * 2.5) * 0.12;
-    if (this.sites.count) this.sites.material.opacity = 0.34 + Math.sin(t * 4) * 0.1;
+    if (this.sites.count) this.sites.material.opacity = 0.5 + Math.sin(t * 3) * 0.06;
 
     if (this.rocket) {
       const r = this.rocket;

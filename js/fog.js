@@ -22,6 +22,7 @@ export function update(s) {
   for (const c of s.claims || []) stamp(s, v, c[0] + 0.5, c[1] + 0.5, c[2] + SIGHT.claim);
   for (let i = 0; i < s.b.length; i++) { const b = s.b[i]; if (b && B[b.id].tw) stamp(s, v, (i % s.w) + 0.5, ((i / s.w) | 0) + 0.5, SIGHT.tower); }
   for (const u of s.units || []) if (!u.down) stamp(s, v, u.x, u.y, u.type === 'hero' ? SIGHT.hero : SIGHT.unit);
+  for (const id in s.raid?.sq || {}) { const q = s.raid.sq[id]; if (q.at && q.ph !== 'free' && q.ph !== 'march') stamp(s, v, q.at[0], q.at[1], 2.4); }   /* 立ち止まって口上を述べている敵は、たいまつの明かりで見える */
   for (const c of s.camps || []) if (!c.dead && !c.spot && s.seen[c.y * s.w + c.x]) { c.spot = 1; if (s.fogInit) found.push({ t: 'camp', x: c.x, y: c.y }); }
   for (const c of s.caches || []) if (!c.spot && s.seen[Math.floor(c.y) * s.w + Math.floor(c.x)]) { c.spot = 1; if (s.fogInit) found.push({ t: 'cache', x: c.x, y: c.y }); }
   s.fogInit = 1;

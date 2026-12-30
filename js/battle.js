@@ -3,6 +3,7 @@ import { BUILDINGS as B, TERRAIN as T, UNITS, UNIT_OF_ERA, FOES, FOES_OF_ERA, CA
 import { byRoad, decked, ROAD } from './roads.js';
 import { recalc, log, terrR, inTerr, canAfford, season, windOf, ironHit, boostBy, explore as exploreRuin } from './sim.js';
 
+import { muster, squads, command, snatch, struck, crowed, rushK } from './tactics.js';
 const rnd = Math.random;
 /** 味方の一撃：ゆるやかなばらつきと、ときどきのクリティカル。[倍率, クリティカルか] */
 const blow = (add = 0) => { const c = rnd() < LUCK.crit + add; return [(LUCK.lo + rnd() * (LUCK.hi - LUCK.lo)) * (c ? LUCK.mul : 1), c]; };
@@ -340,6 +341,13 @@ function field(s, to = -1) {
   C.set(s, { tick: s.tick, d, to });
   return d;
 }
+/** 狙いを定めた建物への距離の場（同じ刻みのあいだは使い回す） */
+const MARKS = new WeakMap();
+function fieldTo(s, to) {
+  let m = MARKS.get(s); if (!m || m.tick !== s.tick) MARKS.set(s, m = { tick: s.tick, f: {} });
+  if (!m.f[to]) { const keep = FIELD2.get(s); m.f[to] = field(s, to); if (keep) FIELD2.set(s, keep); else FIELD2.delete(s); }
+  return m.f[to];
+}
 
 // ---------- 敵の拠点 ----------
 // 拠点は領土の外にできて、壊されるまで敵を送り続ける。放っておくほど強くなる（lv）。
@@ -391,7 +399,7 @@ function waves(s, dt) {
     const k = r.q.findIndex((q) => q.w <= 0), q = r.q.splice(k, 1)[0], g = s.camps.find((c) => c.gate === q.g);
     if (!g) continue;
     const bs = q.boss ? BOSS[Math.min(q.n, WAVES.length)] : null;
-    mkFoe(s, q.id, g.x + 0.5 + (rnd() - 0.5) * 0.9, g.y + 0.5 + (rnd() - 0.5) * 0.9, q.b, bs ? { hp: bs.hp, dmg: bs.dmg, bd: bs.bd, boss: true, gate: q.g, ship: q.ship, k: q.k } : { gate: q.g, ship: q.ship, k: q.k });
+    mkFoe(s, q.id, g.x + 0.5 + (rnd() - 0.5) * 0.9, g.y + 0.5 + (rnd() - 0.5) * 0.9, q.b, bs ? { hp: bs.hp, dmg: bs.dmg, bd: bs.bd, boss: true, gate: q.g, ship: q.ship, k: q.k } : { gate: q.g, ship: q.ship, k: q.k }).sq = q.sq;
   }
   /* 波を退けた：出おわって、敵が残っていない。報酬（資材）と修復は 1 波につき 1 回 */
   if (r.w > 0 && (r.done || 0) < r.w && !r.q.length && !s.foes.some((f) => !f.dead)) {
@@ -406,8 +414,8 @@ function waves(s, dt) {
   if (s.ship && s.ship.building && r.plan && !r.plan.fin && s.tick < r.at - RAID.warn) r.plan = planWave(s, r.w + 1);
   if (s.tick < r.at) return;
   /* 出撃：予定した砦すべてから、同時に */
-  const p = r.plan || planWave(s, r.w + 1); let n = 0;
-  for (const g in p.cols) p.cols[g].forEach((e, k) => { r.q.push({ g, id: e.id, boss: e.boss, b: p.b, n: p.n, w: k * RAID.gap, ship: (p.toShip || []).includes(g), k: p.k || 1 }); n++; });
+  const p = r.plan || planWave(s, r.w + 1), sq = muster(s, p); let n = 0;   /* 列ごとの作戦は、出るときに決まる（tactics.js） */
+  for (const g in p.cols) p.cols[g].forEach((e, k) => { r.q.push({ g, id: e.id, boss: e.boss, b: p.b, n: p.n, w: k * RAID.gap, ship: (p.toShip || []).includes(g), k: p.k || 1, sq: sq[g] }); n++; });
   r.w = p.n; r.at += RAID.every;
   log(s, '⚔️', `第${p.n}波：${Object.keys(p.cols).map((g) => GATE[g].name).join('・')}の砦から敵が出た（${n}体）`, 'bad');
   events.push({ t: 'wave', n, wave: p.n, gates: Object.keys(p.cols).map((g) => s.camps.find((c) => c.gate === g)).filter(Boolean).map((c) => ({ x: c.x, y: c.y })), boss: Object.values(p.cols).some((c) => c.some((e) => e.boss)) });
@@ -542,8 +550,9 @@ function hurtFoe(s, f, dmg, shot) {
   if (f.dead) return 0;
   if (!f.boss && FOES[f.type].kind === 'heavy' && (shot === 'arrow' || shot === 'bullet')) dmg *= FOE_AIM.heavy.armor;   /* 重装：矢と銃弾が効きにくい */
   f.hp -= dmg;
-  if (f.hp <= 0) {
-    f.dead = true; s.raid.killed = (s.raid.killed || 0) + 1; events.push({ t: 'die', x: f.x, y: f.y, foe: true, type: f.type });
+  if (f.hp > 0) struck(s, f, events);
+  else {
+    f.dead = true; struck(s, f, events); s.raid.killed = (s.raid.killed || 0) + 1; events.push({ t: 'die', x: f.x, y: f.y, foe: true, type: f.type });
     { const r = s.raid, wb = f.wb ?? 0, g = Math.min(f.boss ? BOUNTY.boss : FOES[f.type].kind === 'siege' ? BOUNTY.siege : BOUNTY.kill, Math.max(0, BOUNTY.cap(wb) - (r.paid || 0))); if (g > 0) { r.paid = (r.paid || 0) + g; s.res.gold += g; s.bounty = (s.bounty || 0) + g; } }
   }
   return dmg;
@@ -660,7 +669,8 @@ export function hurtBld(s, i, dmg, burn) {
   events.push({ t: 'raze', x: i % s.w, y: (i / s.w) | 0, id: b.id, burn: !!burn });
   log(s, '🔥', `${def.name} が${burn ? '焼け落ちた' : '壊された'}`, 'bad');
   recalc(s);
-  FIELD.delete(s); FIELD2.delete(s);
+  FIELD.delete(s); FIELD2.delete(s); MARKS.delete(s);
+  if (!burn) crowed(s, i % s.w, (i / s.w) | 0, events);
 }
 /** 集落に取りついた敵が資源と人をさらっていく */
 function loot(s, f) {
@@ -725,7 +735,7 @@ function clearTo(s, x, y, tx, ty) {
 function walk(s, o, tx, ty, sp, dt) {
   const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy);
   if (d < 1e-4) return true;
-  const st = sp * (o.pin > 0 ? CROSS.slow : 1) * (onRoad(s, o) ? ROAD.speed : 1) * dt;
+  const st = sp * rushK(o) * (o.pin > 0 ? CROSS.slow : 1) * (onRoad(s, o) ? ROAD.speed : 1) * dt;
   o.a = Math.atan2(dx, dy);
   if (d <= st) { o.x = tx; o.y = ty; return true; }
   const nx = o.x + (dx / d) * st, ny = o.y + (dy / d) * st;
@@ -861,16 +871,27 @@ export function step(s, dt) {
   const fd0 = s.foes.length ? field(s) : null;
   /* 船を狙う敵は、集落ではなく宇宙センターへ向かう */
   const sci = s.foes.some((f) => f.ship && !f.dead) ? s.b.findIndex((q) => q && q.id === 'spacecenter') : -1, fdS = sci >= 0 ? field(s, sci) : null;
+  const strike1 = (f, def, u) => { f.cd = def.cd; const dmg = hurtUnit(s, u, (f.ad ?? def.dmg) * sway()); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: u.x, ty: u.y, h: 0.12, foe: true, by: f.uid, to: u.uid, dmg }); };
+  let tws = null;
+  const H = { events, walk, path: (x0, y0, x1, y1) => findPath(s, x0, y0, x1, y1), open: (x, y) => { const X = Math.floor(x), Y = Math.floor(y); if (!passable(s, X, Y)) return false; const q = s.b[Y * s.w + X]; return !q || walkOn(B[q.id]); },
+    towers: () => (tws ||= s.b.reduce((a, q, i) => (q && B[q.id].tw && a.push(i), a), [])), range: (i) => towerRange(s, B[s.b[i].id], i % s.w, (i / s.w) | 0).r,
+    duel: (f, def, u) => { f.a = Math.atan2(u.x - f.x, u.y - f.y); f.act = 'attack'; const hot = f.wasHot; f.hot = true; if (!hot) f.cd = Math.max(f.cd, Math.min(WIND, def.cd * 0.6)); if (f.cd <= 0) strike1(f, def, u); } };
+  if (s.foes.length) squads(s, dt, H);
   for (const f of s.foes) {
     if (f.dead) continue;
-    const toShip = !!(f.ship && fdS && (FOES[f.type].fly || fdS[Math.floor(f.y) * s.w + Math.floor(f.x)] < 1e8)), fd = toShip ? fdS : fd0;   /* 歩いて届かないなら集落へ */
-    const def = FOES[f.type];
+    if (f.mark != null && !s.b[f.mark]) { f.mark = null; f.thief = 0; }
+    const def = FOES[f.type], here = Math.floor(f.y) * s.w + Math.floor(f.x);
+    const toShip = !!(f.ship && fdS && (def.fly || fdS[here] < 1e8)), mk = !toShip && f.mark != null && !(f.go || f.rout) ? fieldTo(s, f.mark) : null, aimed = !!mk && (def.fly || mk[here] < 1e8), fd = toShip ? fdS : aimed ? mk : fd0;   /* 歩いて届かないなら集落へ */
+    if (f.rush > 0) f.rush -= dt;
+    f.drill = 0; f.hop = 0; f.wasHot = f.hot;
     f.fly = def.fly;
     f.cd = Math.max(0, f.cd - dt);
     f.act = 'walk'; const hot = f.hot; f.hot = false;
     const set = () => { f.act = 'attack'; f.hot = true; if (!hot) f.cd = Math.max(f.cd, Math.min(WIND, def.cd * 0.6)); };   /* 構えてから打つ */
+    if (f.rout && (f.rt || 0) < 0) { f.rt += dt; f.act = 'idle'; continue; }   /* 逃げ出す前の、ひと呼吸 */
     if (f.rout) { const dx = f.x - s.cx - 0.5, dy = f.y - s.cy - 0.5, d = Math.hypot(dx, dy) || 1; f.fly = true; walk(s, f, f.x + dx / d * 3, f.y + dy / d * 3, def.sp * 1.5, dt); f.fly = def.fly; f.rt = (f.rt || 0) + dt; if (f.rt > 7 || f.x < 0.5 || f.y < 0.5 || f.x > s.w - 0.5 || f.y > s.h - 0.5) f.dead = true; continue; }
-    // 近くの兵を優先して襲う
+    // 近くの兵を優先して襲う（引き上げているあいだと、一騎打ちのあいだは作戦どおりに動く）
+    if (f.go) f.holder = null;
     if (f.holder != null) {
       const u = s.units.find((q) => q.uid === f.holder);
       if (u) {
@@ -880,10 +901,11 @@ export function step(s, dt) {
       }
       f.holder = null;
     }
+    if (command(s, f, def, dt, H)) continue;
     if (def.r > 1 && !def.fly && f.cd <= 0) { const u = nearest(s.units, f.x, f.y, def.r); if (u) { f.cd = def.cd; const dmg = hurtUnit(s, u, (f.ad ?? def.dmg) * sway()); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: u.x, ty: u.y, h: 0.12, foe: true, by: f.uid, to: u.uid, dmg }); } }
     const cx = Math.floor(f.x), cy = Math.floor(f.y), kind = f.boss ? 'boss' : def.kind;
     /* 目についた建物を襲う：何を狙うかは種別で決まる。いちど決めたら、壊すか無くなるまで変えない */
-    if (!toShip && kind !== 'boss') {
+    if (!toShip && !aimed && !f.noaim && kind !== 'boss') {
       let bt = f.aim ?? -1;
       if (bt >= 0 && (!s.b[bt] || aimRank(s, kind, s.b[bt], bt) == null)) bt = -1;
       if (bt < 0) { f.aimT = (f.aimT || 0) - dt; if (f.aimT <= 0) { f.aimT = 0.25; bt = pickAim(s, f, def, kind); } }
@@ -894,7 +916,7 @@ export function step(s, dt) {
         else { const fl = f.fly; f.fly = true; walk(s, f, px, py, def.sp, dt); f.fly = fl; }
         continue; }
     }
-    let tx = toShip ? sci % s.w : s.cx, ty = toShip ? (sci / s.w) | 0 : s.cy;
+    let tx = toShip ? sci % s.w : aimed ? f.mark % s.w : s.cx, ty = toShip ? (sci / s.w) | 0 : aimed ? (f.mark / s.w) | 0 : s.cy;
     if (!def.fly) {
       // 距離の場を下る
       let bi = -1, bv = fd[cy * s.w + cx] ?? 1e9;
@@ -912,10 +934,11 @@ export function step(s, dt) {
     const ti = ty * s.w + tx, tb = s.b[ti], atCenter = tx === s.cx && ty === s.cy;
     const px = tx + 0.5 + (atCenter || (tb && !walkOn(B[tb.id])) ? 0 : f.lx), py = ty + 0.5 + (atCenter || (tb && !walkOn(B[tb.id])) ? 0 : f.ly);
     const atShip = toShip && ti === sci;
-    const block = tb && !walkOn(B[tb.id]) && (!def.fly || atCenter || atShip);
+    const block = tb && !walkOn(B[tb.id]) && (!def.fly || atCenter || atShip || (aimed && ti === f.mark));
     if (block && Math.hypot(px - f.x, py - f.y) <= Math.max(0.95, def.r)) {
       set();
       f.a = Math.atan2(px - f.x, py - f.y);
+      if (f.thief && ti === f.mark) { f.act = 'attack'; f.drill = 1; snatch(s, f, ti, dt, H); continue; }   /* 盗む者は、壊さずにつかんで逃げる */
       if (f.cd <= 0) {
         f.cd = def.cd;
         if (atCenter) { const cb = s.b[ti]; if (cb && (cb.hp ?? 1) > 0) { if (cb.hp == null) events.push({ t: 'siege', x: s.cx, y: s.cy }); alarm(s, ti); hurtBld(s, ti, f.ab ?? def.bd); } else loot(s, f); }   /* まず集落の守り（HP）を削り、破ってから奪う */
