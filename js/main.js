@@ -1,7 +1,7 @@
 // UIとゲームループ
 import { Group } from 'three';
 import * as S from './sim.js';
-import { RES, RES_KEYS, ERAS, eraTitle, CATS, TERRAIN as T, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS, WILD, VEIN, IRON, BOOST_NAME } from './data.js';
+import { RES, RES_KEYS, ERAS, eraTitle, CATS, TERRAIN as T, BUILDINGS as B, TECHS, GAINS, LANES, PERKS, GOVS, RARITY, LEADERS, DIFFS, TERRAIN_ICON, FEAT, SHIP, LIFE, STORY, UNITS, FOES, ROLE, TIPS, UNIT_CAP, SEASONS, ERA_PTS, GATE, FOE_KIND, FORT, CENTER_GUN, MATCHUP, MATCH_COLS, WILD, VEIN, IRON, BOOST_NAME } from './data.js';
 import { network, roads, isRoad } from './roads.js';
 import * as Bt from './battle.js';
 import * as Fog from './fog.js';
@@ -974,7 +974,7 @@ function toasts() {
 }
 
 // ---------- 技術ツリー ----------
-const NW = 204, NH = 110, CG = 50, RG = 12, PADX = 20, PADY = 50;
+const NW = 204, NH = 110, CG = 50, RG = 12, PADX = 58, PADY = 50;
 const nodePos = (t) => ({ x: PADX + t.col * (NW + CG), y: PADY + t.row * (NH + RG) });   /* 列は前提の深さ。時代とは対応しない */
 function renderTree() {
   /* 見出し：研究に使うものだけ（知識、いま研究できる技術が求める資源、寿命）。いちばん安い技術にも足りないものは赤 */
@@ -983,24 +983,30 @@ function renderTree() {
     const chip = (k, min) => { const r = s.rate[k], cap = k === 'know' ? 0 : s.st.store; return `<span class="chip${s.res[k] < min ? ' zero' : ''}${cap && s.res[k] >= cap - 0.5 ? ' full' : ''}" data-tip="res:${k}">${RES[k].icon}<b>${fmt(s.res[k])}</b>${cap ? `<small>/${fmt(cap)}</small>` : ''}${Math.abs(r) >= 0.05 ? `<i class="${r > 0 ? 'up' : 'down'}">${r > 0 ? '+' : ''}${fmtRate(r)}</i>` : ''}</span>`; };
     const lab = s.lab ? `<span class="chip lab" style="--lab:${Math.round((s.lab.t / s.lab.dur) * 100)}%" data-tip="x:研究中の技術と、終わるまでの時間。研究中でも、費用が足りていれば Shift+クリックで次を予約できる。">${TECHS[s.lab.id].icon}<b>研究中</b><small>あと${s.lab.dur - s.lab.t}秒</small>${(s.labQ || []).length ? `<i>予約 ${s.labQ.map((q) => TECHS[q.id].icon).join('')}</i>` : ''}</span>` : '';
     setHTML($('#techRes'), lab + '<small class="lb">手持ち</small>' + chip('know', kMin === Infinity ? 0 : kMin) + Object.keys(need).map((k) => chip(k, need[k])).join('') + `<span class="chip" data-tip="x:残りの寿命。知識が足りない技術は、⏳ の年数だけ寿命を払って研究できる。">⏳<b>${S.yearsLeft(s)}</b><small>年</small></span>`); }
-  const W = PADX * 2 + 8 * (NW + CG) - CG, H = PADY + 9 * (NH + RG) + 10;
+  const W = PADX * 2 + 8 * (NW + CG) - CG, H = PADY + 8 * (NH + RG) + 10;
   let svg = '', nodes = '', heads = '';
   /* 上の帯：時代ポイントの進み。どの技術でも点が入り、合計が次の数に届くと時代が進む */
   { const pts = S.eraPts(s), nx = s.era < ERAS.length - 1 ? ERA_PTS[s.era + 1] : null;
     heads = `<div class="eb" data-tip="x:時代ポイント。技術を研究するたびに、その技術の 🔬 の点が入る。合計が次の時代の数に届くと、時代が進む。軍備は 2 点、経済と生産は 3 点、学問と医療は 4 点。">` + ERAS.map((e, i) => `<span class="es${i === s.era ? ' cur' : i > s.era ? ' fut' : ''}">${e.icon}<small>${ERA_PTS[i]}</small></span>`).join('<i>›</i>') + `<b>🔬 ${pts}${nx != null ? ` / ${nx}　${ERAS[s.era + 1].icon}まで あと ${Math.max(0, nx - pts)}` : ''}</b></div>`; }
-  /* 軍備の段：上の3行。研究すると手に入る兵と塔を、名前で札に書く */
-  heads += `<div class="wz" style="top:${PADY - 6}px;height:${3 * (NH + RG)}px"></div><div class="wl" style="left:${PADX}px;top:${PADY}px;width:${NW}px;height:${3 * (NH + RG) - RG}px"><b>⚔️ 軍備</b><span>この段を研究すると、<br>強い兵と塔が手に入る</span><small>赤い札に、手に入る物の<br>名前が書いてある</small></div>`;
+  /* 上の3段が軍備、下の5段が内政。左の見出しは、横へ動かしても画面に残る */
+  { const RH = NH + RG, zone = (k, r, n, box, title, txt, sub) => `<div class="wz ${k}" style="top:${PADY + r * RH - 6}px;height:${n * RH - (r ? 0 : 6)}px"></div><div class="wl ${k}" style="left:${PADX}px;top:${PADY + box * RH}px;width:${NW}px;height:${3 * RH - RG}px"><b>${title}</b><span>${txt}</span><small>${sub}</small></div>`;
+    heads += zone('', 0, 3, 0, '⚔️ 軍備', 'この段を研究すると、<br>強い兵と塔が手に入る', '赤い札に、手に入る物の<br>名前が書いてある') + zone('civ', 3, 5, 5, '🏛️ 内政', '産出を増やし、<br>人を増やし、暮らしを守る', '札の右上の印が、<br>その研究で伸びるもの');
+    heads = `<div class="lanes" style="height:${H}px;margin-bottom:${-H}px">${LANES.map(([ic, n], r) => `<div class="${r < 3 ? '' : 'civ'}" style="top:${PADY + r * RH}px;height:${NH}px"><i>${ic}</i><b>${n}</b></div>`).join('')}</div>` + heads; }
+  const at = new Set(Object.values(TECHS).map((t) => `${t.col},${t.row}`));
   for (const t of Object.values(TECHS)) {
     const p = nodePos(t), st = S.techState(s, t.id), cost = S.techCost(s, t.id);
     for (const r of t.req || []) {
       const q = nodePos(TECHS[r]), x1 = q.x + NW, y1 = q.y + NH / 2, x2 = p.x, y2 = p.y + NH / 2, mx = (x1 + x2) / 2;
-      svg += `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" class="${s.techs[r] ? (st === 'done' ? 'done' : 'on') : ''}"/>`;
+      /* 同じ段で、あいだに別の札があるときは、札のすき間を回る（裏を通すと、あいだの札から伸びた線に見える） */
+      const a = TECHS[r], hop = a.row === t.row && Array.from({ length: t.col - a.col - 1 }, (_, n) => a.col + 1 + n).some((c) => at.has(`${c},${t.row}`)), yg = p.y - RG / 2, d = hop ? `M${x1},${y1} C${x1 + 28},${y1} ${x1 + 18},${yg} ${x1 + CG},${yg} L${x2 - CG},${yg} C${x2 - 18},${yg} ${x2 - 28},${y2} ${x2},${y2}` : `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+      svg += `<path d="${d}" class="${s.techs[r] ? (st === 'done' ? 'done' : 'on') : ''}"/>`;
     }
     const got = Object.values(B).filter((d) => d.tech === t.id), arm = (d) => !!(d.gar || d.tw), ico = (d) => `<span class="u${d.cat === 'wonder' ? ' w' : ''}" title="${d.name}">${d.icon}</span>`;
     const unl = got.map((d) => (t.war && arm(d) ? `<span class="arm" title="${d.name}">${d.icon} ${d.gar ? UNITS[d.gar].name : d.name}</span>` : ico(d))).join('');
+    const gn = t.gain.map((k) => GAINS[k]), gain = `<span class="gn" data-tip="x:この研究で伸びるもの：${gn.map((g) => g.icon + g.name).join('、')}"><b>${gn[0].icon}${gn[0].name}</b>${gn.slice(1).map((g) => `<i>${g.icon}</i>`).join('')}</span>`;
     const rc = S.techRes(s, t.id), can = st === 'ok' && s.res.know >= cost && S.canAfford(s, rc);
     const burn = st === 'done' ? '' : burnArm === t.id && S.canBurn(s, t.id) ? `<em class="burn go">⏳-${S.burnYears(s, t.id)}年 ?</em>` : S.canBurn(s, t.id) ? `<em class="burn">⏳${S.burnYears(s, t.id)}年でも可</em>` : '';
-    nodes += `<button class="tn ${st}${can ? ' can' : ''}${t.war ? ' war' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px"><span class="hd"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span>${st === 'done' ? '<span class="ck">✔</span>' : ''}</span>${st === 'done' ? '' : `${st === 'run' ? `<span class="row cost prog" style="--lab:${Math.round((s.lab.t / s.lab.dur) * 100)}%"><small>研究中</small><span class="c">⏱あと${s.lab.dur - s.lab.t}秒</span></span>` : st === 'wait' ? `<span class="row cost"><small>予約 ${s.labQ.findIndex((q) => q.id === t.id) + 1}</small><span class="c">⏱${S.techTime(s, t.id)}秒</span><em class="burn">押すと取り消し</em></span>` : `<span class="row cost"><small>コスト</small><span class="c${s.res.know < cost ? ' lack' : ''}">💡${fmt(cost)}</span>${costHTML(rc)}<span class="c tm">⏱${S.techTime(s, t.id)}秒</span>${burn}</span>`}`}<span class="row fx"><small>効果</small><span class="k pt" data-tip="x:時代ポイント。合計が次の時代の数に届くと、時代が進む。">🔬+${S.techPts(t.id)}</span>${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
+    nodes += `<button class="tn ${st}${can ? ' can' : ''}${t.war ? ' war' : ''}" data-tech="${t.id}" data-tip="tech:${t.id}" style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px;--fc:${gn[0].color}"><span class="hd"><span class="ic">${t.icon}</span><span class="nm">${t.name}</span>${gain}${st === 'done' ? '<span class="ck">✔</span>' : ''}</span>${st === 'done' ? '' : `${st === 'run' ? `<span class="row cost prog" style="--lab:${Math.round((s.lab.t / s.lab.dur) * 100)}%"><small>研究中</small><span class="c">⏱あと${s.lab.dur - s.lab.t}秒</span></span>` : st === 'wait' ? `<span class="row cost"><small>予約 ${s.labQ.findIndex((q) => q.id === t.id) + 1}</small><span class="c">⏱${S.techTime(s, t.id)}秒</span><em class="burn">押すと取り消し</em></span>` : `<span class="row cost"><small>コスト</small><span class="c${s.res.know < cost ? ' lack' : ''}">💡${fmt(cost)}</span>${costHTML(rc)}<span class="c tm">⏱${S.techTime(s, t.id)}秒</span>${burn}</span>`}`}<span class="row fx"><small>効果</small><span class="k pt" data-tip="x:時代ポイント。合計が次の時代の数に届くと、時代が進む。">🔬+${S.techPts(t.id)}</span>${unl}${chipsHTML(S.fxChips(t.fx))}</span></button>`;
   }
   setHTML($('#tree'), `<div class="tw" style="width:${W}px;height:${H}px">${heads}<svg width="${W}" height="${H}">${svg}</svg>${nodes}</div>`);
 }
@@ -1430,8 +1436,20 @@ function aimHint(h) {
   if (document.body.dataset.aim !== k) document.body.dataset.aim = k;
   if (!en) return;
   const tip = $('#tip'), f = en.foe != null ? s.foes.find((o) => o.uid === en.foe) : null, w = en.wild != null ? s.wild.find((o) => o.uid === en.wild) : null;
-  tip.textContent = w ? `🏹 ${WILD[w.type].name}を狩る` : f ? `⚔️ ${FOES[f.type].name}を攻撃` : en.camp.ruin ? '⚔️ 壊れた砦' : '⚔️ 敵の砦を攻撃'; tip.className = w ? 'ok' : 'bad'; tip.classList.remove('list'); tip.hidden = false;
+  tip.textContent = w ? `🏹 ${WILD[w.type].name}を狩る` : f ? `⚔️ ${FOES[f.type].name}を攻撃` : en.camp.ruin ? '⚔️ 壊れた砦' : '⚔️ 敵の砦を攻撃'; tip.className = w ? 'ok' : 'bad'; tip.hidden = false;
   tip.style.left = Math.min(h.x + 16, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = Math.max(8, Math.min(h.y + 14, innerHeight - tip.offsetHeight - 8)) + 'px';
+}
+/* 建物に触れたときの札：名前、何をする建物か、いまの様子 */
+function bldTip(b, i) {
+  const d = B[b.id], q = S.siteInfoOf(b), g = Bt.garrisonOf(s, i), st = [], row = (a, c = '') => `<div class="tpl ${c}">${a}</div>`; let what;
+  if (q) { what = `建設中：${bldWhat(B[q.of])}`; st.push(q.wait ? '💤 職人の手が空くのを待っている' : q.walking ? '🚶 職人が向かっている' : `🔨 ${Math.floor(q.p * 100)}%`, `⏳ あと ${q.left} 秒`); }
+  else {
+    what = bldWhat(d); const out = S.outputOf(s, b), res = Object.keys(out).filter((r) => out[r] > 0.004);
+    if (res.length) st.push(`毎秒 ${res.map((r) => `${RES[r].icon}+${fmtRate(out[r])}`).join(' ')}`);
+    if (g) st.push(g.unit ? `${UNITS[g.type].icon} ${UNITS[g.type].name} ❤️${Math.ceil(g.unit.hp)}/${Bt.unitMaxHp(s, g.unit)}` : `${UNITS[g.type].icon} ${UNITS[g.type].name}は、あと ${g.wait || 1} 秒で戻る`);
+    if (b.nowire) st.push('⚡ 電気が届いていない'); else if (d.workers && b.eff < 0.6) st.push('👷 働き手が足りない');
+  }
+  const n = q ? B[q.of] : d; return `<div class="tph">${n.icon} ${n.name}</div>${row(`<span>${what}</span>`)}${st.length ? row(`<span>${st.join('　')}</span>`, 'st') : ''}`;
 }
 function onHover(x, y, px, py) {
   lastHov = x == null ? null : [x, y];
@@ -1442,7 +1460,7 @@ function onHover(x, y, px, py) {
   view.showCrewLine(null); view.showNewRoad(null);
   if (x == null) { view.setHover(null); tip.hidden = true; return; }
   const i = y * s.w + x;
-  let txt = ''; const tips = [], T = (c, t) => { txt += ' ' + c; tips.push([c, t]); };
+  let txt = '', card = ''; const tips = [], T = (c, t) => { txt += ' ' + c; tips.push([c, t]); };
   if (B[tool]) {
     const c = S.canPlace(s, tool, x, y), d = B[tool];
     view.setHover(x, y, c.ok ? 'ok' : 'bad');
@@ -1478,19 +1496,19 @@ function onHover(x, y, px, py) {
     view.setHover(x, y, b && !B[b.id].fixed ? 'bad' : 'sel');
   } else if (s.b[i] || (s.feat[i] === FEAT.RUINS && S.inTerr(s, x, y))) {
     view.setHover(x, y, 'sel');
-    if (!s.b[i]) T('🏺', '遺跡。航や兵がここまで歩くと調べて、資源や遺物が見つかる（領土の中なら、押すだけで調べる）');
+    if (s.b[i]) txt = card = bldTip(s.b[i], i); else T('🏺', '遺跡。航や兵がここまで歩くと調べて、資源や遺物が見つかる（領土の中なら、押すだけで調べる）');
     tip.className = 'ok';
   } else if (s.feat[i] === FEAT.WONDER && Fog.seen(s, x, y)) { const w = s.wonders?.find((q) => q.x === x && q.y === y), W = w && WONDERS[w.k]; if (W) { view.setHover(x, y, 'sel'); T(`${W.icon} ${W.name}`, S.inTerr(s, x, y) ? `領土の名所。${W.tip}（領土から外れると止まる）` : `開拓地を伸ばして領土に入れると、ずっと ${W.tip}`); tip.className = 'ok'; }
   } else if (VEIN[s.feat[i]] && Fog.seen(s, x, y)) { const v = VEIN[s.feat[i]]; view.setHover(x, y, 'sel'); T(`${v.icon} ${v.name}`, v.tip); tip.className = 'ok'; }
   else view.setHover(null);
   txt = txt.trim(); tip.hidden = !txt;
-  if (txt) { if (tips.length) tip.innerHTML = tips.map(([c, t]) => `<div class="tpl"><b>${c}</b><span>${t}</span></div>`).join(''); else tip.textContent = txt; tip.classList.toggle('list', tips.length > 0); tip.style.left = Math.min(px + 16, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = Math.max(8, Math.min(py + 14, innerHeight - tip.offsetHeight - 8)) + 'px'; }
+  if (txt) { if (card) { if (tip._h !== card || !tip.querySelector('.tph')) { tip.innerHTML = card; tip._h = card; } } else if (tips.length) tip.innerHTML = tips.map(([c, t]) => `<div class="tpl"><b>${c}</b><span>${t}</span></div>`).join(''); else tip.textContent = txt; tip.classList.toggle('list', !!card || tips.length > 0); tip.classList.toggle('bld', !!card); tip.style.left = Math.min(px + 16, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = Math.max(8, Math.min(py + 14, innerHeight - tip.offsetHeight - 8)) + 'px'; }
 }
 
 {
   const cv = $('#view');
   let down = null;
-  const onB = (e) => { const k = view.pick(e.clientX, e.clientY), t = k && s.b[k.y * s.w + k.x]; return !!t && !B[t.id].bridge; };
+  const onB = (e) => { const k = view.pickB(e.clientX, e.clientY), t = k && s.b[k.y * s.w + k.x]; return !!t && !B[t.id].bridge; };
   const BOX_AT = 12;   /* 左ボタンで、これより引いたら範囲選択。これ以下の手ぶれはクリック */
   const box = document.createElement('div'); box.id = 'selbox'; box.hidden = true; document.body.append(box);
   /* 指が2本以上のあいだ（つまんで拡大・回転）は、タップとして扱わない */
@@ -1543,7 +1561,7 @@ function onHover(x, y, px, py) {
     if (!tool && pt) {
       const u = selU.length && enemyAt(e, pt) ? null : view.war.pickUnitAt(s, e.clientX, e.clientY, view) || (onB(e) ? null : view.war.pickUnit(s, pt.x, pt.y));   /* 建物を押したときは、その足もとの兵を拾わない */
       if (u) return selectUnits(selU.length === 1 && selU[0] === u.uid ? [] : [u.uid], e.shiftKey);
-      const pk = view.pick(e.clientX, e.clientY), ti = pk ? pk.y * s.w + pk.x : Math.floor(pt.y) * s.w + Math.floor(pt.x), tb = s.b[ti];
+      const pk = view.pickB(e.clientX, e.clientY), ti = pk ? pk.y * s.w + pk.x : Math.floor(pt.y) * s.w + Math.floor(pt.x), tb = s.b[ti];
       const hitE = enemyAt(e, pt);
       if (selU.length && (hitE || ((!tb || B[tb.id].bridge) && (s.feat[ti] !== FEAT.RUINS || !S.inTerr(s, ti % s.w, (ti / s.w) | 0))))) return moveUnits(pt, hitE);
       if (selU.length) { selU = []; renderArmy(); }
@@ -1551,7 +1569,7 @@ function onHover(x, y, px, py) {
       if (en) { selE = en.camp ? { camp: en.camp.uid } : en; sel = null; sfx.click(); renderInfo(); renderArmy(); return; }
       if (selE) { selE = null; renderArmy(); }
     }
-    const p = view.pick(e.clientX, e.clientY);
+    const p = tool ? view.pick(e.clientX, e.clientY) : view.pickB(e.clientX, e.clientY);
     if (p) { onTile(p.x, p.y); if (e.pointerType === 'mouse') { if (performance.now() >= tipHold) onHover(p.x, p.y, e.clientX, e.clientY); else hovEv = { x: e.clientX, y: e.clientY }; } }
   });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -1762,15 +1780,19 @@ function fxWords(f) {
   if (f.tax) out.push('人口に応じて金が入る');
   return out;
 }
-const bldLine = (d) => {
+const bldDoes = (d) => {
   const a = [];
   if (d.housing) a.push(`${d.housing}人住める`);
   for (const r in d.prod || {}) a.push(`${RES[r].name}を生む`);
   if (d.tw) a.push('敵を撃つ'); if (d.wall) a.push('敵を止める');
   if (d.happy > 0) a.push('幸福が上がる'); if (d.power > 0) a.push('電力を生む'); if (d.store) a.push('資源の上限が増える');
   if (d.cat === 'wonder') a.push('遺産');
-  return `${d.icon} <b>${d.name}</b>${a.length ? '：' + a.slice(0, 2).join('、') : ''}`;
+  return a;
 };
+const bldLine = (d) => { const a = bldDoes(d); return `${d.icon} <b>${d.name}</b>${a.length ? '：' + a.slice(0, 2).join('、') : ''}`; };
+/** その建物が何をするかを一言で。説明のある建物は最初の一文、ほかは働きから */
+const BLD_WHAT = { center: '文明の中心。耐久が 0 になると、そこで終わり', campfire: '知識を生み、まわりを寒さから守る', storehouse: 'ためられる資源の上限を増やす', depot: 'ためられる資源の上限を大きく増やす', outpost: '領土を広げ、道を通す', castle: '騎士が1体つき、近づく敵を弩で撃つ', spacecenter: '宇宙船を組み立てる', levee: 'となりの 8 マスを洪水から守る', well: 'まわりを火事と病から守る', canal: '畑へ水を引く', hospital: '病を防ぎ、幸福を上げる', stonehenge: '知識の産出が増える', greatlibrary: '知識の産出が増える', pyramid: '建設費が安くなる', cathedral: '幸福が上がり、人口が早く増える' };
+const bldWhat = (d) => { if (BLD_WHAT[d.id]) return BLD_WHAT[d.id]; if (d.gar) return `${UNITS[d.gar].name}が1体つく`; const a = bldDoes(d); return a.length && !d.tw && !d.wall ? a.join('、') : d.tip ? d.tip.split('。')[0] : a.join('、') || CATS[d.cat]?.tip.split('。')[0] || ''; };
 function techHint(id) {
   const t = TECHS[id], st = S.techState(s, id), cost = S.techCost(s, id);
   const unl = Object.values(B).filter((d) => d.tech === id), fx = fxWords(t.fx);
@@ -1869,8 +1891,9 @@ function frame(now) {
     if (s.pend.length && $('#modal').hidden && !s.over && $('#lore').hidden && performance.now() >= holdModal) showPending();
     /* ホバー：1フレームに1回。カメラが動いたら、止まっているカーソルの下も当て直す */
     { const c = view.camera.position, t = view.controls.target, key = `${c.x.toFixed(2)},${c.y.toFixed(2)},${c.z.toFixed(2)},${t.x.toFixed(2)},${t.z.toFixed(2)}`;
-      if (key !== hovCam) { hovCam = key; if (hovAt && !hovEv) hovEv = hovAt; }
-      if (hovEv && !s.over && performance.now() >= tipHold) { const h = hovEv; hovEv = null; const p = view.pick(h.x, h.y); onHover(p?.x, p?.y, h.x, h.y); aimHint(h); } }
+      const hb = lastHov && s.b[lastHov[1] * s.w + lastHov[0]], hk = hb && !tool ? `${hb.id},${hb.id === 'site' ? Math.ceil(hb.need - hb.t + (hb.walk || 0)) : 0}` : '';   /* 工事が進んだら、札の数字も進める */
+      if (key + hk !== hovCam) { hovCam = key + hk; if (hovAt && !hovEv) hovEv = hovAt; }
+      if (hovEv && !s.over && performance.now() >= tipHold) { const h = hovEv; hovEv = null; const p = tool ? view.pick(h.x, h.y) : view.pickB(h.x, h.y); onHover(p?.x, p?.y, h.x, h.y); aimHint(h); } }
     const paused = !$('#modal').hidden || !$('#tech').hidden || !$('#lore').hidden || ending;
     if (!s.over && !paused && speed > 0 && s.intro == null) {
       acc += dt * speed;

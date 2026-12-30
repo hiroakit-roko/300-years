@@ -8,8 +8,8 @@ const B = D.BUILDINGS, T = D.TECHS;
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(k + '=')); return a ? a.slice(k.length + 1) : d; };
 const seeds = arg('seeds', '1,2,3').split(',').map(Number), diff = +arg('diff', 1), style = arg('style', 'def'), verbose = arg('v', '0') === '1';
 const ORDER = {
-  def: 'tools fire hunting building writing bronze farming currency castle iron crossbow printing gunpowder navigation artillery feudal banking sanitation steam electricity rifling massprod science machinegun computer medicine aviation armor rocketry lifesupport laser uav republic market_eco internet welfare fusion mecha',
-  eco: 'tools fire building writing farming currency republic printing hunting banking sanitation electricity science medicine bronze steam computer massprod rocketry lifesupport castle iron navigation crossbow gunpowder artillery rifling machinegun feudal market_eco internet welfare fusion aviation armor laser uav mecha',
+  def: 'tools fire hunting building writing bronze farming currency castle iron crossbow printing gunpowder navigation artillery banking sanitation steam electricity rifling massprod science machinegun computer medicine aviation armor rocketry lifesupport laser uav internet welfare fusion mecha',
+  eco: 'tools fire building writing farming currency printing hunting banking sanitation electricity science medicine bronze steam computer massprod rocketry lifesupport castle iron navigation crossbow gunpowder artillery rifling machinegun internet welfare fusion aviation armor laser uav mecha',
 }[style].split(' ');
 const BST = arg('boost', ''), BRATE = +arg('brate', 0.35), SPARE = +arg('spare', 0);   // spare=0.6：蔵の6割を超えて余っている資源だけで強化する
 if (arg('pts', '')) D.ERA_PTS.splice(0, 8, ...arg('pts', '').split(',').map(Number)); if (arg('tpy', '')) D.LIFE.ticksPerYear = +arg('tpy', 7); if (arg('mil', '')) for (const k in T) if (T[k].war) T[k].cost *= +arg('mil', 1);   /* 試し：時代の点・1年の長さ・軍備の費用 */

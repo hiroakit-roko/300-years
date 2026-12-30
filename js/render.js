@@ -1109,6 +1109,13 @@ export class View {
     if (this.sites.instanceColor) this.sites.instanceColor.needsUpdate = true;
   }
 
+  /** 見えている建物を拾う。工事の足場はすき間だらけで、光線が抜けて後ろの地面に当たるので、手前のマスの建物が占める箱に入っていれば、その建物とする */
+  pickB(cx, cy) {
+    const p = this.pick(cx, cy), s = this.s; if (p && s.b[p.y * s.w + p.x]) return p;
+    const { origin: o, direction: d } = this.ray.ray; if (d.y > -0.05) return p;
+    for (let h = 0.7; h > 0.05; h -= 0.05) { const k = (h - o.y) / d.y, fx = o.x + d.x * k - this.ox, fy = o.z + d.z * k - this.oz, x = Math.floor(fx), y = Math.floor(fy); if (k > 0 && x >= 0 && y >= 0 && x < s.w && y < s.h && s.b[y * s.w + x] && Math.abs(fx - x - 0.5) < 0.42 && Math.abs(fy - y - 0.5) < 0.42) return { x, y }; }
+    return p;
+  }
   pick(cx, cy) {
     const r = this.canvas.getBoundingClientRect();
     this.ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.camera);

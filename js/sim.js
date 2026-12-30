@@ -932,10 +932,16 @@ export function rushSite(s, x, y) {
   return true;
 }
 /** 兵と塔の研究が、ほかの研究のおまけだったころのセーブ：もう使えていた兵と塔は、そのまま使えるようにする（値 2＝時代ポイントは付かない） */
+/** なくした技術：[時代ポイント, 知識の費用] */
+const GONE_TECH = { feudal: [2, 230], republic: [3, 210], market_eco: [3, 950] };
 const OLD_ARMS = { crossbow: 'printing', gunpowder: 'banking', artillery: 'steam', rifling: 'electricity', machinegun: 'massprod', armor: 'science', aviation: 'computer', uav: 'computer', laser: 'internet', mecha: 'fusion' };
 /** 古いセーブ：手で敷いた道をなくし、木を返す（道は開拓地どうしを自動で結ぶようになった） */
 export function migrate(s) {
   if (!s.arms) { for (const k in OLD_ARMS) if (s.techs[OLD_ARMS[k]] && !s.techs[k]) s.techs[k] = 2; s.arms = 1; }
+  /* なくした技術（封建制・共和制・自由市場）：研究ずみなら時代ポイントだけ残す。研究中・予約中なら費用を返す */
+  for (const k of Object.keys(s.techs)) if (!TECHS[k]) { if (s.techs[k] !== 2) s.oldPts = (s.oldPts || 0) + (GONE_TECH[k]?.[0] || 0); delete s.techs[k]; }
+  if (s.lab && !TECHS[s.lab.id]) { s.res.know += GONE_TECH[s.lab.id]?.[1] || 0; s.lab = null; }
+  if (s.labQ) s.labQ = s.labQ.filter((q) => { if (TECHS[q.id]) return true; s.res.know += q.know; for (const k in q.rc) s.res[k] += q.rc[k]; return false; });
   if (!s.feat.includes(FEAT.IRON)) { layVeins(s, s.seed || 1); s.mapVer = (s.mapVer || 0) + 1; if (s.techs.bronze) spotIron(s); }   /* 鉄の山がなかったころのセーブ */
   let n = 0;
   for (let i = 0; i < s.b.length; i++) if (s.b[i] && (s.b[i].id === 'road' || s.b[i].of === 'road')) { s.b[i] = null; n++; }
@@ -1141,7 +1147,7 @@ export function techRes(s, id) {
   return out;
 }
 export const techPts = (id) => TECHS[id].pts;
-export const eraPts = (s) => Object.keys(s.techs).reduce((a, id) => a + (s.techs[id] === 2 ? 0 : techPts(id)), 0);
+export const eraPts = (s) => (s.oldPts || 0) + Object.keys(s.techs).reduce((a, id) => a + (s.techs[id] === 2 ? 0 : techPts(id)), 0);
 export const eraTechCount = (s, era) => Object.keys(s.techs).filter((id) => TECHS[id].era === era).length;
 
 // ---------- 時代 ----------

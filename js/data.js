@@ -382,7 +382,7 @@ export const BUILDINGS = {
 
   tent: { name: 'テント', icon: '⛺', cat: 'house', era: 0, cost: { wood: 10 }, housing: 4, up: 'hut', hp: 80 },
   hut: { name: '家', icon: '🛖', cat: 'house', era: 1, tech: 'building', cost: { wood: 25, stone: 10 }, housing: 8, up: 'stonehouse', hp: 120 },
-  stonehouse: { name: '石の家', icon: '🏘️', cat: 'house', era: 2, tech: 'feudal', cost: { stone: 60, wood: 30 }, housing: 14, up: 'apartment', hp: 180 },
+  stonehouse: { name: '石の家', icon: '🏘️', cat: 'house', era: 2, tech: 'castle', cost: { stone: 60, wood: 30 }, housing: 14, up: 'apartment', hp: 180 },
   apartment: { name: 'アパート', icon: '🏢', cat: 'house', era: 4, tech: 'sanitation', cost: { stone: 140, gold: 60 }, housing: 32, up: 'tower', hp: 260 },
   tower: { name: '高層住宅', icon: '🏙️', cat: 'house', era: 5, tech: 'massprod', cost: { stone: 280, gold: 220 }, housing: 70, hp: 340 },
 
@@ -431,7 +431,7 @@ export const BUILDINGS = {
   turret: { name: '機銃塔', icon: '🔫', cat: 'infra', era: 5, tech: 'machinegun', workers: 2, cost: { stone: 160, gold: 180 }, defense: 6, hp: 420, keep: { gold: 0.5 }, power: -3, tw: { r: 3.4, dmg: 7, cd: 0.3, shot: 'bullet', air: true, prio: ['air', 'fast'] }, tip: '連射。飛ぶ敵と足の速い敵を先に狙う。重装には効きにくい。電力が要る。', max: 6 },
   lasertower: { name: 'レーザー塔', icon: '🔆', cat: 'infra', era: 6, tech: 'laser', workers: 2, cost: { stone: 210, gold: 250 }, defense: 6, hp: 400, keep: { gold: 0.65 }, power: -4, tw: { r: 4.3, dmg: 30, cd: 1.2, shot: 'laser', air: true, prio: ['air', 'boss', 'heavy'] }, tip: '遠くまで届く光線で 1 体を貫く。飛ぶ敵・隊長・重装を先に狙う。電力が要る。', max: 4 },
   palisade: { name: '柵', icon: '🪵', cat: 'infra', era: 0, tech: 'building', cost: { wood: 6 }, hp: 90, wall: true, up: 'stonewall', tip: '敵の足を止める。敵はすき間を選んで進む。' },
-  gate: { name: '城門', icon: '⛩️', cat: 'infra', era: 2, tech: 'feudal', cost: { wood: 20, stone: 35 }, hp: 180, wall: true, gate: true, tip: '道を通したまま壁を閉じられる。味方と住民は通れ、敵は通れない。' },
+  gate: { name: '城門', icon: '⛩️', cat: 'infra', era: 2, tech: 'castle', cost: { wood: 20, stone: 35 }, hp: 180, wall: true, gate: true, tip: '道を通したまま壁を閉じられる。味方と住民は通れ、敵は通れない。' },
   stonewall: { name: '城壁', icon: '🧱', cat: 'infra', era: 2, tech: 'iron', cost: { stone: 20 }, hp: 240, wall: true, defense: 1, tip: '壊されにくい壁。すき間に塔を置いて敵を集める。' },
 
   // 道・倉庫
@@ -445,61 +445,66 @@ export const BUILDINGS = {
   /* 建設中の敷地：職人が集落から歩いて来て建てる。建ち上がると of の建物に置き換わる */
   site: { name: '建設中', icon: '🏗️', cat: 'site', era: 0, workers: 1, hp: 120, site: true, tip: '職人が集落の中心か、近い開拓地から来て建てている。遠いほど着くのに時間がかかり、集落のまわりか道のそばなら1.2倍速く着く。働き手が足りないと遅くなる（家だけは、住む人が自分で建てるので遅れない）。同時に動ける職人の組は 2＋時代＋開拓地＋🛠️職人小屋の数で、超えた敷地は置いた順に待つ（💤）。' },
   storehouse: { name: '貯蔵庫', icon: '📦', cat: 'logi', era: 0, workers: 1, cost: { wood: 25 }, store: 250, up: 'depot', tip: '資源の上限を増やす。上限を超えた分は捨てられる。', hp: 140 },
-  depot: { name: '物流倉庫', icon: '🏗️', cat: 'logi', era: 4, tech: 'market_eco', cost: { stone: 180 }, store: 1200, keep: { gold: 0.2 }, tip: '資源の上限を増やす。', hp: 240 },
+  depot: { name: '物流倉庫', icon: '🏗️', cat: 'logi', era: 4, tech: 'steam', cost: { stone: 180 }, store: 1200, keep: { gold: 0.2 }, tip: '資源の上限を増やす。', hp: 240 },
 
   // 遺産（各1つ・全体効果）
   stonehenge: { name: '巨石の環', icon: '🗿', cat: 'wonder', era: 0, cost: { stone: 60, wood: 60 }, unique: true, happy: 5, fx: { res: { know: 1.15 } }, hp: 300 },
   pyramid: { name: 'ピラミッド', icon: '🔺', cat: 'wonder', era: 1, tech: 'currency', cost: { food: 100, stone: 180 }, unique: true, fx: { cost: 0.85 }, hp: 300 },
-  greatlibrary: { name: '大図書館', icon: '📚', cat: 'wonder', era: 1, tech: 'republic', cost: { wood: 150, stone: 120 }, unique: true, fx: { res: { know: 1.2 } }, hp: 300 },
+  greatlibrary: { name: '大図書館', icon: '📚', cat: 'wonder', era: 1, tech: 'writing', cost: { wood: 180, stone: 150 }, unique: true, fx: { res: { know: 1.2 } }, hp: 300 },
   cathedral: { name: '大聖堂', icon: '⛪', cat: 'wonder', era: 2, tech: 'welfare', cost: { stone: 240, gold: 100 }, unique: true, happy: 10, fx: { growth: 1.15 }, hp: 300 },
 };
 
 // 技術ツリー  req: 前提 / col・row: ツリー上の位置（列は前提の深さ。時代とは対応しない）/ pts: 研究すると入る時代ポイント
-// pts は 2〜4：守りの技術 2、経済・生産 3、学問・医療 4（合計 103）。差は小さく保つ。era は副資源（TECH_RES）と絵の予備にだけ使う
+// pts は 2〜4：守りの技術 2、経済・生産 3、学問・医療 4（合計 95）。差は小さく保つ。era は副資源（TECH_RES）と絵の予備にだけ使う
+/** 技術が何を伸ばすか（札の右上の印）。先に書いたものが主役で、名前まで出る。色は札の縁にも使う */
+export const GAINS = {
+  know: { name: '知識', icon: '💡', color: '#6fb7ff' }, food: { name: '食料', icon: '🍖', color: '#8bd45f' }, wood: { name: '木材', icon: '🪵', color: '#c99455' }, stone: { name: '資材', icon: '🪨', color: '#aebbc9' }, gold: { name: '金', icon: '💰', color: '#f4c84a' },
+  home: { name: '人口', icon: '🏠', color: '#ff9f5a' }, happy: { name: '幸福', icon: '😊', color: '#ff93c4' }, safe: { name: '災害', icon: '⛑️', color: '#5fd3c6' }, power: { name: '電力', icon: '⚡', color: '#ffe14d' }, land: { name: '領土', icon: '🚩', color: '#ff8a7a' }, ship: { name: '宇宙船', icon: '🚀', color: '#b89dff' },
+  atk: { name: '兵', icon: '⚔️', color: '#ff7a66' }, tower: { name: '塔', icon: '🗼', color: '#ff9e6b' }, wall: { name: '柵', icon: '🪵', color: '#c99455' },
+};
+/** ツリーの横の段。上の3段が軍備、下の5段が内政 */
+export const LANES = [['🏹', '射撃'], ['⚔️', '近接・空'], ['🏰', '城・重砲'], ['⚒️', '産業'], ['💡', '学問'], ['💰', '商業'], ['🍖', '食料'], ['😊', '暮らし']];
 export const TECHS = {
-  tools: { name: '石器', icon: '🪨', era: 0, col: 0, row: 3, cost: 20, pts: 2 },
-  fire: { name: '火', icon: '🔥', era: 0, col: 0, row: 4, cost: 15, pts: 2 },
-  hunting: { name: '狩猟', icon: '🏹', war: 1, era: 0, col: 1, row: 0, cost: 45, pts: 2, req: ['tools'] },
+  tools: { name: '石器', icon: '🪨', gain: ['wood', 'tower'], era: 0, col: 0, row: 3, cost: 20, pts: 2 },
+  fire: { name: '火', icon: '🔥', gain: ['know', 'safe'], era: 0, col: 0, row: 4, cost: 15, pts: 2 },
+  hunting: { name: '狩猟', icon: '🏹', gain: ['atk', 'food'], war: 1, era: 0, col: 1, row: 0, cost: 45, pts: 2, req: ['tools'] },
 
-  building: { name: '建築', icon: '🧱', era: 1, col: 1, row: 3, cost: 55, pts: 2, req: ['tools'] },
-  bronze: { name: '青銅', icon: '⚒️', war: 1, era: 1, col: 1, row: 1, cost: 90, pts: 2, req: ['tools'] },
-  writing: { name: '文字', icon: '📜', era: 1, col: 1, row: 4, cost: 75, pts: 3, req: ['fire'] },
-  currency: { name: '通貨', icon: '🪙', era: 1, col: 2, row: 5, cost: 140, pts: 3, req: ['writing'], fx: { tax: 1 } },
-  farming: { name: '農耕', icon: '🌾', era: 1, col: 1, row: 6, cost: 95, pts: 3, req: ['fire'] },
+  building: { name: '建築', icon: '🧱', gain: ['home', 'wall'], era: 1, col: 1, row: 3, cost: 55, pts: 2, req: ['tools'] },
+  bronze: { name: '青銅', icon: '⚒️', gain: ['atk', 'land'], war: 1, era: 1, col: 1, row: 1, cost: 90, pts: 2, req: ['tools'] },
+  writing: { name: '文字', icon: '📜', gain: ['know'], era: 1, col: 1, row: 4, cost: 75, pts: 3, req: ['fire'] },
+  currency: { name: '通貨', icon: '🪙', gain: ['gold'], era: 1, col: 2, row: 5, cost: 140, pts: 3, req: ['writing'], fx: { tax: 1 } },
+  farming: { name: '農耕', icon: '🌾', gain: ['food'], era: 1, col: 1, row: 6, cost: 95, pts: 3, req: ['fire'] },
 
-  castle: { name: '築城', icon: '🏰', war: 1, era: 2, col: 2, row: 2, cost: 240, pts: 2, req: ['building', 'bronze'] },
-  iron: { name: '鉄', icon: '🗡️', war: 1, era: 2, col: 2, row: 1, cost: 220, pts: 2, req: ['bronze'], fx: { res: { wood: 1.1, stone: 1.1 } } },
-  feudal: { name: '封建制', icon: '👑', era: 2, col: 3, row: 3, cost: 230, pts: 2, req: ['castle'], fx: { mult: { 'cat:food': 1.1 } } },
-  republic: { name: '共和制', icon: '🏛️', era: 2, col: 3, row: 5, cost: 210, pts: 3, req: ['currency'], fx: { res: { gold: 1.1 } } },
-  printing: { name: '印刷', icon: '📖', era: 3, col: 3, row: 4, cost: 420, pts: 4, req: ['currency'], fx: { res: { know: 1.1 } } },
-  banking: { name: '銀行', icon: '🏦', era: 3, col: 3, row: 6, cost: 540, pts: 3, req: ['currency'] },
-  navigation: { name: '航海', icon: '⛵', era: 3, col: 3, row: 7, cost: 440, pts: 3, req: ['farming', 'currency'], fx: { mult: { fisher: 1.15 } } },
-  sanitation: { name: '衛生', icon: '🚰', era: 4, col: 3, row: 8, cost: 760, pts: 3, req: ['farming', 'currency'], fx: { growth: 1.1 } },
-  steam: { name: '蒸気', icon: '🚂', era: 4, col: 4, row: 3, cost: 720, pts: 3, req: ['iron', 'printing'], fx: { res: { stone: 1.15 } } },
-  electricity: { name: '電気', icon: '💡', era: 4, col: 4, row: 4, cost: 980, pts: 4, req: ['printing'] },
-  market_eco: { name: '自由市場', icon: '📈', era: 4, col: 4, row: 5, cost: 950, pts: 3, req: ['banking'], fx: { res: { gold: 1.1 } } },
-  welfare: { name: '福祉', icon: '🤝', era: 4, col: 4, row: 6, cost: 940, pts: 3, req: ['sanitation', 'republic'], fx: { happy: 6 } },
-  massprod: { name: '大量生産', icon: '🏭', era: 5, col: 5, row: 3, cost: 1500, pts: 3, req: ['steam', 'electricity'], fx: { mult: { factory: 1.15 } } },
-  science: { name: '科学', icon: '🔬', era: 5, col: 5, row: 4, cost: 1700, pts: 4, req: ['electricity'], fx: { mult: { university: 1.15 } } },
-  medicine: { name: '医学', icon: '💊', era: 5, col: 4, row: 7, cost: 1500, pts: 4, req: ['sanitation'] },
+  castle: { name: '築城', icon: '🏰', gain: ['tower', 'atk', 'home'], war: 1, era: 2, col: 2, row: 2, cost: 240, pts: 2, req: ['building', 'bronze'] },
+  iron: { name: '鉄', icon: '🗡️', gain: ['atk', 'food', 'wood', 'stone'], war: 1, era: 2, col: 2, row: 1, cost: 220, pts: 2, req: ['bronze'], fx: { mult: { 'cat:food': 1.1 }, res: { wood: 1.1, stone: 1.1 } } },
+  printing: { name: '印刷', icon: '📖', gain: ['know'], era: 3, col: 3, row: 4, cost: 420, pts: 4, req: ['currency'], fx: { res: { know: 1.1 } } },
+  banking: { name: '銀行', icon: '🏦', gain: ['gold'], era: 3, col: 3, row: 5, cost: 540, pts: 3, req: ['currency'], fx: { res: { gold: 1.2 } } },
+  navigation: { name: '航海', icon: '⛵', gain: ['food', 'gold'], era: 3, col: 3, row: 6, cost: 440, pts: 3, req: ['farming', 'currency'], fx: { mult: { fisher: 1.15 } } },
+  sanitation: { name: '衛生', icon: '🚰', gain: ['home', 'safe'], era: 4, col: 3, row: 7, cost: 760, pts: 3, req: ['farming', 'currency'], fx: { growth: 1.1 } },
+  steam: { name: '蒸気', icon: '🚂', gain: ['stone', 'gold'], era: 4, col: 4, row: 3, cost: 720, pts: 3, req: ['iron', 'printing'], fx: { res: { stone: 1.15 } } },
+  electricity: { name: '電気', icon: '💡', gain: ['power'], era: 4, col: 4, row: 4, cost: 980, pts: 4, req: ['printing'] },
+  welfare: { name: '福祉', icon: '🤝', gain: ['happy'], era: 4, col: 4, row: 7, cost: 940, pts: 3, req: ['banking', 'sanitation'], fx: { happy: 6 } },
+  massprod: { name: '大量生産', icon: '🏭', gain: ['gold', 'home'], era: 5, col: 5, row: 3, cost: 1500, pts: 3, req: ['steam', 'electricity'], fx: { mult: { factory: 1.15 } } },
+  science: { name: '科学', icon: '🔬', gain: ['know'], era: 5, col: 5, row: 4, cost: 1700, pts: 4, req: ['electricity'], fx: { mult: { university: 1.15 } } },
+  medicine: { name: '医学', icon: '💊', gain: ['happy', 'safe'], era: 5, col: 5, row: 7, cost: 1500, pts: 4, req: ['sanitation'] },
 
-  computer: { name: '計算機', icon: '🖥️', era: 6, col: 6, row: 4, cost: 2800, pts: 4, req: ['science'], fx: { mult: { factory: 1.1 } } },
-  internet: { name: 'ネット', icon: '🌐', era: 6, col: 7, row: 4, cost: 3200, pts: 4, req: ['computer'], fx: { res: { know: 1.1 } } },
-  rocketry: { name: 'ロケット', icon: '🚀', era: 7, col: 7, row: 3, cost: 4000, pts: 3, req: ['computer', 'massprod'] },
-  fusion: { name: '核融合', icon: '⚛️', era: 7, col: 6, row: 3, cost: 3600, pts: 3, req: ['science', 'massprod'] },
-  lifesupport: { name: '生命維持', icon: '🫧', era: 7, col: 6, row: 6, cost: 3800, pts: 4, req: ['medicine', 'science'] },
+  computer: { name: '計算機', icon: '🖥️', gain: ['gold', 'stone'], era: 6, col: 6, row: 4, cost: 2800, pts: 4, req: ['science'], fx: { mult: { factory: 1.1 } } },
+  internet: { name: 'ネット', icon: '🌐', gain: ['know'], era: 6, col: 7, row: 4, cost: 3200, pts: 4, req: ['computer'], fx: { res: { know: 1.1 } } },
+  rocketry: { name: 'ロケット', icon: '🚀', gain: ['ship', 'atk'], era: 7, col: 7, row: 3, cost: 4000, pts: 3, req: ['computer', 'massprod'] },
+  fusion: { name: '核融合', icon: '⚛️', gain: ['power'], era: 7, col: 6, row: 3, cost: 3600, pts: 3, req: ['science', 'massprod'] },
+  lifesupport: { name: '生命維持', icon: '🫧', gain: ['ship'], era: 7, col: 6, row: 7, cost: 3800, pts: 4, req: ['medicine', 'science'] },
 
   // 軍備（war: 1）：研究画面のいちばん上の3行。1つ研究するごとに、強い兵か塔が1〜2種類、必ず手に入る
-  crossbow: { name: '弩', icon: '🎯', war: 1, era: 2, col: 2, row: 0, cost: 180, pts: 2, req: ['hunting', 'bronze'] },
-  gunpowder: { name: '火薬', icon: '🧨', war: 1, era: 3, col: 3, row: 0, cost: 300, pts: 2, req: ['crossbow', 'iron'] },
-  artillery: { name: '砲術', icon: '💣', war: 1, era: 3, col: 4, row: 2, cost: 380, pts: 2, req: ['gunpowder', 'castle'] },
-  rifling: { name: 'ライフル', icon: '🪖', war: 1, era: 4, col: 5, row: 0, cost: 620, pts: 2, req: ['gunpowder', 'steam'] },
-  machinegun: { name: '機関銃', icon: '🔫', war: 1, era: 5, col: 6, row: 0, cost: 950, pts: 2, req: ['rifling', 'electricity'] },
-  aviation: { name: '航空技術', icon: '✈️', war: 1, era: 5, col: 6, row: 1, cost: 1100, pts: 2, req: ['rifling', 'massprod'] },
-  armor: { name: '戦車', icon: '🚜', war: 1, era: 5, col: 6, row: 2, cost: 1150, pts: 2, req: ['artillery', 'massprod'] },
-  laser: { name: 'レーザー', icon: '🔆', war: 1, era: 6, col: 7, row: 0, cost: 1700, pts: 2, req: ['machinegun', 'computer'] },
-  uav: { name: '無人機', icon: '🛸', war: 1, era: 6, col: 7, row: 1, cost: 1600, pts: 2, req: ['aviation', 'computer'] },
-  mecha: { name: '機動兵器', icon: '🤖', war: 1, era: 7, col: 7, row: 2, cost: 2300, pts: 2, req: ['armor', 'fusion'] },
+  crossbow: { name: '弩', icon: '🎯', gain: ['atk'], war: 1, era: 2, col: 2, row: 0, cost: 180, pts: 2, req: ['hunting', 'bronze'] },
+  gunpowder: { name: '火薬', icon: '🧨', gain: ['atk'], war: 1, era: 3, col: 3, row: 0, cost: 300, pts: 2, req: ['crossbow', 'iron'] },
+  artillery: { name: '砲術', icon: '💣', gain: ['tower', 'atk'], war: 1, era: 3, col: 4, row: 2, cost: 380, pts: 2, req: ['gunpowder', 'castle'] },
+  rifling: { name: 'ライフル', icon: '🪖', gain: ['atk'], war: 1, era: 4, col: 5, row: 0, cost: 620, pts: 2, req: ['gunpowder', 'steam'] },
+  machinegun: { name: '機関銃', icon: '🔫', gain: ['tower'], war: 1, era: 5, col: 6, row: 0, cost: 950, pts: 2, req: ['rifling', 'electricity'] },
+  aviation: { name: '航空技術', icon: '✈️', gain: ['atk'], war: 1, era: 5, col: 6, row: 1, cost: 1100, pts: 2, req: ['rifling', 'massprod'] },
+  armor: { name: '戦車', icon: '🚜', gain: ['atk'], war: 1, era: 5, col: 6, row: 2, cost: 1150, pts: 2, req: ['artillery', 'massprod'] },
+  laser: { name: 'レーザー', icon: '🔆', gain: ['tower'], war: 1, era: 6, col: 7, row: 0, cost: 1700, pts: 2, req: ['machinegun', 'computer'] },
+  uav: { name: '無人機', icon: '🛸', gain: ['atk'], war: 1, era: 6, col: 7, row: 1, cost: 1600, pts: 2, req: ['aviation', 'computer'] },
+  mecha: { name: '機動兵器', icon: '🤖', gain: ['atk'], war: 1, era: 7, col: 7, row: 2, cost: 2300, pts: 2, req: ['armor', 'fusion'] },
 };
 
 // 特性（時代が進むたびに3択）  r: 0=並 1=希少 2=伝説 3=呪い
