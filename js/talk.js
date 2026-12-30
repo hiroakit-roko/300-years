@@ -14,10 +14,10 @@ export class Talk {
     this.hud.append(el); this.list.push({ el, uid: e.uid, hero: !!e.hero, main: !!e.main, t: 0, life: Math.max(1.1, e.sec) });
     if (!e.main) return;
     const p = e.plan && PLAYS[e.plan], keep = this.now && !p && this.now.sq === e.sq ? this.now.plan : null;   /* 同じ隊が話しつづけているあいだは、作戦の札を残す */
-    this.now = { uid: e.uid, sq: e.sq, hero: !!e.hero, x: e.x, y: e.y, t: 0, life: Math.max(p ? 6 : 2.6, e.sec + 0.6), plan: p || keep };
+    this.now = { uid: e.uid, sq: e.sq, hero: !!e.hero, x: e.x, y: e.y, t: 0, life: Math.max(p ? 6 : 2.6, e.sec + 0.6), plan: p || keep, aim: p ? e.aim : keep ? this.now.aim : null };
     const P = this.now.plan;
     this.strip.className = e.boss ? 'boss' : ''; this.strip.hidden = false;
-    this.strip.innerHTML = `<span class="ic">${e.icon}</span><span class="tx"><span class="ln"><b>${esc(e.name)}</b>「${esc(e.line)}」</span>${P ? `<span class="pl"><b>${P.icon} ${P.name}</b>${P.tip}</span>` : ''}</span>`;
+    this.strip.innerHTML = `<span class="ic">${e.icon}</span><span class="tx"><span class="ln"><b>${esc(e.name)}</b>「${esc(e.line)}」</span>${P ? `<span class="pl"><b>${P.icon} ${P.name}</b>${this.now.aim ? `<b class="aim">狙い：${esc(this.now.aim)}</b>` : ''}${P.tip}</span>` : ''}</span>`;
   }
   /** いま話している者の場所（札を押したときに画面を動かす先） */
   where(s) { const n = this.now; if (!n) return null; const o = (n.hero ? s.units : s.foes).find((q) => q.uid === n.uid); return o ? { x: o.x, y: o.y } : { x: n.x, y: n.y }; }

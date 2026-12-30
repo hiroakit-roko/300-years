@@ -1500,7 +1500,7 @@ export function tick(s) {
   if (!s.starving) {
     if (st.happy < 25) { if (rnd() < 0.3) s.pop -= Math.max(1, Math.ceil(s.pop * 0.01)); }
     else if (s.pop < st.housing) {
-      s.growth += clamp(s.pop * 0.009, 0.15, 2.2) * (st.happy / 70) * fx.growth;   /* 人は住まいの空きにだけ増える */
+      s.growth += clamp(s.pop * 0.0078, 0.13, 1.95) * (st.happy / 70) * fx.growth;   /* 人は住まいの空きにだけ増える */
       if (s.growth >= 1) { const n = Math.min(Math.floor(s.growth), st.housing - s.pop); s.pop += n; s.growth -= Math.floor(s.growth); }
     } else if (s.pop > st.housing) {
       s.growth -= 0.08;

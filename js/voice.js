@@ -68,6 +68,19 @@ class Voice {
     a.play().catch(back);
     this.last = performance.now() + 1500; return true;
   }
+  /** 敵のセリフ。声は一度に一人だけ。本筋の言葉は脇の声をさえぎり、脇の声は誰かが話していれば黙る。話す者ごとに高さを少し変える */
+  foe(e, vol, speed = 1) {
+    if (!this.on || !e.say || !this.files.has(e.say)) return false;
+    const cur = this.foeLine; if (cur && (!e.main || (cur.sq !== e.sq && (cur.lead || !e.lead)) || (speed > 1 && !(e.big && !cur.big)))) return false;   /* 別の隊の言葉で、隊長の声を切らない */
+      /* 早送りでは、言いかけた言葉を最後まで聞かせる */
+    if (cur) cur.a.pause();
+    const a = sound(BASE + e.say + '.m4a'), me = this.foeLine = { a, big: !!e.big, sq: e.sq, lead: !!e.lead }; a.preservesPitch = false;
+    a.playbackRate = e.boss ? 0.94 : 0.97 + ((e.uid * 7) % 5) * 0.02; a.volume = this.narr ? vol * 0.4 : vol;
+    const back = () => { if (this.foeLine === me) this.foeLine = null; };
+    a.addEventListener('ended', back); a.addEventListener('error', back); a.play().catch(back); return true;
+  }
+  /** これから話す声を、先に取りに行く */
+  cue(names) { if (this.on) for (const n of names) if (this.files.has(n)) fetch(BASE + n + '.m4a').catch(() => {}); }
   /** いまの一言・独白をやめる */
   hush() { if (this.line) { this.line.pause(); this.line = null; } }
   /** 技術の朗読。前の朗読が続いていれば、終わってから読む。窓を閉じても止めない */
@@ -92,6 +105,6 @@ class Voice {
   }
   /** いまの朗読をやめて、待っている次へ */
   skip() { if (this.narr) { const a = this.narr; this.narr = null; a.pause(); } if (this.nowId) this.#next(); }
-  stop() { this.queue.length = 0; if (this.narr) { this.narr.pause(); this.narr = null; } if (this.line) { this.line.pause(); this.line = null; } this.nowId = null; this.onstate && this.onstate(); }
+  stop() { this.queue.length = 0; if (this.foeLine) { this.foeLine.a.pause(); this.foeLine = null; } if (this.narr) { this.narr.pause(); this.narr = null; } if (this.line) { this.line.pause(); this.line = null; } this.nowId = null; this.onstate && this.onstate(); }
 }
 export const voice = new Voice();

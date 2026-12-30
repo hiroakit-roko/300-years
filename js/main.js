@@ -679,7 +679,9 @@ function renderDis() {
 /** 敵の口上と作戦（tactics.js の知らせ）を、吹き出し・音・印にする */
 const talk = new Talk($('#hud'), $('#talk'));
 function warTalk(e) {
-  if (e.t === 'talk') { talk.say(e); if (e.hero) voice.tell('hero_attack_' + e.v); else if (e.big) { sfx.play('drums', { vol: 0.5, rev: 0.25, gap: 1, jit: 0 }); if (e.boss) view.shake(0.25); } else if (e.plan && !e.hero && e.plan !== 'howl') sfx.play('unit_select', { vol: 0.35, rate: 0.6, rev: 0.4, gap: 1 }); }
+  if (e.t === 'talk') { talk.say(e); if (e.hero) voice.tell('hero_attack_' + e.v); else voice.foe(e, e.main ? 0.95 : Fog.visible(s, e.x, e.y) ? 0.6 : 0.3, speed);
+    if (e.hero) return true; if (e.big) { sfx.play('drums', { vol: 0.5, rev: 0.25, gap: 1, jit: 0 }); if (e.boss) view.shake(0.25); } else if (e.plan && !e.hero && e.plan !== 'howl') sfx.play('unit_select', { vol: 0.35, rate: 0.6, rev: 0.4, gap: 1 }); }
+  else if (e.t === 'cue') voice.cue(e.v);
   else if (e.t === 'howl') { sfx.play('wolf_howl', { vol: 0.75, rev: 0.6, gap: 1 }); setTimeout(() => sfx.play('wolf_howl', { vol: 0.4, rate: 0.9, rev: 0.8 }), 1300); }
   else if (e.t === 'horn') sfx.play('horn', { vol: 0.85, rev: 0.5, gap: 2, jit: 0 });
   else if (e.t === 'chant') sfx.play('drums', { vol: Fog.visible(s, e.x, e.y) ? 0.5 : 0.25, rev: 0.35, gap: 1.4, jit: 0 });
