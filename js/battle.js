@@ -907,8 +907,7 @@ export function step(s, dt) {
   const strike1 = (f, def, u) => { f.cd = def.cd; const dmg = hurtUnit(s, u, (f.ad ?? def.dmg) * sway()); events.push({ t: 'shot', kind: def.shot || 'melee', x: f.x, y: f.y, tx: u.x, ty: u.y, h: 0.12, foe: true, by: f.uid, to: u.uid, dmg }); };
   let tws = null;
   const H = { events, walk, path: (x0, y0, x1, y1) => findPath(s, x0, y0, x1, y1), open: (x, y) => standAt(s, x, y), hurt: (f, n) => hurtFoe(s, f, n, 'fire'),
-    towers: () => (tws ||= s.b.reduce((a, q, i) => (q && B[q.id].tw && a.push(i), a), [])), range: (i) => towerRange(s, B[s.b[i].id], i % s.w, (i / s.w) | 0).r,
-    duel: (f, def, u) => { f.a = Math.atan2(u.x - f.x, u.y - f.y); f.act = 'attack'; const hot = f.wasHot; f.hot = true; if (!hot) f.cd = Math.max(f.cd, Math.min(WIND, def.cd * 0.6)); if (f.cd <= 0) strike1(f, def, u); } };
+    towers: () => (tws ||= s.b.reduce((a, q, i) => (q && B[q.id].tw && a.push(i), a), [])), range: (i) => towerRange(s, B[s.b[i].id], i % s.w, (i / s.w) | 0).r };
   if (s.foes.length) squads(s, dt, H);
   for (const f of s.foes) {
     if (f.dead) continue;
@@ -924,7 +923,7 @@ export function step(s, dt) {
     const set = () => { f.act = 'attack'; f.hot = true; if (!hot) f.cd = Math.max(f.cd, Math.min(WIND, def.cd * 0.6)); };   /* 構えてから打つ */
     if (f.rout && (f.rt || 0) < 0) { f.rt += dt; f.act = 'idle'; continue; }   /* 逃げ出す前の、ひと呼吸 */
     if (f.rout) { const dx = f.x - s.cx - 0.5, dy = f.y - s.cy - 0.5, d = Math.hypot(dx, dy) || 1; f.fly = true; walk(s, f, f.x + dx / d * 3, f.y + dy / d * 3, def.sp * 1.5, dt); f.fly = def.fly; f.rt = (f.rt || 0) + dt; if (f.rt > 7 || f.x < 0.5 || f.y < 0.5 || f.x > s.w - 0.5 || f.y > s.h - 0.5) f.dead = true; continue; }
-    // 近くの兵を優先して襲う（引き上げているあいだと、一騎打ちのあいだは作戦どおりに動く）
+    // 近くの兵を優先して襲う（引き上げているあいだは作戦どおりに動く）
     if (f.go) f.holder = null;
     if (f.holder != null) {
       const u = s.units.find((q) => q.uid === f.holder);

@@ -9,7 +9,6 @@ const rnd = Math.random, pick = (a) => a[Math.floor(rnd() * a.length)];
 export const PLAYS = {
   parley: { icon: '📣', name: '口上', tip: 'しゃべっているあいだに攻めると、突撃の勢いをそげる' },
   horn: { icon: '📯', name: '総攻撃', tip: '全部の方角がそろうのを待っている。そろう前に叩こう' },
-  duel: { icon: '⚔️', name: '一騎打ち', tip: '航か兵を1〜2体、隊長の前へ。倒せば手下は逃げ出す' },
   pincer: { icon: '🔱', name: '挟み撃ち', tip: '半分が横へ回りこむ。薄いほうの守りを固めよう' },
   mark: { icon: '🎯', name: '狙い撃ち', tip: 'ひとつの建物に集中してくる' },
   feint: { icon: '🌀', name: '偽りの退却', tip: '追いすぎると囲まれる。塔のそばで待とう' },
@@ -30,19 +29,13 @@ const L = {
     [['よう、先生。何百年も生きてるって話は本当か？', '不死の秘密、吐いてもらうぜ！'], ['いい町じゃねえか。壊すのが惜しいくらいだ。', '野郎ども、遠慮はいらねえ！'], ['金を出しゃあ、見逃してやる。', '……ま、うそだけどな！　やっちまえ！']],
     [['この町の技術は、一人の男には過ぎた力だ。', '全車、前へ！　押しつぶせ！'], ['博士、あなたの研究は、われわれが引きつぐ。', '抵抗するなら、撃て！'], ['時をこえる船だと？　夢を見るのは終わりだ。', '全隊、攻撃開始！']],
   ],
-  /* 一騎打ちは、隊長ごとに決まった名乗り（波の番号で引く。0 は名のない隊長） */
+  /* 名のある隊長の名乗り（波の番号で引く）。立ち止まらず、攻めこみながら言う。録音の名前が duel_4_0 などなので、この形のまま */
   duel: {
-    4: ['われは、火喰いのガロ。この里で、いちばん強い者は誰だ！', '前へ出ろ。わしに勝てたら、手下は引かせてやる。'],
-    8: ['岩腕のドルガとは、わしのことだ。この腕で、門も塔も砕いてきた。', '一騎打ちだ。わしが倒れたら、こいつらは帰してやる。'],
-    12: ['おれは、疾風のジルバ。弱い者いじめは、性に合わねえ。', '一対一だ。腕に覚えのあるやつ、出てきな！'],
-    16: ['赤ひげのバルドさまだ！　名前くらい、聞いたことがあるだろう。', 'おれと差しで勝負しろ。勝てたら、野郎どもは帰してやるぜ。'],
-    0: ['この隊の頭は、おれだ。いちばん強いやつを出せ！', 'おれに勝てたら、手下は引かせてやる。'],
+    4: ['われは、火喰いのガロ。この里で、いちばん強い者は誰だ！'],
+    8: ['岩腕のドルガとは、わしのことだ。この腕で、門も塔も砕いてきた。'],
+    12: ['おれは、疾風のジルバ。弱い者いじめは、性に合わねえ。'],
+    16: ['赤ひげのバルドさまだ！　名前くらい、聞いたことがあるだろう。'],
   },
-  duelGo: ['いい度胸だ。参る！', 'その目、気に入った！', '来たな。手加減はせんぞ！'],
-  duelNo: ['誰も来ぬか。腰抜けどもめ！　全員、かかれ！', '待つのは飽きた。踏みつぶせ！'],
-  duelWin: ['口ほどにもない！　続けえっ！', '次は誰だ！　……いないなら、行くぞ！'],
-  duelFoul: ['一騎打ちに、大勢で来るか！　者ども、かかれ！', '手下に手を出したな！　もう容赦はせん！'],
-  duelEnd: ['お、おかしらが……やられた！　に、逃げろおっ！'],
   hornWait: ['まだだ。仲間がそろうのを待て。', '合図を待て。いっせいに行く。', 'あせるな。ほかの隊が着くまで待つ。'],
   hornGo: ['時は来た！　全軍、突撃！', 'そろったな。……踏みつぶせえっ！', '角笛を鳴らせ！　全員、進めえっ！'],
   chant: ['オウ！　オウ！', 'ウォーッ！', 'オオオーッ！'],
@@ -77,9 +70,10 @@ const cue = (ev, q) => { const v = q.sc.filter((c) => c.w === 'L').map((c) => fo
 export const REPLY = ['やるしかないか。', null, '守るためだ。'];
 
 const EDGE = 2.2;          /* 領土の縁からこの距離で立ち止まる（見えていて、まだ建物に手が届かない） */
-const RUSH = 6, RUSH_K = 1.3;
+const RUSH = 6, RUSH_K = 1.3, DASH = 10;
 export const rushK = (f) => (f.rush > 0 ? RUSH_K : 1);
-const HALT = new Set(['parley', 'horn', 'duel', 'pincer', 'mark', 'howl', 'warn']);
+const TACTIC = [3, 5];      /* 作戦を使うのは、この波数に1回だけ。ほかの波は、まっすぐ攻めこむ */
+const HALT = new Set(['parley', 'horn', 'pincer', 'mark', 'howl', 'warn']);
 
 /** この波の列ごとの作戦を決め、部隊を作る。返り値は 砦 → 部隊の番号 */
 export function muster(s, p) {
@@ -91,7 +85,6 @@ export function muster(s, p) {
     if (k === 'howl') return a.filter((id) => id === 'wolf').length * 2 >= a.length;
     if (k === 'warn') return p.b >= 5 && talk;
     if (!talk) return false;
-    if (k === 'duel') return !!p.cols[g][0].boss && p.b < 5 && a.length > 1;
     if (ship(g) && (k === 'mark' || k === 'thief')) return false;
     if (k === 'horn') return gates.length > 1;
     if (k === 'pincer') return a.length >= 4;
@@ -99,14 +92,15 @@ export function muster(s, p) {
     return true;
   };
   const main = gates[0];
-  /* はじめの4つは決まった順に見せる（ひとつずつ覚えられるように）。そのあとは、直前と同じものを避けて選ぶ */
-  const first = p.fin ? null : { 1: 'parley', 2: 'mark', 3: 'horn' }[p.n];
-  if (p.n === 1) { for (const g of gates) plans[g] = can('howl', g) ? 'howl' : 'parley'; }
-  else {
-    let k = first && can(first, main) ? first : can('duel', main) ? 'duel' : null;
-    if (!k) { const pool = ['parley', 'horn', 'pincer', 'pincer', 'mark', 'mark', 'feint', 'thief', 'thief', 'warn', 'warn'].filter((q) => !r.was.includes(q) && can(q, main)); k = pool.length ? pick(pool) : 'parley'; }
-    plans[main] = k; r.was = [k, ...r.was].slice(0, 2);
-    for (const g of gates.slice(1)) plans[g] = k === 'horn' ? 'horn' : can('howl', g) ? 'howl' : rnd() < 0.45 ? pick(['thief', 'feint', 'pincer', 'mark'].filter((q) => q !== k && can(q, g)).concat('bark')) : 'bark';
+  /* ほとんどの波は、立ち止まらずに攻めこむ。作戦はたまに、先頭の1隊だけが使う（総攻撃は、全部の隊で合わせる） */
+  for (const g of gates) plans[g] = rnd() < (g === main ? 0.6 : 0.25) ? 'bark' : 'rush';
+  r.tac ??= p.n + 2 + Math.floor(rnd() * 2);
+  if (capt) plans[main] = 'bark';
+  else if (p.n >= r.tac) {
+    const pool = ['parley', 'horn', 'pincer', 'pincer', 'mark', 'mark', 'feint', 'thief', 'thief', 'howl', 'howl', 'warn'].filter((q) => !r.was.includes(q) && can(q, main));
+    const k = pool.length ? pick(pool) : 'bark';
+    plans[main] = k; r.was = [k, ...r.was].slice(0, 2); r.tac = p.n + TACTIC[0] + Math.floor(rnd() * (TACTIC[1] - TACTIC[0] + 1));
+    if (k === 'horn') for (const g of gates) if (can('horn', g)) plans[g] = 'horn';
   }
   for (const g of gates) { const id = ++r.sqN; out[g] = id; r.sq[id] = { id, g, n: p.n, b: p.b, k: plans[g], ph: 'march', t: 0, size: p.cols[g].length, main: g === main, ship: ship(g) || undefined, capt: g === main && p.cols[g][0].boss ? capt : undefined }; }
   return out;
@@ -115,7 +109,7 @@ export const planOf = (s, f) => (f.sq != null && s.raid.sq?.[f.sq]) || null;
 
 /** 敵が傷ついた・倒れた（battle.js の hurtFoe から） */
 export function struck(s, f, events) {
-  const q = planOf(s, f); if (q) { q.hit = true; if (f.uid !== q.lead) q.hitMen = true; if (f.dead) q.fell = (q.fell || 0) + 1; }
+  const q = planOf(s, f); if (q) { q.hit = true; if (f.dead) q.fell = (q.fell || 0) + 1; }
   if (f.dead && f.bag) { s.res[f.bag.k] = (s.res[f.bag.k] || 0) + f.bag.n; events.push({ t: 'regain', x: f.x, y: f.y, k: f.bag.k, n: f.bag.n }); log(s, '💰', '奪われた荷を取り返した', 'good'); f.bag = null; }
 }
 /** 建物が壊された：近くの敵がわめく */
@@ -132,7 +126,7 @@ function tell(s, events, f, line, sec, o = {}) {
   events.push({ t: 'talk', lead: !!(q && q.main && f.uid === q.lead), uid: f.uid, sq: f.sq, x: f.x, y: f.y, name: f.boss && q?.capt ? q.capt : d.name, icon: d.icon, line, sec, boss: !!f.boss, big: !!o.big, main: !!o.main, plan: o.plan || null, aim: o.aim, say: q ? foeVoice(q.b, line) : null, low: !HUMAN.has(f.type) || undefined });
 }
 const alive = (s, q) => s.foes.filter((f) => !f.dead && f.sq === q.id && !f.rout);
-const setPh = (q, ph) => { q.ph = ph; q.t = 0; q.hit = q.hitMen = false; };
+const setPh = (q, ph) => { q.ph = ph; q.t = 0; q.hit = false; };
 const charge = (q, men, events, buff = RUSH) => { setPh(q, 'free'); for (const f of men) { f.go = null; f.slot = null; f.noaim = false; if (buff) f.rush = buff; } if (buff && men.length) { const f = men[0]; events.push({ t: 'rush', x: f.x, y: f.y, n: men.length }); } };
 /** 町に近づいたか：領土の縁・塔の射程・建物の手前 */
 function atEdge(s, f, H) {
@@ -180,7 +174,6 @@ function around(s, x, y, a, H) {
 function script(s, q, lead) {
   const set = age(q.b), T = (x, d, o) => ({ w: 'L', x, d, ...o });
   if (q.k === 'parley') { const [a, b] = pick(L.parley[set]), hero = s.units.find((u) => u.type === 'hero' && !u.down), i = pick([0, 2]); return [T(a, 2.7, { p: 1 }), ...(hero ? [{ w: 'H', x: REPLY[i], v: i, d: 1.7 }] : []), T(b, 2, { big: 1 })]; }
-  if (q.k === 'duel') { const l = L.duel[q.capt ? q.n : 0] || L.duel[0]; return [T(l[0], 2.8, { p: 1, big: 1 }), T(l[1], 3)]; }
   if (q.k === 'pincer') return [T(pick(L.pincer), 2.2, { p: 1 })];
   if (q.k === 'mark') return [T(pick(L.mark), 2.4, { p: 1, aim: nameAt(s, q.tgt) })];
   if (q.k === 'warn') { const l = pick(q.ship ? L.warnShip : L.warn); return [T(l[0], 2.7, { p: 1 }), T(l[1], 1.8), ...L.count.map((x) => T(x, 0.9, { n: 1 })), T(pick(L.fire), 1, { big: 1 })]; }
@@ -197,8 +190,8 @@ export function squads(s, dt, H) {
     const q = r.sq[id], men = alive(s, q), more = r.q.some((o) => o.sq === q.id);
     if (!men.length) { if (!more) delete r.sq[id]; continue; }
     q.t += dt;
+    if (q.k === 'duel') { q.k = 'rush'; if (q.ph !== 'free') charge(q, men, ev); }   /* 前のセーブに残った一騎打ち（いまは無い） */
     let lead = men.find((f) => f.uid === q.lead);
-    const lost = q.lead != null && !lead;
     if (!lead) { lead = men.find((f) => f.boss) || men.slice().sort((a, b) => ((TALK.indexOf(a.type) + 1) || 99) - ((TALK.indexOf(b.type) + 1) || 99))[0]; q.lead = lead.uid; }
     const speak = TALK.includes(lead.type), near = (x, y, d) => s.units.filter((u) => !u.down && !u.dead && Math.hypot(u.x - x, u.y - y) <= d);
     const cut = () => { if (speak) tell(s, ev, lead, pick(q.b >= 5 ? L.cutGun : L.cut), 1.8, { main: q.main }); charge(q, men, ev, 0); };   /* 話の途中で攻められた：勢いはつかない */
@@ -212,17 +205,18 @@ export function squads(s, dt, H) {
       if (q.k === 'mark' || q.k === 'thief') { q.tgt = choose(s, front.x, front.y, q.k); if (q.tgt < 0) q.k = q.k === 'mark' ? 'parley' : 'bark'; }
       if (q.k === 'horn' && r.called === q.n) q.k = 'bark';   /* 合図はもう鳴った：遅れて着いた列は、そのまま攻めこむ */
       if (HALT.has(q.k)) { q.at = [front.x, front.y]; line(s, q, men, lead, H); setPh(q, 'gather'); continue; }
-      setPh(q, 'free'); if (!speak) continue;
+      if (q.k === 'bark' || q.k === 'rush') charge(q, men, ev, DASH); else setPh(q, 'free');   /* 立ち止まらない隊は、そのまま駆けこむ */
+      if (!speak || q.k === 'rush') continue;
       if (q.k === 'thief') { tell(s, ev, lead, pick(L.thief), 2.4, { main: true, plan: 'thief', aim: nameAt(s, q.tgt) }); let n = 0; for (const f of men) if (HUMAN.has(f.type) && !f.boss && n < 2) { f.mark = q.tgt; f.thief = 1; n++; } if (n) ev.push({ t: 'mark', i: q.tgt }); }
-      else tell(s, ev, lead, pick(L.bark[age(q.b)]), 2);
+      else { const l = q.capt && L.duel[q.n]?.[0], own = l && foeLen(q.b, l) > 0; tell(s, ev, lead, own ? l : pick(L.bark[age(q.b)]), 2, own ? { main: true, big: true } : {}); }   /* 名のある隊長は、攻めこみながら名乗る */
     } else if (q.ph === 'gather') {
       if (men.some((f) => !f.slot)) line(s, q, men, lead, H);   /* 遅れて着いた者の場所を足す */
       if (q.hit) { cut(); continue; }
       const come = men.filter((f) => Math.hypot(f.slot[0] - f.x, f.slot[1] - f.y) < 0.35).length;
-      if ((come === men.length && !more) || (q.t > 4.5 && Math.hypot(lead.slot[0] - lead.x, lead.slot[1] - lead.y) < 0.6) || q.t > 9) { if (q.k === 'mark' && !s.b[q.tgt]) { q.tgt = choose(s, q.at[0], q.at[1], 'mark'); if (q.tgt < 0) q.k = 'parley'; } q.sc = script(s, q, lead); for (const c of q.sc) if (c.w === 'L') c.d = Math.max(c.d, foeLen(q.b, c.x) + 0.35);   /* 声が終わるまで、次の言葉へ進まない */
+      if ((come === men.length && !more) || (q.t > 2 && Math.hypot(lead.slot[0] - lead.x, lead.slot[1] - lead.y) < 0.6) || q.t > 4.5) { if (q.k === 'mark' && !s.b[q.tgt]) { q.tgt = choose(s, q.at[0], q.at[1], 'mark'); if (q.tgt < 0) q.k = 'parley'; } q.sc = script(s, q, lead); for (const c of q.sc) if (c.w === 'L') c.d = Math.max(c.d, foeLen(q.b, c.x) + 0.35);   /* 声が終わるまで、次の言葉へ進まない */
         cue(ev, q); q.i = -1; q.w = 0; setPh(q, 'talk'); }
     } else if (q.ph === 'talk') {
-      if (q.hit || (q.k !== 'duel' && near(lead.x, lead.y, 1.3).length)) { cut(); continue; }
+      if (q.hit || near(lead.x, lead.y, 1.3).length) { cut(); continue; }
       q.w -= dt; if (q.w > 0) continue;
       const c = q.sc[++q.i];
       if (c) {
@@ -233,7 +227,6 @@ export function squads(s, dt, H) {
       }
       if (q.k === 'mark') { for (const f of men) if (s.b[q.tgt]) f.mark = q.tgt; charge(q, men, ev); }
       else if (q.k === 'horn') setPh(q, 'wait');
-      else if (q.k === 'duel') setPh(q, 'duel');
       else if (q.k === 'howl') { men.forEach((f, k) => { const w = k ? around(s, f.x, f.y, (k % 2 ? 1 : -1) * (0.45 + 0.3 * (k >> 1)), H) : null; charge(q, [f], [], RUSH + (w ? 4 : 0)); if (w) f.go = w; }); }
       else if (q.k === 'pincer') {
         const half = men.filter((f) => f !== lead && f.type !== 'ram').filter((f, k) => k % 2 === 0), a = pick([1, -1]) * 0.95, w = around(s, ...q.at, a, H) || around(s, ...q.at, -a, H);
@@ -245,23 +238,14 @@ export function squads(s, dt, H) {
       if (q.hit) { cut(); continue; }
       const all = Object.values(r.sq).filter((o) => o.k === 'horn' && o.n === q.n);
       q.w = (q.w || 0) - dt; if (q.w <= 0) { q.w = 2.4; const m = pick(men.filter((f) => HUMAN.has(f.type)).concat(lead)); if (HUMAN.has(m.type)) tell(s, ev, m, pick(L.chant), 1.2); ev.push({ t: 'chant', x: q.at[0], y: q.at[1] }); }
-      if (all.some((o) => o.ph === 'march' || o.ph === 'gather' || o.ph === 'talk') && q.t < 16) continue;
+      if (all.some((o) => o.ph === 'march' || o.ph === 'gather' || o.ph === 'talk') && q.t < 8) continue;
       r.called = q.n;
       ev.push({ t: 'horn' }); tell(s, ev, lead, pick(L.hornGo), 2.2, { main: true, big: true });
       for (const o of all) if (o.ph === 'wait') charge(o, alive(s, o), ev);
     } else if (q.ph === 'flank') {
       if (q.hit) { cut(); continue; }
-      if (men.some((f) => f.go) && q.t < 14) continue;
+      if (men.some((f) => f.go) && q.t < 9) continue;
       tell(s, ev, lead, pick(L.pincerGo), 2, { main: true, big: true }); ev.push({ t: 'horn' }); charge(q, men, ev);
-    } else if (q.ph === 'duel') {
-      const flock = () => { const m = men.find((f) => HUMAN.has(f.type)); if (m) tell(s, ev, m, L.duelEnd[0], 1.4, { main: true }); for (const f of men) { f.slot = null; f.hold = null; if (HUMAN.has(f.type) || f.type === 'wolf') { f.rout = true; f.rt = -1.2; } } setPh(q, 'free'); ev.push({ t: 'duelWon', x: q.at[0], y: q.at[1] }); log(s, '⚔️', `一騎打ちに勝った。${q.capt || '隊長'}の手下が逃げ出した`, 'good'); };
-      if (lost) { flock(); continue; }
-      if (q.hitMen) { tell(s, ev, lead, L.duelFoul[1], 2, { main: true, big: true }); charge(q, men, ev); continue; }
-      const c = near(lead.x, lead.y, 2);
-      if (c.length > 2) { tell(s, ev, lead, L.duelFoul[0], 2, { main: true, big: true }); charge(q, men, ev); continue; }
-      if (c.length) { if (!q.on) { q.on = 1; tell(s, ev, lead, pick(L.duelGo), 1.8, { main: true, big: true }); ev.push({ t: 'duelGo', x: lead.x, y: lead.y }); } q.gone = 0; }
-      else if (q.on) { q.gone = (q.gone || 0) + dt; if (q.gone > 2) { tell(s, ev, lead, pick(L.duelWin), 2, { main: true, big: true }); charge(q, men, ev); } }
-      else if (q.t > 14) { tell(s, ev, lead, pick(L.duelNo), 2.2, { main: true, big: true }); charge(q, men, ev); }
     } else if (q.ph === 'back') {   /* 偽りの退却：引いて、追ってきたら囲む */
       if (men.some((f) => f.go) && q.t < 6) continue;
       const bait = men.some((f) => near(f.x, f.y, 3).length);
@@ -291,18 +275,14 @@ export function command(s, f, def, dt, H) {
   }
   if (!q || q.ph === 'march' || q.ph === 'free') return false;
   if (!f.slot) return q.ph === 'back';
-  const lead = f.uid === q.lead, fight = q.ph === 'duel' && lead;
-  if (fight) {   /* 一騎打ちの隊長：寄ってきた相手だけと戦う */
-    let u = null, bd = Math.max(1.1, Math.min(def.r, 1.6)); for (const o of s.units) { if (o.down || o.dead) continue; const d = Math.hypot(o.x - f.x, o.y - f.y); if (d < bd) { bd = d; u = o; } }
-    if (u) { H.duel(f, def, u); return true; }
-  }
+  const lead = f.uid === q.lead;
   const d = Math.hypot(f.slot[0] - f.x, f.slot[1] - f.y);
   if (d > 2.4 && !def.fly && q.ph !== 'flank') { f.noaim = true; return false; }   /* まだ遠い：道なりに追いつく */
   if (d > 0.06 && !(f.stuck > 2)) { const x = f.x, y = f.y; H.walk(s, f, f.slot[0], f.slot[1], def.sp, dt); f.stuck = Math.hypot(f.x - x, f.y - y) < 0.01 ? (f.stuck || 0) + dt : 0; return true; }
   f.act = 'idle'; f.a = Math.atan2(s.cx + 1 - f.x, s.cy + 1 - f.y);
   const man = HUMAN.has(f.type);
   if (man && lead && q.ph === 'talk' && q.say === 'L') { f.act = 'attack'; f.drill = 1; }              /* しゃべっている頭：得物を振り上げる */
-  else if (man && (q.ph === 'wait' || (q.ph === 'duel' && q.on))) { f.hop = 1; if (f.uid % 3 === 0) { f.act = 'attack'; f.drill = 1; } }   /* 鬨の声・やんや */
+  else if (man && q.ph === 'wait') { f.hop = 1; if (f.uid % 3 === 0) { f.act = 'attack'; f.drill = 1; } }   /* 鬨の声 */
   return true;
 }
 /** 略奪：建物に取りついて、しばらくすると資源をつかんで逃げる */

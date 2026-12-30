@@ -687,8 +687,6 @@ function warTalk(e) {
   else if (e.t === 'chant') sfx.play('drums', { vol: Fog.visible(s, e.x, e.y) ? 0.5 : 0.25, rev: 0.35, gap: 1.4, jit: 0 });
   else if (e.t === 'rush') { sfx.play('raid_start', { vol: 0.5, rate: 1.12, rev: 0.2, gap: 7, jit: 0 }); view.shake(Math.min(0.35, 0.08 * e.n)); for (let k = 0; k < 3; k++) setTimeout(() => view.burst(e.x - 0.5, e.y - 0.5, 8, '#e2d5b8'), k * 140); }
   else if (e.t === 'mark') { for (const w of [0, 900, 1800, 2700]) setTimeout(() => { if (s && s.b[e.i]) view.popIcon(e.i, '🎯'); }, w); sfx.play('warn', { vol: 0.4, gap: 2 }); }
-  else if (e.t === 'duelGo') { sfx.play('sword', { vol: 0.8, rate: 0.8, rev: 0.4 }); view.shake(0.2); }
-  else if (e.t === 'duelWon') { sfx.cheer(1); sfx.raid('win'); view.fireworks(3); view.war.cheerUntil = view.war.t + 5; }
   else if (e.t === 'roar') { sfx.play('raid_horde', { vol: 0.6, rate: 1.15, rev: 0.3, gap: 6, jit: 0 }); view.shake(0.4); view.burst(e.x - 0.5, e.y - 0.5, 18, '#ff5a4a'); }
   else if (e.t === 'steal') { sfx.play('haul_sack', { vol: 0.7 }); view.burst(e.x - 0.5, e.y - 0.5, 8, '#ffe08a'); renderTop(); }
   else if (e.t === 'regain') { view.war.event(e, s, view.ox, view.oz); sfx.coin(); view.burst(e.x - 0.5, e.y - 0.5, 14, '#ffe08a'); renderTop(); }
