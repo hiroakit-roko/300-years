@@ -108,14 +108,14 @@ export class Fray {
     if (!q) {
       const c = document.createElement('canvas'), g = c.getContext('2d'), font = '900 54px system-ui, "Hiragino Sans", sans-serif'; g.font = font; c.width = Math.ceil(g.measureText(txt).width) + 22; c.height = 72;
       const h = c.getContext('2d'); h.font = font; h.textAlign = 'center'; h.textBaseline = 'middle'; h.lineJoin = 'round'; h.lineWidth = 11; h.strokeStyle = cls === 'hurt' ? '#3a0505' : '#1b120a'; h.strokeText(txt, c.width / 2, 38);
-      const f = h.createLinearGradient(0, 12, 0, 62); for (const [k, v] of cls === 'hurt' ? [[0, '#ffb0a0'], [1, '#ff4a3a']] : cls === 'gain' ? [[0, '#ffffff'], [1, '#aef08a']] : [[0, '#ffffff'], [1, '#ffd25a']]) f.addColorStop(k, v); h.fillStyle = f; h.fillText(txt, c.width / 2, 38);
+      const f = h.createLinearGradient(0, 12, 0, 62); for (const [k, v] of cls === 'hurt' ? [[0, '#ffb0a0'], [1, '#ff4a3a']] : cls === 'gain' ? [[0, '#ffffff'], [1, '#aef08a']] : cls === 'skill' ? [[0, '#ffffff'], [1, '#8fd0ff']] : [[0, '#ffffff'], [1, '#ffd25a']]) f.addColorStop(k, v); h.fillStyle = f; h.fillText(txt, c.width / 2, 38);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; q = { t, r: c.width / c.height }; this.numTex.set(key, q);
       if (this.numTex.size > 160) { const [k0, v0] = this.numTex.entries().next().value; v0.t.dispose(); this.numTex.delete(k0); }
     }
     /* 続けて出る数字は、まだ見えている数字を避けて左右へずらす（51 と 19 が 519 に見えないように）。見下ろす画面なので、上下は高さと奥行きの両方で見る */
     const wd = 0.2 * big * q.r, up = y - z * 0.8, free = (d) => !this.nums.a.some((o) => o.visible && o.userData.t < o.userData.life * 0.8 && Math.abs(o.position.x - x - d) < (wd + o.userData.s * o.userData.r) * 0.55 && Math.abs(o.position.y - o.position.z * 0.8 - up) < 0.2 * big);
     const side = [0, 1, -1, 2, -2].map((d) => d * wd * 1.15).find(free) ?? 0;
-    const m = this.nums.next(); m.material.map = q.t; m.material.needsUpdate = true; m.position.set(x + side, y, z); Object.assign(m.userData, { life: cls === 'gain' ? 1.7 : 0.85, r: q.r, s: 0.2 * big, vx: Math.sign(side) * 0.08 + R(-0.04, 0.04), vy: cls === 'gain' ? 0.5 : 1.0 });
+    const m = this.nums.next(); m.material.map = q.t; m.material.needsUpdate = true; m.position.set(x + side, y, z); Object.assign(m.userData, { life: cls === 'gain' ? 1.7 : cls === 'skill' ? 1.1 : 0.85, r: q.r, s: 0.2 * big, vx: Math.sign(side) * 0.08 + R(-0.04, 0.04), vy: cls === 'gain' || cls === 'skill' ? 0.5 : 1.0 });
   }
   /** クリティカルの吹き出し：小さなギザギザの星に、数字と「!」だけ */
   crit(x, y, z, txt, big = 1) {

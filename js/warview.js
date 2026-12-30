@@ -25,6 +25,8 @@ import { createKeepsake } from './keepsake.js';
 import { BUILDINGS as B, UNITS, FOES, UNIT_OF_ERA, WILD } from './data.js';
 import { visible as fogVis, seen as fogSeen } from './fog.js';
 import { unitMaxHp, bldMaxHp, WIND } from './battle.js';
+import { SKILL } from './skills.js';
+import { sprite } from './badges.js';
 import { Fray } from './fray.js';   /* 火花・残光・爆発・傷の数字 */
 import { createBlaze } from './detail.js';
 import { KIND, ARC, moveOf } from './swing.js';   /* 打ち合いの型 */
@@ -453,6 +455,16 @@ export class WarView {
   }
   #gone(e) { return this.ents.get(e.uid) !== e; }
   #unstick(q) { q.obj.removeFromParent(); (this.pool[q.kind] ||= []).push(q.obj); }
+  /** 技の効き目の印：気絶💫・足止め🐌・燃える🔥（敵）、構え🛡️（味方）。頭の上に小さく出す */
+  #ails(s, ox, oz) {
+    const L = []; for (const f of s.foes || []) { if (f.dead) continue; const k = f.stun > 0 ? '💫' : f.burn > 0 ? '🔥' : f.slow > 0 ? '🐌' : null; if (k && L.length < 24 && fogVis(s, f.x, f.y)) L.push([f, k]); }
+    for (const u of s.units || []) if (u.brace > 0 && !u.dead && L.length < 28) L.push([u, '🛡️']);
+    this.ailMat ||= {}; this.ailSp ||= [];
+    const mat = (k) => (this.ailMat[k] ||= (() => { const sp = sprite(64, 64, 9), g = sp.userData.g; g.font = '46px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 5; g.fillText(k, 32, 35); sp.material.map.needsUpdate = true; return sp.material; })());
+    while (this.ailSp.length < L.length) { const q = new THREE.Sprite(mat('💫')); q.renderOrder = 9; this.g.add(q); this.ailSp.push(q); }
+    const zf = this.zf ?? 1;
+    this.ailSp.forEach((q, i) => { const a = L[i]; q.visible = !!a; if (!a) return; const [f, k] = a, e = this.ents.get(f.uid), p = e ? e.obj.position : null; q.material = mat(k); const w = k === '💫' ? this.t * 6 + i : 0; q.position.set((p ? p.x : f.x + ox) + Math.cos(w) * (k === '💫' ? 0.07 : 0), (p ? p.y : 0) + 0.62 * (BIG[f.type] || 1) * zf + 0.03 * Math.sin(this.t * 5 + i), (p ? p.z : f.y + oz) + Math.sin(w) * (k === '💫' ? 0.07 : 0)); q.scale.setScalar(0.3 * zf); });
+  }
   /** battle.js の出来事を画面に反映する */
   event(e, s, ox, oz) {
     const v = this.view;
@@ -462,6 +474,8 @@ export class WarView {
     }
     if (e.t === 'shot') this.#shot(e, ox, oz);
     else if (e.t === 'gone') { const q = this.ents.get(e.uid); if (q) q.gone = true; }   /* 荷を持ったまま去った：倒れずに消える */
+    else if (e.t === 'skill') { if (fogVis(s, e.x, e.y)) this.fx.num(e.x + ox, 1.55 * Math.max(1, this.zf ?? 1), e.y + oz, SKILL[e.k].name, 'skill', 1.05); }
+    else if (e.t === 'scorch') { const q = this.ents.get(e.uid); if (q && fogVis(s, e.x, e.y)) { this.fx.num(e.x + ox, 0.55 * (this.zf ?? 1), e.y + oz, numTxt(e.dmg), 'hit', 0.85); v.burst(e.x - 0.5, e.y - 0.5, 4, '#ff9a3a'); } }
     else if (e.t === 'regain') this.fx.num(e.x + ox, 0.85 * (this.zf ?? 1), e.y + oz, `取り返した +${e.n}`, 'gain', 1.2);
     else if (e.t === 'hunt') { this.fx.num(e.x + ox, 0.85 * (this.zf ?? 1), e.y + oz, `🍖+${e.n}`, 'gain', 1.25); v.burst(e.x - 0.5, e.y - 0.5, 5, '#e8d2a0'); }
     else if (e.t === 'raze') {
@@ -532,6 +546,7 @@ export class WarView {
     { const pin = (s.foes || []).filter((f) => f.pin > 0 && !f.dead && fogVis(s, f.x, f.y)); this.pinRings ||= [];
       while (this.pinRings.length < Math.min(24, pin.length)) { const r = new THREE.Mesh(this.ringGeo, (this.pinMat ||= new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.95, depthTest: false }))); r.renderOrder = 4; this.g.add(r); this.pinRings.push(r); }
       this.pinRings.forEach((r, k) => { const f = pin[k]; r.visible = !!f; if (f) { r.position.set(f.x + ox, 0.035, f.y + oz); r.scale.setScalar((BIG[f.type] || 1) * (1.25 + Math.sin(this.t * 14 + k) * 0.22)); } }); }
+    this.#ails(s, ox, oz);
     /* 大侵攻の入り口：予告のあいだ、赤い輪が脈打つ */
     { const r = s.raid, gs = (s.shipRaid && s.tick < s.shipRaid.until && s.shipRaid.gates) || [];   /* 予告のあいだ、出る砦は見せない（どの方角から来るかは、出てくるまで分からない） */   /* 次の波で出る砦：予告のあいだ、赤い輪が脈打つ */
       this.gateRings ||= [];

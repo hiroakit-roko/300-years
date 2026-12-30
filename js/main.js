@@ -49,6 +49,7 @@ function districtFx() {
 const DIS_TIP = { panic: '集落から道で遠い（10マスより先・道なし）商いの建物が、ほとんど稼げなくなる。市場や貯蔵庫の中継は効かない。', tornado: '領土を横切り、通り道の建物を壊す。森は風よけになり、木をなぎ倒すたびに弱まる。', quake: '震源に近い建物ほど大きく傷む。', flood: '水辺から2マスまでが水に浸かり、建物が止まって傷む。橋・漁場・港は平気。', meteor: '落ちたマスの建物は消え、まわりは傷んで燃える。', plague: '家から隣の家へうつる。井戸や病院のそばにはうつらない。航がそばにいると早く治る。', drought: '水辺から離れた畑と採集場の産出が落ちる。', blizzard: '雪雲の下の建物は産出が落ち、兵は傷む。' };
 import { View } from './render.js';
 import { Talk } from './talk.js';
+import { SKILL, taught } from './skills.js';
 import { PLAYS, planOf } from './tactics.js';
 import * as Site from './site.js';
 import { owing } from './spare.js';
@@ -140,6 +141,7 @@ function defChips(def) {
   }
   if (def.id === 'farm' || def.id === 'gatherer') out.push('🌼+20%|肥えた土地（花畑）の上に置くと産出 +20%。肥えた土地は、はじめの領土の外にある');
   { const v = Object.values(VEIN).filter((q) => q.for.includes(def.id)); if (v.length) out.push(`${v.map((q) => q.icon).join('')}+20%|${v.map((q) => q.name).join('・')}のとなりに置くと +20%（重ならない）。鉱脈は、はじめの領土の外にある${def.id === 'quarry' ? '。鉄の山なら鉄もとれ、金の山なら金も掘る' : ''}`); }
+  { const K = def.gar && SKILL[def.gar]; if (K) out.push(`${K.icon}${K.name}${K.ore ? ` ${VEIN[K.ore].icon}${s.st.mine?.[K.ore] ? '✔' : '✖'}` : ''}|覚えられる技：${K.tip}。${K.ore ? `${VEIN[K.ore].name}のとなりで石切り場を動かしているあいだに、小屋の画面で覚える` : '建てたあと、小屋の画面で覚える'}`); }
   if (IRON.need.includes(def.id)) out.push(S.ironDear(s, def.id) ? '🔩✖ 🪨×1.5|鉄がないので資材が 1.5 倍かかる。鉄の山のとなりに石切り場を置くと元の値段になる' : s.st?.iron > 0 ? `🔩✔${IRON.arms.includes(def.gar) ? ' ⚔️+20%' : ''}|鉄がとれている。資材は元の値段${IRON.arms.includes(def.gar) ? 'で、この兵の攻撃は +20%' : ''}` : '🔩🛤️|鉄道で鉄を運べるので、資材は元の値段');
   out.push(...fxK(def.fx));
   /* 弱い災害：青い枠のマスは洪水、水辺から遠い畑は干ばつ、井戸のない家は疫病 */
@@ -284,6 +286,7 @@ function renderArmy() {
     chips.push(`❤️${fmt(Math.max(0, one.hp))}/${fmt(hpMax)}`, `⚔️${dmg < 100 && dmg % 1 ? dmg.toFixed(1) : fmt(dmg)}`, df.r > 1 ? `🎯${df.r.toFixed(1)}` : '🗡️近接', `👟${(hero1 ? Math.max(UNITS.hero.sp, df.sp) : df.sp).toFixed(1)}`);
     if (!hero1 && Bt.roleOf(one.type)) { const ro = Bt.roleOf(one.type), R = ROLE[ro]; chips.push(`<span data-tip="role:${ro}">${R.icon} ${R.name}${Bt.covered(s, one) ? ' 🧱' : Bt.highGround(s, one) ? ' ⛰️' : ''}</span>`); }
     if (!hero1 && Bt.vet(s, one.type) > 1) chips.push(`🎖️×${Bt.vet(s, one.type).toFixed(1)}`);
+    if (S.skillOf(s, one)) { const K = SKILL[one.type]; chips.push(`<span data-tip="x:${escA(`<b>${K.name}</b><br>${K.tip}`)}">${K.icon} ${K.name} ${one.skT > 0 ? `⏳${Math.ceil(one.skT)}` : '✔'}</span>`); }
     if (one.home != null && s.b[one.home]) chips.push(`${B[s.b[one.home].id].icon} ${B[s.b[one.home].id].name}`);
     chips.push(one.down ? '💫 倒れている' : one.explore ? '🧭 探索中' : one.act === 'attack' && !(one.drill > 0) ? '⚔️ 戦闘中' : one.act === 'walk' && one.path ? '🚶 移動中' : one.drill > 0 ? '🎯 稽古' : '⛺ 待機');
   }
@@ -690,6 +693,8 @@ function warTalk(e) {
   else return false;
   return true;
 }
+/** 技の音と火花の色：[音, 速さ, 色] */
+const SKILL_SFX = { warrior: ['hit_building', 1.2, '#ffe27a'], archer: ['arrow', 0.8, '#9fd8ff'], spearman: ['sword', 0.7, '#cfe3ff'], swordsman: ['sword', 1.15, '#ffffff'], crossbow: ['arrow', 0.65, '#ffe9a8'], knight: ['hit_building', 0.85, '#e2d5b8'], musketeer: ['gun', 1.1, '#ffe0a0'], cannon: ['ignite', 1, '#ff9a3a'], rifleman: ['gun', 1.25, '#9fd8ff'], tank: ['cannon', 0.85, '#ffb060'], fighter: ['cannon', 1.15, '#ffb060'], missile: ['cannon', 1, '#ffb060'], skydrone: ['zap', 1.1, '#a8c8ff'], mech: ['zap', 0.75, '#8fe0ff'] };
 function warEvents() {
   let razed = false;
   for (const e of Bt.events.splice(0)) {
@@ -697,6 +702,7 @@ function warEvents() {
     if (warTalk(e)) continue;
     if (e.t === 'ember') { tell('ember'); view.direct({ x: e.tx + 0.5, z: e.ty + 0.5 }, 6, 6, 2); view.burst(e.x, e.y, 6, '#ff9a3a'); setTimeout(() => view.burst((e.x + e.tx) / 2, (e.y + e.ty) / 2, 5, '#ffc266'), 170); setTimeout(() => view.burst(e.tx, e.ty, 10, '#ffb14a'), 350); sfx.play('crackle', { vol: 0.5, gap: 1.5 }); continue; }
     view.war.onCrit ||= () => sfx.crit(); view.war.event(e, s, view.ox, view.oz);
+    if (e.t === 'skill') { sfx.play(SKILL_SFX[e.k][0], { vol: 0.6, rate: SKILL_SFX[e.k][1], gap: 0.25 }); if (Fog.visible(s, e.tx, e.ty)) view.burst(e.tx - 0.5, e.ty - 0.5, 9, SKILL_SFX[e.k][2]); }
     if (e.t === 'shot') { const now = performance.now(); if (now - shotAt > 70) { shotAt = now; sfx.shot(e.kind, e.bld); } }
     else if (e.t === 'die') { sfx.fall(e.foe); if (!e.foe) voice.cry('army_die'); else if (FOE_HUMAN.has(e.type)) voice.cry('foe_die', 0.5); }
     else if (e.t === 'hunt') { sfx.fall(true); setTimeout(() => sfx.play('haul_sack', { vol: 0.5 }), 220); S.log(s, WILD[e.type].icon, `${WILD[e.type].name}をしとめた 🍖+${e.n}`, 'good'); renderTop(); }
@@ -959,7 +965,13 @@ function boostHTML(b, i) {
     const q = S.boostInfo(s, i, k), d = S.BOOST.kinds[k], [icon, name] = BOOST_NAME[b.id]?.[k] || [d.icon, d.name], lack = q.why && q.why !== 'cost';
     const tip = `<b>${name}</b>（${d.eff}）<br>${d.tip}。この建物だけに効く。<br>${Array.from({ length: top }, (_, n) => `ランク${n + 1}：${boostAmt(k, n + 1)}${n + 1 === q.lv ? '（いま）' : ''}`).join('<br>')}${lack ? `<br>次のランクは、${boostWhy(q)}` : ''}`;
     return `<button data-boost="${k}" class="${q.max ? 'full' : q.ok ? '' : 'na'}" data-tip="x:${escA(tip)}"><span class="bi">${icon}</span><span class="bt"><b>${name}</b><small>${d.eff} ${q.max ? `<em>${boostAmt(k, q.lv)}</em>` : `${q.lv ? `${boostAmt(k, q.lv)} → ` : ''}<em>${boostAmt(k, q.lv + 1)}</em>`}</small></span><span class="br"><span class="rk">ランク <b>${q.lv}</b> / ${top}</span><span class="pp">${Array.from({ length: top }, (_, n) => `<i class="${n < q.lv ? 'on' : ''}"></i>`).join('')}</span></span><span class="bc">${q.max ? '✔ 最大ランク' : lack ? boostWhy(q) : `<span class="cost">${costHTML(q.cost)}</span>`}</span></button>`;
-  }).join('')}</div>`;
+  }).join('')}${skillHTML(i)}</div>`;
+}
+/** 兵の技の札：名前・効き目・覚えるのに要る鉱脈と費用。鉱脈の印は、選んでいるあいだ地図にも出る */
+function skillHTML(i) {
+  const q = S.skillInfo(s, i); if (!q) return ''; const K = SKILL[q.k], v = q.ore && VEIN[q.ore];
+  const tip = `<b>${K.icon} ${K.name}</b><br>${K.tip}。<br>戦いのとき、${K.cd} 秒ごとに自分で使う。${v ? `<br>覚えるには、${v.icon} ${v.name}のとなりで ⛏️ 石切り場を動かしていること。覚えたあとは、掘れなくなっても忘れない` : '<br>鉱脈がなくても覚えられる'}。<br>兵の種類が変わる改築をすると、覚えなおしになる`;
+  return `<button data-skill="1" class="sk ${q.done ? 'full' : q.ok ? '' : 'na'}" data-tip="x:${escA(tip)}"><span class="bi">${K.icon}</span><span class="bt"><b>技：${K.name}</b><small>${K.tip}</small></span><span class="br"><span class="rk">⏱️ ${K.cd}秒ごと</span></span><span class="bc">${q.done ? '✔ 覚えた' : q.why === 'ore' ? `🔒 ${v.icon} ${v.name}を ⛏️ で掘る` : `${v ? `<span class="ore">${v.icon}✔</span> ` : ''}<span class="cost">${costHTML(q.cost)}</span>`}</span></button>`;
 }
 
 function renderAll() {
@@ -1567,7 +1579,7 @@ function onHover(x, y, px, py) {
     if (s.b[i]) txt = card = bldTip(s.b[i], i); else T('🏺', '遺跡。航や兵がここまで歩くと調べて、資源や遺物が見つかる（領土の中なら、押すだけで調べる）');
     tip.className = 'ok';
   } else if (s.feat[i] === FEAT.WONDER && Fog.seen(s, x, y)) { const w = s.wonders?.find((q) => q.x === x && q.y === y), W = w && WONDERS[w.k]; if (W) { view.setHover(x, y, 'sel'); T(`${W.icon} ${W.name}`, S.inTerr(s, x, y) ? `領土の名所。${W.tip}（領土から外れると止まる）` : `開拓地を伸ばして領土に入れると、ずっと ${W.tip}`); tip.className = 'ok'; }
-  } else if (VEIN[s.feat[i]] && Fog.seen(s, x, y)) { const v = VEIN[s.feat[i]]; view.setHover(x, y, 'sel'); T(`${v.icon} ${v.name}`, v.tip); tip.className = 'ok'; }
+  } else if (VEIN[s.feat[i]] && Fog.seen(s, x, y)) { const v = VEIN[s.feat[i]]; view.setHover(x, y, 'sel'); T(`${v.icon} ${v.name}`, v.tip); { const q = taught(s.feat[i]); if (q.length) T('⚔️', `掘ると覚えられる技：${q.join('・')}`); } tip.className = 'ok'; }
   else view.setHover(null);
   txt = (txt || sheet).trim(); tip.hidden = !txt;
   if (txt) { if (card) { if (tip._h !== card || !tip.querySelector('.tph')) { tip.innerHTML = card; tip._h = card; } } else if (tips.length || sheet) tip.innerHTML = sheet + tips.map(([c, t]) => `<div class="tpl"><b>${c}</b><span>${t}</span></div>`).join(''); else tip.textContent = txt; tip.classList.toggle('list', !!card || tips.length > 0 || !!sheet); tip.classList.toggle('site', !!sheet); tip.classList.toggle('bld', !!card); tip.style.left = Math.min(px + 16, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = Math.max(8, Math.min(py + 14, innerHeight - tip.offsetHeight - 8)) + 'px'; }
@@ -1747,6 +1759,12 @@ document.addEventListener('click', (e) => {
   if (d.gfx) { meta.gfx = d.gfx; writeJSON(META, meta); view.setGfx(d.gfx); sfx.click(); return showMenu(); }
   if (d.menu === 'resume') { $('#modal').hidden = true; return; }
   if (d.menu === 'quit') { s.over = s.over || 'lose'; return showEnd(); }
+  if (d.skill && sel) {
+    const i = sel.y * s.w + sel.x, q = S.skillInfo(s, i); if (!q || q.done) return; const K = SKILL[q.k], ok = S.learnSkill(s, i);
+    if (ok) { view.burst(sel.x, sel.y, 22, '#8fd0ff'); view.popIcon(i, K.icon); S.log(s, K.icon, `${UNITS[q.k].name}が「${K.name}」を覚えた。${K.tip}`, 'good'); }
+    else flashTip(q.why === 'ore' ? `🔒 ${VEIN[q.ore].icon} ${VEIN[q.ore].name}のとなりに ⛏️ 石切り場が要る` : '🚫 資源が足りない', sel.x, sel.y);
+    return after(ok, 'upgrade');
+  }
   if (d.boost && sel) {
     const i = sel.y * s.w + sel.x, k = d.boost, id = s.b[i].id, q = S.boostInfo(s, i, k);
     const ok = S.boost(s, i, k);
@@ -2128,7 +2146,7 @@ document.body.classList.add('ready');   /* ここまで済んでから、題字�
 
 // デバッグ用フック
 /* 鉱脈の印：置こうとしている建物に効くもの、開拓地を選んだときは全部、青銅のあとは鉄がとれるまで鉄の山 */
-view.veins.want = (f) => { if (!s) return false; const d = B[tool]; if (d) return !!d.claim || VEIN[f].for.includes(d.id); return f === FEAT.IRON && !!s.techs.bronze && !(s.st?.iron > 0); };
+view.veins.want = (f) => { if (!s) return false; const d = B[tool]; if (d) return !!d.claim || VEIN[f].for.includes(d.id); { const q = sel && S.skillInfo(s, sel.y * s.w + sel.x); if (q && q.why === 'ore') return +f === q.ore; }   /* 技を覚えられない小屋を選んでいるとき：要る鉱脈 */ return f === FEAT.IRON && !!s.techs.bronze && !(s.st?.iron > 0); };
 window.__game = { get hayashiN() { return hayashiN; }, get keepsakeN() { return keepsakeN; }, nearSlab: (x, y) => nearSlab(x, y), get hover() { return lastHov; }, get visitN() { return visitN; }, get dayCues() { return dayCues; }, set cueAt(v) { cueAt = v; }, set visitAt(v) { visitAt = v; }, get paradeArrived() { return paradeArrived; }, get s() { return s; }, S, view, startGame, cin, showEnd, showLore, celebrateEra, music };
 
 /* 下のカード（建物の説明・選んだ建物）の上端を CSS へ渡す：スマホ幅で危機の帯が重ならないように */

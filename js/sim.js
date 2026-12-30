@@ -1,5 +1,6 @@
 // シミュレーション本体（DOM非依存）
 import { LANDS, WONDERS, landOf, carve, layWonders } from './lands.js';
+import { SKILL } from './skills.js';
 import { network, roads, isRoad, ROAD } from './roads.js';
 import {
   RES, RES_KEYS, TERRAIN as T, FEAT, MAP_W, MAP_H, ERAS, eraTitle, SHIP, CATS, BUILDINGS as B, TECHS, PERKS, GOVS, RARITY,
@@ -231,6 +232,13 @@ export function layVeins(o, seed) {
       const now = flood(), open = (o.gates || []).every((g) => !ok[g.y * w + g.x] || now[g.y * w + g.x]) && sites.every(([a, b]) => !ok[b * w + a] || now[b * w + a]);
       if (open && inReach(x, y, now)) { got.push([x, y]); ok = now; } else for (const [j, t, f, q] of undo.reverse()) { terrain[j] = t; feat[j] = f; if (hgt) hgt[j] = q; }
     }
+  }
+  /* 兵の技に要る鉱脈は、どの地図でも1か所は開拓地で届くところ（15マス以内）に置く */
+  const bare = (i) => D8.some(([dx, dy]) => land(i % w + dx, ((i / w) | 0) + dy));
+  for (const k of [FEAT.COAL, FEAT.GOLD, FEAT.CRYSTAL]) {
+    const c = []; let has = false;
+    for (let i = 0; i < n && !has; i++) { if (terrain[i] !== T.MOUNTAIN) continue; const d = dist(i % w, (i / w) | 0); if (d > 15 || d < 7.6 || !bare(i)) continue; if (feat[i] === k) has = true; else if (feat[i] === FEAT.ORE || feat[i] === 0) c.push(i); }
+    if (has || !c.length) continue; feat[c[Math.floor(r() * c.length)]] = k;
   }
   return got;
 }
@@ -762,6 +770,8 @@ export function recalc(s) {
   for (const b of s.b) if (b && b.rd) linked++;
   const flow = 1;   /* 混雑は廃止：道の効き目は距離で決まる（roadBonus） */
   const iron = s.b.reduce((n, b) => n + (b && b.iron && b.eff > 0.2 ? 1 : 0), 0);   /* 鉄の産地：鉄の山のとなりで動いている石切り場 */
+  /* いま石切り場で掘れている鉱脈（兵の技を覚えるのに要る） */
+  const mine = {}; s.b.forEach((b, i) => { if (b && b.id === 'quarry' && b.ok && b.eff > 0.2) { const got = new Set(); eachAdj(s, i % s.w, (i / s.w) | 0, (j) => { if (VEIN[s.feat[j]]) got.add(s.feat[j]); }); for (const f of got) mine[f] = (mine[f] || 0) + 1; } });
   let store = STORE_BASE[s.era], ucap = 0;
   const keep = {};
   for (const b of s.b) {
@@ -772,7 +782,7 @@ export function recalc(s) {
     for (const r in def.keep || {}) keep[r] = (keep[r] || 0) + def.keep[r];
   }
   for (const u of s.units || []) for (const r in UNITS[u.type].keep || {}) keep[r] = (keep[r] || 0) + UNITS[u.type].keep[r];
-  s.st = { iron, army, free: Math.floor(s.pop) - army - jobs, flow, roadN, linked, store, ucap, keep, housing, jobs, powerS: Math.round(powerS), powerD, wr, wrc, need, pr, amenity, defense, poll, happy, hospitals, counts };
+  s.st = { iron, mine, army, free: Math.floor(s.pop) - army - jobs, flow, roadN, linked, store, ucap, keep, housing, jobs, powerS: Math.round(powerS), powerD, wr, wrc, need, pr, amenity, defense, poll, happy, hospitals, counts };
   return s.st;
 }
 const multOf = (fx, def) => (fx.mult[def.id] || 1) * (fx.mult['cat:' + def.cat] || 1);
@@ -1050,6 +1060,24 @@ export function boost(s, i, k) {
   const b = s.b[i], u = (s.units || []).find((v) => v.home === i && !v.dead), hp = u && B[b.id].gar ? UNITS[u.type].hp * BOOST.kinds.hp.per : 0;
   pay(s, q.cost); (b.lv ||= {})[k] = q.lv + 1; if (k === 'hp' && hp) u.hp = Math.min(u.hp + hp, Math.round(UNITS[u.type].hp * (1 + boostBy(b, 'hp'))));   /* 体力の上限が伸びたぶん、いまの体力も増える */
   recalc(s); return true;
+}
+
+// ---------- 兵の技 ----------
+/** この小屋の技を、もう覚えているか。改築すると兵が替わるので、技は覚えなおす */
+const knows = (b) => !!b && !!B[b.id]?.gar && b.sk === B[b.id].gar;
+export const skillOf = (s, u) => u.home != null && !!SKILL[u.type] && knows(s.b[u.home]);
+/** 技の費用と条件。why: null | 'ore'（鉱脈を掘っていない）| 'cost' */
+export function skillInfo(s, i) {
+  const b = s.b[i], d = b && B[b.id]; if (!d || !d.gar || !SKILL[d.gar]) return null;
+  const S0 = SKILL[d.gar]; if (knows(b)) return { k: d.gar, done: true, ok: false };
+  let sum = 0; for (const r in d.cost) sum += d.cost[r];
+  const up = Math.max(1, BOOST.floor / sum), cost = {}; for (const r in d.cost) cost[r] = Math.max(1, Math.round(d.cost[r] * up * 0.35 * s.fx.cost));
+  const why = S0.ore && !(s.st.mine?.[S0.ore] > 0) ? 'ore' : canAfford(s, cost) ? null : 'cost';
+  return { k: d.gar, ore: S0.ore, cost, why, ok: !why };
+}
+export function learnSkill(s, i) {
+  const q = skillInfo(s, i); if (!q || !q.ok) return false;
+  pay(s, q.cost); s.b[i].sk = q.k; recalc(s); return true;
 }
 
 // ---------- 研究 ----------

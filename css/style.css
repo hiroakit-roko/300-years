@@ -1025,3 +1025,7 @@ body.cine .fsay, body.cine .fbag { opacity: 1; }
   .fsay p { font-size: 13px; } .fsay.big p { font-size: 15.5px; } .best div { font-size: 11px; } .best.top div { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .fsay .fb, .fbag i, .best.top div, #paused, #food.out { animation: none !important; } }
+
+/* 兵の技の札 */
+#info .bst button.sk { border-color: #8fd0ff66; background: linear-gradient(180deg, #8fd0ff24, #8fd0ff0a); } #info .bst button.sk:hover { background: #8fd0ff38; border-color: #8fd0ffbb; }
+#info .bst .sk small { white-space: normal; } #info .bst .sk .bc { overflow: visible; } #info .bst .sk.na .bc { color: #ffcf8a; } #info .bst .sk.full .bc { color: #9fe0ff; } #info .bst .ore { color: #9bf08a; }
