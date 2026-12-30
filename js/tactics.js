@@ -127,6 +127,7 @@ export function crowed(s, x, y, events) {
 
 function tell(s, events, f, line, sec, o = {}) {
   const d = FOES[f.type], q = planOf(s, f);
+  if (!TALK.includes(f.type) && LINE_ID.has(line)) { f = s.foes.find((o) => !o.dead && !o.rout && o.sq === f.sq && TALK.includes(o.type)); if (!f) return; return tell(s, events, f, line, sec, o); }   /* 破城槌や狼は、しゃべらない。同じ隊の者が代わりに言う */
   if (q) sec = Math.max(sec, foeLen(q.b, line) + 0.3);   /* 声が終わるまで、字を残す */
   events.push({ t: 'talk', lead: !!(q && q.main && f.uid === q.lead), uid: f.uid, sq: f.sq, x: f.x, y: f.y, name: f.boss && q?.capt ? q.capt : d.name, icon: d.icon, line, sec, boss: !!f.boss, big: !!o.big, main: !!o.main, plan: o.plan || null, aim: o.aim, say: q ? foeVoice(q.b, line) : null, low: !HUMAN.has(f.type) || undefined });
 }
